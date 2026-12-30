@@ -6,7 +6,10 @@ import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 import { gradeHighways, type GradeLand } from './highwayGrade'
-import { solveConnectedStreetSurfaces, type RoadSurfaceTriangle } from './connectedStreetSurfaces'
+import { stationKitTerrainVersion } from './stationKits'
+import { PointCache } from '../pointCache'
+import { finishSteps, type Steps } from '../../core/slicedWork'
+import { solveConnectedStreetSteps, type RoadSurfaceTriangle } from './connectedStreetSurfaces'
 import { registerSceneryPoint, type SceneryRegistration } from '../sceneryRegistration'
 
 /** Streets beside an open line. A street is `class + 16 if one way + 32 without paint + 64 with a width of its own + 128 if on a bridge, that width in 0.25 m, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
@@ -234,16 +237,27 @@ export function onRails(surface: RoadGround): (x: number, z: number) => boolean 
   }
 }
 
+const ROAD_GROUND_POINTS = 1 << 16
+
 /** Height of the drawn land: the strip beside the line, and the grid outside it. Land of the other leg and the beds of both have none. */
 export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: number) => number {
-  const strip = new Map<number, number>(), grid = new Map<number, number>()
-  return (x, z) => {
+  const strip = new Map<number, number>(), grid = new Map<number, number>(), known = new PointCache(ROAD_GROUND_POINTS)
+  let version = stationKitTerrainVersion()
+  const height = (x: number, z: number): number => {
     const at = surface.evaluateWorldSurface(x, z), off = Math.abs(at.lateralM)
     if (at.leg && (at.leg !== leg || off < BED_HALF_M)) return -Infinity
     const near = off <= RING0_MAX_LATERAL_M && surface.sampleRing0TriangleHeight ? surface.sampleRing0TriangleHeight(at.nearestS, at.lateralM, strip, at.leg).y : -Infinity
     const y = off <= RING0_MAX_LATERAL_M - SEAM_M ? near : Math.max(near, surface.sampleGridTriangleHeight(x, z, RING1_GRID_STEP_M, grid).y)
     // A surface street must never slice through the interior of a shallow tunnel bore.
     if ((at.tunnelFactor ?? 0) > 0.3 && off < 9.5 && at.trackElev !== undefined && y < at.trackElev + 7.5) return -Infinity
+    return y
+  }
+  return (x, z) => {
+    if (version !== stationKitTerrainVersion()) { version = stationKitTerrainVersion(); known.clear() }
+    const hit = known.get(x, z)
+    if (hit) return hit[0]
+    const y = height(x, z)
+    known.set(x, z, y, 0)
     return y
   }
 }
@@ -317,7 +331,7 @@ interface CrossingSeg {
 }
 
 export interface RoadTileLayout {
-  prepareSurfaces?(river: Parameters<typeof layStreet>[4], onBed: OnBed | undefined): void
+  prepareSurfaces?(river: Parameters<typeof layStreet>[4], onBed: OnBed | undefined): Steps
   /** Whether this point of a street is its end or shared with another one: all streets have one height there. */
   isJoint(point: TownRoad['points'][number]): boolean
   /** Beside the rails and under a bridge a street keeps the height of the land. */
@@ -1271,9 +1285,13 @@ export function prepareRoadTileLayout(
       return true
     }
   }
-  if (roads.some((r) => r.continuousGrade)) layout.prepareSurfaces = (river, onBed) => {
+  if (roads.some((r) => r.continuousGrade)) layout.prepareSurfaces = function* (river, onBed) {
+    layout.prepareSurfaces = undefined
     const selected = roads.filter((r) => r.continuousGrade && r.cls <= 8)
-    const laid = selected.map((road) => ({ road, surface: layStreet(road, world, ground, dryM, river, layout, onBed) }))
+    const laid: { road: TownRoad; surface: LaidStreet }[] = []
+    for (const road of selected) {
+      laid.push({ road, surface: yield* layStreetSteps(road, world, ground, dryM, river, layout, onBed) })
+    }
     const taperAcrossShortContinuations = (seed: TownRoad, atEnd: boolean, half: number) => {
       const pending = [{ road: seed, atEnd, distance: 0 }], seen = new Set<TownRoad>()
       while (pending.length) {
@@ -1325,7 +1343,7 @@ export function prepareRoadTileLayout(
       }
     }
     const lower = (crossings ?? []).flatMap((c) => crossingFaces?.(c) ?? [])
-    solveConnectedStreetSurfaces(laid.map(({ road, surface }) => ({ samples: surface.samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower)
+    yield* solveConnectedStreetSteps(laid.map(({ road, surface }) => ({ samples: surface.samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower)
     // A curved two-arm butt joint cannot use two independent square caps:
     // their uncovered outside corner becomes a low apron and a visible step.
     // Share the bisecting cross-section, with a gradual width transition.
@@ -1360,7 +1378,7 @@ export function prepareRoadTileLayout(
       // A miter shortens the inner edge. Limit the actual two triangle slopes,
       // rather than reusing the longer centreline run as the grade distance.
       const copies = laid.map(({ road, surface }) => ({ road, samples: surface.samples.map(r => r && ({ ...r, deck: r.left })) }))
-      const connections: NonNullable<Parameters<typeof solveConnectedStreetSurfaces>[5]>[number][] = []
+      const connections: NonNullable<Parameters<typeof solveConnectedStreetSteps>[5]>[number][] = []
       const distanceToLine = (x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }) => Math.abs((b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z)
       for (const { road, samples } of copies) if (mitered.has(road)) for (let i = 1; i < samples.length; i++) {
         const a = samples[i - 1], b = samples[i]
@@ -1370,7 +1388,7 @@ export function prepareRoadTileLayout(
         const distance = Math.min(distanceToLine(br.x, br.z, al, ar), distanceToLine(al.x, al.z, bl, br))
         if (Number.isFinite(distance)) connections.push({ a, b, distance, grade: road.cls <= 1 ? 0.05 : 0.08 })
       }
-      solveConnectedStreetSurfaces(copies.map(({ road, samples }) => ({ samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower, 4, 0.85, connections)
+      yield* solveConnectedStreetSteps(copies.map(({ road, samples }) => ({ samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower, 4, 0.85, connections)
       copies.forEach(({ samples }, i) => samples.forEach((r, k) => {
         const original = laid[i].surface.samples[k]
         if (r && original) { original.left = r.left; original.right = r.right; original.crown = r.crown; if (original.deck !== null) original.deck = r.left }
@@ -1594,6 +1612,8 @@ interface Sample {
   elevated: boolean
 }
 
+const ROWS_PER_STEP = 8
+
 interface LaidStreet {
   /** A row each few metres, null where the street is left out. */
   samples: (Sample | null)[]
@@ -1603,11 +1623,14 @@ interface LaidStreet {
 }
 
 /** The rows of a street on the land or on a bridge deck. */
-function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed): LaidStreet {
+function layStreet(...args: Parameters<typeof layStreetSteps>): LaidStreet {
+  return args[5]?.laid.get(args[0]) ?? finishSteps(layStreetSteps(...args))
+}
+
+/** The same rows, laid a few at a time. `layStreet` finds them in the layout after that. */
+export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed): Steps<LaidStreet> {
   if (layout?.prepareSurfaces) {
-    const prepare = layout.prepareSurfaces
-    layout.prepareSurfaces = undefined
-    prepare(river, onBed)
+    yield* layout.prepareSurfaces(river, onBed)
   }
   const known = layout?.laid.get(road)
   if (known) return known
@@ -1645,6 +1668,7 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
   const samples: (Sample | null)[] = [], holes = new Map<number, Pick<Sample, 'x' | 'z' | 'ux' | 'uz' | 'lx' | 'lz' | 'halfL' | 'halfR' | 'along'>>()
   let along = 0
   for (let i = 0; i < line.length; i++) {
+    if (i % ROWS_PER_STEP === 0) yield
     const p = line[i]
     const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1
     if (i > 0) along += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z)
@@ -1754,6 +1778,7 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
   // capping edge-ridge uplift to gMid + 1.8 m for ALL road classes so single-triangle bank spikes never launch roads.
   const midBumps = new Float64Array(samples.length)
   for (let i = 1; i < samples.length; i++) {
+    if (i % ROWS_PER_STEP === 0) yield
     const prev = samples[i - 1], cur = samples[i]
     if (!prev || !cur || (prev.elevated && cur.elevated)) continue
     let bump = 0

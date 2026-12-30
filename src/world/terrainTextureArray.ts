@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { float, int, smoothstep, texture, vec3 } from 'three/tsl'
-import type { PbrMaterialLibrary } from '../core/pbrLibrary'
+import { decodedPixels, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import type { GroundPbrLibrary, GroundSurfaceNodes } from '../core/groundPbr'
 import type { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { buildHexTileCoords } from './surfaceShading'
@@ -98,8 +98,7 @@ function extractTextureRgba(
   scratchCtx: ScratchCtx2D | null
 ): Uint8Array | null {
   if (!tex) return null
-  const decoded = (tex.userData as { rgbaPixels?: { data: Uint8Array; width: number; height: number } } | undefined)
-    ?.rgbaPixels
+  const decoded = decodedPixels(tex)
   if (decoded?.data && decoded.width > 0 && decoded.height > 0 && decoded.data.byteLength >= decoded.width * decoded.height * 4) {
     return resampleRgbaPeriodic(decoded.data, decoded.width, decoded.height, size)
   }

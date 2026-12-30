@@ -1,5 +1,6 @@
 import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
-import { refineTerrainAttributes, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
+import { finishSteps, type Steps } from '../core/slicedWork'
+import { refineTerrainSteps, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
 import * as THREE from 'three/webgpu'
 import { openFieldShare } from './openFields'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -292,6 +293,10 @@ export class ConcentricTerrainSystem {
     ring0MinS: number,
     ring0MaxS: number
   ): void {
+    finishSteps(this.rebuildSteps(focusS, focusWorldPos, ring0MinS, ring0MaxS))
+  }
+
+  public *rebuildSteps(focusS: number, focusWorldPos: THREE.Vector3, ring0MinS: number, ring0MaxS: number): Steps {
     this.ring1.built = false
     this.ring2.built = false
     this.lastRing0MinS = Number.NaN
@@ -299,7 +304,7 @@ export class ConcentricTerrainSystem {
     this.lastRing2CacheCenterS = Number.NaN
     this.ring2RefreshRow = 0
     this.ring2RefreshDirty = false
-    this.update(focusS, focusWorldPos, ring0MinS, ring0MaxS, true)
+    yield* this.updateSteps(focusS, focusWorldPos, ring0MinS, ring0MaxS, true)
   }
 
   public update(
@@ -309,6 +314,16 @@ export class ConcentricTerrainSystem {
     ring0MaxS: number,
     force = false
   ): void {
+    finishSteps(this.updateSteps(focusS, focusWorldPos, ring0MinS, ring0MaxS, force))
+  }
+
+  private *updateSteps(
+    focusS: number,
+    focusWorldPos: THREE.Vector3,
+    ring0MinS: number,
+    ring0MaxS: number,
+    force: boolean
+  ): Steps {
     const r1CX = Math.round(focusWorldPos.x / this.ring1.gridStep) * this.ring1.gridStep
     const r1CZ = Math.round(focusWorldPos.z / this.ring1.gridStep) * this.ring1.gridStep
     const r2CX = Math.round(focusWorldPos.x / this.ring2.gridStep) * this.ring2.gridStep
@@ -349,7 +364,7 @@ export class ConcentricTerrainSystem {
     const cacheCenterS = cacheBounds ? cacheBounds.centerS : Number.NaN
 
     if (doRing1Shift) {
-      this.fillRingIncremental(this.ring1, effectiveR1CX, effectiveR1CZ, 'ring1', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
+      yield* this.fillRingIncremental(this.ring1, effectiveR1CX, effectiveR1CZ, 'ring1', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
       this.ring1Rebuilds++
     } else if (ring0WindowChanged) {
       // Fast O(N) recess-only update (zero surface evaluations -> ~0.12ms!)
@@ -358,7 +373,7 @@ export class ConcentricTerrainSystem {
 
     if (doRing2Shift) {
       const wasRing2RefreshDirty = this.ring2RefreshDirty
-      const slide = this.fillRingIncremental(
+      const slide = yield* this.fillRingIncremental(
         this.ring2,
         effectiveR2CX,
         effectiveR2CZ,
@@ -474,7 +489,7 @@ export class ConcentricTerrainSystem {
     }
   }
 
-  private fillRingIncremental(
+  private *fillRingIncremental(
     ring: ConcentricRingBuffer,
     centerWX: number,
     centerWZ: number,
@@ -485,7 +500,7 @@ export class ConcentricTerrainSystem {
     r1CZ: number,
     forceFull: boolean,
     forceFullNormals = false
-  ): { didSlide: boolean; dzCells: number } {
+  ): Steps<{ didSlide: boolean; dzCells: number }> {
     this.ensureNativeExactFrame(ring)
     const {
       vertsPerSide,
@@ -627,13 +642,20 @@ export class ConcentricTerrainSystem {
           patchData[bOff + 3] = openFieldShare(surf.nearestS, surf.lateralM)
           vIdx++
         }
+        if (iz % 4 === 3) yield
       }
-      this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
+      this.applyRecess(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
+      yield* this.refineMappedShore(ring)
       return { didSlide: false, dzCells: 0 }
     }
   }
 
-  private applyRecessAndMarkDirty(
+  private applyRecessAndMarkDirty(ring: ConcentricRingBuffer, ...rest: [kind: 'ring1' | 'ring2', ring0MinS: number, ring0MaxS: number, r1CX: number, r1CZ: number, recomputeNormalsAndAttrs: boolean, slideDx?: number, slideDz?: number]): void {
+    this.applyRecess(ring, ...rest)
+    finishSteps(this.refineMappedShore(ring))
+  }
+
+  private applyRecess(
     ring: ConcentricRingBuffer,
     kind: 'ring1' | 'ring2',
     ring0MinS: number,
@@ -839,7 +861,6 @@ export class ConcentricTerrainSystem {
       ;(geom.getAttribute('aBiomeData') as THREE.BufferAttribute).needsUpdate = true
       ;(geom.getAttribute('aPatchData') as THREE.BufferAttribute).needsUpdate = true
     }
-    this.refineMappedShore(ring)
   }
 
   private readonly nativeExactFrames = new WeakMap<ConcentricRingBuffer,string>()
@@ -866,7 +887,7 @@ export class ConcentricTerrainSystem {
 
   private readonly shoreRefinementCaches = new WeakMap<ConcentricRingBuffer,TerrainRefinementCache>()
 
-  private refineMappedShore(ring: ConcentricRingBuffer): void {
+  private *refineMappedShore(ring: ConcentricRingBuffer): Steps {
     if(!hasStationKitTerrainSourceWater()){this.shoreRefinementCaches.delete(ring);this.shoreRefinementNormals.delete(ring);this.shoreRefinementBuffers.delete(ring);this.shoreRefinementAdjacency.delete(ring);return}
     const base = ring.mesh.geometry, step=ring.gridStep, half=ring.cells*.5
     let cache=this.shoreRefinementCaches.get(ring)
@@ -877,7 +898,7 @@ export class ConcentricTerrainSystem {
       uv: {array:base.getAttribute('uv').array,itemSize:2},
       aBiomeData: {array:ring.biomeData,itemSize:4}, aPatchData: {array:ring.patchData,itemSize:4}
     }
-    const refined = refineTerrainAttributes(ring.centerWX-half*step,ring.centerWZ-half*step,ring.cells,step,ring.centerWX,ring.centerWZ,ring.positions,ring.rawHeights,base.getIndex()!.array,attributes,(x,z)=>this.surface.evaluateWorldSurface(x,z).height,near,cache,frame,this.nativeExactFrames?.get(ring)===frame?ring.rawExactHeights:undefined)
+    const refined = yield* refineTerrainSteps(ring.centerWX-half*step,ring.centerWZ-half*step,ring.cells,step,ring.centerWX,ring.centerWZ,ring.positions,ring.rawHeights,base.getIndex()!.array,attributes,(x,z)=>this.surface.evaluateWorldSurface(x,z).height,near,cache,frame,this.nativeExactFrames?.get(ring)===frame?ring.rawExactHeights:undefined)
     if(!refined)return
     let buffers=this.shoreRefinementBuffers.get(ring)
     if(!buffers){buffers=new Map();this.shoreRefinementBuffers.set(ring,buffers)}

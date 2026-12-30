@@ -21,6 +21,7 @@ The rider must never stand in front of a dead screen. If the good way fails, tak
 | File | Holds |
 | --- | --- |
 | `src/core/Engine.ts` | Renderer start, fallback, post-process ladder, compile queue |
+| `src/core/loadingGate.ts`, `src/core/slicedWork.ts` | When the cover lifts, how full the bar is, work in steps |
 | `src/core/bootPipelineWarmup.ts` | `compileAsync` in batches, the line on the cover |
 | `src/core/mobileCompat.ts` | What WebGL 2 and phones leave out |
 | `src/main.tsx` | Catches a start-up error and sets `bootError` |
@@ -56,6 +57,9 @@ flowchart LR
 - Animate `opacity` and `transform` only. The compositor moves them while the main thread is busy. A progress bar that changes `width` or a spinner in JavaScript stops when it is needed most.
 - Heavy work leaves the main thread: kit tracks in `src/world/stations/kitTrackWorker.ts`, KTX2 textures in the three.js workers. What must stay (upload, `compileAsync`) runs in steps under the cover.
 - Lift the cover when the first full frames are drawn, not when a promise resolves.
+- **100 % means that nothing loads any more.** `LoadingGate` (`src/core/loadingGate.ts`) waits for the station, land, trees, towns, tracks and shaders. Never add a timed release: it showed "ready" for Québec City 111 s before the station stood. It gives up only after 45 s without any piece of work done.
+- **Cut long work into steps.** Write it as a generator that yields about every 5 ms and run it with `runSteps` (`src/core/slicedWork.ts`). Count the yields before every `continue`, or a run of skipped rows becomes one long task. A new kind of scenery needs a `pending` flag in `WorldStreamer.sceneryPending()`.
+- A station change during the ride goes back to the cover first. A cancel after the jump loads the old place behind the cover too.
 - **WebGL 2 is the weak spot.** The driver can compile in the graphics process, and then CSS can stop too. Compile less there (`shouldRunFullBootPipelineWarmup`).
 - Respect `prefers-reduced-motion`.
 - No cover at a normal stop: the train goes through without one ([`AGENTS.md`](../../../AGENTS.md), rule 4).
@@ -71,7 +75,7 @@ flowchart LR
 ## Exact commands
 
 ```sh
-npx vitest run src/__tests__/core/mobileCompat.test.ts src/__tests__/core/pipelineWarmup.test.ts src/__tests__/core/iosStackSafety.test.ts src/__tests__/ui/
+npx vitest run src/__tests__/core/mobileCompat.test.ts src/__tests__/core/pipelineWarmup.test.ts src/__tests__/core/iosStackSafety.test.ts src/__tests__/core/loadingCover.test.ts src/__tests__/ui/
 npm run probe:boot
 ```
 
@@ -84,6 +88,10 @@ To prove a breaker, break the real thing: call `device.destroy()` for a loss (th
 - `src/debug/localDebugSession.ts` keeps saves in memory for `?debugControls=1`. A breaker flag written through it is gone after the reload. Write the flag to `localStorage` itself.
 - `pagehide` disposes the engine. Save before you call `location.reload()`.
 - `onMissingCode` in `src/core/appVersion.ts` also reloads once after a release. Two reload guards must not start each other.
+
+- **A full `Map` is a slow cache.** `map.delete(map.keys().next().value)` walks all deleted slots first, so each miss of a full cache costs more and more. Use `PointCache` (`src/world/pointCache.ts`) for coordinates, or clear the map.
+- **Never put big data in `texture.userData`.** `Texture.clone()` sends it through JSON. Decoded pixels there cost 3 s at each start.
+- `vite preview` serves the packed files from `dist` also with another `--outDir`. Build into `dist` before you measure.
 
 ## Open gaps
 

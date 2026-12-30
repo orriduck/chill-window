@@ -466,6 +466,10 @@ export class LineTracks {
 
   finish(): void { this.step(Infinity) }
 
+  get pending(): boolean {
+    return this.work !== null || this.want.some((t) => { const p = this.laid.get(t.key); return !p || p.joins === 'stale' })
+  }
+
   dropAll(): void {
     for (const [key, piece] of this.laid) this.drop(key, piece)
     this.work = null

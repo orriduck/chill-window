@@ -112,6 +112,8 @@ import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, getStationDescriptor, sampleBiomeAt } from '../world/BiomeRegistry'
 import { updateSeasonUniforms } from '../world/SeasonUniforms'
+import { LoadingGate, type LoadingWork } from './loadingGate'
+import { breathe } from './slicedWork'
 import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
@@ -284,8 +286,6 @@ export interface PerfProfileReport {
 }
 
 /** Upper bound on the loading screen waiting for the start station; past it the ride opens anyway. */
-const BOOT_SETTLE_TIMEOUT_MS = 45_000
-const JUMP_SETTLE_TIMEOUT_MS = 15_000
 const JUMP_MIN_CURTAIN_MS = 900
 /** Loading-bar share of the start station kit: the heaviest boot step, so it gets the widest band. */
 const BOOT_STATION_PROGRESS_FROM = 70
@@ -756,6 +756,7 @@ export class Engine {
   private perfMemStart = { geometries: 0, textures: 0 }
   private bootSteadyFrames = 0
   private bootRevealed = false
+  private bootGate = new LoadingGate(0, BOOT_STATION_PROGRESS_FROM, BOOT_STATION_PROGRESS_TO)
   private enteredRide = false
   private bootStartMs = 0
   private worldReady = false
@@ -766,7 +767,7 @@ export class Engine {
   private bootPick: { request: number; index: number } | null = null
   private jumpSettle: {
     request: number; name: string; startMs: number; from: number; steady: number; jumped: boolean; ready: boolean; failed: boolean
-    origin: StationMotion; initialStartS: number
+    origin: StationMotion; initialStartS: number; returning: boolean; gate: LoadingGate
   } | null = null
   private compilesPending = 0
   private scenePassNode: THREE.PassNode | null = null
@@ -1129,6 +1130,8 @@ export class Engine {
     this.worldStreamer.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
     this.scene.add(this.worldStreamer.group)
+    await breathe()
+    if (this.disposed) return
 
     store.setLoadingProgress(
       56,
@@ -1146,6 +1149,8 @@ export class Engine {
     })
     void this.loadPlayerTrain(useTrainStore.getState().playerTrain)
     this.scene.add(this.consist.group)
+    await breathe()
+    if (this.disposed) return
 
     const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
     if (this.disposed) return
@@ -1158,6 +1163,8 @@ export class Engine {
     this.stationManager.setBranchStationReadyCheck((packId) => this.worldStreamer.isBranchStationReady(packId))
     this.worldStreamer.setYardTrainBinder((id, cars, group) => this.stationManager.bindYardTrains(id, cars, group))
     this.scene.add(this.stationManager.group)
+    await breathe()
+    if (this.disposed) return
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
     if (this.disposed) return
@@ -1238,6 +1245,9 @@ export class Engine {
       { signal: this.abortController.signal }
     )
 
+    await breathe()
+    if (this.disposed) return
+
     // Initial synchronous world & train placement before PMREM bake + shader warmup
     const snap = this.stationMotion.getSnapshot()
     const focusSmp = this.spline.sampleLocal(snap.s)
@@ -1263,7 +1273,10 @@ export class Engine {
     this.syncPostProcessAtmosphere()
 
     const initExtLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
-    this.worldStreamer.rebuildAround(snap.s)
+    await breathe()
+    if (this.disposed) return
+    await this.worldStreamer.firstBuild(snap.s, () => this.disposed)
+    if (this.disposed) return
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -1281,6 +1294,8 @@ export class Engine {
       cabinPowerFactor: snap.borderPowerFactor,
       focusPos: focusSmp.pos
     })
+    await breathe()
+    if (this.disposed) return
     this.stationManager.rebuildAround(snap.s)
     this.stationManager.update(
       snap.s,
@@ -1292,6 +1307,8 @@ export class Engine {
       this.lastClimate.snowCover,
       this.lastClimate.localSolarTime
     )
+    await breathe()
+    if (this.disposed) return
     this.valleyMist.rebuildAround(snap.s)
     this.valleyMist.update(snap.s, 0, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
@@ -1599,7 +1616,7 @@ export class Engine {
     this.bootSteadyFrames = 0
     this.bootRevealed = false
     this.enteredRide = false
-    this.bootStartMs = performance.now()
+    this.startBootGate()
     this.compileDone = this.compileTotal = 0
     this.worldStreamer.setStationKitBooting(true)
     this.syncStationKitCurtainBudget()
@@ -1915,11 +1932,25 @@ export class Engine {
     setStationKitCurtainActive(!this.rideActive)
   }
 
+  /** Everything that the place around the train still needs. */
+  private loadingWork(trainS: number): LoadingWork & { station: { terminalError?: boolean } } {
+    const station = this.worldStreamer.getStationKitBootState(trainS)
+    return {
+      station,
+      scenery: {
+        pending: this.worldStreamer.sceneryPending() || this.worldStreamer.sceneryChunksLoading() || !this.stationManager.isSettled(),
+        ...this.worldStreamer.sceneryProgress()
+      },
+      shadersPending: this.compilesPending,
+      shadersDone: this.compileDone
+    }
+  }
+
   private stepJumpSettle(trainS: number): void {
     const jump = this.jumpSettle
     if (!jump?.jumped || jump.ready) return
     const store = useTrainStore.getState()
-    const kit = this.worldStreamer.getStationKitBootState(trainS)
+    const work = this.loadingWork(trainS), kit = work.station
     const elapsedMs = performance.now() - jump.startMs
     // The terminal GLB carries the running rails. A scenery timeout cannot
     // authorize boarding without them. Cancel remains available throughout.
@@ -1930,16 +1961,12 @@ export class Engine {
       }
       return
     }
-    const settled =
-      (elapsedMs > JUMP_MIN_CURTAIN_MS &&
-        !kit.pending &&
-        !this.worldStreamer.sceneryChunksLoading() &&
-        this.stationManager.isSettled() &&
-        this.compilesPending === 0) ||
-      (elapsedMs > JUMP_SETTLE_TIMEOUT_MS && !(this.stationMotion.bostonDeparture && kit.pending))
+    const gate = jump.gate.step(performance.now(), work)
+    const settled = elapsedMs > JUMP_MIN_CURTAIN_MS && gate.complete && !(this.stationMotion.bostonDeparture && kit.pending)
     jump.steady = settled ? jump.steady + 1 : 0
     if (jump.steady >= 3) {
       jump.ready = true
+      if (jump.returning) return this.resumeRide()
       if (this.bootRevealed) this.syncTelemetryToStore()
       else this.revealBoot(`${jump.name} · Boarding open`)
       store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 100, stage: 'Ready' })
@@ -1947,9 +1974,8 @@ export class Engine {
       return
     }
     const prev = store.jumpLoading?.progress ?? 0
-    const share = kit.pending ? kit.progress : Math.min(1, elapsedMs / JUMP_MIN_CURTAIN_MS)
-    const pct = settled ? 99 : jump.from + (94 - jump.from) * share
-    const stage = kit.pending ? 'Building the station…' : 'Settling the scenery…'
+    const pct = settled ? 99 : gate.progress
+    const stage = work.scenery.land < 1 ? 'Laying the land…' : kit.pending ? 'Building the station…' : 'Settling the scenery…'
     const next = Math.max(prev, Math.floor(pct))
     const detail = this.curtainDetail(jump.startMs)
     if (next !== prev || store.jumpLoading?.stage !== stage || detail) {
@@ -2598,17 +2624,23 @@ export class Engine {
         return true
       }
       const jump = this.jumpSettle
-      if (jump?.request !== request) return false
+      if (jump?.request !== request || jump.returning) return false
       this.jumpSettle = null
       this.lastFrameMs = performance.now()
       if (!jump.jumped) {
+        this.worldStreamer.setCovered(!this.bootRevealed)
         // An interrupted prepare can already have evicted the origin's packs.
         void ensureStationPacksAt(jump.origin.s).catch(() => {})
       } else {
         this.stationMotion = jump.origin
         this.initialStartS = jump.initialStartS
+        this.worldStreamer.setCovered(true)
         this.syncAfterJump()
-        if (!this.enteredRide) this.settleEntryAgain()
+        if (this.enteredRide) {
+          this.returnToRide(jump)
+          return true
+        }
+        this.settleEntryAgain()
       }
       this.syncStationKitCurtainBudget()
       if (this.enteredRide && !store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
@@ -2637,11 +2669,13 @@ export class Engine {
     // Keep the original motion object intact, including elapsed dwell and hold.
     const jump = {
       request, name, startMs: performance.now(), from, steady: 0, jumped: false, ready: false, failed: false,
-      origin: this.stationMotion, initialStartS: this.initialStartS
+      origin: this.stationMotion, initialStartS: this.initialStartS, returning: false,
+      gate: new LoadingGate(performance.now(), from, 94)
     }
     if (this.enteredRide && !store.audioMuted) this.soundscape.setMuted(true)
     this.compileDone = this.compileTotal = 0
     this.jumpSettle = jump
+    this.worldStreamer.setCovered(true)
     this.syncStationKitCurtainBudget()
     store.showToast(null)
     store.setActiveDrawer('none')
@@ -2664,13 +2698,37 @@ export class Engine {
     })
   }
 
+  /** The place of the ride was given up for the choice: it loads again behind the cover, then the ride goes on. */
+  private returnToRide(jump: NonNullable<Engine['jumpSettle']>): void {
+    const { currentStation, nextStation } = this.stationMotion.getSnapshot(), name = (currentStation ?? nextStation).name
+    this.compileDone = this.compileTotal = 0
+    this.jumpSettle = { ...jump, name, startMs: performance.now(), steady: 0, ready: false, failed: false, returning: true, gate: new LoadingGate(performance.now(), 4, 94) }
+    this.syncStationKitCurtainBudget()
+    useTrainStore.getState().setJumpLoading({ request: jump.request, stationName: name, progress: 4, stage: 'Returning to your ride' })
+  }
+
+  private resumeRide(): void {
+    this.jumpSettle = null
+    this.lastFrameMs = performance.now()
+    this.syncStationKitCurtainBudget()
+    const store = useTrainStore.getState()
+    if (!store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
+    store.setJumpLoading(null)
+  }
+
   /** After a cancelled choice on the start screen, the saved place loads again behind it. */
   private settleEntryAgain(): void {
     this.bootRevealed = false
     this.bootSteadyFrames = 0
-    this.bootStartMs = performance.now()
+    this.startBootGate()
     this.worldStreamer.setStationKitBooting(true)
     useTrainStore.setState({ ready: false, loadingProgress: BOOT_STATION_PROGRESS_FROM })
+  }
+
+  private startBootGate(): void {
+    this.bootStartMs = performance.now()
+    this.bootGate = new LoadingGate(this.bootStartMs, BOOT_STATION_PROGRESS_FROM, BOOT_STATION_PROGRESS_TO)
+    this.worldStreamer.setCovered(true)
   }
 
   private revealBoot(status: string): void {
@@ -3492,18 +3550,15 @@ export class Engine {
     // While the opaque initial loading screen is still building the start station kit, skip redundant
     // invisible 3D renders so StationSurroundings finishes 3-4x faster on mobile GPUs; once settled,
     // render all 3 steady frames before revealing the ride.
-    const bootKit = !this.bootRevealed && !this.jumpSettle ? this.worldStreamer.getStationKitBootState(snap.s) : null
+    const loading = this.loadingPlace, bootWork = !this.bootRevealed && !this.jumpSettle ? this.loadingWork(snap.s) : null, bootKit = bootWork?.station ?? null
+    const boot = bootWork && this.bootGate.step(performance.now(), bootWork)
     if (bootKit?.terminalError) {
       store.setBootError('Boston South track 4 could not be loaded. Please retry.')
       this.stopTick()
       return
     }
-    const bootSettled =
-      bootKit === null
-        ? true
-        : (!bootKit.pending && this.stationManager.isSettled() && this.compilesPending === 0) ||
-          (performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS && !(this.stationMotion.bostonDeparture && bootKit.pending))
-    if (bootSettled) {
+    const bootSettled = boot === null || (boot.complete && !(this.stationMotion.bostonDeparture && bootKit!.pending))
+    if (bootSettled && (!loading || !this.jumpSettle || this.jumpSettle.steady > 0)) {
       this.renderFrame()
     }
     const tRender1 = performance.now()
@@ -3511,10 +3566,7 @@ export class Engine {
     if (!this.bootRevealed && bootKit) {
       this.bootSteadyFrames = bootSettled ? this.bootSteadyFrames + 1 : 0
       if (!bootSettled) {
-        const span = bootKit.pending
-          ? bootKit.progress * (BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM)
-          : BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM + 2
-        const pct = Math.max(store.loadingProgress, Math.min(98, Math.floor(BOOT_STATION_PROGRESS_FROM + span)))
+        const pct = Math.max(store.loadingProgress, boot!.progress)
         const detail = this.curtainDetail(this.bootStartMs, bootKit.pending ? 'Building the start station' : 'Compiling station shaders')
         if (pct !== store.loadingProgress || detail) store.setLoadingProgress(pct, detail ?? store.loadingStatus, 'STATION SURROUNDINGS')
       }
@@ -3525,6 +3577,7 @@ export class Engine {
       }
     }
     if (this.jumpSettle) this.stepJumpSettle(snap.s)
+    this.worldStreamer.setCovered(this.loadingPlace)
 
     const renderInfo = this.renderer.info.render as {
       drawCalls?: number

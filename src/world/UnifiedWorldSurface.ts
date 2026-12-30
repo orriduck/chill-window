@@ -1,4 +1,4 @@
-import { sampleShoreGridTriangle, type ShoreGridTopology } from './stations/shoreTerrainGrid'
+import { sampleShoreGridTriangle, shoreLeafCache } from './stations/shoreTerrainGrid'
 import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
@@ -294,6 +294,7 @@ function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; t
 
 /** Row stride of a terrain grid vertex key. */
 const GRID_KEY_ROW = 2 ** 24
+const SHORE_KEY_HALF = 2 ** 25, SHORE_KEY_ROW = 2 ** 26
 const NORTH_KEY = 2 ** 44
 /** Longer than the world loop. */
 const NORTH_S = 1e9
@@ -1008,13 +1009,26 @@ export class UnifiedWorldSurface {
    * Exact triangle-interpolated height matching a quantized world-space grid of spacing `gridStep`
    * triangulated as `(i0, i2, i1)` and `(i1, i2, i3)` (diagonal from `(1,0)` to `(0,1)`).
    */
+  private readonly shoreMemos = new WeakMap<Map<number,number>,Map<number,number>>()
+  private shoreHeight(memo?: Map<number,number>): (x:number,z:number)=>number {
+    if(!memo)return (x,z)=>this.evaluateWorldSurface(x,z).height
+    let known=this.shoreMemos.get(memo)
+    if(!known)this.shoreMemos.set(memo,known=new Map())
+    const heights=known
+    return (x,z)=>{
+      const key=(Math.round(x*64)+SHORE_KEY_HALF)*SHORE_KEY_ROW+Math.round(z*64)+SHORE_KEY_HALF
+      let y=heights.get(key)
+      if(y===undefined)heights.set(key,y=this.evaluateWorldSurface(x,z).height)
+      return y
+    }
+  }
   private readonly terrainMemoVersions = new WeakMap<Map<number,number>,number>()
-  private readonly shoreTopologies=new Map<string,ShoreGridTopology|null>()
+  private shoreLeaves=shoreLeafCache()
   private shoreTopologyFrame=''
   private syncTerrainMemo(memo?: Map<number,number>): void {
     if(!memo)return
     const version=stationKitTerrainVersion()
-    if(this.terrainMemoVersions.get(memo)!==version){memo.clear();this.terrainMemoVersions.set(memo,version)}
+    if(this.terrainMemoVersions.get(memo)!==version){memo.clear();this.shoreMemos.get(memo)?.clear();this.terrainMemoVersions.set(memo,version)}
   }
 
   public sampleGridTriangleHeight(
@@ -1025,9 +1039,9 @@ export class UnifiedWorldSurface {
   ): { y: number; slope: number; dhdx: number; dhdz: number } {
     this.syncTerrainMemo(memo)
     const frame=`${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}`
-    if(frame!==this.shoreTopologyFrame) {this.shoreTopologies.clear();this.shoreTopologyFrame=frame}
-    const shore = hasStationKitTerrainSourceWater() ? stationKitTerrainShore(this.evaluateWorldSurface(wx,wz).nearestS,this.getStopWorldPos()) : null
-    const refined = shore && sampleShoreGridTriangle(wx,wz,gridStep,(x,z)=>this.evaluateWorldSurface(x,z).height,shore.nearBoundary,this.shoreTopologies)
+    if(frame!==this.shoreTopologyFrame) {this.shoreLeaves=shoreLeafCache();this.shoreTopologyFrame=frame}
+    const shore = hasStationKitTerrainSourceWater() ? stationKitTerrainShore(this.other ? this.evaluateWorldSurface(wx,wz).nearestS : this.projectWorldXZToSpline(wx,wz).s,this.getStopWorldPos()) : null
+    const refined = shore && sampleShoreGridTriangle(wx,wz,gridStep,this.shoreHeight(memo),shore.nearBoundary,this.shoreLeaves)
     if (refined) return refined
     const gx = Math.floor(wx / gridStep) * gridStep
     const gz = Math.floor(wz / gridStep) * gridStep

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { finishSteps, type Steps } from '../core/slicedWork'
 import { isTerminusReturnS } from './terminus'
 import {
   attribute,
@@ -538,6 +539,14 @@ export class GroundCoverRing {
   }
 
   public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
+    finishSteps(this.rebuildSteps(trainS, focusPos, camera))
+  }
+
+  public get pending(): boolean {
+    return this.pendingSteps.length > 0 || this.pendingFarSteps.length > 0
+  }
+
+  public *rebuildSteps(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): Steps {
     this.group.position.set(0, 0, 0)
     const centerS = this.resolveCenter(trainS, focusPos, camera)
     this.syncHeading(centerS)
@@ -552,11 +561,13 @@ export class GroundCoverRing {
     this.lastRingStep = centerStep
     for (let st = centerStep - 5; st <= centerStep + 7; st++) {
       this.stepCache.set(st, this.buildStep(st))
+      yield
     }
     const farCenterStep = Math.floor((centerS + FORWARD_LEAD_M) / FAR_STEP_M)
     this.lastFarRingStep = farCenterStep
     for (let fst = farCenterStep - 6; fst <= farCenterStep + 7; fst++) {
       this.farStepCache.set(fst, this.buildFarStep(fst))
+      yield
     }
     this.needsRepack = true
     this.packVisibleInstances(this.resolvedCenter, camera)

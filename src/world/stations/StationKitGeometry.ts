@@ -1341,6 +1341,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   }
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
+    if ((n & 3) === 3) yield
     const i = n + indexBase
     const local = outlineFromFlat(row, 1, 1)
     if (isSliver(local)) continue
@@ -1373,7 +1374,6 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         if (slot) {
           urbanSlots.push(slot)
           out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
-          if ((i & 15) === 15) yield
           continue
         }
       }
@@ -1399,7 +1399,6 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
-    if ((i & 15) === 15) yield
   }
 }
 
@@ -1529,6 +1528,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
   const largeRoof = largeRoofShare(near)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
+    if ((n & 3) === 3) yield
     const i = n + indexBase
     const local = outlineFromFlat(row, 1, 1)
     if (local.length < 3) continue
@@ -1544,7 +1544,6 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(pick(!na && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
-    if ((i & 15) === 15) yield
   }
 }
 

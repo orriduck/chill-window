@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn,
@@ -1944,10 +1945,18 @@ export class WorldStreamer {
       (portlandVer !== this.lastPortlandCrossingsVersion && Boolean(this.spline.portland))
     ) {
       this.rebuildAround(trainS, atmosphereInfo.camera)
-    } else {
+    } else if (!this.rebuild) {
       this.lastKitTerrainVersion = terrainVersion
       this.lastPortlandCrossingsVersion = portlandVer
       this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+    }
+    if (this.stationSurroundings) this.stationSurroundings.held = this.rebuild !== null
+    if (this.rebuild) {
+      if (!this.stationSurroundingsLoading && !this.stationSurroundings?.sourceFramePending(trainS)) {
+        this.rebuild.done++
+        if (runSteps(this.rebuild.steps, LOADING_SLICE_MS)) this.rebuild = null
+      }
+      return
     }
     const t1 = performance.now()
 
@@ -1961,7 +1970,8 @@ export class WorldStreamer {
       atmosphereInfo.sunDir,
       atmosphereInfo.sunColor,
       atmosphereInfo.daylightFactor,
-      atmosphereInfo.camera
+      atmosphereInfo.camera,
+      this.covered ? LOADING_SLICE_MS / 2 : undefined
     )
     const t2 = performance.now()
     this.groundCover.update(
@@ -1977,7 +1987,7 @@ export class WorldStreamer {
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
     const tLine0 = performance.now()
-    this.lineTracks.step(LINE_TRACK_MS)
+    this.lineTracks.step(this.covered ? LOADING_SLICE_MS / 3 : LINE_TRACK_MS)
     this.lastTimings.lineTracksMs = performance.now() - tLine0
     if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion() + roadClearanceVersion()) this.rebuildTrackside()
 
@@ -2215,7 +2225,53 @@ export class WorldStreamer {
     for (const cluster of chunk.settlementClusters) cluster.visible = visible
   }
 
+  /** Behind the loading cover the land is built a slice per frame. Without the cover nobody may see it half done. */
+  private covered = false
+  private rebuild: { steps: Steps; done: number } | null = null
+
+  public setCovered(on: boolean): void {
+    if (this.covered === on) return
+    this.covered = on
+    if (on || !this.rebuild) return
+    finishSteps(this.rebuild.steps)
+    this.rebuild = null
+  }
+
+  /** Work that a rider would still see arrive after the cover lifts. */
+  public sceneryPending(): boolean {
+    return this.rebuild !== null || this.pendingCorridorStage !== 0 || this.forestLod.pending || this.groundCover.pending ||
+      this.lineTracks.pending || Boolean(this.stationSurroundings?.towns.pending || this.stationSurroundings?.northTowns.pending)
+  }
+
+  /** What is done so far: `land` rises from 0 to 1, `work` changes with every piece of land, trees or houses. */
+  public sceneryProgress(): { land: number; work: string } {
+    const s = this.stationSurroundings
+    return {
+      land: this.rebuild ? 1 - Math.exp(-this.rebuild.done / 60) : 1,
+      work: `${this.rebuild?.done ?? '-'}:${this.forestLod.stepsDone}:${s ? s.towns.stepsDone + s.northTowns.stepsDone : 0}`
+    }
+  }
+
+  /** At start-up, before the first frame: whole when the promise resolves, but never one long task. */
+  public async firstBuild(trainS: number, stopped: () => boolean): Promise<void> {
+    const steps = this.rebuildSteps(trainS)
+    while (!stopped() && !runSteps(steps, LOADING_SLICE_MS)) await breathe()
+  }
+
   public rebuildAround(trainS: number, camera?: THREE.Camera): void {
+    const steps = this.rebuildSteps(trainS, camera)
+    if (!this.covered) {
+      this.rebuild = null
+      finishSteps(steps)
+      return
+    }
+    // The first step sets the bounds that the camera and the platforms read.
+    steps.next()
+    this.rebuild = { steps, done: 0 }
+    if (this.stationSurroundings) this.stationSurroundings.held = true
+  }
+
+  private *rebuildSteps(trainS: number, camera?: THREE.Camera): Steps {
     this.stationSurroundings?.dropUnlessNear(trainS)
     for (const chunk of this.chunks.values()) {
       this.chunksGroup.remove(chunk.group)
@@ -2244,7 +2300,7 @@ export class WorldStreamer {
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
     this.lastKitTerrainVersion = stationKitTerrainVersion()
     this.lastPortlandCrossingsVersion = portlandCrossingsVersion()
-    this.concentricTerrain.rebuildAround(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
+    yield* this.concentricTerrain.rebuildSteps(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const chunk = this.buildChunk(idx)
@@ -2256,13 +2312,15 @@ export class WorldStreamer {
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
       if (this.spline.bostonDeparture && this.spline.portland?.leg !== 'north') batchBostonCovers(this.chunks, idx)
+      yield
     }
 
     void this.asyncCompile?.(this.chunksGroup, true)
     this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, camera)
 
-    this.forestLod.rebuildAround(trainS, focusSmp.pos, camera)
-    this.groundCover.rebuildAround(trainS, focusSmp.pos, camera)
+    yield
+    yield* this.forestLod.rebuildSteps(trainS, focusSmp.pos, camera)
+    yield* this.groundCover.rebuildSteps(trainS, focusSmp.pos, camera)
     this.onChunksChanged?.()
   }
 

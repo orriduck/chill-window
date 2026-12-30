@@ -1,14 +1,13 @@
 import {expect,it} from 'vitest'
-import {shoreGridMesh} from '../../world/stations/shoreTerrainGrid'
+import {sampleShoreGridTriangle,shoreGridMesh,shoreLeafCache} from '../../world/stations/shoreTerrainGrid'
 import {coarsenShoreCell} from '../../world/stations/shoreTerrainCoarsen'
-import {sampleShoreGridTriangle} from '../../world/stations/shoreTerrainGrid'
 import {refineTerrainAttributes,terrainRefinementCache} from '../../world/stations/shoreTerrainAttributes'
 function hit(m:{positions:ArrayLike<number>;indices:ArrayLike<number>},x:number,z:number):number|null{
  for(let k=0;k<m.indices.length;k+=3){const p=[0,1,2].map(j=>Array.from({length:3},(_,a)=>m.positions[m.indices[k+j]*3+a])),[a,b,c]=p,den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(den)<1e-12)continue;const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den;if(Math.min(u,v,1-u-v)>=-1e-8)return u*a[1]+v*b[1]+(1-u-v)*c[1]}return null
 }
 it('keeps a narrow channel and both banks, with one shared renderer and grounding topology',()=>{
  const at=(x:number,z:number)=>12+.002*x-Math.max(0,8-Math.abs(z-26)*2),near=(x:number,z:number,r:number)=>Math.abs(z-22)<r||Math.abs(z-30)<r
- const mesh=shoreGridMesh(0,0,2,52,at,near),cache=new Map()
+ const mesh=shoreGridMesh(0,0,2,52,at,near),cache=shoreLeafCache()
  for(let i=0;i<200;i++){const x=(i*.61803398875%1)*104,z=(i*.38196601125%1)*104;expect(hit(mesh,x,z)).toBeCloseTo(sampleShoreGridTriangle(x,z,52,at,near,cache)!.y,9)}
  expect(hit(mesh,26,26)).toBeLessThan(5)
  expect(hit(mesh,26,18)).toBeGreaterThan(11)
@@ -31,10 +30,10 @@ it('reuses a shifted world cell and matches a same-position cold build',()=>{
 
 it('reduces redundant sampled triangles without moving either shore by more than one millimetre',()=>{
  const at=(x:number,z:number)=>12+.002*x-Math.max(0,8-Math.abs(z-26)*2),near=(x:number,z:number,r:number)=>Math.abs(z-22)<r||Math.abs(z-30)<r
- const old=shoreGridMesh(0,0,1,52,at,near),next=coarsenShoreCell(Float64Array.from(old.positions),Uint32Array.from(old.indices),0,0,52)
+ const old=shoreGridMesh(0,0,1,32,at,near),next=coarsenShoreCell(Float64Array.from(old.positions),Uint32Array.from(old.indices),0,0,32)
  expect(next.indices.length).toBeLessThan(old.indices.length)
- for(let i=0;i<400;i++){const x=(i*.61803398875%1)*52,z=(i*.38196601125%1)*52;expect(Math.abs(hit(old,x,z)!-hit(next,x,z)!)).toBeLessThanOrEqual(.001001)}
- const edge=(m:typeof next|typeof old)=>Array.from({length:m.positions.length/3},(_,k)=>[m.positions[k*3],m.positions[k*3+2]]).filter(([x,z])=>x===0||x===52||z===0||z===52).map(p=>p.join(',')).sort()
+ for(let i=0;i<400;i++){const x=(i*.61803398875%1)*32,z=(i*.38196601125%1)*32;expect(Math.abs(hit(old,x,z)!-hit(next,x,z)!)).toBeLessThanOrEqual(.001001)}
+ const edge=(m:typeof next|typeof old)=>Array.from({length:m.positions.length/3},(_,k)=>[m.positions[k*3],m.positions[k*3+2]]).filter(([x,z])=>x===0||x===32||z===0||z===32).map(p=>p.join(',')).sort()
  expect(edge(next)).toEqual(edge(old))
 })
 

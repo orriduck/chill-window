@@ -1,5 +1,6 @@
 import { framesWhileHidden } from '../core/hiddenFrames'
 import * as THREE from 'three/webgpu'
+import { finishSteps, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { isTerminusReturnS, terminusWindowMinS } from './terminus'
 import {
@@ -1357,6 +1358,16 @@ export class ForestLodSystem {
   }
 
   public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
+    finishSteps(this.rebuildSteps(trainS, focusPos, camera))
+  }
+
+  /** Slices that still wait for their trees. */
+  public get pending(): boolean {
+    return this.pendingSliceQueue.length > 0 || this.sliceWork !== null
+  }
+
+  public *rebuildSteps(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): Steps {
+    this.sliceWork = null
     this.group.position.set(0, 0, 0)
     this.uFocusPos.value.copy(focusPos)
     this.sliceCache.clear()
@@ -1371,7 +1382,8 @@ export class ForestLodSystem {
 
     const [minSlice, maxSlice] = this.sliceWindow(this.lastCenterSlice)
     for (const sl of this.wantedSlices(minSlice, maxSlice, this.lastCenterSlice)) {
-      this.storeSlice(sl, this.buildSlice(sl))
+      this.storeSlice(sl, yield* this.buildSlice(sl))
+      yield
     }
     this.updateShadowBox(trainS, camera)
     this.needsRepack = true
@@ -1387,7 +1399,8 @@ export class ForestLodSystem {
     sunDir?: THREE.Vector3,
     sunColor?: THREE.Color,
     daylightFactor?: number,
-    camera?: THREE.Camera
+    camera?: THREE.Camera,
+    sliceMs = 3
   ): void {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
@@ -1406,6 +1419,7 @@ export class ForestLodSystem {
       this.housesVersion = housesVersion
       this.builtUpVersion = builtVersion
       this.indexKitTrees()
+      this.requeueSliceWork()
       for (const [sl, slice] of this.sliceCache) {
         if (this.staleSlices.has(sl)) continue
         const sStart = sliceNumber(sl) * TREE_SLICE_STEP_M
@@ -1423,6 +1437,7 @@ export class ForestLodSystem {
     }
     if (centerSlice !== this.lastCenterSlice) {
       this.lastCenterSlice = centerSlice
+      const inWork = this.sliceWork?.sl
       this.surface.ensureCacheAround(trainS)
       const [minSlice, maxSlice] = this.sliceWindow(centerSlice)
       const wanted = this.wantedSlices(minSlice, maxSlice, centerSlice)
@@ -1436,7 +1451,7 @@ export class ForestLodSystem {
       // Enqueue missing slices nearest-first so foreground fills immediately
       this.pendingSliceQueue.length = 0
       for (const sl of wanted) {
-        if (!this.sliceCache.has(sl) || this.staleSlices.has(sl)) {
+        if (sl !== inWork && (!this.sliceCache.has(sl) || this.staleSlices.has(sl))) {
           this.pendingSliceQueue.push(sl)
         }
       }
@@ -1445,13 +1460,21 @@ export class ForestLodSystem {
       }
     }
 
-    // Time-budgeted incremental slice build: max 1 slice (~1.6ms) per frame while cruising!
-    if (this.pendingSliceQueue.length > 0) {
+    // One slice at a time. Beside a mapped shore a slice takes many frames of `sliceMs`.
+    if (!this.sliceWork && this.pendingSliceQueue.length > 0) {
       const nextSl = this.pendingSliceQueue.shift()!
-      if (!this.sliceCache.has(nextSl) || this.staleSlices.delete(nextSl)) {
-        this.storeSlice(nextSl, this.buildSlice(nextSl))
+      if (!this.sliceCache.has(nextSl) || this.staleSlices.delete(nextSl)) this.sliceWork = { sl: nextSl, steps: this.buildSlice(nextSl) }
+    }
+    if (this.sliceWork) {
+      const end = performance.now() + sliceMs, { sl, steps } = this.sliceWork
+      do {
+        const r = steps.next()
+        this.stepsDone++
+        if (!r.done) continue
+        this.storeSlice(sl, r.value)
         this.needsRepack = true
-      }
+        this.sliceWork = null
+      } while (this.sliceWork && performance.now() < end)
     }
 
     // Re-pack frustum-visible tree instances whenever slices change or camera moves/rotates noticeably
@@ -1545,14 +1568,24 @@ export class ForestLodSystem {
     }
   }
 
-  private buildSlice(key: number): CachedTreeSlice {
-    const route = this.spline.portland, sl = sliceNumber(key)
-    if (!route) return this.plantSlice(sl)
-    const leg = key !== sl ? 'north' : route.nearFork() ? 'west' : route.leg
-    return route.onLeg(leg, () => this.plantSlice(sl))
+  public stepsDone = 0
+  private sliceWork: { sl: number; steps: Steps<CachedTreeSlice> } | null = null
+
+  private requeueSliceWork(): void {
+    if (!this.sliceWork) return
+    this.pendingSliceQueue.unshift(this.sliceWork.sl)
+    if (this.sliceCache.has(this.sliceWork.sl)) this.staleSlices.add(this.sliceWork.sl)
+    this.sliceWork = null
   }
 
-  private plantSlice(sl: number): CachedTreeSlice {
+  private *buildSlice(key: number): Steps<CachedTreeSlice> {
+    const route = this.spline.portland, sl = sliceNumber(key)
+    if (!route) return yield* this.plantSlice(sl)
+    const leg = key !== sl ? 'north' : route.nearFork() ? 'west' : route.leg
+    return route.onLeg(leg, () => finishSteps(this.plantSlice(sl)))
+  }
+
+  private *plantSlice(sl: number): Steps<CachedTreeSlice> {
     const route = this.spline.portland
     const sStart = sl * TREE_SLICE_STEP_M, seed = sceneryIndex(sl, TREE_SLICE_STEP_M)
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
@@ -1618,6 +1651,7 @@ export class ForestLodSystem {
     const farSpan = framedActive ? FAR_FILL_FRAMED_SPAN_M : FAR_FILL_BASE_SPAN_M
 
     for (let i = 0; i < totalCandidates; i++) {
+      if (i % 4 === 3) yield
       const isFarFill = i >= candidates && i < farEndIdx
       const isForegroundPass = i >= farEndIdx
       const r1 = hash2D(seed * 3.17 + i * 0.73, 1.91)
@@ -1897,6 +1931,7 @@ export class ForestLodSystem {
     }
     const kitTrees = stationKitTrees()
     for (const t of usesKit && kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+      yield
       const wx = kitTrees![t], wz = kitTrees![t + 1]
       if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)

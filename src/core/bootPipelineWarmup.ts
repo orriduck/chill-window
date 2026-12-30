@@ -959,7 +959,7 @@ export async function warmScenePipelines(o: ScenePipelineWarmupOptions): Promise
   const show = () => {
     const secs = ((performance.now() - t0) / 1000).toFixed(1)
     const of = latest.total > 0 ? `${latest.done} / ${latest.total}` : '…'
-    o.onStatus(`${spin[beat++ % 4]} Pipelines ${of} · group ${latest.index + 1}/${latest.count} · ${secs} s`, latest.count ? latest.index / latest.count : 1)
+    o.onStatus(`${spin[beat++ % 4]} Pipelines ${of} · group ${latest.index + 1}/${latest.count} · ${secs} s`, latest.count ? (latest.index + (latest.total ? latest.done / latest.total : 0)) / latest.count : 1)
   }
   const device = (renderer.backend as { device?: PipelineDevice }).device
   const createAsync = device?.createRenderPipelineAsync
