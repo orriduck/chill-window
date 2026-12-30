@@ -82,10 +82,12 @@ async function decodeSurfaces(name: 'district' | 'terminal') {
     for (let i = 0; i < index.count; i += 3) {
       const j = index.getX(i)
       const road = tint && Math.round(tint.getW(j) * 255) >= ROAD_MARK_CODE
+      const slit = road && tint.getZ(j) > 0.5 && tint.getX(j) * 16 < 1.0
       if (tint && !road && !CONCRETE.every((v, k) => Math.abs(tint.getComponent(j, k) - v) < 0.001)) continue
       const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2)
-      const faces = road ? pavement : concrete
-      faces.push({ a, b, c, minZ: Math.min(a.z, b.z, c.z), maxZ: Math.max(a.z, b.z, c.z), width: road ? Math.round(tint.getX(j) * 255) : 0 })
+      const face = { a, b, c, minZ: Math.min(a.z, b.z, c.z), maxZ: Math.max(a.z, b.z, c.z), width: road ? Math.round(tint.getX(j) * 255) : 0 }
+      if (slit) concrete.push(face)
+      else (road ? pavement : concrete).push(face)
     }
   })
   return { pavement, concrete }

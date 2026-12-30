@@ -5,11 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import { makeLevelGround, type LevelGround } from '../../world/stations/levelGround'
 import { buildRoadLevels, clampBridgeElevations, type RoadLevels } from '../../world/stations/roadLevels'
-import { newAcc, rgb } from '../../world/stations/StationKitGeometry'
+import { newAcc, rgb, ROAD_MARK_CODE } from '../../world/stations/StationKitGeometry'
 
 const IDENTITY_FRAME = { fx: 1, fz: 0, lx: 0, lz: 1 }
 const PIER = rgb(0x88847c)
-const CONCRETE = rgb(0x938f86)
 
 type P3 = [number, number, number]
 interface SimpleRoad { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
@@ -122,9 +121,13 @@ describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () =
     expect(raw.roads.length).toBeGreaterThan(0)
   })
 
-  it('emits flush concrete slit-sealing deck slabs along parallel elevated gaps (#108/#125, #139/#141, #139/#182, #35/#108)', () => {
+  it('emits flush asphalt slit-sealing deck slabs along parallel elevated gaps (#108/#125, #139/#141, #139/#182, #35/#108)', () => {
     const { cut, ground } = loadBoston()
     const acc = buildAcc({ ...cut, ground: { v: [], t: [], k: '' }, walls: [], covers: [], mouths: [] }, ground)
+    const isSlitCap = (i: number) =>
+      Math.round(acc.tint[i * 4 + 3] * 255) >= ROAD_MARK_CODE &&
+      acc.tint[i * 4 + 2] > 0.5 &&
+      acc.tint[i * 4] * 16 < 1.0
     const slitFoci = [
       { label: '#108/#125', a: -1243.096, l: 189.281, y: 10.506 },
       { label: '#139/#182', a: -644.708, l: 198.071, y: 10.256 },
@@ -135,7 +138,7 @@ describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () =
       let found = false
       for (let i = 0; i < acc.idx.length; i += 3) {
         const ia = acc.idx[i], ib = acc.idx[i + 1], ic = acc.idx[i + 2]
-        if (acc.nrm[ia * 3 + 1] < 0.99 || !isColor(acc, ia, CONCRETE)) continue
+        if (acc.nrm[ia * 3 + 1] < 0.99 || !isSlitCap(ia)) continue
         const ca = (acc.pos[ia * 3] + acc.pos[ib * 3] + acc.pos[ic * 3]) / 3
         const cl = (acc.pos[ia * 3 + 2] + acc.pos[ib * 3 + 2] + acc.pos[ic * 3 + 2]) / 3
         const cy = (acc.pos[ia * 3 + 1] + acc.pos[ib * 3 + 1] + acc.pos[ic * 3 + 1]) / 3

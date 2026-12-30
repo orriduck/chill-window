@@ -570,10 +570,67 @@ def decks():
     # Under the parking lot are the bus floor and the railway, with the sloping south edge.
     # A single slab includes the 2025 north extension. Leave slots for both sloping approaches.
     ring = arch['carDeck']
-    prism(concrete, arch['busFloor'], 8.85, 10.36)
+    bus_floor = arch['busFloor']
+    prism(concrete, bus_floor, 8.85, 10.36)
     prism(asphalt, ring, 17.28, 18.24)
     for p, q in edges(ring):
         beam(concrete, p, q, 17.72, .36, 1.34)
+    # Continuous safety parapets & steel top handrails along every exposed drop-off edge
+    # of the elevated bus floor (top y=10.36), leaving the #91/#150 ramp openings clear
+    # and skipping edges already enclosed by the expanded deck's steel screen or lobby.
+    def _clip_edge_outside_intervals(p, q, intervals):
+        length = math.dist(p, q)
+        if length < 0.25:
+            return []
+        cuts = [0.0, 1.0]
+        for lo, hi in intervals:
+            lo_t = max(0.0, min(1.0, lo))
+            hi_t = max(0.0, min(1.0, hi))
+            if hi_t > lo_t:
+                cuts.extend((lo_t, hi_t))
+        cuts = sorted(set(cuts))
+        out = []
+        for t0, t1 in zip(cuts, cuts[1:]):
+            tm = (t0 + t1) / 2
+            if any(lo <= tm <= hi for lo, hi in intervals):
+                continue
+            if (t1 - t0) * length < 0.25:
+                continue
+            out.append(((p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0),
+                        (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)))
+        return out
+
+    # Compute inward unit normal for busFloor parapet inset so barriers sit flush on the slab.
+    bf_area = sum(p[0] * q[1] - q[0] * p[1] for p, q in edges(bus_floor))
+    bf_sign = -1.0 if bf_area > 0 else 1.0
+    for idx, (p, q) in enumerate(edges(bus_floor)):
+        # Skip edges already enclosed by the expanded deck steel screen (l in {-55, 14}, a in [41, 119]).
+        if abs(p[1] - 14.0) < 0.5 and abs(q[1] - 14.0) < 0.5 and min(p[0], q[0]) >= 38 and max(p[0], q[0]) <= 120:
+            continue
+        if abs(p[1] + 55.0) < 0.5 and abs(q[1] + 55.0) < 0.5 and min(p[0], q[0]) >= 38 and max(p[0], q[0]) <= 120:
+            continue
+        blocked = []
+        # Diagonal west edge (3->4): leave live ramp throat openings for #91 (l≈14.0±2.9) and #150 (l≈20.3±2.9).
+        if idx == 3:
+            dl = q[1] - p[1]
+            for l_lo, l_hi in ((10.8, 17.1), (17.2, 23.5)):
+                blocked.append(((l_lo - p[1]) / dl, (l_hi - p[1]) / dl))
+        # Atlantic Ave lobby overlap along edges touching l in [13.8, 30.7], a in [-2.6, 33.2].
+        if idx == 12:
+            da = q[0] - p[0]
+            if abs(da) > 0.1:
+                blocked.append(((-2.6 - p[0]) / da, (33.2 - p[0]) / da))
+        length = math.dist(p, q)
+        if length < 0.25:
+            continue
+        nx = bf_sign * -(q[1] - p[1]) / length
+        ny = bf_sign * (q[0] - p[0]) / length
+        for sp, sq in _clip_edge_outside_intervals(p, q, blocked):
+            ip = (sp[0] + nx * 0.18, sp[1] + ny * 0.18)
+            iq = (sq[0] + nx * 0.18, sq[1] + ny * 0.18)
+            # Clean concrete safety parapet (1.05 m high) + dark brushed-steel top handrail.
+            beam(concrete, ip, iq, 10.36 + 0.525, .32, 1.05)
+            beam(steel, ip, iq, 10.36 + 1.09, .18, .08)
     # Projecting building parts over bus arrivals, and the upper Atlantic Avenue lobby.
     for key, bottom, top in [('247994768', 18.24, 25), ('247994765', 18.24, 30), ('241933509', 17, 25)]:
         prism(concrete, ways[key], bottom, top)
