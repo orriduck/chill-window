@@ -127,29 +127,37 @@ export function clampCrossingApproachSpikes(
 ): number[] {
   const h = points.map((p) => p.h)
   if ((kind !== 'over' && kind !== 'under') || points.length < 3) return h
+  const n = points.length
+  const armGrade = (a: number, b: number) => {
+    const span = Math.abs(points[b].run - points[a].run)
+    return span > 0.01 ? Math.max(maxGrade, Math.abs(points[b].h - points[a].h) / span) : maxGrade
+  }
+  const loGrade = lo > 0 ? armGrade(0, lo) : maxGrade
+  const hiGrade = hi < n - 1 ? armGrade(hi, n - 1) : maxGrade
+  const gradeOf = (i: number) => (i < lo ? loGrade : i > hi ? hiGrade : maxGrade)
   const canAdjust = (i: number) =>
-    i > 0 && i < points.length - 1 && (i < lo || i > hi) && Math.abs(points[i].lat) > BED_RIGHT_M
+    i > 0 && i < n - 1 && (i < lo || i > hi) && Math.abs(points[i].lat) > BED_RIGHT_M
   if (kind === 'over') {
-    for (let i = 1; i < points.length; i++) {
+    for (let i = 1; i < n; i++) {
       if (!canAdjust(i)) continue
       const dr = Math.abs(points[i].run - points[i - 1].run)
-      if (dr > 0.01) h[i] = Math.max(h[i], h[i - 1] - dr * maxGrade)
+      if (dr > 0.01) h[i] = Math.max(h[i], h[i - 1] - dr * gradeOf(i))
     }
-    for (let i = points.length - 2; i >= 0; i--) {
+    for (let i = n - 2; i >= 0; i--) {
       if (!canAdjust(i)) continue
       const dr = Math.abs(points[i + 1].run - points[i].run)
-      if (dr > 0.01) h[i] = Math.max(h[i], h[i + 1] - dr * maxGrade)
+      if (dr > 0.01) h[i] = Math.max(h[i], h[i + 1] - dr * gradeOf(i))
     }
   } else {
-    for (let i = 1; i < points.length; i++) {
+    for (let i = 1; i < n; i++) {
       if (!canAdjust(i)) continue
       const dr = Math.abs(points[i].run - points[i - 1].run)
-      if (dr > 0.01) h[i] = Math.min(h[i], h[i - 1] + dr * maxGrade)
+      if (dr > 0.01) h[i] = Math.min(h[i], h[i - 1] + dr * gradeOf(i))
     }
-    for (let i = points.length - 2; i >= 0; i--) {
+    for (let i = n - 2; i >= 0; i--) {
       if (!canAdjust(i)) continue
       const dr = Math.abs(points[i + 1].run - points[i].run)
-      if (dr > 0.01) h[i] = Math.min(h[i], h[i + 1] + dr * maxGrade)
+      if (dr > 0.01) h[i] = Math.min(h[i], h[i + 1] + dr * gradeOf(i))
     }
   }
   return h
@@ -157,8 +165,9 @@ export function clampCrossingApproachSpikes(
 
 function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
   const out: Sample[] = [], p = c.points
+  const spikeGrade = c.kind === 'over' ? (c.cls <= 1 ? 0.07 : 0.08) : 0.18
   const heights = (c.kind === 'over' || c.kind === 'under') && !c.stationJoin && !c.continuousDeck
-    ? clampCrossingApproachSpikes(p, c.kind, c.lo, c.hi)
+    ? clampCrossingApproachSpikes(p, c.kind, c.lo, c.hi, spikeGrade)
     : p.map((pt) => pt.h)
   for (let i = 0; i < p.length; i++) {
     const a = p[i], b = p[i + 1], ha = heights[i], hb = heights[i + 1], n = b ? Math.max(1, Math.ceil((b.run - a.run) / STEP_M)) : 1
