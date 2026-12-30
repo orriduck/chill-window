@@ -950,6 +950,26 @@ export function nearStationKitTrack(wx: number, wz: number, clearM = 2.1): boole
   return false
 }
 
+/** Spatial test returning true when an overhead station-kit bridge deck soffit crosses above world (wx, y, wz). */
+export type StationKitOverpassHit = (wx: number, wz: number, railY: number) => boolean
+const kitOverpassHits = new Map<string, StationKitOverpassHit>()
+let kitOverpassHitsVersion = 0
+
+export function setStationKitOverpassesFor(key: string, hit: StationKitOverpassHit | null): void {
+  if (hit) kitOverpassHits.set(key, hit)
+  else if (!kitOverpassHits.delete(key)) return
+  kitOverpassHitsVersion++
+}
+
+export function stationKitOverpassesVersion(): number {
+  return kitOverpassHitsVersion
+}
+
+export function underStationKitOverpass(wx: number, wz: number, railY: number): boolean {
+  for (const hit of kitOverpassHits.values()) if (hit(wx, wz, railY)) return true
+  return false
+}
+
 const kitTreesMap = new Map<string, Float64Array>()
 let mergedKitTrees: Float64Array | null = null
 let mergedKitTreesDirty = false

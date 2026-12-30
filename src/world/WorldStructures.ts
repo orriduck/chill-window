@@ -825,13 +825,14 @@ export function buildMountainTunnelSegment(
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
   for (let i = 2; i < rows - 1; i += 4) {
     const smp = samples[i]
-    if (smp.tunnelFactor < 0.55) continue
+    // Keep wall sconces out of portal transition rows so no bare glowing box clips out of the headwall edge.
+    if (smp.tunnelFactor < 0.72 || samples[i - 1].tunnelFactor < 0.55 || samples[i + 1].tunnelFactor < 0.55) continue
     const { center: rowCenter, half: rowHalf } = rowBounds(smp)
     tmpFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
     for (const side of [-1, 1]) {
-      const latLeft = rowCenter + side * (rowHalf - 0.18)
+      const latLeft = rowCenter + side * (rowHalf - 0.10)
       const sconce = new THREE.Mesh(sconceGeom, mats.warmLampMat)
       sconce.position.set(
         smp.pos.x + smp.flatLeft.x * latLeft,
