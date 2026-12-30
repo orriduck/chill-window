@@ -2605,7 +2605,10 @@ export class Engine {
       const store = useTrainStore.getState()
       this.commitTrain()
       if (!this.enteredRide) store.actions.enterRide?.()
-      else if (!store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
+      else if (!store.audioMuted && !this.audioControl.forceMuted) {
+        this.soundscape.boardAtStation()
+        this.soundscape.setMuted(false)
+      }
       this.syncStationKitCurtainBudget()
       store.recordVisitedStation(this.stationMotion.getNextStation().stationId)
       this.persistJourneySnapshot()
@@ -2767,7 +2770,7 @@ export class Engine {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
         const ev = this.stationMotion.departNow()
         if (ev.departedFromStation) {
-          this.soundscape.playStationChime('departure', ev.departedFromStation.country)
+          this.soundscape.playDepartureCall()
           this.soundscape.playAirBrakeRelease(0.11)
           useTrainStore.getState().showToast(`Departing ${ev.departedFromStation.name}`)
           this.syncTelemetryToStore()
@@ -3244,13 +3247,12 @@ export class Engine {
     }
     if (events.arrivedAtStation) {
       if (!this.stationMotion.bostonDeparture || this.portlandMotion) store.recordVisitedStation(events.arrivedAtStation.stationId)
-      this.soundscape.playStationChime('arrival', events.arrivedAtStation.country)
       this.soundscape.playAirBrakeRelease(0.12)
       store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Itinerary' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
     if (events.departureChimeFor) {
-      this.soundscape.playStationChime('departure', events.departureChimeFor.country)
+      this.soundscape.playDepartureCall()
     }
     if (events.departedFromStation) {
       this.soundscape.playAirBrakeRelease(0.09)

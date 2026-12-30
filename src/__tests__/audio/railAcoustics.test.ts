@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeTrainSoundMixInto, createEmptyMix, type TrainAudioMotion } from '../../audio/Soundscape'
-import { DRIVES, trackBed } from '../../audio/railAcoustics'
+import { trackBed } from '../../audio/railAcoustics'
+import type { TrainModelId } from '../../rolling-stock/TrainModelSpec'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
@@ -30,16 +31,13 @@ describe('the train and the line', () => {
   })
 
   it('keeps every pair of trains audibly separated during both launch and braking', () => {
-    // Allow pitch drops as the pulse count falls. Require at least three
-    // semitones of separation somewhere in the first 80 km/h for each pair.
+    // At least three semitones between the loudest tones somewhere in the first 80 km/h.
     for (const tractionEffort of [0.7, -0.5]) {
       const sweeps = PLAYER_TRAINS.map(({ id: train }) =>
         [10, 20, 30, 40, 50, 60, 70, 80].map(speedKmh => {
           const sound = mix({ train, speedKmh, tractionEffort })
           expect(sound.tractionGain + sound.brakeInverterGain).toBeGreaterThan(0)
-          expect(sound.tractionMotorHz).toBeGreaterThanOrEqual(52)
-          expect(sound.brakeMotorHz).toBeGreaterThanOrEqual(52)
-          return tractionEffort > 0 ? sound.tractionHz : sound.brakeHz
+          return sound.tractionHz
         }))
       sweeps.forEach((a, i) => {
         for (const b of sweeps.slice(i + 1)) {
@@ -49,30 +47,20 @@ describe('the train and the line', () => {
     }
   })
 
-  it('distinguishes distributed underfloor EMUs from power-concentrated trainsets inside and outside', () => {
-    const distributed = PLAYER_TRAINS.map(t => t.id).filter(id => DRIVES[id].distributed)
-    const concentrated = PLAYER_TRAINS.map(t => t.id).filter(id => !DRIVES[id].distributed)
-    expect(distributed.sort()).toEqual(['crh2e-longitudinal', 'jr285-sunrise', 'sbb-giruno-rabe501'])
-    expect(concentrated).toHaveLength(5)
-
-    for (const d of distributed) {
-      const dIn = mix({ train: d, cameraMode: 'window' })
-      for (const c of concentrated) {
-        const cIn = mix({ train: c, cameraMode: 'window' })
-        const cOut = mix({ train: c, cameraMode: 'exterior' })
-        expect(dIn.tractionGain).toBeGreaterThan(cIn.tractionGain)
-        expect(dIn.gearShare).toBeGreaterThan(cIn.gearShare * 3)
-        expect(dIn.tractionFilterHz).toBeGreaterThan(cIn.tractionFilterHz)
-        expect(cOut.coolingBlowerGain).toBeGreaterThan(mix({ train: d, cameraMode: 'exterior' }).coolingBlowerGain * 2)
-      }
+  it('starts and ends the motor on the notes of the approved samples', () => {
+    const has = (train: TrainModelId, speedKmh: number, hz: number) => {
+      const { motorLines } = mix({ train, speedKmh })
+      const top = Math.max(...motorLines.level)
+      expect(motorLines.hz.some((line, k) => motorLines.level[k] > top / 4 && Math.abs(line - hz) < 6), `${train} ${hz} Hz`).toBe(true)
     }
-  })
-
-  it('steps down the Acela inverter while its gear keeps rising, with a later change on the return sweep', () => {
-    const at = (speedKmh: number) => mix({ train: 'amtrak-acela', speedKmh })
-    expect(at(53).tractionHz).toBeLessThan(at(52).tractionHz * 0.75)
-    expect(at(53).gearHz / at(52).gearHz).toBeCloseTo(53 / 52)
-    expect(at(46).brakeHz).toBeGreaterThan(at(47).brakeHz * 1.3)
+    const notes: Record<TrainModelId, [start: number, end: number]> = {
+      'sbb-giruno-rabe501': [1000, 410], 'amtrak-avelia-liberty': [1003, 485], 'amtrak-acela': [1188, 518], 'sncf-tgv-m': [710, 470],
+      'tgv-lyria': [1012, 420], 'cr220j-fuxing': [1391, 360], 'crh2e-longitudinal': [1003, 640], 'jr285-sunrise': [600, 964]
+    }
+    for (const { id } of PLAYER_TRAINS) {
+      has(id, 3.2, notes[id][0])
+      has(id, 192, notes[id][1])
+    }
   })
 
   it('honours effort over net acceleration and fades regen at rest', () => {

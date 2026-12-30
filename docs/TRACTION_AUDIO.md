@@ -27,7 +27,7 @@ A 200 ms Hann FFT per onset gives 5 Hz resolution, padded to 1 Hz bins. The tabl
 
 The mode names describe synthesis roles. The three quiet additions use the proportions of [Hibbert's measured Taylor bell](https://www.hibberts.co.uk/basic-principles-of-bell-tuning/) (293, 586, 693, 882, 1171.5 Hz), scaled to the 778 Hz prime. The high modes fade quickly to keep the next strike clear. A 16 ms filtered noise burst centred at 3.6 kHz supplies the clapper. The period is 689 ms, pan varies within ±0.06 and tuning within ±1.8 cents.
 
-Cross-check with [Acela 2159 at BWI](https://archive.org/details/youtube-Mw_gwUt97jo), excluding the first train. The 1740–1810 Hz envelope peaks every 660 ms on average from 66.00 to 72.60 s. Paired peaks move from 1802/2970 Hz at 65.45 s to 1797/2962 at 67.30 and 1774/2953 at 69.95. That upward shift from the bench sample and shorter interval are consistent with approach Doppler. Whole-mix 400 ms RMS was −39.3 dBFS at 59 s (background), −13.5 at 61 (horn) and −27.6 at 69 (approach). The narrow bell band alone reached −29.1 at 69.30 s. Distance, bandwidth and gain differ. The game uses a separate distant mix. No specific bell installation on either power car was established.
+Cross-check with [Acela 2159 at BWI](https://archive.org/details/youtube-Mw_gwUt97jo), excluding the first train. The 1740–1810 Hz envelope peaks every 660 ms on average from 66.00 to 72.60 s. Paired peaks move from 1802/2970 Hz at 65.45 s to 1797/2962 at 67.30 and 1774/2953 at 69.95. That upward shift from the bench sample and shorter interval are consistent with approach Doppler. Whole-mix 400 ms RMS was −39.3 dBFS at 59 s (background), −13.5 at 61 (horn) and −27.6 at 69 (approach). The narrow bell band alone reached −29.1 at 69.30 s. Distance, bandwidth and gain differ. No specific bell installation on either power car was established.
 
 ### MBTA arrival cross-check and balance
 
@@ -42,7 +42,7 @@ Onsets in seconds were 42.625, 43.285, 43.944, 44.600, 45.271, 45.920, 46.580, 4
 | 2979 | 2939 | 2843.6 | −8.22 | 16.8 |
 | 4315 | 4255 | 4116.5 | −14.80 | 11.5 |
 
-The normalized frequencies agree with the bench modes. The game matches the early exterior balance to this approach and keeps shorter tails on the upper modes. [Lawrence](https://commons.wikimedia.org/wiki/File:Inbound_train_arriving_at_Lawrence_station.webm) at 52.81/53.50/54.18/54.87 s has a descending 1723/1716/1708/1690 Hz line. [Malden Center](https://commons.wikimedia.org/wiki/File:Outbound_train_arriving_at_Malden_Center_station_(1).webm) has a different pattern near 3140 Hz around 21–30 s. The chosen example does not establish identical equipment across MBTA.
+The normalized frequencies agree with the bench modes. The game keeps shorter tails on the upper modes. [Lawrence](https://commons.wikimedia.org/wiki/File:Inbound_train_arriving_at_Lawrence_station.webm) at 52.81/53.50/54.18/54.87 s has a descending 1723/1716/1708/1690 Hz line. [Malden Center](https://commons.wikimedia.org/wiki/File:Outbound_train_arriving_at_Malden_Center_station_(1).webm) has a different pattern near 3140 Hz around 21–30 s. The chosen example does not establish identical equipment across MBTA.
 
 ## What the train recordings establish
 
@@ -82,32 +82,32 @@ Each effect is a set of layers or a short sequence, never one tone. The recordin
 
 | Effect | Layers |
 |---|---|
-| Traction | Up to 8 inverter lines that sound together, motor core hum, gear mesh. The band changes give the jumps. Wheel noise is the separate track bed |
-| Air conditioning | Duct air, diffuser air, fan tones that glide with the fan speed, compressor hum, contactor clicks |
+| Traction | Up to 11 inverter lines that sound together and two tones of the motor body. The band changes give the jumps. Wheel noise is the separate track bed |
+| Air conditioning | Duct air, diffuser air, fan tones that glide with the fan speed, the click of the contactor |
 | Bell | Clapper noise, 14 modes that ring |
-| Horn | For each pipe: body, reed, second partial. The pipes sound together (chord) or in sequence |
-| Chime | For each note: the note and a short, higher strike partial |
+| Chime | For each note, struck partials that each fade at their own rate |
 
 ## Traction lines
 
-The stator frequency is `fs = km/h x electrical slope`, +1% on power and -1% on braking. A line is `hz + order x fs`. A fixed `hz` with side lines is the asynchronous mode. `hz = 0` is the synchronous mode. A negative `hz` with a high order is a carrier that slides with speed. The [drive table](../src/audio/railAcoustics.ts) holds the lines, their levels and the speed of each band. All bands of a train have the same total power, so a band change moves the pitch and not the level.
+The game plays the tones of the approved motor samples. The [drive table](../src/audio/railAcoustics.ts) holds two forms, both copied from the recipes of the samples:
 
-Speeds in the recordings come from the lines themselves (the slope of the synchronous lines), not from a speed trace. Band speeds on braking are estimates, about 10% lower than on power. Bands of the 285 above 44 km/h and of the TGV M above 60 km/h take their speeds from the family.
+- **Bands** (Giruno, Liberty, CR220J, CRH2E): lines at `hz + order x fs`, where `fs` is the stator frequency.
+- **Tracks** (Acela 2000, TGV M, Lyria, JR 285): each tone with its frequency and level along the sample.
 
-| Train | Power layout | 10 km/h | 30 | 60 | 100 | 160 | Mesh Hz per km/h | Electrical Hz per km/h |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Giruno | Distributed EMU | 1000/1000 | 1000/1000 | 1000/1000 | 409/401 | 655/642 | 7.600 | 0.8101 |
-| Liberty | Power-concentrated | 995/995 | 984/984 | 1433/1432 | 1031/1011 | 1476/426 | 6.179 | 0.5373 |
-| Acela 2000 | Power-concentrated | 1205/1205 | 1216/1216 | 524/350 | 643/629 | 462/452 | 6.179 | 0.5373 |
-| TGV M | Power-concentrated | 1343/88 | 269/264 | 323/317 | 539/528 | 670/657 | 6.400 | 0.5927 |
-| Lyria | Power-concentrated | 1012/1012 | 269/264 | 323/317 | 539/528 | 479/469 | 7.400 | 0.5927 |
-| CR220J | Power-concentrated | 1398/1397 | 1410/1410 | 1429/1428 | 1455/1453 | 1493/1491 | 8.748 | 0.6267 |
-| CRH2E | Distributed EMU | 1006/1006 | 1019/1019 | 607/577 | 1126/1124 | 1110/1088 | 8.739 | 0.6242 |
-| JR 285 Sunrise | Distributed EMU | 1463/1446 | 950/931 | 598/586 | 997/977 | 1595/1563 | 9.870 | 1.1612 |
+The end of a sample is the sound at 192 km/h, the line speed of the game. So the pitch follows the sample and not the real speed of the train. The samples were tuned to recordings, but their acceleration is shorter than the real one.
 
-Each pair is the loudest pull/regen line in Hz before smoothing.
+| Train | Loudest cabin tones at the start (Hz) | At 192 km/h (Hz) |
+|---|---|---|
+| Giruno | 1000 | 410, 574 |
+| Liberty | 1000 pair | 485, 1067 |
+| Acela 2000 | 600, 1200 pair | 518, 540 |
+| TGV M | 701 to 1464, 139 | 470, 1180, 1464 |
+| Lyria | 1012, 813 | 420, 504 |
+| CR220J | 696, 1391 pair | 360, 696, 1391 pair |
+| CRH2E | 1000 pair, 500 pair | 640, 896 |
+| JR 285 | 600 to 1700 sweep | 964 |
 
-Distributed EMUs (`Giruno`, `CRH2E`, `JR 285`) carry inverters and gearboxes under the coaches, so they are clearer in the cabin. Power-concentrated trains are calm inside, and their lines and cooling blowers are clear outside.
+The motor passes a cabin wall of 1200 Hz (Liberty 1300 Hz), as in the samples, and not the lower filter of the wheel noise. It is silent while the train coasts.
 
 ## Air conditioning and the loss of line power
 
@@ -115,12 +115,14 @@ Duct, diffuser and tone values are fitted to a cabin recording of each train or 
 
 At a neutral section the train opens its breaker, rolls without power, and closes the breaker after it:
 
-1. The traction lines stop in 0.08 s. The fans run down and their tones fall. The roof units stop.
+1. The motor stops in 0.08 s. The fans run down and their tones fall. The roof units stop.
 2. Only rolling sound is left.
-3. The breaker closes. After 0.55 s a contactor clicks and the fans run up. At 3.6 s a second contactor clicks. At 8 s the compressor starts.
-4. Traction returns when the driver takes power.
+3. The breaker closes. After 0.55 s a contactor clicks and all fans run up together, as in the sample.
+4. The motor returns when the driver takes power.
 
-The 0.55 s is from a [neutral zone on the MTR East Rail line](https://www.youtube.com/watch?v=mkWzuIE7OiA). The 3.6 s is from an [E233 cabin that lost and regained its power](https://www.youtube.com/watch?v=gcwVc0Z-hEQ). There the compressor waited 107 s. The game waits 8 s, so that a rider hears it. No recording had a clear release of air, so the game has none.
+The 0.55 s is from a [neutral zone on the MTR East Rail line](https://www.youtube.com/watch?v=mkWzuIE7OiA). No recording had a clear release of air, so the game has none.
+
+A ride that begins at a platform starts the air conditioning in the same way, 1 s after the sound comes on. A ride that goes on along the line has it running from the first moment.
 
 | Place | Line | Location | Dead length |
 |---|---|---|---|
@@ -131,22 +133,26 @@ The 0.55 s is from a [neutral zone on the MTR East Rail line](https://www.youtub
 
 The Northeast Corridor places are from the [60 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_60_Hz_traction_power_system) and [25 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_25_Hz_traction_power_system) system pages and OpenStreetMap, projected on the mapped track ([`phaseBreaks.ts`](../src/world/phaseBreaks.ts)). The breaks on Metro-North track are left out: no source gives their places. Denver - New York via Albany and Boston - Quebec have no AC wire, so nothing loses power there, also not at the border. The Swiss and Austrian 16.7 Hz network normally has no phase breaks.
 
-At 190 km/h the rolling sound covers most of the change: the cabin level falls by 0.2 to 0.6 dB. At a stand it falls by about 3 dB.
+The air conditioning stays over the wheels at line speed, also while the train coasts. `scripts/verify-audio.mjs` checks it.
 
-## Horns, chimes and door warnings
+## Departure call, chimes and the bell
 
-| Train | Horn (Hz) | Chime (Hz) |
+| Train | Door warning (Hz) | Chime (Hz) |
 |---|---|---|
-| Giruno | 756, 756, second partial loudest | 554, 659, 831 (kept) |
-| Liberty | 460, 620, 460, joined | 247, 311, 370, 494 |
-| Acela 2000 | [K5LA](https://www.vibrationdata.com/Newsletters/June2003_NL.pdf#page=7) chord 311, 370, 415, 494, 622 | 343, 513.5 |
-| TGV M | 388, 679 | 392, 523, 587, 784, **original melody** |
-| Lyria | 726, 411, 726 | 587, 740, 880 (own melody, kept) |
-| CR220J | 401 + 503.5 | 452, 565, 677, 905 |
-| CRH2E | 440 + 554, **estimated** | 377, 458, 534 |
-| JR 285 | Music horn 264, 334, 396, 534 | 440, 587, 659, 880 (own melody, kept) |
+| Giruno | 1760, 1480 | 554, 659, 831 |
+| Liberty | 1568, three times | 247, 311, 370, 494 |
+| Acela 2000 | 1318, twice | 343, 513.5 |
+| TGV M | 1568, twice | 392, 523, 587, 784, **original melody** |
+| Lyria | 920 and 1160, five in turn | 587, 740, 880, own melody |
+| CR220J | 1980, four times | 452, 565, 677, 905 |
+| CRH2E | 1660, three times | 377, 458, 534 |
+| JR 285 | 1046, 831 | 440, 587, 659, 880, own melody |
 
-The SNCF jingle is a protected work. The TGV M and Lyria chimes do not use it. The 285 also has an air whistle (343 and 547 Hz); the game has no event for it, so it is not built. The auxiliary hum stays at 50 Hz (SNCF, CR), 60 Hz (Amtrak, JR West) and 66.8 Hz (Giruno, [Hardy et al., ICSV14](https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf)). The bell rings only on Amtrak stock in the USA and Canada.
+Before each departure the door warning sounds, then the chime. On arrival there is no call. The bell rings below 30 km/h within 140 m of a stop and at level crossings.
+
+No train has a horn. Synthetic horns were built and rejected: none sounded like a real one.
+
+The SNCF jingle is a protected work. The TGV M and Lyria chimes do not use it. The auxiliary hum stays at 50 Hz (SNCF, CR), 60 Hz (Amtrak, JR West) and 66.8 Hz (Giruno, [Hardy et al., ICSV14](https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf)). The bell rings only on Amtrak stock in the USA and Canada.
 
 ### Evidence behind the estimates
 
