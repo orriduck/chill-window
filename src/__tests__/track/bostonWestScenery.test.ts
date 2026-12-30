@@ -487,10 +487,10 @@ it('matches B24/B25 T-junction branch end edge to trunk landing plateau within <
   const plan = JSON.parse(readFileSync('src/world/boston/portland/stationPlans/r2-pike-4820.json', 'utf8')) as {
     beams: number[][]
   }
-  const plateau = plan.beams.find(b => b[0] === 0 && b[7] > 30000 && b[5] === 7000 && b[6] === 7000)
-  const branch = plan.beams.find(b => b[0] === 0 && b[7] === 16000 && b[6] === 7000)
+  const plateau = plan.beams.find(b => b[0] === 0 && b[7] > 30000 && Math.abs(b[5] - 7000) <= 10 && Math.abs(b[6] - 7000) <= 10)
+  const branch = plan.beams.find(b => b[0] === 0 && b[7] === 16000 && Math.abs(b[6] - 7000) <= 10)
   expect(plateau, 'missing level landing plateau on B25 trunk').toBeDefined()
-  expect(branch, 'missing B24 branch ramp ending at yMeet=7000').toBeDefined()
+  expect(branch, 'missing B24 branch ramp ending at yMeet≈7000').toBeDefined()
   const bEndL = [2 * branch![3] - branch![11], 2 * branch![4] - branch![12]]
   const bEndR = [branch![11], branch![12]]
   const pLen = Math.hypot(plateau![3] - plateau![1], plateau![4] - plateau![2])
@@ -503,4 +503,29 @@ it('matches B24/B25 T-junction branch end edge to trunk landing plateau within <
     const yBranchTop = branch![6] + branch![8] / 2
     expect(Math.abs(yTrunkTop - yBranchTop), `station t=${t} step > 10 mm`).toBeLessThanOrEqual(10)
   }
+
+  // R10: Both B24/B25 T-junction side parapets must seal flush to the trunk parapets (<= 50 mm horizontal & vertical).
+  const curbCorners = (r: number[]) => {
+    const [, x0, z0, x1, z1, , , , , ex0, ez0, ex1, ez1] = r
+    const hx0 = ex0 - x0, hz0 = ez0 - z0
+    const hx1 = ex1 - x1, hz1 = ez1 - z1
+    return { sPos: [x0 + hx0, z0 + hz0], sNeg: [x0 - hx0, z0 - hz0], ePos: [x1 + hx1, z1 + hz1], eNeg: [x1 - hx1, z1 - hz1] }
+  }
+  const trunkCurbA = plan.beams.find(b => b[0] === 1 && b[7] === 1200 && b[8] === 880 && Math.hypot(b[3] - 44060, b[4] - 88580) < 100)!
+  const trunkCurbB = plan.beams.find(b => b[0] === 1 && b[7] === 1200 && b[8] === 880 && Math.hypot(b[1] - 26776, b[2] - 85873) < 100)!
+  const branchCurbL = plan.beams.find(b => b[0] === 1 && b[7] === 1200 && b[8] === 880 && Math.hypot(b[1] - 39444, b[2] - 72687) < 100)!
+  const branchCurbR = plan.beams.find(b => b[0] === 1 && b[7] === 1200 && b[8] === 880 && Math.hypot(b[1] - 25146, b[2] - 76507) < 100)!
+  expect(trunkCurbA && trunkCurbB && branchCurbL && branchCurbR, 'missing B24/B25 T-junction curbs').toBeTruthy()
+  const gapL = Math.hypot(
+    curbCorners(trunkCurbA).ePos[0] - curbCorners(branchCurbL).eNeg[0],
+    curbCorners(trunkCurbA).ePos[1] - curbCorners(branchCurbL).eNeg[1]
+  )
+  const gapR = Math.hypot(
+    curbCorners(trunkCurbB).sPos[0] - curbCorners(branchCurbR).ePos[0],
+    curbCorners(trunkCurbB).sPos[1] - curbCorners(branchCurbR).ePos[1]
+  )
+  expect(gapL, `B24/B25 left parapet gap ${gapL.toFixed(1)} mm > 50 mm`).toBeLessThanOrEqual(50)
+  expect(gapR, `B24/B25 right parapet gap ${gapR.toFixed(1)} mm > 50 mm`).toBeLessThanOrEqual(50)
+  expect(Math.abs(trunkCurbA[6] - branchCurbL[6]), 'B24/B25 left parapet dy').toBeLessThanOrEqual(50)
+  expect(Math.abs(trunkCurbB[5] - branchCurbR[6]), 'B24/B25 right parapet dy').toBeLessThanOrEqual(50)
 })

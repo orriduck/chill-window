@@ -157,6 +157,8 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
 
       // N09 apron grounding & marking continuity across skewed level crossings (#4..#9)
       const t2 = track2(c.points[c.mid].past)
+      let minPosLat = Infinity
+      let maxNegLat = -Infinity
       for (let i = 0; i < acc.pos.length / 3; i++) {
         const surf = Math.round(acc.tint[i * 4 + 3] * 255)
         if (surf < ROAD_MARK_CODE) continue
@@ -169,7 +171,31 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
         if (pr.lateralM < -2.35 || pr.lateralM > t2 + 2.35) {
           expect(acc.tint[i * 4 + 2], `crossing #${idx} markings cut off outside panel at lat=${pr.lateralM.toFixed(2)}`).toBeLessThan(0.5)
         }
+        if (pr.lateralM <= -2.15 && pr.lateralM > maxNegLat) maxNegLat = pr.lateralM
+        if (pr.lateralM >= t2 + 2.15 && pr.lateralM < minPosLat) minPosLat = pr.lateralM
       }
+      // R10 (#838): Each outer edge side (negative & positive lat) must reach the rubber panel seam (within 0.05 m of ±2.35).
+      const negEdgeLats: number[] = []
+      const posEdgeLats: number[] = []
+      for (const sideSign of [-1, 1]) {
+        let bestNeg = Infinity
+        let bestPos = Infinity
+        for (let i = 0; i < acc.pos.length / 3; i++) {
+          const surf = Math.round(acc.tint[i * 4 + 3] * 255)
+          if (surf < ROAD_MARK_CODE) continue
+          // Side edge offset across the road is stored in acc.span[i * 2] = ±halfM
+          const u = acc.span[i * 2]
+          if (Math.abs(u - sideSign * c.halfM) > 0.05) continue
+          const x = acc.pos[i * 3], z = acc.pos[i * 3 + 2]
+          const pr = surface.projectWorldXZToSpline(x + anchor.x, z + anchor.z)
+          if (pr.lateralM < t2 * 0.5) bestNeg = Math.min(bestNeg, Math.max(0, -2.35 - pr.lateralM))
+          else bestPos = Math.min(bestPos, Math.max(0, pr.lateralM - (t2 + 2.35)))
+        }
+        negEdgeLats.push(bestNeg)
+        posEdgeLats.push(bestPos)
+      }
+      expect(Math.max(...negEdgeLats), `crossing #${idx} neg-side edge gap > 0.05 m (got ${negEdgeLats.map(v => v.toFixed(3)).join(', ')})`).toBeLessThanOrEqual(0.05)
+      expect(Math.max(...posEdgeLats), `crossing #${idx} pos-side edge gap > 0.05 m (got ${posEdgeLats.map(v => v.toFixed(3)).join(', ')})`).toBeLessThanOrEqual(0.05)
     }
 
     // B42 (crossing #7) right apron must not plunge below rail - 0.20 m right outside the panel
