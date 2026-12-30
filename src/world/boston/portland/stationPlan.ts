@@ -185,7 +185,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean, clearRoad?: (x: number, z: number) => boolean): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
@@ -384,6 +384,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   for (const lot of lots) {
     yield
     if (!lot.every(([x, z]) => clearOfRail(x, z, 2.6))) continue
+    if (clearRoad && lot.some(([x, z]) => clearRoad(x, z))) continue
     const ring = orient(lot), lotY = GROUND + 0.05
     m.cap('asphalt_platform', ring, lotY)
     if (groundAt) {
@@ -434,6 +435,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, 4.5))
       : (x: number, z: number) => {
           if (!clearOfRail(x, z, 2.75) || inBuilding(x, z)) return false
+          if (clearRoad?.(x, z)) return false
           if (inUnderpass) {
             const { along, left } = toRail(x, z)
             if (inUnderpass(along, left)) return false

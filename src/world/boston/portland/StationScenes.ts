@@ -12,6 +12,7 @@ import { coastLand, crossingPoint, northLand, portlandGeometry } from './geometr
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
 import type { LineFeature } from './lineStructures'
+import { pointInPikeRamp } from './pikeRamps'
 import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
@@ -252,7 +253,14 @@ async function prepare(site: Site): Promise<Prepared> {
             return false
           }
         : undefined
-      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt, inUnderpass)
+      const clearRoad = id === 'r2-lansdowne'
+        ? (() => {
+            const origin = portlandGeometry.position('west', site.d)
+            const c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH)
+            return (lx: number, lz: number) => pointInPikeRamp(origin.x + lx * c + lz * s, origin.z - lx * s + lz * c, 1.0)
+          })()
+        : undefined
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt, inUnderpass, clearRoad)
     })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {

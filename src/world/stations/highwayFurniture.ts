@@ -84,6 +84,11 @@ export class HighwayFurnitureCollector {
   private readonly lightSites: { x: number; z: number }[] = []
 
   private nextLightId = 0
+  private readonly excludeLight?: (x: number, z: number) => boolean
+
+  constructor(excludeLight?: (x: number, z: number) => boolean) {
+    this.excludeLight = excludeLight
+  }
 
   /** Process one contiguous road or overbridge crossing run. */
   addRun(samples: readonly HighwayFurnitureSample[]): void {
@@ -186,8 +191,11 @@ export class HighwayFurnitureCollector {
             const dLen = Math.hypot(oppX - px, oppZ - pz) || 1
             const ix = (oppX - px) / dLen, iz = (oppZ - pz) / dLen
             const inset = elevatedSeg ? 0.24 : -0.10
-            this.lights.push({ x: px + ix * inset, y: py, z: pz + iz * inset, fx: segFx, fz: segFz, ix, iz })
-            this.lightSites.push({ x: midX, z: midZ })
+            const lightX = px + ix * inset, lightZ = pz + iz * inset
+            if (!this.excludeLight || !this.excludeLight(lightX, lightZ)) {
+              this.lights.push({ x: lightX, y: py, z: lightZ, fx: segFx, fz: segFz, ix, iz })
+              this.lightSites.push({ x: midX, z: midZ })
+            }
           }
         }
       }

@@ -176,6 +176,21 @@ for (const file of files) {
   const RAMP_LEN_MM = 104000
   const Y_TOP = 7980, Y_BOT = -190, BASE_Y = -440
   const RAMP_TREE_PAD_M = 2.5
+  const MAX_GRADE = 0.079
+
+  // R11-measured ramp foot overrides keyed by tile + abutment center (100 mm tolerance)
+  // so each ramp meets its real street/ground/Lansdowne elevation at <= 7.9% grade.
+  const FOOT_Y_OVERRIDES = [
+    { tile: 'r2-pike-3080', cx: -54762, cz: -18619, y1: -87 },   // B15 ramp 0 -> L14873 (9.678 m, +0.103 m)
+    { tile: 'r2-pike-3080', cx: -16663, cz: 49150, y1: -962 },   // B15 ramp 3 -> L14180 (8.803 m, -0.772 m)
+    { tile: 'r2-pike-3660', cx: -250131, cz: -13774, y1: -889 }, // B17 ramp 5 -> PooledCorridorTerrain (8.876 m, -0.699 m)
+    { tile: 'r2-pike-3660', cx: 187524, cz: 42516, y1: -340 },   // B19 ramp 6 -> Lansdowne asphalt (9.425 m, -0.150 m)
+    { tile: 'r2-pike-3660', cx: 231102, cz: -13537, y1: -340 },  // B19 ramp 7 -> Lansdowne asphalt (9.425 m, -0.150 m)
+    { tile: 'r2-pike-4240', cx: -207966, cz: 16153, y1: -340 },  // B20 ramp 8 -> Lansdowne asphalt (9.425 m, -0.150 m)
+    { tile: 'r2-pike-4240', cx: -66398, cz: -36378, y1: -340 },  // B20 ramp 9 -> Lansdowne asphalt (9.425 m, -0.150 m)
+    { tile: 'r2-pike-4820', cx: -185048, cz: -90746, y1: -441 }, // B22 ramp 10 -> L3026 (9.327 m, -0.251 m)
+  ]
+  const tileKey = file.replace(/\.json$/, '')
 
   // Strip old PR #831 stepped ramp beams (4-beam groups: sloped asphalt h=460,
   // 2 curbs w=1200 h=880, flat midpoint fill w=deckW-160) AND any previous R4
@@ -227,10 +242,14 @@ for (const file of files) {
     const ox = (cx - ex) / dl, oz = (cz - ez) / dl
     // Ensure u = (-oz, ox) consistently points right of outward direction o.
     const uSign = (ux * (-oz) + uz * ox) >= 0 ? 1 : -1
+    const ov = FOOT_Y_OVERRIDES.find(o => o.tile === tileKey && Math.hypot(cx - o.cx, cz - o.cz) < 100)
+    const y1 = ov ? ov.y1 : Y_BOT
+    const minLenForGrade = Math.ceil((Y_TOP - y1) / MAX_GRADE)
+    const len = Math.max(RAMP_LEN_MM, minLenForGrade)
     rampSpecs.push({
       cx, cz, ox, oz, ux: ux * uSign, uz: uz * uSign,
-      width, hw: width / 2, len: RAMP_LEN_MM,
-      y0: Y_TOP, y1: Y_BOT,
+      width, hw: width / 2, len,
+      y0: Y_TOP, y1,
       plateau: null, // optional { endAlong, y } for a smooth 2-slope T-junction trunk
       endEdge: null, // optional mitered end [ex, ez] half-vector from p1
       curbLens: [-1, 1].map(() => null), // optional [leftLen, rightLen] for mitered T-junction branch
@@ -361,7 +380,8 @@ for (const file of files) {
         }
       }
       // 3. Continuous exact trapezoidal concrete fill (fillTop === deckBottom at every vertex)
-      pushSeg(cement, 0, s0, s1, ya - 230, yb - 230, r.width - 160, 0, BASE_Y, isEnd)
+      const segBaseY = Math.min(BASE_Y, Math.floor(Math.min(ya, yb) - 230 - 20))
+      pushSeg(cement, 0, s0, s1, ya - 230, yb - 230, r.width - 160, 0, segBaseY, isEnd)
     }
     // 4. Buffered footprint quad (metres) for westGround.json tree exclusion
     const pad = RAMP_TREE_PAD_M * 1000
@@ -389,11 +409,41 @@ for (const file of files) {
     const key = file.replace(/\.json$/, '')
     const base = (wg[key] ?? []).filter(ring => {
       if (ring.length !== 8) return true
-      // Remove any previously injected exact matching ramp quad (idempotent).
-      return !groundRings.some(g => g.every((v, idx) => Math.abs(v - ring[idx]) < 0.05))
+      // Remove any previously injected ramp quad sharing the same abutment start edge (idempotent across length updates).
+      return !groundRings.some(g => [0, 1, 2, 3].every(idx => Math.abs(g[idx] - ring[idx]) < 0.25))
     })
     wg[key] = [...base, ...groundRings]
     writeFileSync(wgPath, JSON.stringify(wg) + '\n')
   }
   console.log(`${file}: mitered=${miterCount} (maxBefore=${Math.round(maxGapBefore)}mm) removedFence=${removedFence} addedPosts=${addedPosts} raisedPosts=${raisedPosts} strippedRamps=${strippedRampBeams} addedRamps=${addedRamps} groundRings=${groundRings.length}`)
 }
+
+// Export compact single-source-of-truth ramp quad table for runtime exclusions
+// (HighwayCobraPoles, west buildings, west duplicate local roads, Lansdowne flat roads).
+const exported = []
+for (const file of files) {
+  const plan = JSON.parse(readFileSync(join(plansDir, file), 'utf8'))
+  const asphalt = plan.colours.indexOf('#47494a')
+  const d = Number(file.replace(/^r2-pike-(\d+)\.json$/, '$1'))
+  for (const b of plan.beams) {
+    if (b[0] !== asphalt || b[8] !== 460 || b[7] < 10000 || Math.abs(b[5] - b[6]) <= 200) continue
+    const [, x0, z0, x1, z1, y0, y1, width, , ex0, ez0, ex1, ez1] = b
+    const scale = width / (2 * Math.hypot(x1 - x0, z1 - z0))
+    const nx = (z0 - z1) * scale, nz = (x1 - x0) * scale
+    const ax = (ex0 ?? x0 + nx) - x0, az = (ez0 ?? z0 + nz) - z0
+    const bx = (ex1 ?? x1 + nx) - x1, bz = (ez1 ?? z1 + nz) - z1
+    const r = (v) => Math.round(v) / 1000
+    exported.push({
+      d,
+      yFootMm: y1,
+      quad: [
+        r(x0 - ax), r(z0 - az),
+        r(x0 + ax), r(z0 + az),
+        r(x1 + bx), r(z1 + bz),
+        r(x1 - bx), r(z1 - bz),
+      ],
+    })
+  }
+}
+writeFileSync('src/world/boston/portland/pikeRampsData.json', JSON.stringify(exported) + '\n')
+console.log(`pikeRampsData.json: ${exported.length} ramp quads`)
