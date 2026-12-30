@@ -57,7 +57,7 @@ class RoadIndex {
     return false
   }
 
-  blocksGreenery(wx: number, wz: number, groundY: number, marginM: number): boolean {
+  blocksGreenery(wx: number, wz: number, groundY: number, marginM: number, aboveM = 2.5): boolean {
     const list = this.cells.get(key(Math.floor(wx / CELL_M), Math.floor(wz / CELL_M)))
     if (!list) return false
     const checkY = Number.isFinite(groundY)
@@ -72,8 +72,8 @@ class RoadIndex {
       if (!checkY) return true
       const roadY = s.yA + (s.yB - s.yA) * t
       if (!Number.isFinite(roadY)) return true
-      // Ignore elevated viaducts/overpasses well above terrain and deep tunnels below.
-      if (roadY >= groundY - 2.2 && roadY <= groundY + 2.5) return true
+      // Ignore elevated viaducts/overpasses above the plant's clearance ceiling and deep tunnels below.
+      if (roadY >= groundY - 2.2 && roadY <= groundY + aboveM) return true
     }
     return false
   }
@@ -131,10 +131,11 @@ export function roadBlocksGreenery(
   wx: number,
   wz: number,
   groundY = Number.NaN,
-  marginM = ROAD_GREENERY_MARGIN_M
+  marginM = ROAD_GREENERY_MARGIN_M,
+  aboveM = 2.5
 ): boolean {
   for (const idx of sets.values()) {
-    if (idx.blocksGreenery(wx, wz, groundY, marginM)) return true
+    if (idx.blocksGreenery(wx, wz, groundY, marginM, aboveM)) return true
   }
   return false
 }

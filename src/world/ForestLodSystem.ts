@@ -69,6 +69,8 @@ const LAND_TREELINE_M = 1_300
 const STEEP_FOREST_SLOPE = 1.3
 /** Broadleaf species for OSM street trees and for park trees inside a kit city. */
 const CITY_TREE_SPECIES: TreeSpeciesId = 'street-linden'
+/** Tall street/forest trees must also stay clear under elevated road decks whose soffit sits within canopy height. */
+const TREE_DECK_CLEARANCE_M = 16
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
@@ -1803,7 +1805,7 @@ export class ForestLodSystem {
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
-      if (roadBlocksGreenery(wx, wz, anchorY)) continue
+      if (roadBlocksGreenery(wx, wz, anchorY, undefined, TREE_DECK_CLEARANCE_M)) continue
       let effectiveSlope = Math.max(tri1.slope, tri2.slope)
       const isRing2Band = absProjLat >= 220.0
 
@@ -1925,7 +1927,7 @@ export class ForestLodSystem {
       let anchorY = Math.min(tri1.y, tri2.y)
       if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(nearestS, projLat).y)
       anchorY = stationKitLandAt(nearestS, wx, wz, this.surface.getStopWorldPos()) ?? anchorY
-      if (roadBlocksGreenery(wx, wz, anchorY)) return
+      if (roadBlocksGreenery(wx, wz, anchorY, undefined, TREE_DECK_CLEARANCE_M)) return
       const mixH = hash2D(wx * 0.13 + 7.1, wz * 0.17 + 3.3)
       // Blend ~35% evergreens into urban parks/boulevards so cities retain crisp year-round greenery even in winter.
       const spIdx = mixH < 0.20 ? cityPineIdx : mixH < 0.36 ? citySpruceIdx : cityIdx

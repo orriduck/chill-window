@@ -165,9 +165,11 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
 
   it('B41/B42/B43/N09/N10: legCrossings keeps continuous flat level-crossing approaches and grounded approach curbs', () => {
     const src = readFileSync('src/world/stations/legCrossings.ts', 'utf8')
-    expect(src).toContain('const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)')
-    expect(src).toContain('if (distOut <= 0.15)')
-    expect(src).toContain('left = Math.max(flatFloorL, Math.min(left, apronY))')
+    expect(src).toContain('const distOutOf = (lat: number) =>')
+    expect(src).toContain('const distL = distOutOf(latL)')
+    expect(src).toContain('const distR = distOutOf(latR)')
+    expect(src).toContain('if (dist <= 0.15) return apronY')
+    expect(src).toContain('return Math.max(Math.min(distL, distR) >= 3.0 ? flatFloor : floorEdge, y)')
     expect(src).toContain("const wallFrom = c.kind === 'level' ? 0.08 : STREET_WALL_FROM_M")
     expect(src).toContain('const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)')
   })

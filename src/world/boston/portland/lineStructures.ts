@@ -7,6 +7,8 @@ export interface LineFeature { at: number; node?: number; way?: number; angle?: 
 
 /** Water below this height is a tidal cove, above it a pond or a river. */
 const TIDAL_BELOW_M = 1
+/** Vertical datum offset aligning north-161..163 Charles River sheets (y=6.383 m) with StationKit_boston-south_roads_water (y=5.142 m, B27). */
+const CHARLES_BASIN_WATER_DROP_M = 1.2414
 const AZIMUTH = 20.321733 * Math.PI / 180
 /** The deck carries both tracks: metres to the left of the travelled one. */
 const DECK = { left: 2.7, right: -6.9 }
@@ -27,7 +29,8 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
     // creates a razor-sharp light-cyan rectangular seam against FjordWaterPlane at x=4679.5 m, B27).
     const slotNum = Number(id.split('-').pop() ?? 0) || 0
     const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0
-    root.add(waterMesh(pondGeometry(ring, level - land.altitude(start - d) + yOff), kind, `${id}_water`))
+    const waterY = level - land.altitude(start - d) - (charlesBasin ? CHARLES_BASIN_WATER_DROP_M : 0) + yOff
+    root.add(waterMesh(pondGeometry(ring, waterY), kind, `${id}_water`))
     return root
   }
   if (feature.span) {
