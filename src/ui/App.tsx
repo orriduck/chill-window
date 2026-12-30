@@ -335,84 +335,86 @@ export const App: React.FC = () => {
           {activeDrawer === 'route' && <atlas.Panel onClose={closeDrawer} />}
           {activeDrawer === 'journal' && <journal.Panel onClose={closeDrawer} />}
 
-          {/* Journey telemetry and controls share one sign, with a collapsible dock row above. */}
+          {/* Journey telemetry and controls share one sign, with a full-width collapsible row flush on top. */}
           <div className={`hud-bottom${hasDockContent ? ' has-dock' : ''}`}>
-            <div
-              className={`hud-dock-row${hasDockContent ? ' is-expanded' : ''}`}
-              aria-hidden={!hasDockContent}
-              data-testid="hud-dock-row"
-            >
-              <div className="hud-dock-inner">
-                <div className="hud-dock-strip">
-                  {/* Collapsible streaming loader — pops up above the bottom bar while assets load */}
-                  <div
-                    className={`streaming-loader${isStreaming ? ' is-visible' : ''}${!isStreaming && toastMessage ? ' is-suppressed' : ''}`}
-                    role="status"
-                    aria-live="polite"
-                    aria-hidden={!isStreaming}
-                    data-testid="streaming-loader"
-                  >
-                    <svg
-                      className="streaming-loader-ring"
-                      width="15"
-                      height="15"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
+            <div className="hud-bar-unit">
+              <div
+                className={`hud-dock-row${hasDockContent ? ' is-expanded' : ''}`}
+                aria-hidden={!hasDockContent}
+                data-testid="hud-dock-row"
+              >
+                <div className="hud-dock-inner">
+                  <div className="hud-dock-strip">
+                    {/* Collapsible streaming loader — full-width row flush above the bottom bar */}
+                    <div
+                      className={`streaming-loader${isStreaming ? ' is-visible' : ''}${!isStreaming && toastMessage ? ' is-suppressed' : ''}`}
+                      role="status"
+                      aria-live="polite"
+                      aria-hidden={!isStreaming}
+                      data-testid="streaming-loader"
                     >
-                      <circle
-                        cx="8"
-                        cy="8"
-                        r="5.5"
-                        fill="none"
-                        stroke="rgba(244, 244, 240, 0.22)"
-                        strokeWidth="2.1"
-                      />
-                      <path
-                        d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
-                        fill="none"
-                        stroke="var(--dock-amber)"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <span className="streaming-loader-label">
-                      {isStreaming ? activeStreamingLabel : lastStreamingLabel.current}
-                    </span>
-                  </div>
-                  {toastMessage && (
-                    <div className="toast-banner" role="status" aria-live="polite" data-testid="toast-banner">
-                      {toastMessage}
+                      <svg
+                        className="streaming-loader-ring"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 16 16"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="8"
+                          cy="8"
+                          r="5.5"
+                          fill="none"
+                          stroke="rgba(255, 255, 255, 0.24)"
+                          strokeWidth="2.1"
+                        />
+                        <path
+                          d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
+                          fill="none"
+                          stroke="var(--dock-amber)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span className="streaming-loader-label">
+                        {isStreaming ? activeStreamingLabel : lastStreamingLabel.current}
+                      </span>
                     </div>
-                  )}
+                    {toastMessage && (
+                      <div className="toast-banner" role="status" aria-live="polite" data-testid="toast-banner">
+                        {toastMessage}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
+              <solariBar.Panel
+                timeOfDay={timeOfDay}
+                localZoneLabel={localZoneLabel}
+                daylightFactor={daylightFactor}
+                weather={weather}
+                temperatureC={temperatureC}
+                currentCountry={currentCountry}
+                currentRegionId={currentRegionId}
+                stationPhase={stationPhase}
+                serviceEnded={serviceEnded}
+                stationHold={stationHold}
+                dwellRemainingSec={dwellRemainingSec}
+                nextStationName={nextStationName}
+                nextStationDistanceM={nextStationDistanceM}
+                nextStationEtaSec={nextStationEtaSec}
+                currentStationName={currentStationName}
+                speedKmh={speedKmh}
+                cameraMode={cameraMode}
+                activeCarriage={activeCarriage}
+                audioMuted={audioMuted}
+                radioChannel={radioChannel}
+                activeDrawer={activeDrawer}
+                debugMode={debugMode}
+                onToggleDrawer={toggleDrawer}
+                popoverSlot={<DrawerStage drawer={activeDrawer}>{popover}</DrawerStage>}
+              />
             </div>
-            <solariBar.Panel
-              timeOfDay={timeOfDay}
-              localZoneLabel={localZoneLabel}
-              daylightFactor={daylightFactor}
-              weather={weather}
-              temperatureC={temperatureC}
-              currentCountry={currentCountry}
-              currentRegionId={currentRegionId}
-              stationPhase={stationPhase}
-              serviceEnded={serviceEnded}
-              stationHold={stationHold}
-              dwellRemainingSec={dwellRemainingSec}
-              nextStationName={nextStationName}
-              nextStationDistanceM={nextStationDistanceM}
-              nextStationEtaSec={nextStationEtaSec}
-              currentStationName={currentStationName}
-              speedKmh={speedKmh}
-              cameraMode={cameraMode}
-              activeCarriage={activeCarriage}
-              audioMuted={audioMuted}
-              radioChannel={radioChannel}
-              activeDrawer={activeDrawer}
-              debugMode={debugMode}
-              onToggleDrawer={toggleDrawer}
-              popoverSlot={<DrawerStage drawer={activeDrawer}>{popover}</DrawerStage>}
-            />
           </div>
         </div>
       )}

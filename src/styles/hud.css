@@ -51,55 +51,61 @@
   }
 }
 
-/* Collapsible dock row directly above the bottom menu bar (solid dark charcoal lightbox, no blur) */
+/* Full-width collapsible dock row flush directly above the bottom menu bar (solid architectural bar, no pill/toast, no blur) */
+.hud-bar-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: max-content;
+  max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+
 .hud-dock-row {
-  --dock-bg: linear-gradient(150deg, #1b2028, #11151b 80%);
-  --dock-ink: #f5f7fc;
+  --dock-bg: #000;
+  --dock-ink: #fff;
   --dock-amber: #e1cfaa;
-  --dock-border: rgba(255, 255, 255, 0.10);
-  --dock-seam: rgba(255, 255, 255, 0.12);
+  --dock-seam: rgba(255, 255, 255, 0.16);
   display: grid;
   grid-template-rows: 0fr;
-  justify-items: center;
-  max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  width: 0;
+  min-width: 100%;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(6px);
   visibility: hidden;
   transition:
     grid-template-rows 200ms var(--sign-easing),
     opacity 180ms var(--sign-easing),
-    transform 200ms var(--sign-easing),
     visibility 0s linear 200ms;
 }
 
 .hud-dock-row.is-expanded {
   grid-template-rows: 1fr;
   opacity: 1;
-  transform: translateY(0);
   visibility: visible;
   transition:
     grid-template-rows 200ms var(--sign-easing),
     opacity 180ms var(--sign-easing),
-    transform 200ms var(--sign-easing),
     visibility 0s linear 0s;
 }
 
 .hud-dock-inner {
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
-  max-width: 100%;
+  width: 100%;
 }
 
 .hud-dock-strip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  max-width: 100%;
-  margin-bottom: 6px;
-  border: 1px solid var(--dock-border);
-  border-radius: var(--radius-bar);
+  width: 100%;
+  min-height: 30px;
+  margin-bottom: 0;
+  border: 0;
+  border-bottom: 1px solid var(--dock-seam);
+  border-radius: 0;
   background: var(--dock-bg);
-  box-shadow: 0 2px 0 #080b0f88, 0 6px 16px #0004, inset 0 1px #ffffff0a;
+  box-shadow: none;
   color: var(--dock-ink);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -109,7 +115,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 13px;
+  min-width: 0;
+  padding: 6px 14px;
   white-space: nowrap;
 }
 
@@ -140,10 +147,12 @@
 .streaming-loader-label {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--dock-ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
@@ -160,7 +169,7 @@
 }
 
 .hud-bottom.has-dock {
-  --hud-dock-offset: 38px;
+  --hud-dock-offset: 31px;
 }
 
 /* One palette for the bar and every panel that opens from it. */
@@ -678,12 +687,13 @@
 .toast-banner {
   display: inline-flex;
   align-items: center;
-  max-width: min(100%, calc(100vw - 32px));
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 6px 14px;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--dock-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -1131,26 +1141,28 @@
       max(8px, env(safe-area-inset-left, 0px));
   }
 
-  .hud-dock-row {
+  .hud-bar-unit {
     width: min(440px, 100%);
     max-width: 100%;
-    justify-items: stretch;
+  }
+
+  .hud-dock-row {
+    width: 100%;
+    min-width: 0;
   }
 
   .hud-dock-strip {
-    display: flex;
-    width: 100%;
-    justify-content: center;
-    margin-bottom: 5px;
+    justify-content: flex-start;
+    margin-bottom: 0;
   }
 
   .streaming-loader {
-    padding: 5px 11px;
+    padding: 6px 14px;
   }
 
   .toast-banner {
-    padding: 5px 11px;
-    font-size: 11.5px;
+    padding: 6px 14px;
+    font-size: 12px;
   }
 
   /* One rail owns the safe width, corners and shadow. Only the sheet can shrink. */
