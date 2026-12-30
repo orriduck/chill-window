@@ -256,7 +256,7 @@ export function createEmptyMix(): TrainSoundMix {
 
 /** The wheels and the wind stay under the motor, the air conditioning and the signals. */
 const ROLLING_LEVEL = 0.6
-export const MOTOR_LEVEL = { window: 0.0224, exterior: 0.0266 }
+export const MOTOR_LEVEL = { window: 0.01568, exterior: 0.01862 }
 export const RAIL_JOINT_LEVEL = { window: 0.174, exterior: 0.258 }
 export const WIND_LEVEL = 0.7
 const HVAC_LEVEL = { stand: 0.29, speed: 0.145 }
