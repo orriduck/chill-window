@@ -26,10 +26,14 @@ export function classifyStaticTrimMaterial(
  */
 export function mergeStaticMeshesByMaterial(
   root: THREE.Object3D,
-  skipNode?: (obj: THREE.Object3D) => boolean
+  skipNode?: (obj: THREE.Object3D) => boolean,
+  onMerge?: (merged: THREE.Mesh, sources: readonly THREE.Mesh[]) => void
 ): void {
   const job = beginStaticMerge(root, skipNode)
-  while (!stepStaticMerge(job, Number.POSITIVE_INFINITY));
+  for (const bucket of job.buckets) {
+    const mesh = mergeStaticBucket(root, bucket)
+    if (mesh) onMerge?.(mesh, bucket.meshes)
+  }
 }
 
 interface StaticMergeBucket {
@@ -97,7 +101,7 @@ export function stepStaticMerge(job: StaticMergeJob, budgetMs: number): boolean 
   return job.next >= job.buckets.length
 }
 
-function mergeStaticBucket(root: THREE.Object3D, bucket: StaticMergeBucket): void {
+function mergeStaticBucket(root: THREE.Object3D, bucket: StaticMergeBucket): THREE.Mesh | undefined {
   const geoms = bucket.meshes.map((m, i) => {
     const baked = m.geometry.clone()
     ensureFloat32Attributes(baked)
@@ -125,6 +129,7 @@ function mergeStaticBucket(root: THREE.Object3D, bucket: StaticMergeBucket): voi
       orig.geometry.dispose()
     }
   }
+  return mergedMesh
 }
 
 const TRIM_CLASS_PARAMS: Record<StaticTrimMaterialClass, { roughness: number; metalness: number }> = {

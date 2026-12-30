@@ -326,6 +326,7 @@ export class TrainConsist {
         for (const pose of [car.windowPose, ...car.seatPoses]) {
           pose.eye.y += dy
           pose.look.y += dy
+          if (pose.aim) pose.aim.y += dy
         }
         car.cabinCenter.y += dy
         for (const light of [...car.interiorLights, car.stoveLight]) {

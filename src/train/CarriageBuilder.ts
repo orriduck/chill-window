@@ -3,7 +3,8 @@ import type { CarriageId } from '../store/trainStore'
 import { getCarInteriorSpec } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { LOUNGE_SEATS } from '../train-interior/loungeSeats'
+import { addCorridorViews, saloonDeck, shiftedSeat } from './cabinSeats'
+import { mergeFurniture, tagSeat } from './seatSurfaces'
 import { color, float, uniform } from 'three/tsl'
 import { ensureFloat32Attributes, type AssetRegistry, type ModelKey } from '../core/Assets'
 import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
@@ -55,6 +56,11 @@ export const BOGIE_OFFSET_Z = 6.2
 export const WINDOW_BAY_CENTERS: readonly number[] = [-6.6, -4.4, -2.2, 0.0, 2.2, 4.4, 6.6]
 
 export interface CarriageSeatPose {
+  /** Positions outside the compact menu are still addressable by click and keyboard. */
+  directOnly?: boolean
+  forwardShortcut?: boolean
+  /** Car-local projection hint only. Selection always requires a visible triangle. */
+  aim?: THREE.Vector3
   facingZ?: 1 | -1
   id: string
   label: string
@@ -143,31 +149,11 @@ export interface BuiltCarriage {
   headlightCones: THREE.Mesh[]
   headlightSpot: THREE.SpotLight | null
   /** Primary passenger seated eye & look target in carriage local coordinates (seatPoses[0]) */
-  windowPose: { eye: THREE.Vector3; look: THREE.Vector3 }
+  windowPose: Pick<CarriageSeatPose, 'eye' | 'look' | 'aim'>
   /** Authored per-carriage diegetic first-person seat / berth / barstool viewpoints */
   seatPoses: readonly CarriageSeatPose[]
   /** Cutaway orbital focus center in carriage local coordinates */
   cabinCenter: THREE.Vector3
-}
-
-/** Zero-draw-call invisible raycast trigger box so players can click seats/berths/barstools to sit in them! */
-function addSeatClickTrigger(
-  parent: THREE.Object3D,
-  seatIndex: number,
-  size: [number, number, number],
-  pos: [number, number, number],
-  label?: string
-): THREE.Mesh {
-  const hitMat = new THREE.MeshBasicNodeMaterial({ visible: false })
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), hitMat)
-  mesh.name = `SeatTrigger_${seatIndex}`
-  mesh.position.set(pos[0], pos[1], pos[2])
-  mesh.castShadow = false
-  mesh.receiveShadow = false
-  mesh.userData.interactiveSeatIndex = seatIndex
-  if (label) mesh.userData.interactiveLabel = label
-  parent.add(mesh)
-  return mesh
 }
 
 function buildTeaSteam(palette: TrainMaterialPalette, width: number, height: number): THREE.Mesh {
@@ -1297,11 +1283,8 @@ export function buildPanoramaLoungeCar(
   rug.receiveShadow = true
   interior.add(rug)
 
-  // Register the actual hero chairs before batching. Only hits on their opaque GLB surfaces
-  // count. In particular, a ray through the gap beside the armrest can still reach the switch.
-  const loungeSeats: CarriageSeatPose[] = []
-  const seatBounds: THREE.Box3[] = []
-  staticFurniture.userData.seatBounds = seatBounds
+  const deck = saloonDeck(rowSeats, CARRIAGE_FLOOR_Y)
+  const loungeSeats = deck.seats
   const PLINTH_H = duplex ? 0 : level ? floorH : 0.065
   if (level) {
     const floor = cabinModule(assets, palette, 'level_floor')
@@ -1339,26 +1322,7 @@ export function buildPanoramaLoungeCar(
         chair.scale.x = chairScale
         chair.position.set(x, PLINTH_H, bz - facingZ * (row ? .54 : .82))
         chair.rotation.y = (row ? towardsFront : facingZ) === 1 ? 0 : Math.PI
-        const windowX = rowSeats[0]
-        const aisleSeatX = rowSeats[rowSeats.length - 1]
-        const index = bz === 0 ? LOUNGE_SEATS.findIndex(s =>
-          (s.x > 0 ? windowX : aisleSeatX) === x && s.facingZ === facingZ) : -1
-        if (index >= 0) {
-          const windowSeat = x > 0
-          const { id, label } = LOUNGE_SEATS[index]
-          const z = chair.position.z
-          loungeSeats[index] = {
-            id, label, facingZ, side: windowSeat ? 'left' : 'right',
-            eye: new THREE.Vector3(x + (windowSeat ? -0.25 : 0.12),
-              CARRIAGE_FLOOR_Y + (windowSeat ? 1.39 : 1.32), z + facingZ * (windowSeat ? 0.02 : 0.34)),
-            look: new THREE.Vector3(windowSeat ? 1.93 : 0.24,
-              CARRIAGE_FLOOR_Y + (windowSeat ? 0.77 : 1.32), facingZ * (windowSeat ? 1.02 : 4.40)),
-            maxYawDeg: 78, maxPitchDeg: 22
-          }
-          seatBounds[index] = new THREE.Box3().setFromObject(chair).expandByScalar(0.001)
-          // Projectable aim point for the accessibility/verification probe. No proxy hit volume.
-          addSeatClickTrigger(interior, index, [0.01, 0.01, 0.01], [x, 1.04, z], label).raycast = () => {}
-        }
+        deck.register(chair, bz, 2 * i + (facingZ > 0 ? 1 : 2), row ? towardsFront : facingZ)
         // The throw rests on the adjacent bay's identical cushion, leaving both hero chairs free.
         if (bz === 2.2 && x >= 1 && facingZ === -1) {
           const socket = resolveGlbSocketInInteriorSpace(chair, 'socket_throw')
@@ -1485,14 +1449,16 @@ export function buildPanoramaLoungeCar(
     const other = new THREE.Group()
     other.position.y = offset
     other.name = upper ? 'LowerSaloon' : 'UpperSaloon'
-    for (const bz of WINDOW_BAY_CENTERS) {
+    const opposite = saloonDeck(rowSeats, CARRIAGE_FLOOR_Y + offset, upper ? 'Lower · ' : 'Upper · ')
+    for (const [i, bz] of WINDOW_BAY_CENTERS.entries()) {
       if (upper && Math.abs(bz) > 6) continue
       for (const x of rowSeats) {
         if (bz === 6.6 && x < 0) continue
-        for (const facing of [1, -1]) {
+        for (const facing of [1, -1] as const) {
           const seat = cloneInteriorGlb(assets, chairKey, palette, { upholsteryVariant: paired ? 'secondary' : 'primary' })
           seat.position.set(x, 0, bz - facing * .82)
           seat.rotation.y = facing > 0 ? 0 : Math.PI
+          opposite.register(seat, bz, 2 * i + (facing > 0 ? 1 : 2), facing)
           other.add(seat)
         }
       }
@@ -1504,26 +1470,15 @@ export function buildPanoramaLoungeCar(
         other.add(table)
       }
     }
-    mergeStaticMeshesByMaterial(other)
+    mergeFurniture(other)
     mountEndWalls(assets, palette, other, [1, -1], aisleX, upper)
     interior.add(other)
-    const opposite = loungeSeats.map((seat, i) => {
-      const eye = seat.eye.clone(), look = seat.look.clone()
-      eye.y += offset
-      look.y += offset
-      const label = (upper ? 'Lower · ' : 'Upper · ') + seat.label
-      const box = seatBounds[i].clone().translate(new THREE.Vector3(0, offset, 0))
-      const center = box.getCenter(new THREE.Vector3())
-      addSeatClickTrigger(interior, i + loungeSeats.length, [.34, .7, .34], [center.x, center.y, center.z], label)
-      return { ...seat, id: seat.id + '-other', eye, look, label }
-    })
-    loungeSeats.push(...opposite)
-    addSeatClickTrigger(interior, 4, [.78, .8, 1.03], [-.95, .42, 6.43], opposite[0].label)
-    addSeatClickTrigger(interior, 0, [.78, .8, 1.03], [-.95, offset + .42, 6.43], loungeSeats[0].label)
+    other.userData.seatOffset = loungeSeats.length
+    loungeSeats.push(...opposite.seats)
   }
   const cabinSigns = buildCabinSigns(palette, WINDOW_BAY_CENTERS)
   if (cabinSigns) staticFurniture.add(cabinSigns)
-  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeFurniture(staticFurniture)
 
   // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
   // Merged cleanly into 2 draw calls total, auto-hidden in exterior view via `interior.visible`!
@@ -1932,9 +1887,39 @@ function buildNightEmuCar(
 
   const sockets = new Map<string, ResolvedSocketTransform>()
   const centres = japan ? WINDOW_BAY_CENTERS.slice(1, -1) : WINDOW_BAY_CENTERS
+  const low = japan ? 1.39 : 1.875
+  const high = japan ? 3.12 : 3.05
+  const hero = japan ? high : low
+  const other = japan ? low : high
+  const poses: CarriageSeatPose[] = [
+    { id: 'window-berth', label: japan ? 'Single · Upper floor' : '下铺 · Lower berth', side: 'left',
+      eye: new THREE.Vector3(.875, hero, -.285), look: new THREE.Vector3(1.54, hero-.09, .28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'other-tier', label: japan ? 'Single · Lower floor' : '上铺 · Upper berth', side: 'left',
+      eye: new THREE.Vector3(.875, other, -.285), look: new THREE.Vector3(1.54, other-.08, .28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'opposite-berth', label: japan ? 'Single · Opposite side' : '对侧下铺 · Opposite berth', side: 'right',
+      eye: new THREE.Vector3(-.875, hero, .285), look: new THREE.Vector3(-1.54, hero-.09, -.28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'centre-aisle', label: japan ? 'Upper corridor' : '中央走廊 · Centre aisle', side: 'rear',
+      eye: new THREE.Vector3(0, japan ? 3.40 : 2.52, japan ? 5.9 : 6.95),
+      look: new THREE.Vector3(0, japan ? 3.12 : 2.32, 0), maxYawDeg: 180, maxPitchDeg: 48 }
+  ]
+  addCorridorViews(poses)
   const template = cloneInteriorGlb(assets, key, palette)
   for (const z of centres) for (const side of [1, -1]) {
     const bay = template.clone()
+    for (const tier of [0, 1]) {
+      const isHero = tier === (japan ? 1 : 0)
+      const shortcut = z !== 0 ? -1 : side > 0 ? (isHero ? 0 : 1) : isHero ? 2 : -1
+      const index = shortcut < 0 ? poses.length : shortcut
+      const place = (centres.indexOf(z) + 1) + (side > 0 ? 'A' : 'B')
+      if (shortcut < 0) {
+        const base = poses[side > 0 ? 0 : 2]
+        poses.push(shiftedSeat(base, 'room-' + place + '-' + tier,
+          place + (tier ? ' · Upper' : ' · Lower'), z, isHero ? 0 : other - hero))
+      }
+      const room = bay.getObjectByName((japan ? 'room_' : 'pod_') + tier)
+      if (room) tagSeat(room, index, /mattress|theme_upholstery_primary|theme_curtain/)
+      poses[index].aim = new THREE.Vector3(side * .92, floor + (japan ? .37 + tier * 1.77 : .33 + tier * 1.175), z)
+    }
     bay.position.z = z
     bay.rotation.y = side > 0 ? 0 : Math.PI
     // The occupied ledge holds only the journal and tea. Additional optional props
@@ -1977,7 +1962,7 @@ function buildNightEmuCar(
     }
     staticParts.add(bay)
   }
-  mergeStaticMeshesByMaterial(staticParts)
+  mergeFurniture(staticParts)
   mergeStaticMeshesByMaterial(lamps)
   tagInteractiveSubtree(lamps, 'lamp', 'Reading lamps')
   const props = buildCarriageCabinProps('sleeper', palette, assets, sockets)
@@ -1998,27 +1983,6 @@ function buildNightEmuCar(
   tea.add(steam)
   interior.add(tea)
 
-  const low = japan ? 1.39 : 1.875
-  const high = japan ? 3.12 : 3.05
-  const hero = japan ? high : low
-  const other = japan ? low : high
-  const poses: CarriageSeatPose[] = [
-    { id: 'window-berth', label: japan ? 'Single · Upper floor' : '下铺 · Lower berth', side: 'left',
-      eye: new THREE.Vector3(.875, hero, -.285), look: new THREE.Vector3(1.54, hero-.09, .28), maxYawDeg: 180, maxPitchDeg: 46 },
-    { id: 'other-tier', label: japan ? 'Single · Lower floor' : '上铺 · Upper berth', side: 'left',
-      eye: new THREE.Vector3(.875, other, -.285), look: new THREE.Vector3(1.54, other-.08, .28), maxYawDeg: 180, maxPitchDeg: 46 },
-    { id: 'opposite-berth', label: japan ? 'Single · Opposite side' : '对侧下铺 · Opposite berth', side: 'right',
-      eye: new THREE.Vector3(-.875, hero, .285), look: new THREE.Vector3(-1.54, hero-.09, -.28), maxYawDeg: 180, maxPitchDeg: 46 },
-    { id: 'centre-aisle', label: japan ? 'Upper corridor' : '中央走廊 · Centre aisle', side: 'rear',
-      eye: new THREE.Vector3(0, japan ? 3.40 : 2.52, japan ? 5.9 : 6.95),
-      look: new THREE.Vector3(0, japan ? 3.12 : 2.32, 0), maxYawDeg: 180, maxPitchDeg: 48 }
-  ]
-  for (const [index, pose] of poses.entries()) {
-    const aisle = index === 3
-    const y = aisle ? (japan ? 2.18 : floor) : pose.eye.y - (japan ? .55 : .40)
-    addSeatClickTrigger(interior, index, [aisle ? .54 : .69, .06, 1.54],
-      [aisle ? 0 : index === 2 ? -.9 : .9, y - floor, 0], pose.label)
-  }
   const interiorLights = [low, high].map(y => {
     const light = new THREE.PointLight(0xffe1bf, 1.7, Math.min(y+.24, 1.63), 1.7)
     light.position.set(.76, y+.36, .31)
@@ -2115,10 +2079,47 @@ export function buildSleeperBerthCar(
   const berthModel = palette.cabin === 'chinese'
     ? six ? 'cr200j-we' : 'cr200j-wy'
     : six ? 'sleeper-six' : 'sleeper-berth'
-  for (const bz of berthBays) {
+  // Indices 0–3 retain the original menu and saved ride order.
+  const sleeperSeats = new Array<CarriageSeatPose>(4)
+  sleeperSeats[3] = {
+    id: 'sleeper-corridor', label: 'Sleeper Corridor', side: 'left',
+    eye: new THREE.Vector3(.90, CARRIAGE_FLOOR_Y + 1.42, 7),
+    look: new THREE.Vector3(.90, CARRIAGE_FLOOR_Y + 1.12, 0), maxYawDeg: 82, maxPitchDeg: 22
+  }
+  addCorridorViews(sleeperSeats)
+  tagSeat(corridorCarpet, 3)
+  const levels = six ? [.43, .988, 1.581] : [.43, 1.378]
+  const heights = six ? [.82, 1.28, 1.86] : [1.12, 1.72]
+  for (const [bay, bz] of berthBays.entries()) {
     const abteil = cloneInteriorGlb(assets, berthModel, palette, { upholsteryVariant: 'primary' })
     abteil.position.set(-0.42, 0, bz)
     abteil.updateMatrixWorld(true)
+    const stacks = [1, -1].map(sign => levels.map((level, tier) => {
+      const top = tier === levels.length - 1
+      const preset = bz !== 0 ? -1 : sign > 0 ? (top ? 1 : tier === 0 ? 0 : -1)
+        : compartments && tier === (six ? 1 : 0) ? 2 : -1
+      const index = preset < 0 ? sleeperSeats.length : preset
+      const place = (bay + 1) + (sign > 0 ? 'A' : 'B')
+      const name = top ? 'Upper' : tier === 0 ? 'Lower' : 'Middle'
+      const y = CARRIAGE_FLOOR_Y + heights[tier]
+      sleeperSeats[index] = {
+        id: 'berth-' + place + '-' + tier,
+        label: preset === 2 ? (six ? 'Middle Berth' : 'Opposite Berth')
+          : preset >= 0 ? 'Compartment ' + name + ' Berth' : place + ' · ' + name,
+        side: 'right', directOnly: preset < 0,
+        eye: new THREE.Vector3(-.14, y, bz + sign * .56),
+        look: new THREE.Vector3(-2.6, y - .08, bz - sign * .18),
+        aim: new THREE.Vector3(-.42, CARRIAGE_FLOOR_Y + level + .05, bz + sign * .71),
+        maxYawDeg: 180, maxPitchDeg: 55
+      }
+      return index
+    }))
+    // Only the bedding primitives in build_interior.py / fleet_furniture.py own a berth.
+    tagSeat(abteil, point => {
+      const { y, z } = abteil.worldToLocal(point)
+      const tier = levels.findIndex(h => y >= h - .06 && y < h + .23)
+      if (tier >= 0 && Math.abs(z) >= .37) return stacks[z > 0 ? 0 : 1][tier]
+    }, /nordic_charcoal_wool|nordic_duvet|theme_upholstery_primary|theme_headrest_accent/)
 
     // Extract authoritative Blender surface & corridor-rail sockets directly from `sleeper-berth.glb`!
     const abteilCurtainSocket = resolveGlbSocketInInteriorSpace(abteil, CORRIDOR_CURTAIN_SOCKET_NAME, 0)
@@ -2233,11 +2234,31 @@ export function buildSleeperBerthCar(
   for (const mz of pods) {
     const miniCabin = cloneInteriorGlb(assets, 'sleeper-minicabin', palette, { upholsteryVariant: 'primary' })
     miniCabin.position.set(-0.42, 0, mz)
+    const indices = [0, 1].map(tier => {
+      const preset = mz === 6.6 && tier === 1
+      const index = preset ? 2 : sleeperSeats.length
+      const place = pods.indexOf(mz) + 1
+      const y = CARRIAGE_FLOOR_Y + (tier ? 1.64 : .64)
+      sleeperSeats[index] = {
+        id: 'pod-' + place + '-' + tier, side: 'right', directOnly: !preset,
+        label: preset ? 'Mini Cabin Pod' : 'Pod ' + place + (tier ? ' · Upper' : ' · Lower'),
+        eye: new THREE.Vector3(.36, y, mz - .36), look: new THREE.Vector3(-2.4, y - .01, mz - .28),
+        aim: new THREE.Vector3(-.42, CARRIAGE_FLOOR_Y + (tier ? 1.27 : .17), mz - .54),
+        maxYawDeg: 66, maxPitchDeg: 18
+      }
+      return index
+    })
+    tagSeat(miniCabin, point => {
+      const { y, z } = miniCabin.worldToLocal(point)
+      const tier = y > 1.1 ? 1 : 0
+      const h = y - (tier ? 1.16 : .06)
+      if (h >= 0 && h < .42 && z < -.05) return indices[tier]
+    }, /nordic_charcoal_wool|nordic_duvet|theme_headrest_accent/)
     staticFurniture.add(miniCabin)
   }
 
   // Merge all static Nightjet compartment & Mini Cabin meshes cleanly by material (~14-18 draw calls total!)
-  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeFurniture(staticFurniture)
 
   // Diegetic physical 3D fixtures inside Car 04 (Nightjet Private Compartments + Stacked Mini Cabins):
   // 1. Cabin Lights: compartment wall light switches, overhead reading alcoves & Mini Cabin reading lights
@@ -2363,16 +2384,6 @@ export function buildSleeperBerthCar(
 
   disableSubtreeShadowCasting(interior)
 
-  // Clickable in-berth / in-pod / corridor viewpoint triggers (0 draw calls: material.visible = false)
-  addSeatClickTrigger(interior, 0, [1.60, 0.72, 0.70], [-0.42, 0.50, 0.71], 'Compartment Lower Berth')
-  addSeatClickTrigger(interior, 1, [1.60, 0.68, 0.70], [-0.42, 1.46, 0.71], 'Compartment Upper Berth')
-  if (compartments) {
-    addSeatClickTrigger(interior, 2, [1.60, .46, .64], [-.42, six ? 1.03 : .50, -.71],
-      six ? 'Middle Berth' : 'Opposite Berth')
-  } else {
-    addSeatClickTrigger(interior, 2, [1.68, 0.84, 1.32], [-0.42, 1.56, 6.24], 'Mini Cabin Pod')
-  }
-  addSeatClickTrigger(interior, 3, [0.76, 1.60, 2.20], [0.96, 0.90, 4.40], 'Sleeper Corridor')
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('sleeper', palette, assets, resolvedSockets)
@@ -2388,64 +2399,6 @@ export function buildSleeperBerthCar(
   const sleepCoveLight = new THREE.PointLight(0xa4c6ff, 1.45, 2.08, 1.8)
   sleepCoveLight.position.set(-0.26, 2.44, 6.20)
   root.add(sleepLightA, sleepLightB, sleepCoveLight)
-
-  // The WY solid sliding leaf projects farther into the bay than the glass
-  // Nightjet partition. Sit back on the berth so a reverse look clears it.
-  const berthEyeX = berthModel === 'cr200j-wy' ? -.14 : .06
-  const sleeperSeats: readonly CarriageSeatPose[] = [
-    {
-      id: 'sleeper-compartment-lower',
-      label: 'Compartment Lower Berth',
-      side: 'right',
-      // Centered inside Hero Private Compartment (`z = 0.0`, generous 42cm clearance from corridor glass/curtain for full 360° look-around!)
-      eye: new THREE.Vector3(berthEyeX, CARRIAGE_FLOOR_Y + (six ? .82 : 1.12), -0.04),
-      look: new THREE.Vector3(-2.60, CARRIAGE_FLOOR_Y + 1.04, 0.01),
-      maxYawDeg: 180,
-      maxPitchDeg: 55
-    },
-    {
-      id: 'sleeper-compartment-upper',
-      label: 'Compartment Upper Berth',
-      side: 'right',
-      // Reclining in the `-Z` upper berth (`z = -0.26`) with clean 360° clearance from the berth frame and corridor glass partition
-      eye: new THREE.Vector3(berthEyeX, CARRIAGE_FLOOR_Y + (six ? 1.84 : 1.68), -0.26),
-      look: new THREE.Vector3(-1.60, CARRIAGE_FLOOR_Y + 1.56, 0.16),
-      maxYawDeg: 180,
-      maxPitchDeg: 55
-    },
-    compartments ? {
-      id: six ? 'middle-berth' : 'opposite-berth',
-      label: six ? 'Middle Berth' : 'Opposite Berth',
-      side: 'right',
-      eye: new THREE.Vector3(-.10, CARRIAGE_FLOOR_Y + (six ? 1.25 : .99), -.19),
-      look: new THREE.Vector3(-2, CARRIAGE_FLOOR_Y + 1.03, .31),
-      maxYawDeg: 180, maxPitchDeg: 55
-    } : {
-      id: 'sleeper-mini-cabin',
-      label: 'Mini Cabin Pod',
-      side: 'right',
-      // Cozy inside enclosed Upper Solo Mini Cabin #14 (`bz = +6.60`, pod `z = 5.58..6.90`) looking lengthwise toward
-      // the small vertical rounded-rectangle private capsule window (`0.44m x 0.48m` at `z = 6.46, y = 1.48..1.96`),
-      // framing the red emergency hammer above window, black illuminated digital panel on upper left, perforated alpine
-      // mountain-peak right wall, continuous ceiling LED strip, red blanket & folding breakfast tray (`06` & `08-inside`)!
-      eye: new THREE.Vector3(0.36, CARRIAGE_FLOOR_Y + 1.64, 6.24),
-      look: new THREE.Vector3(-2.40, CARRIAGE_FLOOR_Y + 1.63, 6.32),
-      maxYawDeg: 66,
-      maxPitchDeg: 18
-    },
-    {
-      id: 'sleeper-corridor',
-      label: 'Sleeper Corridor',
-      side: 'left',
-      // Standing beside the brushed-aluminum corridor window handrail (`z = +7.00`, clear of pod cheek and wall!) looking cleanly
-      // down the Nightjet corridor past the stacked Mini Cabin portals (`#13`/`#14`), rounded matte-grey entry collars,
-      // glossy black RFID readers, 3 staggered black-tread pull-out steps & shoe/luggage lockers, glass partitions & windows (`07`)!
-      eye: new THREE.Vector3(0.90, CARRIAGE_FLOOR_Y + 1.42, 7.00),
-      look: new THREE.Vector3(-0.16, CARRIAGE_FLOOR_Y + 0.96, 2.00),
-      maxYawDeg: 82,
-      maxPitchDeg: 22
-    }
-  ]
 
   return {
     role,
@@ -2494,26 +2447,24 @@ export function fitTgvNightDecks(car: BuiltCarriage, lounge: BuiltCarriage): voi
   decks.position.y = CARRIAGE_FLOOR_Y
   above.position.y = 0
   above.scale.y = car.propsRoot.scale.y = fit
-  decks.add(above, readingRoom.clone())
+  const lowerRoom = readingRoom.clone()
+  lowerRoom.userData.seatOffset = car.seatPoses.length
+  decks.add(above, lowerRoom)
   car.root.add(decks)
   car.interiorGroup = decks
   const compress = (y: number) => CARRIAGE_FLOOR_Y + (y - CARRIAGE_FLOOR_Y) * fit
   for (const pose of [car.windowPose, ...car.seatPoses]) {
     pose.eye.y = compress(pose.eye.y)
     pose.look.y = compress(pose.look.y)
+    if (pose.aim) pose.aim.y = compress(pose.aim.y)
   }
   for (const light of [...car.interiorLights, car.stoveLight]) {
     if (light) light.position.y = compress(light.position.y)
   }
-  const first = car.seatPoses.length
-  const lower = lounge.seatPoses.slice(LOUNGE_SEATS.length).map((seat, index) => {
-    const { x, facingZ } = LOUNGE_SEATS[index]
-    addSeatClickTrigger(decks, first + index, [.4, .7, .42], [x, .7 - TGV_DECK_GAP_M, -.82 * facingZ], seat.label)
-    return { ...seat, id: car.role + '-' + seat.id, eye: seat.eye.clone(), look: seat.look.clone() }
-  })
+  const lower = lounge.seatPoses.slice(readingRoom.userData.seatOffset).map(seat => ({
+    ...seat, id: car.role + '-' + seat.id, eye: seat.eye.clone(), look: seat.look.clone(), aim: seat.aim?.clone()
+  }))
   car.seatPoses = [...car.seatPoses, ...lower]
-  addSeatClickTrigger(decks, first, [.78, .8, 1.03], [-.95, .42, 6.43], lower[0].label)
-  addSeatClickTrigger(decks, 0, [.78, .8, 1.03], [-.95, .42 - TGV_DECK_GAP_M, 6.43], car.seatPoses[0].label)
 }
 
 /**
@@ -2592,10 +2543,60 @@ export function buildDeluxeSuiteCar(
   const suiteCurtainGeom = createCorridorCurtainGeometry(0.94, 1.90, -1, 10, 0.016)
   const suiteCurtainMat = palette.sleeperPrivacyLinen
 
+  const deluxeSeats: CarriageSeatPose[] = [
+    {
+      id: 'deluxe-window-bed',
+      label: 'Suite Window Bed',
+      side: 'left',
+      // Centered comfortably on the wide hotel soft bed (`x = +0.06, z = -1.52`) so 0° frames the panoramic
+      // window + duvet + Merino Throw while 180° lookback maintains >= 0.65m clearance from the fluted headboard!
+      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.04, -1.52),
+      look: new THREE.Vector3(1.85, CARRIAGE_FLOOR_Y + 0.80, -0.34),
+      maxYawDeg: 80,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'deluxe-lounge-armchair',
+      label: 'Suite Lounge Armchair',
+      side: 'left',
+      eye: new THREE.Vector3(0.64, CARRIAGE_FLOOR_Y + 1.18, 0.02),
+      look: new THREE.Vector3(1.75, CARRIAGE_FLOOR_Y + 0.92, 1.55),
+      maxYawDeg: 80,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'deluxe-corridor-alcove',
+      label: 'Suite Corridor & Alcove',
+      side: 'left',
+      eye: new THREE.Vector3(0.22, CARRIAGE_FLOOR_Y + 1.36, -1.78),
+      look: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 1.02, 1.55),
+      maxYawDeg: 82,
+      maxPitchDeg: 22
+    }
+  ]
+
   for (const sc of SUITE_CENTERS) {
     const suite = cloneInteriorGlb(assets, 'sleeper-deluxe', palette, { upholsteryVariant: 'primary' })
     suite.position.set(0, 0, sc)
     suite.updateMatrixWorld(true)
+    const place = SUITE_CENTERS.indexOf(sc) + 1
+    const label = 'Suite ' + place + ' · '
+    const bed = sc === 0 ? 0 : deluxeSeats.push(shiftedSeat(deluxeSeats[0], 'bed-' + place, label + 'Bed', sc)) - 1
+    const rear = sc === 0 ? 1 : deluxeSeats.push(shiftedSeat(deluxeSeats[1], 'rear-' + place, label + 'Armchair', sc)) - 1
+    const front = deluxeSeats.length
+    deluxeSeats.push({
+      id: 'front-' + place, label: label + 'Opposite armchair', side: 'left', directOnly: true,
+      eye: new THREE.Vector3(.64, CARRIAGE_FLOOR_Y + 1.18, sc + 1.38),
+      look: new THREE.Vector3(1.75, CARRIAGE_FLOOR_Y + .92, sc - .15)
+    })
+    deluxeSeats[bed].aim = new THREE.Vector3(0, CARRIAGE_FLOOR_Y + .47, sc - 1.45)
+    deluxeSeats[rear].aim = new THREE.Vector3(.86, CARRIAGE_FLOOR_Y + .45, sc + .10)
+    deluxeSeats[front].aim = new THREE.Vector3(.86, CARRIAGE_FLOOR_Y + .45, sc + 1.38)
+    tagSeat(suite, bed, /bed_|nordic_duvet/)
+    const rearChair = suite.getObjectByName('club_chair_rear')
+    const frontChair = suite.getObjectByName('club_chair_fwd')
+    if (rearChair) tagSeat(rearChair, rear)
+    if (frontChair) tagSeat(frontChair, front)
 
     // Resolve authoritative Blender surface & corridor-rail sockets directly from `sleeper-deluxe.glb`!
     const suiteCurtainSocket = resolveGlbSocketInInteriorSpace(suite, CORRIDOR_CURTAIN_SOCKET_NAME, 0)
@@ -2749,6 +2750,7 @@ export function buildDeluxeSuiteCar(
   interior.add(tea)
 
   consolidateUntexturedStaticMeshes(staticFurniture, {
+    skipNode: obj => obj.userData.seatSurface !== undefined,
     preserveMaterials: new Set<THREE.Material>([
       palette.walnut,
       palette.oakFloor,
@@ -2768,7 +2770,7 @@ export function buildDeluxeSuiteCar(
       palette.espressoChrome
     ])
   })
-  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeFurniture(staticFurniture)
   consolidateUntexturedStaticMeshes(lampsGroup, { preserveMaterials: new Set([palette.brass, palette.lampShadeWarm, palette.lampFilament]) })
   mergeStaticMeshesByMaterial(lampsGroup)
   tagInteractiveSubtree(lampsGroup, 'lamp', 'Suite Lamps')
@@ -2784,9 +2786,6 @@ export function buildDeluxeSuiteCar(
   interior.add(lampsGroup, ambientGroup)
 
   disableSubtreeShadowCasting(interior)
-  addSeatClickTrigger(interior, 0, [1.20, 0.86, 2.02], [0.02, 0.52, -1.45], 'Suite Window Bed')
-  addSeatClickTrigger(interior, 1, [0.72, 0.96, 0.72], [0.86, 0.52, 0.10], 'Suite Lounge Armchair')
-  addSeatClickTrigger(interior, 2, [0.90, 1.50, 0.90], [0.05, 0.95, 1.65], 'Suite Corridor & Alcove')
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('deluxe', palette, assets, resolvedSockets)
@@ -2801,38 +2800,6 @@ export function buildDeluxeSuiteCar(
   const dlxCoveLight = new THREE.PointLight(0xffbe74, 1.65, 1.65, 1.8)
   dlxCoveLight.position.set(0.24, 2.62, 1.82)
   root.add(dlxLightA, dlxLightB, dlxCoveLight)
-
-  const deluxeSeats: readonly CarriageSeatPose[] = [
-    {
-      id: 'deluxe-window-bed',
-      label: 'Suite Window Bed',
-      side: 'left',
-      // Centered comfortably on the wide hotel soft bed (`x = +0.06, z = -1.52`) so 0° frames the panoramic
-      // window + duvet + Merino Throw while 180° lookback maintains >= 0.65m clearance from the fluted headboard!
-      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.04, -1.52),
-      look: new THREE.Vector3(1.85, CARRIAGE_FLOOR_Y + 0.80, -0.34),
-      maxYawDeg: 80,
-      maxPitchDeg: 22
-    },
-    {
-      id: 'deluxe-lounge-armchair',
-      label: 'Suite Lounge Armchair',
-      side: 'left',
-      eye: new THREE.Vector3(0.64, CARRIAGE_FLOOR_Y + 1.18, 0.02),
-      look: new THREE.Vector3(1.75, CARRIAGE_FLOOR_Y + 0.92, 1.55),
-      maxYawDeg: 80,
-      maxPitchDeg: 22
-    },
-    {
-      id: 'deluxe-corridor-alcove',
-      label: 'Suite Corridor & Alcove',
-      side: 'left',
-      eye: new THREE.Vector3(0.22, CARRIAGE_FLOOR_Y + 1.36, -1.78),
-      look: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 1.02, 1.55),
-      maxYawDeg: 82,
-      maxPitchDeg: 22
-    }
-  ]
 
   return {
     role: 'deluxe',
@@ -3130,6 +3097,38 @@ export function buildDiningBistroCar(
     lampsGroup.add(lampGrp)
   }
 
+  const bistroSeats: CarriageSeatPose[] = [
+    {
+      id: 'bistro-dining-booth',
+      label: 'Window Dining Booth',
+      side: 'left',
+      // Seated in the authentic `04-giruno-restaurant-context.jpg` dining saloon framing the 2+1 dark-anthracite benches
+      // with trapezoidal aluminum grab handles, crisp light-grey tables, 1-to-1 aligned rectangular windows, frosted-white
+      // rectangular sill lamps, bright white dual-cove ceiling, red Swiss shield, double glass doors & live SBB PID screen!
+      eye: new THREE.Vector3(0.36, CARRIAGE_FLOOR_Y + 1.28, -0.48),
+      look: new THREE.Vector3(0.08, CARRIAGE_FLOOR_Y + 1.24, 7.60),
+      maxYawDeg: 84,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'bistro-barstool',
+      label: 'Espresso Bar',
+      side: 'right',
+      // Standing/seated at the `05-bistro-giruno-dining.jpg` glossy black-granite L-counter & brushed-stainless gallery rail
+      // framing the 4 dark woven snack baskets in front of the `-4.40` window, aubergine galley alcove & espresso machine!
+      eye: new THREE.Vector3(0.18, CARRIAGE_FLOOR_Y + 1.40, -3.55),
+      look: new THREE.Vector3(-1.45, CARRIAGE_FLOOR_Y + 1.18, -5.85),
+      maxYawDeg: 85,
+      maxPitchDeg: 22
+    }
+  ]
+
+  if (palette.cabin === 'duplex' && usingBlender) {
+    const eyeY = CARRIAGE_FLOOR_Y - TGV_DECK_GAP_M + 1.36
+    bistroSeats.push({ id: 'bistro-checkout', label: 'Lower · Boutique', side: 'left',
+      eye: new THREE.Vector3(-.02, eyeY, -3.30), look: new THREE.Vector3(.69, eyeY - .17, -5.63) })
+  }
+
   // ---- 1. GALLEY & STAND-UP ESPRESSO BAR END (~30% of coach: z = -7.6 .. -3.3, matching `05-bistro-giruno-dining.jpg`!) ----
   // Glossy black granite L-counter + 4 woven snack baskets in front of `-4.40` window + deep aubergine recessed espresso alcove against `-6.60` solid galley wall!
   const counter = cloneInteriorGlb(assets, palette.spec.assetPack.counterModel, palette)
@@ -3151,6 +3150,10 @@ export function buildDiningBistroCar(
     const stool = cloneInteriorGlb(assets, 'cafe-stool', palette, { upholsteryVariant: 'primary' })
     stool.position.set(0.68, 0, sz)
     stool.rotation.y = Math.PI
+    const index = sz === -4.05 ? 1 : bistroSeats.length
+    if (index !== 1) bistroSeats.push(shiftedSeat(bistroSeats[1], 'second-stool', 'Espresso Bar · 2', -1))
+    bistroSeats[index].aim = new THREE.Vector3(.73, CARRIAGE_FLOOR_Y + .76, sz)
+    tagSeat(stool, index)
     staticFurniture.add(stool)
   }
 
@@ -3185,6 +3188,24 @@ export function buildDiningBistroCar(
     if (palette.swiss) dblBenchB.scale.x = 1.48
     dblBenchB.rotation.y = Math.PI
     staticFurniture.add(dblBenchA, dblBenchB)
+    for (const bench of [soloBenchA, soloBenchB, dblBenchA, dblBenchB]) {
+      const { x, z } = bench.position
+      const facingZ = z < bz ? 1 : -1
+      const positions = x < 0 && palette.swiss ? [-1.1, -.60] : [x]
+      const indices = positions.map(cx => {
+        const preset = bz === 0 && bench === soloBenchA
+        const index = preset ? 0 : bistroSeats.length
+        if (!preset) bistroSeats.push({
+          id: 'booth-' + index, label: 'Dining booth · ' + (index + 1), side: x > 0 ? 'left' : 'right',
+          facingZ, eye: new THREE.Vector3(cx, CARRIAGE_FLOOR_Y + 1.28, z + facingZ * .14),
+          look: new THREE.Vector3(cx, CARRIAGE_FLOOR_Y + 1.18, z + facingZ * 4), directOnly: true
+        })
+        bistroSeats[index].aim = new THREE.Vector3(cx, CARRIAGE_FLOOR_Y + .50, z)
+        return index
+      })
+      tagSeat(bench, indices.length === 1 ? indices[0] :
+        point => indices[staticFurniture.worldToLocal(point).x < x ? 0 : 1])
+    }
 
     // Trapezoidal brushed-aluminum aisle grab handles strictly on the aisle top corner (`x = -0.41`)!
     addTrapezoidGrabHandle(-0.41, bz - 1.00)
@@ -3235,7 +3256,7 @@ export function buildDiningBistroCar(
     ? buildGirunoRestaurantBulkhead(palette, staticFurniture, interior, root.name)
     : new CabinScreens(interior, palette.modelId)
 
-  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeFurniture(staticFurniture)
   mergeStaticMeshesByMaterial(lampsGroup)
   tagInteractiveSubtree(lampsGroup, 'lamp', 'Window Sill Lamp')
 
@@ -3287,8 +3308,6 @@ export function buildDiningBistroCar(
   interior.add(motesGroup)
 
   disableSubtreeShadowCasting(interior)
-  addSeatClickTrigger(interior, 0, [0.76, 1.05, 0.76], [1.00, 0.52, -0.82], 'Window Dining Booth')
-  addSeatClickTrigger(interior, 1, [0.80, 1.20, 2.40], [0.16, 0.65, -4.40], 'Espresso Bar')
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('bistro', palette, assets, resolvedSockets)
@@ -3303,40 +3322,6 @@ export function buildDiningBistroCar(
   const cafeCoveLight = new THREE.PointLight(0xffbe74, 1.48, 2.08, 1.8)
   cafeCoveLight.position.set(0.10, 2.42, 0.6)
   root.add(cafeLightA, cafeLightB, cafeCoveLight)
-
-  const bistroSeats: CarriageSeatPose[] = [
-    {
-      id: 'bistro-dining-booth',
-      label: 'Window Dining Booth',
-      side: 'left',
-      // Seated in the authentic `04-giruno-restaurant-context.jpg` dining saloon framing the 2+1 dark-anthracite benches
-      // with trapezoidal aluminum grab handles, crisp light-grey tables, 1-to-1 aligned rectangular windows, frosted-white
-      // rectangular sill lamps, bright white dual-cove ceiling, red Swiss shield, double glass doors & live SBB PID screen!
-      eye: new THREE.Vector3(0.36, CARRIAGE_FLOOR_Y + 1.28, -0.48),
-      look: new THREE.Vector3(0.08, CARRIAGE_FLOOR_Y + 1.24, 7.60),
-      maxYawDeg: 84,
-      maxPitchDeg: 22
-    },
-    {
-      id: 'bistro-barstool',
-      label: 'Espresso Bar',
-      side: 'right',
-      // Standing/seated at the `05-bistro-giruno-dining.jpg` glossy black-granite L-counter & brushed-stainless gallery rail
-      // framing the 4 dark woven snack baskets in front of the `-4.40` window, aubergine galley alcove & espresso machine!
-      eye: new THREE.Vector3(0.18, CARRIAGE_FLOOR_Y + 1.40, -3.55),
-      look: new THREE.Vector3(-1.45, CARRIAGE_FLOOR_Y + 1.18, -5.85),
-      maxYawDeg: 85,
-      maxPitchDeg: 22
-    }
-  ]
-
-  if (palette.cabin === 'duplex' && usingBlender) {
-    const eyeY = CARRIAGE_FLOOR_Y - TGV_DECK_GAP_M + 1.36
-    bistroSeats.push({ id: 'bistro-checkout', label: 'Lower · Boutique', side: 'left',
-      eye: new THREE.Vector3(-.02, eyeY, -3.30), look: new THREE.Vector3(.69, eyeY - .17, -5.63) })
-    addSeatClickTrigger(interior, 2, [.78, .66, 1.42], [-.90, .34, -5.03], 'Lower · Boutique')
-    addSeatClickTrigger(interior, 1, [.76, .82, 1.12], [-.92, .47 - TGV_DECK_GAP_M, -6.16], 'Upper · Le Bistro')
-  }
 
   return {
     role: 'bistro',

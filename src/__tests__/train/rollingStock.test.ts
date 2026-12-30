@@ -31,8 +31,8 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
   it('offers calibrated suite seats with lights clear of the floor', () => {
     const consist = new TrainConsist(null)
     const seats = consist.getCarriageSeats('deluxe')
-    expect(seats).toHaveLength(3)
-    expect(seats.map((s) => s.label)).toEqual([
+    expect(seats).toHaveLength(10)
+    expect(seats.slice(0, 3).map((s) => s.label)).toEqual([
       'Suite Window Bed',
       'Suite Lounge Armchair',
       'Suite Corridor & Alcove'

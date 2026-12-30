@@ -31,6 +31,16 @@ describe('interior interaction UX polish', () => {
     expect(renderToStaticMarkup(createElement(TravelJournalModal, { onClose: () => {} }))).toContain('data-light="night"')
   })
 
+  it('keeps only the central shortcuts after a rider clicks an outlying seat', () => {
+    useTrainStore.setState({ cameraMode: 'window', activeDrawer: 'view' })
+    useTrainStore.getState().setActiveSeat(69, Array.from({ length: 70 }, (_, i) => 'Position ' + i), [0, 1, 2, 3])
+    const html = renderToStaticMarkup(createElement(ViewPopover, { onClose: () => {} }))
+    expect(html.match(/data-seat-index="\d+"/g)).toHaveLength(4)
+    expect(html).not.toContain('Position 69')
+    expect(html).not.toContain('aria-pressed="true" data-seat-index')
+    expect(useTrainStore.getState().activeSeatLabel).toBe('Position 69')
+  })
+
   it('shows orbit guidance in Exterior mode and hides carriage chips with inert', () => {
     useTrainStore.setState({ cameraMode: 'window', activeDrawer: 'view' })
     const win = renderToStaticMarkup(createElement(ViewPopover, { onClose: () => {} }))

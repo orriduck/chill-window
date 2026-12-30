@@ -335,6 +335,7 @@ export interface TrainState {
   activeSeatLabel: string
   seatCount: number
   seatLabels: readonly string[]
+  seatMenuIndices: readonly number[]
   cameraPannedAway: boolean
 
   // Live Read-Only Planetary Atmosphere & Quality
@@ -421,7 +422,7 @@ export interface TrainState {
   toggleDebugMode: () => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
-  setActiveSeat: (index: number, labels: readonly string[]) => void
+  setActiveSeat: (index: number, labels: readonly string[], menu?: readonly number[]) => void
   setRenderQuality: (tier: RenderQualityTier) => void
   setTargetCruiseKmh: (kmh: number) => void
   updateTelemetry: (
@@ -521,6 +522,7 @@ export const INITIAL_TRAIN_STATE = {
   ...cabins.read(persistedCarriage),
   activeSeatLabel: '',
   seatLabels: [] as string[],
+  seatMenuIndices: [] as number[],
   seatCount: 0,
   cameraPannedAway: false,
   timeOfDay: 16.48,
@@ -630,10 +632,10 @@ export const useTrainStore = create<TrainState>((set) => ({
     savePersistedCarriageId(resolved)
     set({ activeCarriage: resolved, ...cabins.read(resolved), toastMessage: null })
   },
-  setActiveSeat: (activeSeatIndex, seatLabels) =>
+  setActiveSeat: (activeSeatIndex, seatLabels, seatMenuIndices = seatLabels.map((_, i) => i)) =>
     set((s) => {
-      if (s.activeSeatIndex !== activeSeatIndex) cabins.write(s.activeCarriage, { activeSeatIndex })
-      return { activeSeatIndex, activeSeatLabel: seatLabels[activeSeatIndex], seatCount: seatLabels.length, seatLabels }
+      if (s.activeSeatIndex !== activeSeatIndex) cabins.write(s.activeCarriage, { activeSeatIndex }, seatLabels.length)
+      return { activeSeatIndex, activeSeatLabel: seatLabels[activeSeatIndex], seatCount: seatLabels.length, seatLabels, seatMenuIndices }
     }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   setTargetCruiseKmh: (kmh) =>

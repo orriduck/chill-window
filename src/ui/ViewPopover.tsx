@@ -23,7 +23,8 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatIndex = useTrainStore((s) => s.activeSeatIndex)
   const seatLabels = useTrainStore((s) => s.seatLabels)
-  const seatCount = useTrainStore((s) => s.seatCount)
+  const menu = useTrainStore((s) => s.seatMenuIndices)
+  const seatCount = menu.length
   const cameraPannedAway = useTrainStore((s) => s.cameraPannedAway)
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
   const actions = useTrainStore((s) => s.actions)
@@ -76,7 +77,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <div className="compact-divider" />
           <div className="popover-action-list">
             {seatCount > 1 && <SelectedShape value={String(activeSeatIndex)} />}
-            {seatCount > 1 && seatLabels.map((label, index) => (
+            {seatCount > 1 && menu.map(index => (
               <button
                 key={index}
                 type="button"
@@ -90,7 +91,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 }}
               >
                 <IconSeatSwitch size={14} />
-                <span className="popover-list-text">{label}</span>
+                <span className="popover-list-text">{seatLabels[index]}</span>
                 {activeSeatIndex === index && <span aria-hidden="true">✓</span>}
               </button>
             ))}

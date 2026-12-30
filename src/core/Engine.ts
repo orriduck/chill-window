@@ -108,7 +108,7 @@ import type {
   CabinHitResult,
   InteractiveCabinKind
 } from '../train/CabinInteraction'
-import { seatLabel } from '../train-interior/loungeSeats'
+import { seatLabel, seatMenuIndices } from '../train-interior/loungeSeats'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, getStationDescriptor, sampleBiomeAt } from '../world/BiomeRegistry'
@@ -1208,6 +1208,7 @@ export class Engine {
         getCameraMode: () => useTrainStore.getState().cameraMode,
         getActiveCarriageRoot: () => this.consist.getActiveCarriageRoot(useTrainStore.getState().activeCarriage),
         getActiveSeatIndex: () => useTrainStore.getState().activeSeatIndex,
+        isOverlayOpen: () => useTrainStore.getState().activeDrawer !== 'none',
         resolveHoverMeta: (hit) => this.resolveCabinHoverMeta(hit),
         onHoverChange: (hover) => {
           const s = useTrainStore.getState()
@@ -2200,7 +2201,8 @@ export class Engine {
     const safeIdx = ((Math.floor(seatIndex) % count) + count) % count
     this.seatLabelsReversed = this.consist.reversed
     this.cabinInteraction?.clearHover()
-    useTrainStore.getState().setActiveSeat(safeIdx, seats.map(seat => seatLabel(seat, this.seatLabelsReversed)))
+    const labels = seats.map(seat => seatLabel(seat, this.seatLabelsReversed))
+    useTrainStore.getState().setActiveSeat(safeIdx, labels, seatMenuIndices(seats, this.seatLabelsReversed))
     return safeIdx
   }
 
@@ -2816,7 +2818,7 @@ export class Engine {
     })
 
     this.unsubStore = useTrainStore.subscribe((state, prev) => {
-      if (state.cameraMode !== prev.cameraMode) {
+      if (state.cameraMode !== prev.cameraMode || state.activeDrawer !== prev.activeDrawer) {
         this.cabinInteraction?.clearHover()
       }
       if (state.activeCarriage !== prev.activeCarriage) {
@@ -4502,30 +4504,14 @@ export class Engine {
         this.cameraRig.camera.updateMatrixWorld(true)
         const rect = this.canvas.getBoundingClientRect()
         if (rect.width <= 0 || rect.height <= 0) return null
-        let found: { x: number; y: number; label: string } | null = null
-        const box = new THREE.Box3()
-        const center = new THREE.Vector3()
-        const proj = new THREE.Vector3()
-        carRoot.traverse((obj) => {
-          if (found || !(obj instanceof THREE.Mesh)) return
-          if (obj.userData?.interactiveSeatIndex !== seatIndex) return
-          box.setFromObject(obj)
-          box.getCenter(center)
-          proj.copy(center).project(this.cameraRig.camera)
-          if (proj.z >= -1 && proj.z <= 1 && Math.abs(proj.x) <= 0.96 && Math.abs(proj.y) <= 0.96) {
-            const x = rect.left + (proj.x * 0.5 + 0.5) * rect.width
-            const y = rect.top + (-proj.y * 0.5 + 0.5) * rect.height
-            const hit = this.cabinInteraction?.hitTestAtClient(x, y)
-            if (hit?.type === 'seat' && hit.seatIndex === seatIndex) {
-              found = {
-                x: Math.round(x),
-                y: Math.round(y),
-                label: String(obj.userData?.interactiveLabel || `Seat ${seatIndex + 1}`)
-              }
-            }
-          }
-        })
-        return found
+        const seat = this.consist.getCarriageSeats(s.activeCarriage)[seatIndex]
+        if (!seat?.aim) return null
+        const proj = carRoot.localToWorld(seat.aim.clone()).project(this.cameraRig.camera)
+        if (Math.abs(proj.z) > 1 || Math.abs(proj.x) > .96 || Math.abs(proj.y) > .96) return null
+        const x = Math.round(rect.left + (proj.x * .5 + .5) * rect.width)
+        const y = Math.round(rect.top + (.5 - proj.y * .5) * rect.height)
+        const hit = this.cabinInteraction?.hitTestAtClient(x, y)
+        return hit?.type === 'seat' && hit.seatIndex === seatIndex ? { x, y, label: seat.label } : null
       },
       setEnabledProps: (props: CabinPropId[]) => {
         useTrainStore.getState().setEnabledProps(props)
