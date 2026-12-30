@@ -111,14 +111,16 @@ describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () =
     }
   })
 
-  it('never lifts free boundary ramp ends #117S and #124S upward during grade clamping', () => {
+  it('keeps #117S flush with #263/#280 and #124S grounded without lifting', () => {
     const { roads } = loadBoston()
-    const y117 = roadEndY(roads, 2, 8, -805.36, 69.44)
-    const y124 = roadEndY(roads, 0, 5.2, -1556.73, 139.22)
-    expect(y117.length).toBe(1)
-    expect(y117[0]).toBeLessThanOrEqual(0.6)
+    const y117 = roadEndY(roads, 2, 8, -815.1, 129.0)
+    const y124 = roadEndY(roads, 0, 5.2, -1591.73, 139.72)
+    // #117S now meets #263 and #280 at (-815.1, 129.0, -0.08).
+    expect(y117.length).toBeGreaterThanOrEqual(1)
+    for (const y of y117) expect(y).toBeLessThanOrEqual(0.0)
+    expect(Math.max(...y117) - Math.min(...y117)).toBeLessThanOrEqual(0.05)
     expect(y124.length).toBe(1)
-    expect(y124[0]).toBeLessThanOrEqual(2.7)
+    expect(y124[0]).toBeLessThanOrEqual(-0.2)
   })
 
   it('grounds all 8 Astra R9 pier footings below the actual post-cut terrain surface (gap <= 0.05 m)', () => {

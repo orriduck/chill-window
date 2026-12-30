@@ -45,6 +45,8 @@ const ROAD_CLEAR_M = 4.6
 const TRACK_HALF_M = 3.7
 /** Two road edges this close in height are one surface: no parapet between them. */
 const SAME_SURFACE_M = 1.1
+/** Narrow parallel gaps between highway-class elevated decks are sealed flush with no double parapets. */
+const PARALLEL_SLIT_MAX_M = 1.55
 const BIT_M = 1
 const SHORT_EDGE_M = 14
 /** Two roads that meet at more than this angle (sine) have a junction there: the parapet stays open. */
@@ -294,7 +296,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     if (!barrier) continue
     const vDepths = bridgeDepths.get(r)
     const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
-    const slits: Record<number, number[][]> = { [1]: slitEdge(r, 1), [-1]: slitEdge(r, -1) }
+    const slits: Record<number, (SlitSample | null)[][]> = { [1]: slitEdge(r, 1), [-1]: slitEdge(r, -1) }
     for (let i = 1; i < r.pts.length; i++) {
       const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1], n = bits(r, i)
       const at = (k: number, off: number, up: number): P3 => {
@@ -324,19 +326,20 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
           quad([at(e, w, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(e, w, PARAPET_M)], normal(along[0], along[1]), CONCRETE)
           k = e
         }
-        // Seal narrow parapetless slits between parallel same-level elevated road edges so sky/grass never shows through.
-        for (let k = 0; k < n;) {
-          const gap = slits[f][i][k]
-          if (gap <= 0) { k++; continue }
-          let e = k + 1, maxGap = gap
-          while (e < n && slits[f][i][e] > 0) {
-            maxGap = Math.max(maxGap, slits[f][i][e])
-            e++
-          }
-          const w0 = r.half * f, w1 = (r.half + maxGap + 0.05) * f
-          quad([at(k, w0, -0.02), at(e, w0, -0.02), at(e, w1, -0.02), at(k, w1, -0.02)], [0, 1, 0], CONCRETE)
-          quad([at(k, w1, -SLAB_M), at(e, w1, -SLAB_M), at(e, w0, -SLAB_M), at(k, w0, -SLAB_M)], [0, -1, 0], SOFFIT)
-          k = e
+        // Seal narrow parapetless slits between parallel same-level elevated road edges, interpolating
+        // linearly from side A's exact edge height to side B's exact edge height (with a flat 4 cm
+        // tuck-under lip beyond side B so the slope ratio is never distorted by padding).
+        for (let k = 0; k < n; k++) {
+          const s = slits[f][i][k]
+          if (!s) continue
+          const w0 = r.half * f
+          const w1a = (r.half + s.gap0) * f
+          const w1b = (r.half + s.gap1) * f
+          const w2a = (r.half + s.gap0 + 0.04) * f
+          const w2b = (r.half + s.gap1 + 0.04) * f
+          quad([at(k, w0, -0.008), at(k + 1, w0, -0.008), at(k + 1, w1b, s.dy1 - 0.008), at(k, w1a, s.dy0 - 0.008)], [0, 1, 0], CONCRETE)
+          quad([at(k, w1a, s.dy0 - 0.008), at(k + 1, w1b, s.dy1 - 0.008), at(k + 1, w2b, s.dy1 - 0.008), at(k, w2a, s.dy0 - 0.008)], [0, 1, 0], CONCRETE)
+          quad([at(k, w2a, s.dy0 - SLAB_M), at(k + 1, w2b, s.dy1 - SLAB_M), at(k + 1, w0, -SLAB_M), at(k, w0, -SLAB_M)], [0, -1, 0], SOFFIT)
         }
       }
       if (!r.bridge) continue
@@ -386,9 +389,12 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
+  interface SlitSample { gap0: number; dy0: number; gap1: number; dy1: number }
+
   /** For each bit of each segment: does this edge need a parapet? Short changes are noise of two edges that touch. */
   function openEdge(r: Road, f: number): boolean[][] {
     const all: { open: boolean; junction: boolean; inside: boolean; len: number }[] = [], rows: number[][] = [[]]
+    const reach = r.cls <= 1 ? PARALLEL_SLIT_MAX_M : 0.45
     for (let i = 1; i < r.pts.length; i++) {
       const n = bits(r, i)
       rows.push(Array.from({ length: n }, (_, k) => {
@@ -397,7 +403,11 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         // Interpolate the segment side normal so curved ramps probe the actual deck edge (B02/B10/B11).
         const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
         const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
-        const beside = over(a + sa * r.half * f, l + sl * r.half * f, 0.45).filter((c) => c.road !== r && Math.abs(c.y - y) < SAME_SURFACE_M)
+        const beside = over(a + sa * r.half * f, l + sl * r.half * f, reach).filter((c) =>
+          c.road !== r &&
+          Math.abs(c.y - y) < SAME_SURFACE_M &&
+          (c.off < 0.45 || (r.cls <= 1 && c.road.cls <= 1 && (c.road.bridge || c.road.cls === 0) && Math.abs(c.ua * sa + c.ul * sl) <= JUNCTION_SIN))
+        )
         return all.push({
           open: !beside.length,
           junction: beside.some((c) => Math.abs(c.ua * sa + c.ul * sl) > JUNCTION_SIN),
@@ -415,27 +425,38 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     return rows.map((row) => row.map((k) => all[k].open))
   }
 
-  /** Gap width to fill with a flush concrete median slab where two parallel elevated edges sit slightly apart without parapets. */
-  function slitEdge(r: Road, f: number): number[][] {
+  /** Gap width and opposite-edge height delta to fill with a flush interpolated concrete slab between parallel elevated edges. */
+  function slitEdge(r: Road, f: number): (SlitSample | null)[][] {
     const myIdx = roads.indexOf(r)
-    const rows: number[][] = [[]]
+    const reach = r.cls <= 1 ? PARALLEL_SLIT_MAX_M : 0.55
+    const probeAt = (i: number, u: number): { road: Road; gap: number; dy: number } | null => {
+      const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + (r.pts[i][c] - r.pts[i - 1][c]) * u)
+      const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
+      const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
+      const beside = over(a + sa * r.half * f, l + sl * r.half * f, reach).filter((c) =>
+        c.road !== r &&
+        (c.road.bridge || c.road.cls === 0) &&
+        (c.off < 0.55 || (r.cls <= 1 && c.road.cls <= 1)) &&
+        Math.abs(c.y - y) < SAME_SURFACE_M &&
+        Math.abs(c.ua * sa + c.ul * sl) <= JUNCTION_SIN
+      )
+      if (!beside.length || beside.some((c) => c.off < 0.02)) return null
+      const closest = beside.reduce((best, c) => (c.off < best.off ? c : best))
+      return { road: closest.road, gap: Math.min(reach, closest.off), dy: closest.y - y }
+    }
+    const rows: (SlitSample | null)[][] = [[]]
     for (let i = 1; i < r.pts.length; i++) {
       const n = bits(r, i)
       rows.push(Array.from({ length: n }, (_, k) => {
-        const u = (k + 0.5) / n
-        const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + (r.pts[i][c] - r.pts[i - 1][c]) * u)
-        const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
-        const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
-        const beside = over(a + sa * r.half * f, l + sl * r.half * f, 0.55).filter((c) =>
-          c.road !== r &&
-          (c.road.bridge || c.road.cls === 0) &&
-          Math.abs(c.y - y) < SAME_SURFACE_M &&
-          Math.abs(c.ua * sa + c.ul * sl) <= JUNCTION_SIN
-        )
-        if (!beside.length || beside.some((c) => c.off < 0.02)) return 0
-        const closest = beside.reduce((best, c) => (c.off < best.off ? c : best))
-        // Emit once from the lower-indexed road to avoid z-fighting; allow upper-indexed if the other isn't emitting.
-        return myIdx < roads.indexOf(closest.road) ? Math.min(0.55, closest.off) : 0
+        const mid = probeAt(i, (k + 0.5) / n)
+        if (!mid) return null
+        // Emit once from the lower-indexed road to avoid z-fighting.
+        if (myIdx >= roads.indexOf(mid.road)) return null
+        const p0 = probeAt(i, k / n)
+        const p1 = probeAt(i, (k + 1) / n)
+        const s0 = p0 && p0.road === mid.road ? p0 : mid
+        const s1 = p1 && p1.road === mid.road ? p1 : mid
+        return { gap0: s0.gap, dy0: s0.dy, gap1: s1.gap, dy1: s1.dy }
       }))
     }
     return rows
