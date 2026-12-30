@@ -106,7 +106,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitOverpassesFor, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
@@ -1749,7 +1749,8 @@ export class StationSurroundingsSystem {
     const extraBesideRuns = kit.id === 'boston-south'
       ? terminalTracks.map((path) => path.map(([x, , z]) => ({ x: placer.fx * z + placer.lx * x, z: placer.fz * z + placer.lz * x })))
       : undefined
-    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns)
+    const overpassHit = this.registerOverpasses(kit)
+    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns, overpassHit ? (x, z, y) => overpassHit(kit.anchor.x + x, kit.anchor.z + z, kit.anchor.y + y) : undefined)
     setYardGantries(kit.key, portals)
     setBesideTracks(kit.key, beside)
     const trackCellM = 12
@@ -1848,10 +1849,69 @@ export class StationSurroundingsSystem {
     if (this.booting || this.isCurtainActive()) kit.reveal = 1
     this.syncKitReveal(kit)
     this.bindTrains(kit)
+    this.registerOverpasses(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
     this.applyRingVisibility(kit)
+  }
+
+  private registerOverpasses(kit: ActiveKit): ((wx: number, wz: number, railY: number) => boolean) | null {
+    const prevPos = kit.group.position.clone()
+    kit.group.position.set(0, 0, 0)
+    kit.group.updateMatrixWorld(true)
+    const roadMeshes: { mesh: THREE.Mesh; box: THREE.Box3; inv: THREE.Matrix4 }[] = []
+    for (const m of kit.ringMeshes.roads) {
+      if (m instanceof THREE.InstancedMesh || m.material !== this.mats.road) continue
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      const bb = m.geometry.boundingBox
+      if (!bb) continue
+      roadMeshes.push({ mesh: m, box: bb.clone().applyMatrix4(m.matrixWorld), inv: m.matrixWorld.clone().invert() })
+    }
+    kit.group.position.copy(prevPos)
+    kit.group.updateMatrixWorld(true)
+    if (roadMeshes.length === 0) return null
+    const anchorX = kit.anchor.x, anchorY = kit.anchor.y, anchorZ = kit.anchor.z
+    const raycaster = new THREE.Raycaster()
+    const rayOrigin = new THREE.Vector3()
+    const rayDir = new THREE.Vector3(0, 1, 0)
+    const localOrigin = new THREE.Vector3()
+    const localDir = new THREE.Vector3()
+    const origSide = new WeakMap<THREE.Material, THREE.Side>()
+    const hitFn = (wx: number, wz: number, railY: number): boolean => {
+      const lx = wx - anchorX, ly = railY - anchorY + 2.5, lz = wz - anchorZ
+      let hits: { mesh: THREE.Mesh; box: THREE.Box3; inv: THREE.Matrix4 }[] | null = null
+      for (let i = 0; i < roadMeshes.length; i++) {
+        const e = roadMeshes[i], b = e.box
+        if (lx < b.min.x || lx > b.max.x || lz < b.min.z || lz > b.max.z || b.max.y < ly) continue
+        ;(hits ??= []).push(e)
+      }
+      if (!hits) return false
+      rayOrigin.set(lx, ly, lz)
+      rayDir.set(0, 1, 0)
+      for (let i = 0; i < hits.length; i++) {
+        const e = hits[i]
+        localOrigin.copy(rayOrigin).applyMatrix4(e.inv)
+        localDir.copy(rayDir).transformDirection(e.inv)
+        const dirScale = localDir.length()
+        const invY = Math.hypot(e.inv.elements[4], e.inv.elements[5], e.inv.elements[6])
+        raycaster.near = 0
+        raycaster.far = 11.5 * Math.max(1e-6, invY)
+        localDir.divideScalar(Math.max(1e-6, dirScale))
+        raycaster.set(localOrigin, localDir)
+        const mat = e.mesh.material as THREE.Material
+        const prevSide = origSide.get(mat) ?? mat.side
+        origSide.set(mat, prevSide)
+        const tmpMesh = new THREE.Mesh(e.mesh.geometry, mat)
+        mat.side = THREE.DoubleSide
+        const res = raycaster.intersectObject(tmpMesh, false)
+        mat.side = prevSide
+        if (res.length > 0) return true
+      }
+      return false
+    }
+    setStationKitOverpassesFor(kit.key, hitFn)
+    return hitFn
   }
 
   private syncKitReveal(kit: ActiveKit): void {
@@ -2347,6 +2407,7 @@ export class StationSurroundingsSystem {
     setYardGantries(key, null)
     setBesideTracks(key, null)
     setStationKitTracksFor(key, null)
+    setStationKitOverpassesFor(key, null)
     setTrackClearance(key, null)
     setLineJoins(key, null)
     disposeTracks(k.group)

@@ -1,6 +1,6 @@
 import { arrayMax } from '../../core/stackSafe'
 import * as THREE from 'three/webgpu'
-import { EDGE_STONE_CODE, GRASS, SURF_GLASS, SURF_PLAIN, accToGeometry, newAcc, pushVert, rgb, upTri, type Acc } from '../stations/StationKitGeometry'
+import { EDGE_STONE_CODE, SURF_GLASS, SURF_PLAIN, accToGeometry, newAcc, pushVert, rgb, upTri, type Acc } from '../stations/StationKitGeometry'
 import { attribute, float, mix, modelWorldMatrix, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl'
 import { tslFbm3 } from '../../core/tslNoise'
 import { worldXZ } from '../../core/worldAnchor'
@@ -28,7 +28,7 @@ const FOOT_M = 1.3
 const CITY_M = 850
 const BANK_PIECE_M = 5
 /** Section of such a bank: metres into the water, height against the land, and its ground. */
-const BANK_M = [[-1.8, 0.05], [0, 0.03], [1.6, -0.3], [3.9, -QUAY_DROP_M + 0.12], [4.9, -QUAY_DROP_M - 0.25], [7, -QUAY_DROP_M - FOOT_M]] as const
+const BANK_M = [[-1.8, 0.05], [0, 0.03], [1.6, -0.3], [3.9, -QUAY_DROP_M - 0.04], [4.9, -QUAY_DROP_M - 0.28], [7, -QUAY_DROP_M - FOOT_M]] as const
 const BANK_UNEVEN = 0.45
 const CELL_M = 40
 /** Water this far beyond an edge belongs to the same river. */
@@ -38,7 +38,7 @@ const JOIN_PIECE_M = 2.5
 const SLIVER_COS = 0.8
 const STONE = rgb(0x8c867a), COPING = rgb(0xa39d90)
 let bankGroundCache: [number, number, number][] | null = null
-const bankGround = () => (bankGroundCache ??= [rgb(GRASS[0]), rgb(GRASS[0]), rgb(GRASS[1]), rgb(0x5d5340), rgb(0x3d372b), rgb(0x2b2820)])
+const bankGround = () => (bankGroundCache ??= [rgb(0x6c6556), rgb(0x61594a), rgb(0x574f41), rgb(0x4d4537), rgb(0x3d372b), rgb(0x2b2820)])
 
 type P = readonly [x: number, y: number, z: number]
 
@@ -110,8 +110,11 @@ function joinAreas(points: P[], idx: number[], inWater: KitWater['contains']): S
     if (len < 0.3) continue
     const out: [number, number] = [-(b[2] - a[2]) / len, (b[0] - a[0]) / len], n = Math.max(1, Math.round(len / JOIN_PIECE_M))
     // One edge can be a sliver for a part of its length and a shore for the rest.
+    // Overlapping water polygons (e.g. split OSM river ways) also leave open edges
+    // whose outward side lies solidly inside another polygon: drop those interior seams.
     const gaps = Array.from({ length: n }, (_, i) => {
       const t = (i + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t
+      if (inWater(x + out[0] * 0.25, z + out[1] * 0.25) && inWater(x + out[0] * 1.5, z + out[1] * 1.5)) return JOIN_STEPS_M[0]
       const gap = JOIN_STEPS_M.find((d) => inWater(x + out[0] * d, z + out[1] * d))
       return gap === undefined || headland(e, x, z, out, gap) ? 0 : gap
     })

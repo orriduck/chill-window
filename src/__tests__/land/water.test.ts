@@ -70,6 +70,30 @@ describe('water and its shores', () => {
     expect(water.contains(105, 5)).toBe(false)
   })
 
+  it('drops interior bank seams where two station water polygons overlap', () => {
+    const acc = newAcc(), quad = (x0: number, z0: number, x1: number, z1: number) => {
+      const at = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => pushVert(acc, a, 0, b, 0, 1, 0, [0, 0, 0], SURF_GLASS))
+      acc.idx.push(at[0], at[2], at[1], at[0], at[3], at[2])
+    }
+    // Two wide river polygons overlapping by 40 m far outside CITY_M (850 m) so banks are emitted on outer edges only.
+    quad(1000, 0, 1100, 60)
+    quad(1060, 0, 1160, 60)
+    const water = takeKitWater(accToGeometry(acc), new THREE.Matrix4(), true)!
+    expect(water.banks.length).toBeGreaterThan(0)
+    // No bank line point may lie deep inside the overlapped interior strip (x in 1065..1095, z in 8..52).
+    // Outer north/south banks at z=0 and z=60 sit ~3.9..5.7 m inside the water line (BANK_M[3][0] * wide).
+    for (let i = 0; i < water.banks.length; i += 5) {
+      const bx = water.banks[i], bz = water.banks[i + 2]
+      const insideOverlap = bx > 1065 && bx < 1095 && bz > 8 && bz < 52
+      expect(insideOverlap, `unexpected interior bank at (${bx.toFixed(1)}, ${bz.toFixed(1)})`).toBe(false)
+    }
+    // Bank shelf vertices inside the water channel must never float above the dropped water level (-QUAY_DROP_M = -1.1).
+    const pos = water.walls!.getAttribute('position')
+    let minY = Infinity
+    for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i))
+    expect(minY).toBeLessThan(-1.1)
+  })
+
   it('distinguishes sea, lake, and river water biome parameters and corridor mappings', () => {
     const { sea, lake, river, creek } = WATER_LOOKS
     // Sea leads in rolling swells, shoreline surf, and whitecap chop.

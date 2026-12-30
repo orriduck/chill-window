@@ -87,7 +87,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { roadClearanceVersion } from './roadClearance'
 import { trackClearanceVersion } from './trackClearance'
-import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
+import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS, legWaterY } from './legScape'
 import { crossingBreaksFence, portlandCrossingsVersion, roomForMast } from './crossings'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
@@ -133,6 +133,8 @@ import {
   stationKitTerrainVersion,
   stationPacksIfReady,
   mastLegsClear,
+  stationKitOverpassesVersion,
+  underStationKitOverpass,
   underYardGantry,
   yardGantriesVersion
 } from './stations/stationKits'
@@ -616,6 +618,7 @@ export class WorldStreamer {
   private get ring0Back(): number { return this.windowHeading > 0 ? RING0_BACK_CHUNKS : RING0_AHEAD_CHUNKS }
   private get ring0Ahead(): number { return this.windowHeading > 0 ? RING0_AHEAD_CHUNKS : RING0_BACK_CHUNKS }
   private yardGantryVersion = yardGantriesVersion()
+  private overpassVersion = stationKitOverpassesVersion()
   private pendingCorridorStage: 0 | 3 | 4 = 0
   private pendingCorridorMeta: {
     centerChunk: number
@@ -2187,8 +2190,9 @@ export class WorldStreamer {
         if (meta.landmarksChanged) this.onChunksChanged?.()
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
-    } else if (this.yardGantryVersion !== yardGantriesVersion()) {
+    } else if (this.yardGantryVersion !== yardGantriesVersion() || this.overpassVersion !== stationKitOverpassesVersion()) {
       this.yardGantryVersion = yardGantriesVersion()
+      this.overpassVersion = stationKitOverpassesVersion()
       this.rebuildPooledInstancesOnly(centerChunk, centerChunk - this.chunksBack, centerChunk + this.chunksAhead, atmosphereInfo.camera)
     } else if (atmosphereInfo.camera) {
       atmosphereInfo.camera.getWorldDirection(this.tmpCragCamDir)
@@ -2638,6 +2642,8 @@ export class WorldStreamer {
           if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
           if ((this.outsideBostonRail(s)) || isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
+          // Never float boulders over/near a tunnel portal cut where the Ring 0 mesh drops away.
+          if (smp.tunnelFactor > 0.25) continue
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
           if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) continue
@@ -2653,6 +2659,8 @@ export class WorldStreamer {
           const groundTri = this.unifiedSurface.sampleRing0TriangleHeight(s, lateral)
           const y = groundTri.y
           if (smp.fjordWeight > 0.25 && y < -0.5) continue
+          const waterY = legWaterY(s)
+          if (Number.isFinite(waterY) && y <= waterY + 0.4) continue
 
           const slopeApprox = groundTri.slope
           const land = legScapeCover(s, lateral)
@@ -2661,6 +2669,14 @@ export class WorldStreamer {
           if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) continue
 
           const sc = slopeApprox > 0.36 ? 1.25 + r3 * 2.5 : 0.78 + r3 * 1.75
+          const footR = sc * 2.0
+          if (land) {
+            let overWater = false
+            for (const [ds, dl] of [[-footR, 0], [footR, 0], [0, -footR], [0, footR]] as const) {
+              if (legScapeCover(s + ds, lateral + dl)?.lake) { overWater = true; break }
+            }
+            if (overWater) continue
+          }
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
@@ -2695,6 +2711,11 @@ export class WorldStreamer {
       if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.outsideBostonRail(ms) || (this.spline.portland && !this.spline.portland.overhead(ms))) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms) || !mastLegsClear(ms, evaluateTrack2LateralOffset(ms))) continue
+      if (
+        underStationKitOverpass(smp.worldPos.x, smp.worldPos.z, smp.worldPos.y) ||
+        underStationKitOverpass(smp.worldPos.x + smp.flatRight.x * -2.85, smp.worldPos.z + smp.flatRight.z * -2.85, smp.worldPos.y) ||
+        underStationKitOverpass(smp.worldPos.x + smp.flatRight.x * 7.05, smp.worldPos.z + smp.flatRight.z * 7.05, smp.worldPos.y)
+      ) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()

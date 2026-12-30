@@ -113,7 +113,7 @@ interface EmittedSpan {
 
 const MAX_SPAN_SUPPORT_M = YARD_ROW_PITCH_M * 1.15
 
-export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[]): Generator<void, void, void> {
+export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[], overpass?: (x: number, z: number, y: number) => boolean): Generator<void, void, void> {
   if (!placer.rows) return
   const cellM = 40
   const cells = new Map<string, [number, number][]>()
@@ -216,7 +216,7 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
       const group = hits.slice(i, j + 1)
       i = j + 1
       if (group.length < MIN_TRACKS || group[group.length - 1].l - group[0].l < 7) continue
-      const span = emitRow(steel, row, group, hits, placer)
+      const span = emitRow(steel, row, group, hits, placer, overpass)
       if (!span) continue
       spans.push(span)
       if (group.some((h) => h.own)) standing.push({ x: row.x, z: row.z })
@@ -296,12 +296,12 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
   }
 }
 
-function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer): EmittedSpan | null {
+function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer, overpass?: (x: number, z: number, y: number) => boolean): EmittedSpan | null {
   const { lx, lz } = row
   const at = (l: number): [number, number] => [row.x + lx * l, row.z + lz * l]
   const y = Math.max(...group.map((h) => h.y))
   const masts = mastOffsets(group.map((h) => h.l))
-  const taken = (m: number) => all.some((h) => Math.abs(h.l - m) < MAST_TRACK_M && (h.y > y - ROOF_FOOT_M || !placer.surveyed?.(...at(h.l))?.cover))
+  const taken = (m: number) => all.some((h) => Math.abs(h.l - m) < MAST_TRACK_M && (h.y > y - ROOF_FOOT_M || !placer.surveyed?.(...at(h.l))?.cover)) || Boolean(overpass?.(...at(m), y))
   masts.forEach((m, i) => {
     for (let d = 0; d <= MAST_SHIFT_M && taken(masts[i]); d += 0.4) masts[i] = i === 0 ? m - d : i === masts.length - 1 || taken(m - d) ? m + d : m - d
   })
