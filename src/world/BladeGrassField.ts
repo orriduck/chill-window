@@ -81,7 +81,7 @@ const CITY_SHOULDER_M = 1.3
 const BLADE_HEIGHT_M = 0.36
 const HEIGHT_WINDOW_BELOW_M = 14
 const HEIGHT_WINDOW_ABOVE_M = 16
-const ADVANCE_BUDGET_MS = 2.0
+const ADVANCE_BUDGET_MS = 3.5
 const GRID_CHUNK_ROWS = 1
 const MASK_CHUNK_ROWS = 16
 const SHIFT_WAIT_MAX_FRAMES = 90
@@ -673,7 +673,10 @@ export class BladeGrassField {
       } else {
         this.advanceJob(this.job)
       }
-      if (this.job?.phase === 'ready' && !this.job.shiftDelta) this.swapTo(this.job)
+      if (this.job?.phase === 'ready' && !this.job.shiftDelta) {
+        this.lastView.multiplyMatrices(this.ctx.camera.projectionMatrix, this.ctx.camera.matrixWorldInverse)
+        this.swapTo(this.job)
+      }
     }
 
     if (this.pendingAdmission) this.lastView.multiplyMatrices(this.ctx.camera.projectionMatrix, this.ctx.camera.matrixWorldInverse)
@@ -762,7 +765,7 @@ export class BladeGrassField {
       const prev = this.buffers[prevIdx]
       const td = next.grass.terrainData
       const prior = prev.grass.terrainData
-      if (this.pendingAdmission && a && td?.heightTexture && prior?.heightTexture &&
+      if (a && td?.heightTexture && prior?.heightTexture &&
           prev.originX === next.originX && prev.originZ === next.originZ &&
           Math.abs(this.ctx.camera.position.x - prev.centerX) < FIELD_SIZE_M / 2 &&
           Math.abs(this.ctx.camera.position.z - prev.centerZ) < FIELD_SIZE_M / 2) {
