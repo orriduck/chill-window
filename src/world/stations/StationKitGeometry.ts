@@ -19,6 +19,7 @@ import { registeredRoadSurfaces, type RoadSurfaceSurvey } from './roadSurfaceSur
 import { openRoadParapets, type RoadParapet } from './roadParapets'
 import { roadSupportLayout, type RoadSupportPlan } from './roadSupportLayout'
 import { junctionBoundaryPoint, junctionRingHeights, junctionTriangles, type RoadBoundary } from './roadJunctionSurface'
+import { ROAD_GREENERY_MARGIN_M, type RoadClearanceSegment } from '../roadClearance'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -2164,6 +2165,57 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     }
     const deckEnd = (i: number) => stations[i].deck !== stations[i - 1]?.deck || stations[i].deck !== stations[i + 1]?.deck
 
+    // Smooth high-frequency DEM/triangle sawtooth on non-bridge, non-deck, non-surveyed terrain roads
+    // while locking exact heights at endpoints, junctions (`orig`), cut boundaries, and bridge abutments.
+    if (!isBridge && !deckY && !heightAt && mark !== undefined && mark >= ROAD_MARK_CODE && stations.length >= 3) {
+      let runStart = -1
+      for (let i = 0; i <= stations.length; i++) {
+        const valid = i < stations.length && !stations[i].cut
+        if (valid && runStart < 0) runStart = i
+        else if (!valid && runStart >= 0) {
+          const runLen = i - runStart
+          if (runLen >= 3) {
+            const rAlong = new Array<number>(runLen)
+            const rLocked = new Array<boolean>(runLen)
+            for (let k = 0; k < runLen; k++) {
+              const idx = runStart + k
+              rAlong[k] = stations[idx].along
+              rLocked[k] = k === 0 || k === runLen - 1 || stations[idx].orig || deckEnd(idx)
+            }
+            for (let bi = 0; bi < bands.length; bi++) {
+              const yL = new Array<number>(runLen)
+              const yR = new Array<number>(runLen)
+              const fL = new Array<number>(runLen)
+              const fR = new Array<number>(runLen)
+              for (let k = 0; k < runLen; k++) {
+                const bs = stations[runStart + k].bands[bi]
+                yL[k] = bs.yL; yR[k] = bs.yR
+                fL[k] = bs.lowL + 0.02; fR[k] = bs.lowR + 0.02
+              }
+              smoothLockedVerticalProfile(rAlong, yL, rLocked, 0.085, fL)
+              smoothLockedVerticalProfile(rAlong, yR, rLocked, 0.085, fR)
+              for (let k = 0; k < runLen; k++) {
+                const st = stations[runStart + k]
+                const bs = st.bands[bi]
+                if (rLocked[k]) continue
+                bs.yL = yL[k]
+                bs.yR = yR[k]
+                bs.dropL = Math.max(ROAD_SKIRT_MIN_DROP_M, bs.yL - bs.toeYL)
+                bs.dropR = Math.max(ROAD_SKIRT_MIN_DROP_M, bs.yR - bs.toeYR)
+                bs.outL = Math.min(0.5, bs.dropL * 0.55)
+                bs.outR = Math.min(0.5, bs.dropR * 0.55)
+                bs.toeLX = bs.lx + st.px * bs.outL
+                bs.toeLZ = bs.lz + st.pz * bs.outL
+                bs.toeRX = bs.rx - st.px * bs.outR
+                bs.toeRZ = bs.rz - st.pz * bs.outR
+              }
+            }
+          }
+          runStart = -1
+        }
+      }
+    }
+
     // Height-aware RDP along straight OSM segments: drops redundant collinear flat vertices while preserving
     // every 10 m / 16 m sample wherever elevation or skirt depth deviates > 2 cm from a straight chord.
     const keep = new Uint8Array(stations.length)
@@ -2482,20 +2534,152 @@ export function roadJunctions(kit: StationKitData): Map<string, number[]> {
   return at
 }
 
-/** Zebra strips + stop lines on each street arm at a junction with a busier street, set back by the other street's half width. */
+/** Oriented rectangle describing a crosswalk (+ optional stop bar) strip in 2D metres. */
+export interface CrosswalkBox {
+  mx: number
+  my: number
+  ux: number
+  uy: number
+  halfLen: number
+  halfW: number
+}
+
+/**
+ * Exact 2D Separating Axis Theorem overlap check between two crosswalk ribbons of arbitrary angle.
+ * Positive `padM` expands both boxes slightly so strips never kiss or flicker at acute corners.
+ */
+export function crosswalkBoxesOverlap(a: CrosswalkBox, b: CrosswalkBox, padM = 0.25): boolean {
+  const dx = b.mx - a.mx
+  const dy = b.my - a.my
+  const axes: readonly [number, number][] = [
+    [a.ux, a.uy],
+    [-a.uy, a.ux],
+    [b.ux, b.uy],
+    [-b.uy, b.ux]
+  ]
+  for (let i = 0; i < 4; i++) {
+    const ax = axes[i][0]
+    const ay = axes[i][1]
+    const dist = Math.abs(dx * ax + dy * ay)
+    const rA =
+      Math.abs((a.ux * ax + a.uy * ay) * (a.halfLen + padM)) +
+      Math.abs((-a.uy * ax + a.ux * ay) * (a.halfW + padM))
+    const rB =
+      Math.abs((b.ux * ax + b.uy * ay) * (b.halfLen + padM)) +
+      Math.abs((-b.uy * ax + b.ux * ay) * (b.halfW + padM))
+    if (dist > rA + rB) return false
+  }
+  return true
+}
+
+/**
+ * Computes the setback distance from a junction centre along an arm so a perpendicular crosswalk
+ * clears an intersecting road arm even at acute angles (`otherHalfM / sin(θ) + selfHalfM * |cot(θ)|`).
+ * Clamped to avoid pushing crosswalks unreasonably far down near-parallel merges.
+ */
+export function acuteArmSetbackM(otherHalfM: number, selfHalfM: number, absCosAngle: number): number {
+  if (absCosAngle <= 0.25) return otherHalfM + 1.5
+  const clampedCos = Math.min(0.88, absCosAngle)
+  const sinA = Math.sqrt(Math.max(0.05, 1 - clampedCos * clampedCos))
+  const oblique = otherHalfM / sinA + (selfHalfM * clampedCos) / sinA + 1.0
+  return Math.min(oblique, otherHalfM + selfHalfM + 12.0)
+}
+
+/**
+ * Endpoint-locked vertical profile smoother + grade-rate clamp for non-bridge terrain roads.
+ * Removes high-frequency DEM/triangle sawtooth while keeping exact heights at `locked` vertices
+ * (junctions, level crossings, bridge abutments, cut boundaries).
+ */
+export function smoothLockedVerticalProfile(
+  along: readonly number[],
+  y: number[],
+  locked: readonly boolean[],
+  maxGrade = 0.085,
+  floorY?: readonly number[]
+): void {
+  const n = y.length
+  if (n < 3) return
+  const orig = y.slice()
+  const tmp = y.slice()
+  // 4 passes of arc-length weighted Laplacian smoothing on free interior vertices only.
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 1; i < n - 1; i++) {
+      if (locked[i]) {
+        tmp[i] = orig[i]
+        continue
+      }
+      const dPrev = Math.max(0.1, along[i] - along[i - 1])
+      const dNext = Math.max(0.1, along[i + 1] - along[i])
+      const interp = (y[i - 1] * dNext + y[i + 1] * dPrev) / (dPrev + dNext)
+      let next = y[i] * 0.35 + interp * 0.65
+      if (floorY && Number.isFinite(floorY[i]) && next < floorY[i]) next = floorY[i]
+      tmp[i] = next
+    }
+    for (let i = 1; i < n - 1; i++) y[i] = tmp[i]
+  }
+  // Bilateral grade-rate clamp against locked endpoints so no single vertex spikes above maxGrade.
+  if (maxGrade > 0) {
+    const fwd = y.slice()
+    const bwd = y.slice()
+    for (let i = 1; i < n; i++) {
+      if (locked[i]) {
+        fwd[i] = orig[i]
+        continue
+      }
+      const maxStep = Math.max(0.01, (along[i] - along[i - 1]) * maxGrade)
+      fwd[i] = Math.max(fwd[i - 1] - maxStep, Math.min(fwd[i - 1] + maxStep, fwd[i]))
+    }
+    for (let i = n - 2; i >= 0; i--) {
+      if (locked[i]) {
+        bwd[i] = orig[i]
+        continue
+      }
+      const maxStep = Math.max(0.01, (along[i + 1] - along[i]) * maxGrade)
+      bwd[i] = Math.max(bwd[i + 1] - maxStep, Math.min(bwd[i + 1] + maxStep, bwd[i]))
+    }
+    for (let i = 1; i < n - 1; i++) {
+      if (locked[i]) continue
+      let next = (fwd[i] + bwd[i]) * 0.5
+      if (floorY && Number.isFinite(floorY[i]) && next < floorY[i]) next = floorY[i]
+      y[i] = next
+    }
+  }
+}
+
+/** Zebra strips + stop lines on each street arm at a junction with a busier street, set back cleanly outside acute-angle aprons. */
 export function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): RibbonPath[] {
-  const out: RibbonPath[] = []
-  const kept: { mx: number; my: number; ux: number; uy: number }[] = []
+  interface Candidate extends CrosswalkBox {
+    cls: number
+    path: RibbonPath
+  }
+  const candidates: Candidate[] = []
   const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
     const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX && !decoded[r].bridge && decoded[r].layer === 0)
     if (usable.length < 2 || !usable.some((r) => decoded[r].cls <= ZEBRA_MAJOR_MAX)) continue
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
+
+    // Precompute outgoing arm unit vectors for oblique/acute setback calculation.
+    const arms: { r: number; ux: number; uy: number; half: number }[] = []
+    for (const r of usable) {
+      const dec = decoded[r]
+      const pts = outlineFromFlat(kit.roads[r], dec.coordOffset, 0.1)
+      for (let i = 0; i < pts.length; i++) {
+        if (Math.abs(pts[i][0] - jx) > 0.05 || Math.abs(pts[i][1] - jy) > 0.05) continue
+        for (const k of [i - 1, i + 1]) {
+          if (k < 0 || k >= pts.length) continue
+          const dx = pts[k][0] - jx, dy = pts[k][1] - jy
+          const len = Math.hypot(dx, dy)
+          if (len > 0.1) arms.push({ r, ux: dx / len, uy: dy / len, half: dec.halfWidthM })
+        }
+      }
+    }
+
     for (const r of usable) {
       const row = kit.roads[r]
       const dec = decoded[r]
-      const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => decoded[o].halfWidthM))
       const half = dec.halfWidthM
+      const ribbonHalf = Math.max(0.5, half - 0.3)
       const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
       for (let i = 0; i < pts.length; i++) {
         if (Math.abs(pts[i][0] - jx) > 0.05 || Math.abs(pts[i][1] - jy) > 0.05) continue
@@ -2503,12 +2687,21 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
           if (k < 0 || k >= pts.length) continue
           const dx = pts[k][0] - jx, dy = pts[k][1] - jy
           const len = Math.hypot(dx, dy)
-          const s0 = otherHalf + 1.5
-          if (len < s0 + ZEBRA_LEN_M + 2) continue
+          if (len < 0.1) continue
           const ux = dx / len, uy = dy / len
-          const mx = jx + ux * (s0 + ZEBRA_LEN_M * 0.5)
-          const my = jy + uy * (s0 + ZEBRA_LEN_M * 0.5)
-          if (kept.some((e) => Math.hypot(e.mx - mx, e.my - my) < ZEBRA_LEN_M * 1.25 && Math.abs(e.ux * ux + e.uy * uy) > 0.75)) continue
+          let s0 = 0
+          for (const other of arms) {
+            if (other.r === r) continue
+            const absCos = Math.abs(other.ux * ux + other.uy * uy)
+            // Ignore opposite through-arm of the same street continuation.
+            if (absCos > 0.92 && other.ux * ux + other.uy * uy < 0) continue
+            s0 = Math.max(s0, acuteArmSetbackM(other.half, half, absCos))
+          }
+          if (s0 <= 0) {
+            const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => decoded[o].halfWidthM))
+            s0 = otherHalf + 1.5
+          }
+          if (len < s0 + ZEBRA_LEN_M + 2) continue
           const approaching = !dec.oneway || k === i - 1
           const farKey = `${Math.round(pts[k][0] * 10)},${Math.round(pts[k][1] * 10)}`
           const farIsJunc = junctions.has(farKey)
@@ -2516,17 +2709,32 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
           const hasStop = approaching && len >= minStopLen
           const stripLen = hasStop ? ZEBRA_STOP_TOTAL_M : ZEBRA_LEN_M
           const stopBar: RibbonBand['stopBar'] = hasStop ? (dec.oneway ? 'full' : 'approach') : undefined
-          kept.push({ mx, my, ux, uy })
-          out.push({
-            pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + stripLen), jy + uy * (s0 + stripLen)]],
-            bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway: dec.oneway, stopBar }],
-            mark: ROAD_ZEBRA_CODE
+          candidates.push({
+            cls: dec.cls,
+            mx: jx + ux * (s0 + stripLen * 0.5),
+            my: jy + uy * (s0 + stripLen * 0.5),
+            ux,
+            uy,
+            halfLen: stripLen * 0.5,
+            halfW: ribbonHalf,
+            path: {
+              pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + stripLen), jy + uy * (s0 + stripLen)]],
+              bands: [{ half: ribbonHalf, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway: dec.oneway, stopBar }],
+              mark: ROAD_ZEBRA_CODE
+            }
           })
         }
       }
     }
   }
-  return out
+  // Keep higher-class / wider street crosswalks when acute corners or short stubs collide.
+  candidates.sort((a, b) => a.cls - b.cls || b.halfW - a.halfW)
+  const kept: Candidate[] = []
+  for (const cand of candidates) {
+    if (kept.some((e) => crosswalkBoxesOverlap(e, cand, 0.5))) continue
+    kept.push(cand)
+  }
+  return kept.map((c) => c.path)
 }
 
 function polylineLen2D(pts: [number, number][]): number {
@@ -3180,8 +3388,8 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
     return true
   }
 
-  // Deduplicate opposite-facing or overlapping setback strips on short connector stubs (prevents Z-fighting checkerboards).
-  const kept: { mx: number; my: number; ux: number; uy: number; kind: number; idx: number }[] = []
+  // Deduplicate opposite-facing or overlapping setback strips at any angle using exact 2D OBB SAT.
+  const kept: (CrosswalkBox & { kind: number; idx: number })[] = []
   for (const row of roadGraph.crossings) {
     const cx = row[0] / 10
     const cy = row[1] / 10
@@ -3225,8 +3433,14 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
     }
 
     const stripLen = stopBar ? ZEBRA_STOP_TOTAL_M : ZEBRA_LEN_M
-    const mx = cx + ux * (0.2 + ZEBRA_LEN_M * 0.5)
-    const my = cy + uy * (0.2 + ZEBRA_LEN_M * 0.5)
+    const box: CrosswalkBox = {
+      mx: cx + ux * (0.2 + stripLen * 0.5),
+      my: cy + uy * (0.2 + stripLen * 0.5),
+      ux,
+      uy,
+      halfLen: stripLen * 0.5,
+      halfW: half
+    }
     const path: RibbonPath = {
       pts: [
         [cx + ux * 0.2, cy + uy * 0.2],
@@ -3235,16 +3449,16 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
       bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway, stopBar }],
       mark: ROAD_ZEBRA_CODE
     }
-    const dup = kept.find((k) => Math.hypot(k.mx - mx, k.my - my) < ZEBRA_LEN_M * 1.25 && Math.abs(k.ux * ux + k.uy * uy) > 0.75)
+    const dup = kept.find((k) => crosswalkBoxesOverlap(k, box, 0.5))
     if (dup) {
       // Prefer explicit OSM crossing tags (kind === 1) over generated junction setbacks (kind === 4).
       if (kind === 1 && dup.kind !== 1) {
         out[dup.idx] = path
-        dup.mx = mx; dup.my = my; dup.ux = ux; dup.uy = uy; dup.kind = kind
+        Object.assign(dup, box, { kind })
       }
       continue
     }
-    kept.push({ mx, my, ux, uy, kind, idx: out.length })
+    kept.push({ ...box, kind, idx: out.length })
     out.push(path)
   }
   return out
@@ -6110,7 +6324,34 @@ export function synthesizeVergeStreetTrees(
   return out
 }
 
-/** Street and park trees from OSM (plus deterministic verge trees along `cls 4..6` roads when OSM has < 40 trees), kept off the ballast: world x, world z, track s and crown scale per tree, for the forest system. */
+/** Extracts surface drivable station-kit roads as world-space `RoadClearanceSegment` entries for greenery/fence exclusion. */
+export function extractKitRoadClearanceSegments(
+  kit: Pick<StationKitData, 'roads'>,
+  placer: KitPlacer,
+  anchor: { x: number; z: number }
+): RoadClearanceSegment[] {
+  const out: RoadClearanceSegment[] = []
+  for (const row of kit.roads ?? []) {
+    const dec = decodeKitRoad(row)
+    if (dec.bridge || dec.layer !== 0 || dec.cls > ZEBRA_CLASS_MAX) continue
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      out.push({
+        ax: placer.fx * a0 + placer.lx * l0 + anchor.x,
+        az: placer.fz * a0 + placer.lz * l0 + anchor.z,
+        bx: placer.fx * a1 + placer.lx * l1 + anchor.x,
+        bz: placer.fz * a1 + placer.lz * l1 + anchor.z,
+        yA: Number.NaN,
+        yB: Number.NaN,
+        halfM: dec.halfWidthM
+      })
+    }
+  }
+  return out
+}
+
+/** Street and park trees from OSM (plus deterministic verge trees along `cls 4..6` roads when OSM has < 40 trees), kept off ballast AND road carriageways (+ curb clearance buffer). */
 export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, anchor: { x: number; z: number }, stopS: number, out: number[]): Generator<void, void, void> {
   const synth =
     kit.vergeTrees !== undefined
@@ -6118,10 +6359,45 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
       : Math.floor((kit.trees?.length ?? 0) / 2) < STREET_TREE_SYNTH_MAX_OSM && (kit.roads?.length ?? 0) > 0
         ? synthesizeVergeStreetTrees(kit, placer, ex)
         : []
+  // Build a fast spatial grid of surface drivable roads so baked/OSM/rim/verge trees never spawn inside asphalt.
+  const cellM = 24
+  const roadGrid = new Map<string, [number, number, number, number, number][]>()
+  for (const row of kit.roads ?? []) {
+    const dec = decodeKitRoad(row)
+    if (dec.bridge || dec.layer !== 0 || dec.cls > ZEBRA_CLASS_MAX) continue
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    const pad = dec.halfWidthM + ROAD_GREENERY_MARGIN_M + 1
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      const seg: [number, number, number, number, number] = [a0, l0, a1, l1, dec.halfWidthM]
+      const ga0 = Math.floor((Math.min(a0, a1) - pad) / cellM)
+      const ga1 = Math.floor((Math.max(a0, a1) + pad) / cellM)
+      const gl0 = Math.floor((Math.min(l0, l1) - pad) / cellM)
+      const gl1 = Math.floor((Math.max(l0, l1) + pad) / cellM)
+      for (let ga = ga0; ga <= ga1; ga++) {
+        for (let gl = gl0; gl <= gl1; gl++) {
+          const k = `${ga},${gl}`
+          let list = roadGrid.get(k)
+          if (!list) roadGrid.set(k, (list = []))
+          list.push(seg)
+        }
+      }
+    }
+  }
+  const onCarriageway = (a: number, l: number): boolean => {
+    const list = roadGrid.get(`${Math.floor(a / cellM)},${Math.floor(l / cellM)}`)
+    if (!list) return false
+    for (let i = 0; i < list.length; i++) {
+      const [a0, l0, a1, l1, half] = list[i]
+      if (pointToSegDist2D(a, l, a0, l0, a1, l1) < half + ROAD_GREENERY_MARGIN_M) return true
+    }
+    return false
+  }
   const pts = [...(kit.trees ?? []), ...(kit.rimTrees ?? []), ...synth]
   for (let i = 0; i + 1 < pts.length; i += 2) {
     if ((i & 127) === 126) yield
     const a = pts[i] / 10, l = pts[i + 1] / 10
+    if (onCarriageway(a, l)) continue
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     const [ga, gl] = placer.track(x, z)
     if (ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 3 && gl < b.left1 + 3)) continue

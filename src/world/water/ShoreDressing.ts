@@ -11,6 +11,7 @@ import { riverSpot } from '../rivers'
 import type { SplineSample } from '../WorldSpline'
 import { SEASON_UNIFORMS } from '../SeasonUniforms'
 import { stationKitBanks } from '../stations/stationKits'
+import { roadBlocksGreenery } from '../roadClearance'
 import { shoreAt } from './ShoreMap'
 import { WATER_ENV, measuredLineWaterKind } from './waterMaterial'
 
@@ -387,7 +388,9 @@ function grow(out: number[], x: number, waterY: number, z: number, ox: number, o
       const side = (roll(x + j * 7.1, z) - 0.5) * 3.2
       const gy = ground(d)
       if (gy < waterY + 0.08 || gy - waterY > 3.6) continue
-      out.push(x + ox * d - oz * side, gy - 0.08, z + oz * d + ox * side, 1.35 + 1.75 * roll(b, a + j * 2.3), a * 40 + j * 1.9, BUSHES)
+      const bx = x + ox * d - oz * side, bz = z + oz * d + ox * side
+      if (roadBlocksGreenery(bx, bz, gy)) continue
+      out.push(bx, gy - 0.08, bz, 1.35 + 1.75 * roll(b, a + j * 2.3), a * 40 + j * 1.9, BUSHES)
     }
   }
 }
