@@ -457,10 +457,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const levelGround = terrain?.levels ? kitsMod.makeLevelGround(terrain.levels.meta, terrain.levels.h) : null
   if (Boolean(levels) !== Boolean(levelGround)) throw new Error(`${id}: run tools/station-refs/roadlevels.py, the levels and their ground grid belong together`)
   // Keep the compact centre lines before surveyed pavement replaces the source
-  // roads. Boston's procedural forest still needs deck heights after the bake.
+  // roads. Boston's forest needs deck heights and at-grade arterial footprints.
   const deckRoads = bostonDeparture ? kit.roads.filter(row => {
     const road = geomMod.decodeKitRoad(row)
-    return road.layer > 0 || (road.layer === 0 && road.bridge)
+    return road.layer > 0 || (road.layer === 0 && (road.bridge || road.cls <= 4))
   }) : []
   // The flat streets stop where the surveyed ones begin.
   if (levels) kit = { ...kit, roads: levelsMod.streetsOutside(kit.roads, levelGround) }
@@ -591,6 +591,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   record('city ground', streets)
   drain(geomMod.buildSurfacePads(kit, placer, below, streets, water))
   record('surface pads', streets)
+  let groundEnd = streets.idx.length
   if (levels) {
     const yard = lines ? JSON.parse(readFileSync(join(REPO_ROOT, 'src/world/boston/terminalTracks.json'), 'utf8')).map(t => t.map(([left, y, along]) => [along, left, y])) : []
     const toFrame = rows => rows.map(p => [placer.fx * p.x + placer.fz * p.z, placer.lx * p.x + placer.lz * p.z, p.y])
@@ -600,6 +601,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       ...yard
     ]
     levelsMod.dropInsideLevels(streets, flatFrom, placer, levelGround)
+    // Surveyed land is the first batch in buildRoadLevels, before structures.
+    groundEnd = streets.idx.length + levels.ground.t.length
     drain(levelsMod.buildRoadLevels(levels, placer, levelGround, levelTracks, streets, decks))
     record('road levels', decks)
     record('road levels', streets)
@@ -625,6 +628,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       skipServiceAprons: walk !== null ? (a) => a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M : undefined
     })
   )
+  if (bostonDeparture) levelsMod.clearJunctionGround(streets, flatFrom, groundEnd)
   record('roads', streets)
   const yardCeilings = []
   if (id === 'quebec-city') for (let i = 0; i < streets.idx.length; i += 3) {

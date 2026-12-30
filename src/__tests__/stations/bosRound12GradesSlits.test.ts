@@ -8,7 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import { makeLevelGround, type LevelGround } from '../../world/stations/levelGround'
 import { buildRoadLevels, clampBridgeElevations, type RoadLevels } from '../../world/stations/roadLevels'
-import { newAcc, rgb, ROAD_MARK_CODE } from '../../world/stations/StationKitGeometry'
+import { newAcc, rgb, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from '../../world/stations/StationKitGeometry'
 
 const IDENTITY_FRAME = { fx: 1, fz: 0, lx: 0, lz: 1 }
 const CONCRETE = rgb(0x938f86)
@@ -67,13 +67,13 @@ function buildAcc(data: RoadLevels, ground: LevelGround) {
   return acc
 }
 
-type Face = { a: Vector3; b: Vector3; c: Vector3; minZ: number; maxZ: number; width: number }
+type Face = { a: Vector3; b: Vector3; c: Vector3; minZ: number; maxZ: number; width: number; painted: boolean }
 
 async function decodeSurfaces(name: 'district' | 'terminal') {
   const bytes = Uint8Array.from(readFileSync(`src/world/boston/boston-${name}.glb`))
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')
   scene.updateMatrixWorld(true)
-  const pavement: Face[] = [], concrete: Face[] = []
+  const pavement: Face[] = [], concrete: Face[] = [], crosswalks: Vector3[][] = []
   scene.traverse(node => {
     if (!(node instanceof Mesh)) return
     if (name === 'district' && !node.name.includes('_roads_')) return
@@ -81,16 +81,30 @@ async function decodeSurfaces(name: 'district' | 'terminal') {
     const vertex = (i: number) => new Vector3().fromBufferAttribute(position, index.getX(i)).applyMatrix4(node.matrixWorld)
     for (let i = 0; i < index.count; i += 3) {
       const j = index.getX(i)
+      if (tint && Math.round(tint.getW(j) * 255) === ROAD_ZEBRA_CODE) {
+        const p = vertex(i)
+        if (Math.hypot(p.x - 129, p.z + 815.1) < 25) {
+          const span = node.geometry.attributes._span
+          for (let k = i; k < i + 3; k++) {
+            const v = vertex(k), id = index.getX(k)
+            const across = span.getX(id) * node.userData.spanScale, along = span.getY(id) * node.userData.spanScale
+            expect(Math.abs(across)).toBeCloseTo(8)
+            expect(along).toBeCloseTo(along > 1 ? 3.2 : 0)
+            const band = crosswalks[v.x < 129 ? 0 : 1] ??= []
+            band[(along > 1 ? 2 : 0) + (across > 0 ? 1 : 0)] = v
+          }
+        }
+      }
       const road = tint && Math.round(tint.getW(j) * 255) >= ROAD_MARK_CODE
       const slit = road && tint.getZ(j) > 0.5 && tint.getX(j) * 16 < 1.0
       if (tint && !road && !CONCRETE.every((v, k) => Math.abs(tint.getComponent(j, k) - v) < 0.001)) continue
       const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2)
-      const face = { a, b, c, minZ: Math.min(a.z, b.z, c.z), maxZ: Math.max(a.z, b.z, c.z), width: road ? Math.round(tint.getX(j) * 255) : 0 }
+      const face = { a, b, c, minZ: Math.min(a.z, b.z, c.z), maxZ: Math.max(a.z, b.z, c.z), width: road ? Math.round(tint.getX(j) * 255) : 0, painted: road && tint.getZ(j) < 0.5 }
       if (slit) concrete.push(face)
       else (road ? pavement : concrete).push(face)
     }
   })
-  return { pavement, concrete }
+  return { pavement, concrete, crosswalks }
 }
 
 function heights(faces: Face[], p: Vector3, width?: number) {
@@ -117,9 +131,10 @@ function decodedEdge(road: SimpleRoad, sign: number, vertices: Vector3[]) {
 
 describe('Boston decoded bridge surfaces', () => {
   const { roads } = loadBoston()
-  let pavement: Face[], concrete: Face[], vertices: Vector3[]
+  let pavement: Face[], concrete: Face[], vertices: Vector3[], crosswalks: Vector3[][]
   beforeAll(async () => {
     const decoded = await decodeSurfaces('district')
+    crosswalks = decoded.crosswalks
     pavement = decoded.pavement
     concrete = decoded.concrete
     vertices = pavement.flatMap(t => [t.a, t.b, t.c])
@@ -159,13 +174,51 @@ describe('Boston decoded bridge surfaces', () => {
       expect(samples).toBeGreaterThanOrEqual(minimum)
     })
 
-  it.each([[124, 3.3, 0.03], [117, 8, 0.003]])('lands #%iS on its receiving pavement', (id, half, tolerance) => {
+  it('leaves plain pavement at the centres of busy district and South Bay junctions', () => {
+    // Local x,z at the ten busiest kit junctions and four survey junctions.
+    const centres = [
+      [241.9, 165], [400.7, 876.4], [1563, 689.6], [574.2, -130.9], [-173.7, 600.8],
+      [791.9, 1224], [-244.2, -935.2], [-191.8, -803], [664.6, 1202.4], [128.6, 270],
+      [161.7, -816.9], [1138.3, -323.1], [161.4, -1251.4], [1371.5, -659.2]
+    ]
+    for (const [x, z] of centres) {
+      const local = pavement.filter(f => f.minZ <= z + 1 && f.maxZ >= z - 1)
+      const marked = local.filter(f => f.painted), plain = local.filter(f => !f.painted)
+      for (const dx of [-0.8, 0.8]) for (const dz of [-0.8, 0.8]) {
+        const p = new Vector3(x + dx, 0, z + dz)
+        const top = (faces: Face[]) => Math.max(...heights(faces, p).filter(y => y < 4))
+        expect(top(plain), p.toArray().join(',')).toBeGreaterThan(top(marked))
+      }
+    }
+  })
+
+  it('keeps both #117S crossings visible across the full 16 m carriageway on the grade', () => {
+    expect(crosswalks).toHaveLength(2)
+    const local = [...pavement, ...concrete].filter(f => f.minZ < -800 && f.maxZ > -830)
+    for (const [a, b, c, d] of crosswalks) {
+      for (const [p, q] of [[a, b], [c, d]]) expect(Math.abs(p.distanceTo(q) - 16)).toBeLessThan(0.08)
+      for (const [p, q] of [[a, c], [b, d]]) expect(Math.abs(p.distanceTo(q) - 3.2)).toBeLessThan(0.08)
+      for (let i = 0; i < 32; i++) {
+        const u = (i + 0.5) / 32
+        const start = a.clone().lerp(b, u), end = c.clone().lerp(d, u)
+        for (const t of [0.05, 0.5, 0.95]) {
+          const p = start.clone().lerp(end, t)
+          expect(heights(local, p).some(y => y >= p.y && y < p.y + 4.6), p.toArray().join(',')).toBe(false)
+        }
+      }
+    }
+  })
+
+  it.each([[124, 5.2, 0.03], [117, 8, 0.003]])('lands #%iS on its receiving pavement', (id, half, tolerance) => {
     const p = decodedEdge(roads[id], 1, vertices), q = decodedEdge(roads[id], -1, vertices)
     const end = p[0].clone().lerp(q[0], 0.5)
     const outward = end.clone().sub(p[1].clone().lerp(q[1], 0.5)).setY(0).normalize()
-    const ahead = end.clone().addScaledVector(outward, 0.001)
-    const levels = heights(pavement, ahead, Math.round(half / 16 * 255))
-    expect(Math.min(...levels.map(y => Math.abs(y - end.y)))).toBeLessThanOrEqual(tolerance)
+    // Both shoulders must land too, including the widened #124S approach.
+    for (const u of [0.03, 0.5, 0.97]) {
+      const ahead = p[0].clone().lerp(q[0], u).addScaledVector(outward, 0.001)
+      const levels = heights(pavement, ahead, Math.round(half / 16 * 255))
+      expect(Math.min(...levels.map(y => Math.abs(y - end.y)))).toBeLessThanOrEqual(tolerance)
+    }
   })
 
   it('leaves the three approaches clear and continues across the terminal landing', async () => {

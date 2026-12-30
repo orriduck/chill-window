@@ -1,4 +1,4 @@
-import { box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, ROAD_ZEBRA_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
+import { junctionPaintGaps, box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, ROAD_ZEBRA_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
 import { buildPikeEdge, pikeEdge, southBayCut, southBayFacing } from '../boston/SouthBayCut'
 import { levelAt, type LevelGround } from './levelGround'
 
@@ -369,55 +369,57 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
-  // Both ribbons of a joint must use the same position grid as its infill.
-  const is117SJunction = (a: number, l: number, y: number) =>
-    boston && y < 1.2 && a >= -826 && a <= -803 && l >= 114 && l <= 144
+  const gaps = junctionPaintGaps(boston ? roads.filter(r => !r.bridge && r.cls <= 4) : [], r => r.half)
+  // Keep a single pavement on the grade. At #117S the two receiving arms
+  // meet under the viaduct, with different headings and slopes. Paint the
+  // crosswalks in their own ribbons so a flat overlay cannot cut the slope.
+  const atLanding = (r: Road, p: P3) => boston && r.cls === 2 && r.half === 8 && Math.hypot(p[0] + 815.1, p[1] - 129) < 0.1
+  const landing = roads.find(r => r.bridge && atLanding(r, r.pts[0]))
   for (const r of roads) {
-    const lift = roadLift(r)
-    const surface = joined.has(r) ? decks : acc
-    // The surface.
-    let last: [number, number] | null = null, base = 0
-    r.pts.forEach(([a, l, y], i) => {
-      const markHalf = Math.min(16, r.half)
-      const [sa, sl] = r.side[i]
-      const junc = is117SJunction(a, l, y) ? 1 : 0
-      const tint: [number, number, number] = [markHalf / 16, r.oneway ? 1 : 0, junc]
-      const row = () => [1, -1].map((f) => { const [x, z] = world(a + sa * r.half * f, l + sl * r.half * f); return pushVert(surface, x, y + lift, z, 0, 1, 0, tint, ROAD_MARK_CODE + r.cls, markHalf * f, r.run[i] - base) }) as [number, number]
-      const v = row()
-      if (last) {
-        orientTri(surface, last[0], last[1], v[1], [0, 1, 0])
-        orientTri(surface, last[0], v[1], v[0], [0, 1, 0])
+    const lift = roadLift(r), surface = joined.has(r) ? decks : acc
+    const half = Math.min(16, r.half)
+    const bridgeArm = r === landing
+    const streetArm = !r.bridge && atLanding(r, r.pts[r.pts.length - 1])
+    const runs = gaps.get(r) ?? []
+    if (boston && r.cls === 2 && Math.hypot(r.pts[0][0] + 816.33, r.pts[0][1] - 152.88) < 0.1 && r.half === 8) {
+      runs.push([0, r.run.at(-1)!])
+    }
+    // Stop before the parapets, with a clear gap to the first lane dash.
+    if (bridgeArm) runs.push([0, 16])
+    const zebraStart = bridgeArm ? 3.7 : streetArm ? 0 : null
+    const zebraEnd = zebraStart === null ? null : zebraStart + 3.2
+    const boundaries = new Set([zebraStart, zebraEnd, ...runs.flat()])
+    let base = 0
+    for (let i = 1; i < r.pts.length; i++) {
+      const start = r.run[i - 1], end = r.run[i]
+      if (end <= start) continue
+      const cuts = [start, end]
+      for (const d of boundaries) if (d !== null && d > start && d < end) cuts.push(d)
+      cuts.sort((a, b) => a - b)
+      for (let k = 1; k < cuts.length; k++) {
+        const mid = (cuts[k - 1] + cuts[k]) / 2
+        const zebra = zebraStart !== null && zebraEnd !== null && mid >= zebraStart && mid < zebraEnd
+        const plain = streetArm || (!r.bridge && atLanding(r, r.pts[0])) || runs.some(([a, b]) => mid >= a && mid < b)
+        // Duplicate boundary rows when the paint changes. The baker zeros
+        // junction spans, so interpolating into them pinches the lane lines.
+        const row = (d: number) => {
+          const f = (d - start) / (end - start)
+          const mix = (a: number, b: number) => a + f * (b - a)
+          const p = r.pts[i - 1], q = r.pts[i], u = r.side[i - 1]
+          // Use the same end section across the skew join to close the inside wedge.
+          const v = streetArm && d === r.run.at(-1) && landing ? landing.side[0] : r.side[i]
+          const tint: P3 = [half / 16, r.oneway ? 1 : 0, plain && !zebra ? 1 : 0]
+          return [1, -1].map(sign => {
+            const [x, z] = world(mix(p[0], q[0]) + mix(u[0], v[0]) * r.half * sign, mix(p[1], q[1]) + mix(u[1], v[1]) * r.half * sign)
+            return pushVert(surface, x, mix(p[2], q[2]) + lift, z, 0, 1, 0, tint,
+              zebra ? ROAD_ZEBRA_CODE : ROAD_MARK_CODE + r.cls, half * sign, d - (zebra ? zebraStart : base))
+          })
+        }
+        const a = row(cuts[k - 1]), b = row(cuts[k])
+        orientTri(surface, a[0], a[1], b[1], [0, 1, 0])
+        orientTri(surface, a[0], b[1], b[0], [0, 1, 0])
       }
-      last = v
-      if (r.run[i] - base >= PAINT_RESET_M) { base += PAINT_RESET_M; last = row() }
-    })
-  }
-  // Clean plain-asphalt intersection box & neat perimeter crosswalks at #117S (no overlapping yellow/white lines).
-  if (boston) {
-    const jy = -0.08 + 2 * 0.003 + 0.002
-    const jTint: [number, number, number] = [0.5 / 16, 0, 1]
-    const jPts: [number, number][] = [[-825, 118], [-805, 118], [-805, 141], [-825, 141]]
-    const jv = jPts.map(([a, l]) => {
-      const [x, z] = world(a, l)
-      return pushVert(acc, x, jy, z, 0, 1, 0, jTint, ROAD_MARK_CODE + 2, 0, 0)
-    })
-    orientTri(acc, jv[0], jv[1], jv[2], [0, 1, 0])
-    orientTri(acc, jv[0], jv[2], jv[3], [0, 1, 0])
-    // Perimeter crosswalks across north/south throats of the #117S box (clean white zebra bars, rAlong in [0, 3.2]).
-    for (const [lStart, lEnd, yStart, yEnd] of [[117.8, 114.6, -0.075, -0.075], [140.5, 137.3, 0.42, 0.28]] as const) {
-      const zTint: [number, number, number] = [8.0 / 16, 0, 0]
-      const xA = -815.1, zPts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] = [
-        [xA - 8.0, lStart, yStart], [xA + 8.0, lStart, yStart],
-        [xA + 8.0, lEnd, yEnd], [xA - 8.0, lEnd, yEnd]
-      ]
-      const zv = zPts.map(([a, l, y], k) => {
-        const [x, z] = world(a, l)
-        const across = k === 0 || k === 3 ? -8.0 : 8.0
-        const along = k < 2 ? 0 : 3.2
-        return pushVert(acc, x, y + 0.032, z, 0, 1, 0, zTint, ROAD_ZEBRA_CODE, across, along)
-      })
-      orientTri(acc, zv[0], zv[1], zv[2], [0, 1, 0])
-      orientTri(acc, zv[0], zv[2], zv[3], [0, 1, 0])
+      if (end - base >= PAINT_RESET_M) base += PAINT_RESET_M
     }
   }
 
@@ -917,6 +919,63 @@ function trackIndex(tracks: readonly (readonly (readonly number[])[])[]): (a: nu
     }
     return y
   }
+}
+
+/** Coarse ground tiles straddling the survey edge can cover a street even
+ * when all four corners are clear. Check the actual junction pavement against
+ * the tile planes before quantization. Never move the carriageway or decks. */
+export function clearJunctionGround(acc: Acc, from: number, end: number): void {
+  const { pos, idx, tint, nrm } = acc
+  const cells = new Map<number, number[]>(), drops = new Map<number, number>()
+  const cell = (x: number, z: number) => Math.floor(x / 24) * 65536 + Math.floor(z / 24)
+  for (let i = from; i < end; i += 3) {
+    const v = idx[i]
+    if (Math.round(tint[4 * v + 3] * 255) !== SURF_PLAIN || nrm[3 * v + 1] < 0.9) continue
+    const [a, b, c] = idx.slice(i, i + 3).map(k => k * 3)
+    const xs = [pos[a], pos[b], pos[c]], zs = [pos[a + 2], pos[b + 2], pos[c + 2]]
+    // Only the ground grids, never narrow edging.
+    if (Math.max(...xs) - Math.min(...xs) < 3 || Math.max(...zs) - Math.min(...zs) < 3) continue
+    for (let x = Math.min(...xs); x <= Math.max(...xs) + 24; x += 24) {
+      for (let z = Math.min(...zs); z <= Math.max(...zs) + 24; z += 24) {
+        const key = cell(x, z), list = cells.get(key) ?? []
+        list.push(i)
+        cells.set(key, list)
+      }
+    }
+  }
+  const probe = (x: number, y: number, z: number) => {
+    for (const i of cells.get(cell(x, z)) ?? []) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3
+      const dx = x - pos[a], dz = z - pos[a + 2]
+      const bx = pos[b] - pos[a], bz = pos[b + 2] - pos[a + 2]
+      const cx = pos[c] - pos[a], cz = pos[c + 2] - pos[a + 2]
+      const det = bx * cz - bz * cx
+      if (Math.abs(det) < 1e-6) continue
+      const u = (dx * cz - dz * cx) / det, v = (dz * bx - dx * bz) / det
+      if (u < 0 || v < 0 || u + v > 1) continue
+      const dy = pos[a + 1] * (1 - u - v) + pos[b + 1] * u + pos[c + 1] * v - y
+      if (dy < -0.04 || dy > 2.4) continue
+      for (const k of [a, b, c]) drops.set(k, Math.max(drops.get(k) ?? 0, dy + 0.08))
+    }
+  }
+  // Include approaches on the same coarse tile as the junction. A single
+  // 66 m square can hide the last 20 m of an otherwise clear approach.
+  const nearJunction = new Set<number>()
+  for (let i = end; i < idx.length; i++) {
+    const v = idx[i]
+    if (tint[v * 4 + 2] !== 1 || tint[v * 4] < 0.1 || tint[v * 4 + 3] * 255 < ROAD_MARK_CODE) continue
+    for (const x of [-24, 0, 24]) for (const z of [-24, 0, 24]) nearJunction.add(cell(pos[3 * v] + x, pos[3 * v + 2] + z))
+  }
+  for (let i = end; i < idx.length; i += 3) {
+    const j = idx[i] * 4, code = Math.round(tint[j + 3] * 255)
+    if (code < ROAD_MARK_CODE || code > ROAD_MARK_CODE + 4 || tint[j] < 0.1 || !nearJunction.has(cell(pos[idx[i] * 3], pos[idx[i] * 3 + 2]))) continue
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3
+    for (let u = 0; u <= 1; u += 0.25) for (let v = 0; v <= 1 - u; v += 0.25) {
+      const at = (k: number) => pos[a + k] * (1 - u - v) + pos[b + k] * u + pos[c + k] * v
+      probe(at(0), at(1), at(2))
+    }
+  }
+  for (const [k, dy] of drops) pos[k + 1] -= dy
 }
 
 /** The surveyed land, smooth. The retaining walls stand in front of its steps. */
