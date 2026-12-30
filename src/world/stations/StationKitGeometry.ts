@@ -71,7 +71,7 @@ export interface StationKitData {
   c: number[][]
   d: number[][]
   roads: number[][]
-  /** Original elevated road rows for greenery clearance after the pavement is baked. */
+  /** Original arterial and elevated road rows for greenery clearance after the pavement is baked. */
   deckRoads?: number[][]
   rails?: number[][]
   railGuide?: import('./kitRailAlignment').KitRailGuide
@@ -1794,6 +1794,7 @@ interface RibbonOptions {
   pierBlocked?: (x: number, z: number) => boolean
   /** True between two tracks: a street at ground level ends there, also when it goes on under or over the yard. */
   inYard?: (x: number, z: number, roadY?:number) => boolean
+  requireLevelCrosswalk?: boolean
   corridorStep?: number
   skirts?: boolean
 }
@@ -1808,6 +1809,9 @@ export function pushSkirtVert(acc: Acc, x: number, y: number, z: number, nx: num
 }
 
 interface RibbonPath {
+  atGrade?: boolean
+  plainRuns?: [number, number][]
+  flareEnd?: number
   edge?: number
   surveyed?: boolean
   gradeKnots?:readonly number[]
@@ -1970,7 +1974,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
   let work = 0
-  for (const { edge, pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined, deckY, heightAt, surveyed, gradeKnots } of paths) {
+  for (const { plainRuns, flareEnd, edge, pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined, deckY, heightAt, surveyed, gradeKnots } of paths) {
     const pavingStart=acc.idx.length
     const deckDepth = floorAt ? CUTTING_DECK_DEPTH_M : BRIDGE_DECK_DEPTH_M
     if (pts.length < 2) continue
@@ -2028,6 +2032,12 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const ul = tl / tlen
       let pa = -ul, pl = ua
       const frame=(i===0||i===dense.length-1)?opts?.endFrames?.get(`${Math.round(a*100)},${Math.round(l*100)}`):undefined
+      if (flareEnd && i === dense.length - 1) {
+        // Match the first surveyed deck segment, including its skew.
+        const d = Math.hypot(35, 0.5)
+        pa = 0.5 / d
+        pl = 35 / d
+      }
       if(frame) {
         const cosine=frame[0]*pa+frame[1]*pl
         if(Math.abs(cosine)>.5) {pa=frame[0]/cosine;pl=frame[1]/cosine}
@@ -2072,6 +2082,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         }
         const profileHalf=(sourceSection?.half??w)*band.half/w
         let half=profileHalf
+        if (flareEnd) half += (flareEnd - half) * Math.max(0, 1 - (totalLen - along) / 30)
         const widths=edge===undefined?undefined:opts?.endWidths?.get(edge)
         if(widths) for(const end of [0,1] as const) {
           const target=widths[end]
@@ -2158,6 +2169,9 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const over = floorAt !== undefined && opts?.overTrack !== undefined && [-w, 0, w].some((q) => opts.overTrack!(cx + px * q, cz + pz * q))
       stations.push({ cx, cz, px, pz, gl, tx, tz, along, dy, orig: isOrig[i], cut: false, over, deck: Boolean(isBridge) || over, bands: curBands })
     }
+    // A crosswalk spanning a terrain break would leave only a few floating
+    // bars. Keep the plain throat where there is no continuous seat for it.
+    if (mark === ROAD_ZEBRA_CODE && opts?.requireLevelCrosswalk && stations.some(s => s.bands.some(b => Math.abs(b.yL - b.yR) > 0.2))) continue
     if(edge!==undefined && opts?.endSections) for(const st of [stations[0],stations.at(-1)!]) {
       const b=st?.bands[0]
       if(!b||st.cut) continue
@@ -2299,15 +2313,25 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
             const s = rny >= 0 ? 1 / nl : -1 / nl
             nx = rnx * s; ny = rny * s; nz = rnz * s
           }
-          const pt = prevTop?.[bi]
-          const stopCode = mark === ROAD_ZEBRA_CODE ? (band.stopBar === 'full' ? 1 : band.stopBar === 'approach' ? 0.5 : 0) : 0
-          const pCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, pb.half / 16), band.oneway ? 1 : 0, stopCode]
-          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, cb.half / 16), band.oneway ? 1 : 0, stopCode]
+          const mid = (prev.along + cur.along) / 2
+          const plain = plainRuns?.some(([a, b]) => mid >= a && mid < b)
+          // Switch to the deck's three-lane pattern in a dash gap. Sampling
+          // intermediate lane counts per pixel would kink both shoulder lines.
+          const deckPaint = flareEnd !== undefined && totalLen - mid < 16
+          const pHalf = deckPaint ? flareEnd : pb.half, cHalf = deckPaint ? flareEnd : cb.half
+          // Align dash phase at the deck. A 10 cm span correction keeps the
+          // shoulder 45 cm from the edge at the narrow end after quantization.
+          const phase = flareEnd ? totalLen : 0
+          const pSpan = deckPaint && pb.half < pHalf ? pHalf + 0.1 : pHalf
+          const pt = plainRuns || deckPaint ? null : prevTop?.[bi]
+          const stopCode = plain ? 1 : mark === ROAD_ZEBRA_CODE ? (band.stopBar === 'full' ? 1 : band.stopBar === 'approach' ? 0.5 : 0) : 0
+          const pCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, pHalf / 16), band.oneway ? 1 : 0, stopCode]
+          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, cHalf / 16), band.oneway ? 1 : 0, stopCode]
           const surf = mark === undefined ? SURF_PLAIN : mark
-          const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol, surf, pb.half, prev.along)
-          const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol, surf, -pb.half, prev.along)
-          const cL = mark === undefined ? pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol) : pushVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol, surf, cb.half, cur.along)
-          const cR = mark === undefined ? pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol) : pushVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol, surf, -cb.half, cur.along)
+          const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol, surf, pSpan, prev.along - phase)
+          const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol, surf, -pSpan, prev.along - phase)
+          const cL = mark === undefined ? pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol) : pushVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol, surf, cHalf, cur.along - phase)
+          const cR = mark === undefined ? pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol) : pushVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol, surf, -cHalf, cur.along - phase)
           upTri(acc, pL, pR, cR)
           upTri(acc, pL, cR, cL)
           nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
@@ -2648,6 +2672,46 @@ export function smoothLockedVerticalProfile(
   }
 }
 
+/** Paint setbacks for streets without a compiled junction polygon. Split at
+ * each stop so the baked zero spans of plain asphalt never skew a lane. */
+export function junctionPaintGaps<T extends { pts: readonly (readonly number[])[] }>(
+  roads: T[], halfWidth: (road: T) => number
+): Map<T, [number, number][]> {
+  type Arm = { road: T; at: number; sign: number; x: number; z: number }
+  const nodes = new Map<string, Arm[]>(), gaps = new Map<T, [number, number][]>()
+  for (const road of roads) {
+    let at = 0
+    road.pts.forEach(([x, z], i, pts) => {
+      if (i) at += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1])
+      const key = Math.round(x * 10) + ',' + Math.round(z * 10)
+      const arms = nodes.get(key) ?? []
+      for (const sign of [-1, 1]) {
+        const p = pts[i + sign]
+        if (!p) continue
+        const d = Math.hypot(p[0] - x, p[1] - z)
+        if (d > 0.1) arms.push({ road, at, sign, x: (p[0] - x) / d, z: (p[1] - z) / d })
+      }
+      nodes.set(key, arms)
+    })
+  }
+  for (const arms of nodes.values()) {
+    if (arms.length < 3) continue
+    for (const a of arms) {
+      let reach = 0
+      for (const b of arms) {
+        const cos = a.x * b.x + a.z * b.z
+        if (a.road === b.road || cos < -0.92) continue
+        reach = Math.max(reach, acuteArmSetbackM(halfWidth(b.road), halfWidth(a.road), Math.abs(cos)))
+      }
+      if (!reach) continue
+      const runs = gaps.get(a.road) ?? []
+      runs.push(a.sign > 0 ? [a.at, a.at + reach] : [a.at - reach, a.at])
+      gaps.set(a.road, runs)
+    }
+  }
+  return gaps
+}
+
 /** Zebra strips + stop lines on each street arm at a junction with a busier street, set back cleanly outside acute-angle aprons. */
 export function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): RibbonPath[] {
   interface Candidate extends CrosswalkBox {
@@ -2733,7 +2797,18 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
   candidates.sort((a, b) => a.cls - b.cls || b.halfW - a.halfW)
   const kept: Candidate[] = []
   for (const cand of candidates) {
-    if (kept.some((e) => crosswalkBoxesOverlap(e, cand, 0.5))) continue
+    if (kept.some(e => {
+      // A short Boston link can put a second zebra directly behind the
+      // first, or a few isolated bars beside the wider crossing.
+      if (kit.id === 'boston-south') {
+        const dx = cand.mx - e.mx, dy = cand.my - e.my
+        const parallel = Math.abs(e.ux * cand.ux + e.uy * cand.uy) > 0.96
+        const sameArm = Math.abs(dx * e.uy - dy * e.ux) < Math.min(cand.halfW, e.halfW)
+        if (parallel && sameArm && Math.hypot(dx, dy) < 15) return true
+        if (cand.halfW < 2 && crosswalkBoxesOverlap(e, cand, 3)) return true
+      }
+      return crosswalkBoxesOverlap(e, cand, 0.5)
+    })) continue
     kept.push(cand)
   }
   return kept.map((c) => c.path)
@@ -4551,15 +4626,43 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       return { dec, pts: freePart(outlineFromFlat(row, dec.coordOffset, 0.1))?.pts ?? [] }
     })
     const paths: RibbonPath[] = surfaceRows.map(({ dec, pts }) => ({
+      atGrade: !dec.bridge && dec.layer === 0,
       pts,
       bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls
     }))
     const decks = mappedDecks(kit, placer, [...paths, ...bridges])
     const laid = layOnDecks(decks, paths, placer), laidFar = layOnDecks(decks, bridges, placer)
+    if (kit.id === 'boston-south') {
+      const ground = laid.filter(p => p.atGrade && !p.deckY && !p.isBridge && (p.mark ?? Infinity) <= ROAD_MARK_CODE + 4)
+      const gaps = junctionPaintGaps(ground, p => p.bands[0].half)
+      for (const path of ground) {
+        const length = polylineLen2D(path.pts)
+        // Short links within a junction and duplicate survey-edge approaches
+        // still carry asphalt, but have no space for a separate lane pattern.
+        if (length < 10 || path.pts.some(([a, l]) => Math.hypot(a + 815.1, l - 129) < 0.2)) {
+          gaps.set(path, [[0, length]])
+        }
+      }
+      for (const [path, runs] of gaps) {
+        path.plainRuns = runs
+        path.gradeKnots = runs.flat()
+      }
+      // The two-lane approach flares into the wider #124S bridge throat.
+      for (const path of ground) {
+        const end = path.pts.at(-1)
+        if (!end || Math.hypot(end[0] + 1591.73, end[1] - 139.72) > 0.15 || path.bands[0].half !== 3.3) continue
+        path.flareEnd = 5.2
+        // The survey stores centimetres and the kit uses decimetres.
+        path.pts[path.pts.length - 1] = [-1591.73, 139.72]
+        const length = polylineLen2D(path.pts)
+        path.gradeKnots = [...(path.gradeKnots ?? []), length - 30, length - 16]
+      }
+    }
     yield* layMappedDecks(decks, kit, placer, ex, acc)
     yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
-    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
+    const crossings = crossingPaths(kit, roadJunctions(kit))
+    yield* ribbons(placer, ex, acc, crossings, effMaxDist, ROAD_STEP_NEAR_M, { inYard, requireLevelCrosswalk: kit.id === 'boston-south' })
     const allEndpoints: [number, number][] = []
     const serviceApronPaths: ServiceApronPath[] = []
     for (const { dec, pts } of surfaceRows) {
