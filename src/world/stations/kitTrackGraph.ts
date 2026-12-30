@@ -111,7 +111,7 @@ export interface KitTrackGraphStats {
   ballastOverlaps: number
 }
 
-export interface KitTrackEndPoint { x: number; z: number; y: number; dx: number; dz: number }
+export interface KitTrackEndPoint { x: number; z: number; y: number; dx: number; dz: number; run?: number; end?: 0 | 1 }
 
 export interface KitTrackGraph {
   runs: KitTrackRun[]
@@ -1024,7 +1024,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         stats.blockedBuffers++
         continue
       }
-      out.buffers.push(end)
+      out.buffers.push({ ...end, run: out.runs.length, end: side })
     }
     out.runs.push({ way: pc.way, pts, ends })
     stats.runs++

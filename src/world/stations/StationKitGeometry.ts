@@ -1349,6 +1349,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
+    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl))) continue
     const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
@@ -1536,6 +1537,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
+    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl))) continue
     const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
@@ -5572,6 +5574,11 @@ export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitE
 export function takeKitTracks(graph: KitTrackGraph, { lines }: KitTracks, { heights, joins: at, switches }: KitTrackResult, joins?: LineJoins): void {
   let o = 0
   for (const { pts } of graph.runs) if (pts.length > 1) for (const p of pts) p.y = heights[o++] - RAIL_STACK_M
+  for (const bs of graph.buffers) {
+    if (bs.run === undefined || bs.end === undefined) continue
+    const pts = graph.runs[bs.run]?.pts
+    if (pts?.length) bs.y = (bs.end === 0 ? pts[0] : pts[pts.length - 1]).y
+  }
   if (!joins) return
   for (let i = 0; i < at.length; i += 3) {
     const line = lines[at[i]]
