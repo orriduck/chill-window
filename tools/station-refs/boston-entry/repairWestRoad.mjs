@@ -1,7 +1,9 @@
 /** Repair baked Boston west-corridor (r2-pike-*) station plans to match west.py:
  * 1. Share miter bisectors across adjacent same-width motorway slabs and their parallel walls/stripes.
- * 2. Add a closing end post to every fence run whose final rail lacks one.
- * 3. Seat fence post footings sitting on surface asphalt slabs flush at slab top instead of sinking 15 cm.
+ * 2. Remove fence rails/posts overlapping surface I-90 motorway carriageways (B16).
+ * 3. Add a closing end post to every fence run whose final rail lacks one.
+ * 4. Seat fence post footings sitting on surface asphalt slabs flush at slab top instead of sinking 15 cm.
+ * 5. Add smooth graded retained approach ramps (<= 8% slope) at both ends of all 7 overpass/skew bridges (B15, B17, B19, B20, B22, B24, B25).
  *
  * Usage: node tools/station-refs/boston-entry/repairWestRoad.mjs
  */
@@ -97,10 +99,30 @@ for (const file of files) {
     }
   }
 
-  // Build updated list of surface slabs for fence footing checks.
+  // Build updated list of surface slabs for fence clearance/footing checks.
   const surfaceSlabs = slabs
     .map(({ b }) => b)
     .filter(b => b[5] + b[8] / 2 < 160)
+
+  const onSurfaceSlab = (x, z) => surfaceSlabs.some(s => pointInQuad(x, z, s))
+  const isPost = (b) => b[0] === girder && b[7] === 75 && b[8] >= 1000 && b[8] <= 2000
+  const isRail = (b) => b[0] === girder && ((b[7] === 60 && b[8] === 75) || (b[7] === 50 && b[8] === 60))
+
+  // 2. Remove fence rails and posts crossing surface motorway carriageways (B16).
+  let removedFence = 0
+  const kept = beams.filter(b => {
+    if (!isPost(b) && !isRail(b)) return true
+    const mx = (b[1] + b[3]) / 2, mz = (b[2] + b[4]) / 2
+    if (onSurfaceSlab(b[1], b[2]) || onSurfaceSlab(b[3], b[4]) || onSurfaceSlab(mx, mz)) {
+      removedFence++
+      return false
+    }
+    return true
+  })
+  if (removedFence) {
+    beams.length = 0
+    beams.push(...kept)
+  }
 
   const slabTopAt = (cx, cz) => {
     let top = -Infinity
@@ -110,8 +132,7 @@ for (const file of files) {
     return Number.isFinite(top) ? top : null
   }
 
-  // 2. Add missing closing end posts on fence runs.
-  const isPost = (b) => b[0] === girder && b[7] === 75 && b[8] >= 1000 && b[8] <= 2000
+  // 3. Add missing closing end posts on fence runs.
   const posts = beams.filter(isPost)
   const rails = beams.filter(b => b[0] === girder && b[7] === 60 && b[8] === 75)
   let addedPosts = 0
@@ -132,7 +153,7 @@ for (const file of files) {
     addedPosts++
   }
 
-  // 3. Raise fence post footings resting on surface asphalt slabs so they sit flush on pavement.
+  // 4. Raise fence post footings resting on surface asphalt slabs so they sit flush on pavement.
   let raisedPosts = 0
   for (const p of posts) {
     const cx = (p[1] + p[3]) / 2, cz = (p[2] + p[4]) / 2
@@ -148,8 +169,68 @@ for (const file of files) {
     }
   }
 
-  if (miterCount || addedPosts || raisedPosts) {
+  // 5. Add smooth graded retained approach ramps at every overpass/skew-bridge abutment (B15, B17, B19, B20, B22, B24, B25).
+  const RAMP_LEN_MM = 104000
+  const RAMP_STEPS = 8
+  const Y_TOP = 7980, Y_BOT = -190, BASE_Y = -440
+  const abutments = beams.filter(b => b[0] === cement && b[7] === 1800 && b[8] === 8270)
+  const bridgeDecks = beams.filter(b => b[0] === asphalt && Math.abs(b[5] - 7980) < 50 && Math.abs(b[6] - 7980) < 50 && b[7] >= 10000)
+  let addedRamps = 0
+  for (const ab of abutments) {
+    const cx = (ab[1] + ab[3]) / 2, cz = (ab[2] + ab[4]) / 2
+    const adx = ab[3] - ab[1], adz = ab[4] - ab[2]
+    const width = Math.hypot(adx, adz)
+    if (width < 10000) continue
+    const ux = adx / width, uz = adz / width
+    const deck = bridgeDecks.find(d => {
+      const d1 = Math.hypot(d[1] - cx, d[2] - cz)
+      const d2 = Math.hypot(d[3] - cx, d[4] - cz)
+      return Math.min(d1, d2) < 1000 && Math.abs(d[7] - width) < 500
+    })
+    if (!deck) continue
+    const d1 = Math.hypot(deck[1] - cx, deck[2] - cz)
+    const ex = d1 < 1000 ? deck[3] : deck[1]
+    const ez = d1 < 1000 ? deck[4] : deck[2]
+    const dl = Math.hypot(cx - ex, cz - ez)
+    const ox = (cx - ex) / dl, oz = (cz - ez) / dl
+    // Skip if a sloped ramp deck already starts at this abutment.
+    const hasRamp = beams.some(b =>
+      b[0] === asphalt && Math.abs(b[5] - b[6]) > 200 && Math.abs(b[7] - width) < 500 &&
+      Math.hypot(b[1] - cx, b[2] - cz) < 1000
+    )
+    if (hasRamp) continue
+    for (let i = 0; i < RAMP_STEPS; i++) {
+      const t0 = i / RAMP_STEPS, t1 = (i + 1) / RAMP_STEPS
+      const p0x = Math.round(cx + ox * RAMP_LEN_MM * t0), p0z = Math.round(cz + oz * RAMP_LEN_MM * t0)
+      const p1x = Math.round(cx + ox * RAMP_LEN_MM * t1), p1z = Math.round(cz + oz * RAMP_LEN_MM * t1)
+      const y0 = Math.round(Y_TOP + (Y_BOT - Y_TOP) * t0)
+      const y1 = Math.round(Y_TOP + (Y_BOT - Y_TOP) * t1)
+      const wInt = Math.round(width)
+      // Deck slab
+      beams.push([asphalt, p0x, p0z, p1x, p1z, y0, y1, wInt, 460])
+      // Side curbs / parapets
+      for (const sign of [-1, 1]) {
+        const off = sign * (width / 2 - 600)
+        beams.push([
+          cement,
+          Math.round(p0x + ux * off), Math.round(p0z + uz * off),
+          Math.round(p1x + ux * off), Math.round(p1z + uz * off),
+          y0 + 570, y1 + 570, 1200, 880,
+        ])
+      }
+      // Solid concrete retained embankment down to BASE_Y
+      const topMid = (y0 + y1) / 2 - 230
+      const fillH = Math.round(topMid - BASE_Y)
+      if (fillH > 50) {
+        const fillMid = Math.round(BASE_Y + fillH / 2)
+        beams.push([cement, p0x, p0z, p1x, p1z, fillMid, fillMid, Math.round(width - 160), fillH])
+      }
+    }
+    addedRamps++
+  }
+
+  if (miterCount || removedFence || addedPosts || raisedPosts || addedRamps) {
     writeFileSync(full, JSON.stringify(plan) + '\n')
   }
-  console.log(`${file}: mitered=${miterCount} (maxBefore=${Math.round(maxGapBefore)}mm) addedPosts=${addedPosts} raisedPosts=${raisedPosts}`)
+  console.log(`${file}: mitered=${miterCount} (maxBefore=${Math.round(maxGapBefore)}mm) removedFence=${removedFence} addedPosts=${addedPosts} raisedPosts=${raisedPosts} addedRamps=${addedRamps}`)
 }

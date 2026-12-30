@@ -98,8 +98,18 @@ def fence_post(d, p, up, height, colour):
 
 
 def fence(d, a, b, height, colour):
+    def on_surface_pike(pt):
+        return pike_level(pt) < .16 and pike.contains(Point(pt))
+
     last = None
     for p, q in spans(a, b, 2.8):
+        mid = (p + q) / 2
+        if on_surface_pike(p) or on_surface_pike(q) or on_surface_pike(mid):
+            if last is not None:
+                _, prev_q = last
+                fence_post(d, prev_q, normal(last[1]-last[0]), height, colour)
+                last = None
+            continue
         beam(d, p, q, height-.06, .06, .075, colour)
         beam(d, p, q, .16, .05, .06, colour)
         fence_post(d, p, normal(q-p), height, colour)
@@ -152,9 +162,29 @@ def siding(d, a, b):
         beam(d, p-n*1.22, p+n*1.22, -.09, .23, .11, TIE)
 
 
+def approach_ramp(d, end, out, u, width, length=104.0, steps=8):
+    # Smoothly grade the overpass deck down from y=7.98 m (top 8.21 m) to
+    # street level y=-0.19 m (top 0.04 m) over <= 8% slope with solid fill.
+    y_top, y_bot, base = 7.98, -.19, -.44
+    for i in range(steps):
+        t0, t1 = i / steps, (i + 1) / steps
+        p0, p1 = end + out * (length * t0), end + out * (length * t1)
+        y0 = y_top + (y_bot - y_top) * t0
+        y1 = y_top + (y_bot - y_top) * t1
+        beam(d, p0, p1, y0, width, .46, ASPHALT, end=y1)
+        for sign in (-1, 1):
+            curb = sign * u * (width / 2 - .6)
+            beam(d, p0 + curb, p1 + curb, y0 + .57, 1.2, .88, CEMENT, end=y1 + .57)
+        top_mid = (y0 + y1) / 2 - .23
+        h = top_mid - base
+        if h > .05:
+            beam(d, p0, p1, base + h / 2, width - .16, h, CEMENT)
+
+
 def overpass(d, a, b, width, junction=None, attached=False):
     # Span only the mapped crossing. The backs of the two abutments turn
-    # down into the street banks. Keep the entire rail + Pike aperture clear.
+    # down into the street banks via graded retained approach ramps.
+    # Keep the entire rail + Pike aperture clear.
     u, v = normal(a-b), (b-a)/np.linalg.norm(b-a)
     for p, q in spans(a, b, 16):
         beam(d, p, q, 7.98, width, .46, ASPHALT)
@@ -170,8 +200,9 @@ def overpass(d, a, b, width, junction=None, attached=False):
                     beam(d, p+curb+lo*v, p+curb+hi*v, 8.55, 1.2, .88, CEMENT)
         for f in np.linspace(-.46, .46, math.ceil(width/2.4)):
             beam(d, p+f*width*u, q+f*width*u, 7.26, .37, 1.02, GREEN if d > 2800 else GIRDER)
-    for p in ((a,) if attached else (a, b)):
+    for p, out in (((a, -v),) if attached else ((a, -v), (b, v))):
         post(d, p, u, -.44, 7.83, 1.8, width, CEMENT)
+        approach_ramp(d, p, out, u, width)
 
 
 # Only crossing ways. Everett Street already belongs to the Landing station plan.

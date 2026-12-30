@@ -46,6 +46,17 @@ const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBr
 const look = TOWN_LOOKS.new_england
 const dryM = 0.8
 const roadPaint = roadMarkingColours('USA')
+// Baked r2-pike-* overpass bands (distance from Boston South in m) whose own
+// decks replace OSM bridge=true segments in westRoads.ts (prevents duplicate
+// flat roads and B26's floating stone-walled asphalt ramp under B25).
+const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[] = [
+  [2935, 3045], // B15 parallel green-girder overpasses (r2-pike-3080)
+  [3350, 3435], // B17 overpass (r2-pike-3660)
+  [4610, 4635], // B22 overpass (r2-pike-4820)
+  [4845, 4875], // B24 skew bridge (r2-pike-4820)
+  [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
+]
+
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -62,7 +73,22 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     electrified: false,
     look, dryM, roadPaint, brickShare: 1
   },
-  west: { from: 'boston-south', towns: () => import('./towns/west').then(m => m.TOWNS), roads: () => import('./towns/westRoads').then(m => m.ROADS), look, dryM, roadPaint, brickShare: 1 },
+  west: {
+    from: 'boston-south',
+    towns: () => import('./towns/west').then(m => m.TOWNS),
+    roads: () => import('./towns/westRoads').then(m => m.ROADS),
+    filterRoads(town) {
+      const roads = town.roads.filter(road => {
+        if (!road.bridge) return true
+        const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
+        const overlapsBand = BAKED_WEST_BRIDGE_BANDS.some(([a, b]) => toD >= a && fromD <= b)
+        const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
+        return !(overlapsBand && nearCorridor)
+      })
+      return { ...town, roads }
+    },
+    look, dryM, roadPaint, brickShare: 1
+  },
   north: {
     from: 'boston-south',
     towns: () => import('./towns/north').then(m => m.TOWNS),
