@@ -22,6 +22,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const legLoading = useTrainStore((s) => s.legLoadingPercent)
+  const isStreaming = useTrainStore((s) => Boolean(s.streamingStatus?.active))
   const debugMode = useTrainStore((s) => s.debugMode)
   const debugCabinHidden = useTrainStore((s) => s.debugCabinHidden)
   const renderQuality = useTrainStore((s) => s.renderQuality)
@@ -33,7 +34,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
   const serviceEnded = useTrainStore(s => s.serviceEnded)
-  const showDwellActions = stationPhase === 'dwelling' && !serviceEnded
+  const showDwellActions = stationPhase === 'dwelling' && !serviceEnded && legLoading === null && !isStreaming
 
   return (
     <div
@@ -81,14 +82,12 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <span key={String(stationHold)} className="popover-choice-label swap-in">{stationHold ? 'Held' : 'Hold'}</span>
             </button>
             <button
-              className={`popover-choice-btn ${legLoading === null ? '' : 'loading-cell'}`}
-              style={{ '--load': `${legLoading}%` } as React.CSSProperties}
+              className="popover-choice-btn"
               onClick={() => actions.departNow?.()}
-              disabled={legLoading !== null}
-              aria-label={legLoading === null ? 'Depart Station' : `Depart Station, loading the next leg, ${legLoading}%`}
+              aria-label="Depart Station"
             >
               <IconDepart size={14} />
-              <span key={String(legLoading === null)} className="popover-choice-label swap-in">{legLoading === null ? 'Depart' : `${legLoading}%`}</span>
+              <span className="popover-choice-label swap-in">Depart</span>
             </button>
           </>
         )}

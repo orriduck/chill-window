@@ -3079,6 +3079,12 @@ export class Engine {
     if (this.worldStreamer.sceneryChunksLoading()) {
       return { active: true, label: 'Scenery' }
     }
+    if (this.stationMotion.waitsForLeg()) {
+      return { active: true, label: `Loading ${this.worldStreamer.legDownload.percent}%` }
+    }
+    if (this.stationMotion.phase === 'dwelling' && this.worldStreamer.sceneryPending()) {
+      return { active: true, label: 'Scenery' }
+    }
     return null
   }
 
