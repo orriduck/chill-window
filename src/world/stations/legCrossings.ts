@@ -872,9 +872,16 @@ function levelRoadEdges(
   const { s } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
   let { left, right } = r
   const t2 = at.track2(s.past)
-  const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)
-    : s.lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - s.lat
+  const distOutOf = (lat: number) =>
+    lat >= t2 + PANEL_SIDE_M ? lat - (t2 + PANEL_SIDE_M)
+    : lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - lat
     : -1
+  // Evaluate distance to the track panel per road edge so skewed crossing corners
+  // taper down flush to the rail/panel edge instead of hovering above ballast (N09).
+  const latL = s.lat + s.sideLat * c.halfM
+  const latR = s.lat - s.sideLat * c.halfM
+  const distL = distOutOf(latL)
+  const distR = distOutOf(latR)
   const apronY = s.rail - PANEL_LOW_M - 0.01
   const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
   const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
@@ -882,44 +889,63 @@ function levelRoadEdges(
   const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
   const floorTop = Math.max(floorL, floorR)
   const maxCross = Math.min(0.25, c.halfM * 0.03)
+  const taperEdge = (y: number, dist: number, gEdge: number, floorEdge: number, flatFloor: number): number => {
+    if (dist <= 0.15) return apronY
+    if (dist < 3.0) {
+      const w = smoothstep((dist - 0.15) / 2.85)
+      const target = apronY + (y - apronY) * w
+      const edgeFloor = Number.isFinite(gEdge) && dist > 1.2 ? gEdge + lift - at.anchor.y : -Infinity
+      return Math.max(edgeFloor, Math.min(y, target))
+    }
+    return Math.max(Math.min(distL, distR) >= 3.0 ? flatFloor : floorEdge, y)
+  }
   const flatFloorL = Number.isFinite(floorTop) ? Math.max(floorL, floorTop - maxCross) : -Infinity
   const flatFloorR = Number.isFinite(floorTop) ? Math.max(floorR, floorTop - maxCross) : -Infinity
-  if (distOut <= 0.15) {
-    // Keep the panel seam flush with the flangeway panel without diving under rising grass directly beneath the gate (B41/N09).
-    left = Math.max(flatFloorL, Math.min(left, apronY))
-    right = Math.max(flatFloorR, Math.min(right, apronY))
-  } else if (distOut < 3.0) {
-    const w = smoothstep((distOut - 0.15) / 2.85)
-    const targetL = apronY + (left - apronY) * w
-    const targetR = apronY + (right - apronY) * w
-    left = Math.max(flatFloorL, Math.min(left, targetL))
-    right = Math.max(flatFloorR, Math.min(right, targetR))
-  } else {
-    left = Math.max(flatFloorL, left)
-    right = Math.max(flatFloorR, right)
-  }
+  left = taperEdge(left, distL, gL, floorL, flatFloorL)
+  right = taperEdge(right, distR, gR, floorR, flatFloorR)
   return { left, right }
 }
 
 function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const lift = surfaceLift(c), { rows, ends } = layCrossing(c, line, at)
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
-  const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
+  // Suppress lane markings only inside the track panel itself so lines extend cleanly across the apron to the panel seam (N09).
+  const inPanelLat = (lat: number, past: number) =>
+    c.kind === 'level' && lat > -PANEL_SIDE_M + 0.15 && lat < at.track2(past) + PANEL_SIDE_M - 0.15
   let before: [number, number] | null = null
-  let prevEdge: { bridge: boolean; lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
+  let prevEdge: { bridge: boolean; lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number; ux: number; uz: number; rail: number } | null = null
   const hwSamples: HighwayFurnitureSample[] = []
   const wantHw = Boolean(at.furniture && c.kind === 'over' && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
+  let afterNull = false
+  const emitLevelEndCap = (lx: number, ly: number, lz: number, rx: number, ry: number, rz: number, run: number, nx: number, nz: number, rail: number) => {
+    const foot = Math.min(ly, ry, rail) - 0.5
+    if (Math.max(ly, ry) - (rail - PANEL_LOW_M - 0.02) > 0.04) {
+      streetWall(acc, [lx, ly, lz], [rx, ry, rz], foot, foot, run, run + c.halfM * 2, nx, nz)
+    }
+  }
   for (const r of rows) {
-    if (!r) { before = null; prevEdge = null; continue }
+    if (!r) {
+      if (c.kind === 'level' && !isPath && prevEdge) {
+        emitLevelEndCap(prevEdge.lx, prevEdge.ly, prevEdge.lz, prevEdge.rx, prevEdge.ry, prevEdge.rz, prevEdge.run, prevEdge.ux, prevEdge.uz, prevEdge.rail)
+      }
+      before = null; prevEdge = null; afterNull = true; continue
+    }
     const { s, own, lg, rg } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
     let { left, right } = r
     if (c.kind === 'level') {
       ({ left, right } = levelRoadEdges(c, r, at, lift))
+      if (!isPath && afterNull) {
+        emitLevelEndCap(s.x + px, left, s.z + pz, s.x - px, right, s.z - pz, s.run, -s.ux, -s.uz, s.rail)
+      }
     }
-    const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
+    afterNull = false
+    const plainL = inPanelLat(s.lat + s.sideLat * c.halfM, s.past)
+    const plainR = inPanelLat(s.lat - s.sideLat * c.halfM, s.past)
+    const tintL: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plainL ? 1 : 0]
+    const tintR: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plainR ? 1 : 0]
     const pair: [number, number] = [
-      pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tint, code, c.halfM, s.run),
-      pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tint, code, -c.halfM, s.run)
+      pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tintL, code, c.halfM, s.run),
+      pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tintR, code, -c.halfM, s.run)
     ]
     if (before) {
       upTri(acc, before[0], before[1], pair[1])
@@ -975,7 +1001,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       })
     }
     before = pair
-    prevEdge = { bridge: r.deck !== null, lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL: own, ownR: own }
+    prevEdge = { bridge: r.deck !== null, lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL: own, ownR: own, ux: s.ux, uz: s.uz, rail: s.rail }
   }
   if (wantHw && hwSamples.length >= 2) at.furniture!.addRun(hwSamples)
 }
