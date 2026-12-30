@@ -2731,32 +2731,73 @@ function emitBridgePiers(
   upperRiseM?: number
 ): void {
   const deckY = (s.left + s.right) * 0.5
+  const soffitY = deckY - DECK_THICK_M - anchor.y
+  const rectRing = (cx: number, cz: number, hAlong: number, hAcross: number) => [
+    { x: cx - s.ux * hAlong + s.lx * hAcross - anchor.x, z: cz - s.uz * hAlong + s.lz * hAcross - anchor.z },
+    { x: cx + s.ux * hAlong + s.lx * hAcross - anchor.x, z: cz + s.uz * hAlong + s.lz * hAcross - anchor.z },
+    { x: cx + s.ux * hAlong - s.lx * hAcross - anchor.x, z: cz + s.uz * hAlong - s.lz * hAcross - anchor.z },
+    { x: cx - s.ux * hAlong - s.lx * hAcross - anchor.x, z: cz - s.uz * hAlong - s.lz * hAcross - anchor.z }
+  ]
+  const emitCappedBox = (ring: readonly { x: number; z: number }[], y0: number, y1: number, colour: [number, number, number], code: number, topCap = true, botCap = false) => {
+    emitBox(acc, ring, y0, y1, colour, code)
+    if (topCap && y1 > y0 + 0.05) {
+      const vt = ring.map((p) => pushVert(acc, p.x, y1, p.z, 0, 1, 0, colour, SURF_PLAIN))
+      upTri(acc, vt[0], vt[1], vt[2])
+      upTri(acc, vt[0], vt[2], vt[3])
+    }
+    if (botCap && y1 > y0 + 0.05) {
+      const vb = ring.map((p) => pushVert(acc, p.x, y0, p.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN))
+      orientTri(acc, vb[0], vb[2], vb[1], [0, -1, 0])
+      orientTri(acc, vb[0], vb[3], vb[2], [0, -1, 0])
+    }
+  }
   if (upperRiseM) {
-    const bearing = deckY - DECK_THICK_M - anchor.y, top = bearing + upperRiseM
+    const bearing = soffitY, top = bearing + upperRiseM
     const steel = (a: number, b: number, bottom: number, high: number) => {
-      const ring = [[-0.45, a], [0.45, a], [0.45, b], [-0.45, b]].map(([d, off]) => ({
+      const ring = [[-0.55, a], [0.55, a], [0.55, b], [-0.55, b]].map(([d, off]) => ({
         x: s.x + s.ux * d + s.lx * off - anchor.x, z: s.z + s.uz * d + s.lz * off - anchor.z
       }))
-      emitBox(acc, ring, bottom, high, SOFFIT_COLOUR, EDGE_RIB_CODE)
+      emitCappedBox(ring, bottom, high, SOFFIT_COLOUR, EDGE_RIB_CODE, true, true)
     }
     steel(-s.halfR - 0.55, -s.halfR - 0.05, bearing, top)
     steel(s.halfL + 0.05, s.halfL + 0.55, bearing, top)
     for (const h of [bearing, top]) steel(-s.halfR - 0.6, s.halfL + 0.6, h - 0.4, h + 0.1)
   }
   const wideSpan = s.halfL + s.halfR >= 7
-  const offsets = wideSpan ? [s.halfL - 1.4, -(s.halfR - 1.4)] : [0]
-  const halfAlong = 0.45, halfAcross = 0.5
+  const offsets = wideSpan ? [s.halfL - 1.5, -(s.halfR - 1.5)] : [0]
+  const halfAlong = wideSpan ? 0.75 : 0.8
+  const halfAcross = wideSpan ? 0.85 : 0.95
+  const capH = 0.72
+  let anyPlaced = false
+  let minCapBot = Infinity
   for (const off of offsets) {
     const cx = s.x + s.lx * off, cz = s.z + s.lz * off
     const gy = ground(cx, cz)
     if (!Number.isFinite(gy) || deckY - DECK_THICK_M - gy < 1.0) continue
-    const ring = [
-      { x: cx - s.ux * halfAlong + s.lx * halfAcross - anchor.x, z: cz - s.uz * halfAlong + s.lz * halfAcross - anchor.z },
-      { x: cx + s.ux * halfAlong + s.lx * halfAcross - anchor.x, z: cz + s.uz * halfAlong + s.lz * halfAcross - anchor.z },
-      { x: cx + s.ux * halfAlong - s.lx * halfAcross - anchor.x, z: cz + s.uz * halfAlong - s.lz * halfAcross - anchor.z },
-      { x: cx - s.ux * halfAlong - s.lx * halfAcross - anchor.x, z: cz - s.uz * halfAlong - s.lz * halfAcross - anchor.z }
-    ]
-    emitBox(acc, ring, gy - 1.5 - anchor.y, deckY - DECK_THICK_M + 0.15 - anchor.y, PIER_COLOUR, EDGE_CONCRETE_CODE)
+    anyPlaced = true
+    const y0 = gy - 1.8 - anchor.y
+    const spanH = soffitY - y0
+    const localCapH = Math.min(capH, spanH * 0.28)
+    // Extend footing collar ~0.45 m above terrain grade while keeping the base embedded 1.8 m below.
+    const localFootH = Math.min(2.25, spanH * 0.34)
+    const shaftTop = soffitY - localCapH + 0.08
+    minCapBot = Math.min(minCapBot, soffitY - localCapH)
+    // Stepped footing collar firmly embedded below terrain/waterbed.
+    if (localFootH >= 0.4) {
+      emitCappedBox(rectRing(cx, cz, halfAlong + 0.34, halfAcross + 0.34), y0, y0 + localFootH, PIER_COLOUR, EDGE_CONCRETE_CODE, true, false)
+    }
+    // Solid proportioned pier shaft.
+    emitCappedBox(rectRing(cx, cz, halfAlong, halfAcross), y0 + localFootH - 0.05, shaftTop, PIER_COLOUR, EDGE_CONCRETE_CODE, false, false)
+  }
+  // Continuous pier cap / hammerhead bent beam seated directly under the deck soffit.
+  if (anyPlaced && Number.isFinite(minCapBot)) {
+    const capAlong = halfAlong + 0.24
+    const capLeft = s.halfL - 0.35
+    const capRight = s.halfR - 0.35
+    const midOff = (capLeft - capRight) * 0.5
+    const capAcross = Math.max(halfAcross + 0.4, (capLeft + capRight) * 0.5)
+    const cx = s.x + s.lx * midOff, cz = s.z + s.lz * midOff
+    emitCappedBox(rectRing(cx, cz, capAlong, capAcross), minCapBot, soffitY + 0.14, DECK_COLOUR, EDGE_CONCRETE_CODE, true, true)
   }
 }
 

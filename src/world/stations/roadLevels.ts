@@ -349,10 +349,15 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       const [tx, tz] = world(c.ua, c.ul)
       for (const [a, l] of feet) {
         const [x, z] = world(a, l)
-        box(acc, x, z, tx, tz, 0.75, offsets.length > 1 ? 0.75 : 1.1, (levelAt(levels, a, l) ?? ground) - 1.2, top - capH + 0.1, PIER, SURF_PLAIN)
+        const footY = (levelAt(levels, a, l) ?? ground) - 1.4
+        const colTop = top - capH + 0.1
+        const footH = Math.min(1.05, Math.max(0, (colTop - footY) * 0.28))
+        const hAcross = offsets.length > 1 ? 0.85 : 1.2
+        if (footH >= 0.35) box(acc, x, z, tx, tz, 1.16, hAcross + 0.28, footY, footY + footH, PIER, SURF_PLAIN)
+        box(acc, x, z, tx, tz, 0.88, hAcross, footY + Math.max(0, footH - 0.05), colTop, PIER, SURF_PLAIN)
       }
       const [x, z] = world(c.a, c.l)
-      box(acc, x, z, tx, tz, 0.9, Math.max(1.3, r.half - 0.9), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
+      box(acc, x, z, tx, tz, 1.05, Math.max(1.4, r.half - 0.85), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
       break
     }
   }
@@ -375,7 +380,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       if (rails(at[0] - s.ul * o, at[1] + s.ua * o, TRACK_HALF_M) !== null) return
     }
     const [x, z] = world(at[0], at[1]), [tx, tz] = world(s.ua, s.ul)
-    box(acc, x, z, tx, tz, 0.6, r.half, footBase - 1.5, y - 0.06, PIER, SURF_PLAIN)
+    box(acc, x, z, tx, tz, 0.9, r.half, footBase - 1.5, y - 0.06, PIER, SURF_PLAIN)
   }
 
   /** Splits the top edge of a wall where a street goes over it: a cap or a parapet there would stand in the roadway. */

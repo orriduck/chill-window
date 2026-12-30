@@ -558,7 +558,8 @@ export function buildSteelTrussBridge(
   const postGeom = new THREE.BoxGeometry(0.28, 5.8, 0.28)
   const diagGeom = new THREE.BoxGeometry(0.22, 7.6, 0.22)
   const crossBracingGeom = new THREE.BoxGeometry(9.5, 0.28, 0.28)
-  const pierGeom = new THREE.BoxGeometry(10.2, 22.0, 2.6)
+  const pierGeom = new THREE.BoxGeometry(10.2, 22.0, 2.8)
+  const pierCapGeom = new THREE.BoxGeometry(10.8, 0.78, 3.35)
 
   for (let i = 0; i < rows - 1; i++) {
     const a = samples[i]
@@ -606,6 +607,10 @@ export function buildSteelTrussBridge(
       pier.castShadow = false
       pier.receiveShadow = true
       seg.add(pier)
+      const pierCap = new THREE.Mesh(pierCapGeom, mats.stoneMat)
+      pierCap.position.set(0, -0.68, -2.4)
+      pierCap.receiveShadow = true
+      seg.add(pierCap)
       // Cutwater waterline footing at y = 0 when crossing water!
       if (midPos.y > 1.2) {
         const waterlineLocalY = -midPos.y
@@ -624,6 +629,7 @@ export function buildSteelTrussBridge(
   diagGeom.dispose()
   crossBracingGeom.dispose()
   pierGeom.dispose()
+  pierCapGeom.dispose()
   return g
 }
 
