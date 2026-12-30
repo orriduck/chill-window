@@ -37,7 +37,7 @@ import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
 import { riverSpot } from './rivers'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry, extractMergedReedGeometry } from './ReedLod'
-import { STATION_KIT_LOAD_M, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpVersion } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpVersion } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
@@ -274,6 +274,8 @@ export class GroundCoverRing {
   private readonly farStepCache = new Map<number, CachedCoverStep>()
   private readonly pendingSteps: number[] = []
   private readonly pendingFarSteps: number[] = []
+  private readonly dirtySteps = new Set<number>()
+  private readonly dirtyFarSteps = new Set<number>()
   private readonly nearKWX = new Float64Array(7)
   private readonly nearKWZ = new Float64Array(7)
   private readonly nearKRX = new Float32Array(7)
@@ -292,7 +294,8 @@ export class GroundCoverRing {
   private readonly farKShed = new Float32Array(5)
   private readonly farKStat = new Float32Array(5)
   private readonly farKSnow = new Float32Array(5)
-  private groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+  private groundVersion = legHousesVersion() + trackClearanceVersion()
+  private builtUpVersion = stationKitBuiltUpVersion()
   private routeLeg: string | null = null
   private lastRingStep = Number.NaN
   private lastFarRingStep = Number.NaN
@@ -551,12 +554,15 @@ export class GroundCoverRing {
     const centerS = this.resolveCenter(trainS, focusPos, camera)
     this.syncHeading(centerS)
     this.uFocusPos.value.copy(this.resolvedCenter)
-    this.groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    this.groundVersion = legHousesVersion() + trackClearanceVersion()
+    this.builtUpVersion = stationKitBuiltUpVersion()
     this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.pendingSteps.length = 0
     this.pendingFarSteps.length = 0
+    this.dirtySteps.clear()
+    this.dirtyFarSteps.clear()
     const centerStep = Math.floor(centerS / RING_STEP_M)
     this.lastRingStep = centerStep
     for (let st = centerStep - 5; st <= centerStep + 7; st++) {
@@ -599,12 +605,21 @@ export class GroundCoverRing {
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    const groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    const groundVersion = legHousesVersion() + trackClearanceVersion()
+    const builtUpVersion = stationKitBuiltUpVersion()
     const routeLeg = this.spline.portland?.leg ?? null
-    if (this.groundVersion !== groundVersion || this.routeLeg !== routeLeg) {
-      this.groundVersion = groundVersion
-      this.routeLeg = routeLeg
+    if (this.routeLeg !== routeLeg) {
       this.dropStationSteps()
+    } else if (this.groundVersion !== groundVersion) {
+      this.groundVersion = groundVersion
+      this.builtUpVersion = builtUpVersion
+      this.markStepsDirty(centerS)
+    } else if (this.builtUpVersion !== builtUpVersion) {
+      const changed = stationKitBuiltUpChangedStops(this.builtUpVersion)
+      this.builtUpVersion = builtUpVersion
+      if (!changed || changed.some((stopS) => Math.abs(centerS - stopS) <= STATION_KIT_LOAD_M)) {
+        this.markStepsDirty(centerS)
+      }
     }
 
     const centerStep = Math.floor(centerS / RING_STEP_M)
@@ -615,12 +630,13 @@ export class GroundCoverRing {
       for (const st of this.stepCache.keys()) {
         if (st < minSt || st > maxSt) {
           this.stepCache.delete(st)
+          this.dirtySteps.delete(st)
           this.needsRepack = true
         }
       }
       this.pendingSteps.length = 0
       for (let st = minSt; st <= maxSt; st++) {
-        if (!this.stepCache.has(st)) {
+        if (!this.stepCache.has(st) || this.dirtySteps.has(st)) {
           this.pendingSteps.push(st)
         }
       }
@@ -632,7 +648,7 @@ export class GroundCoverRing {
     // Time-budgeted incremental near-step builds (max 2/frame) to prevent cruise/station-load hitches
     for (let built = 0; built < 2 && this.pendingSteps.length > 0; ) {
       const nextSt = this.pendingSteps.shift()!
-      if (!this.stepCache.has(nextSt)) {
+      if (!this.stepCache.has(nextSt) || this.dirtySteps.delete(nextSt)) {
         this.stepCache.set(nextSt, this.buildStep(nextSt))
         this.needsRepack = true
         built++
@@ -648,12 +664,13 @@ export class GroundCoverRing {
       for (const fst of this.farStepCache.keys()) {
         if (fst < minF || fst > maxF) {
           this.farStepCache.delete(fst)
+          this.dirtyFarSteps.delete(fst)
           this.needsRepack = true
         }
       }
       this.pendingFarSteps.length = 0
       for (let fst = minF; fst <= maxF; fst++) {
-        if (!this.farStepCache.has(fst)) {
+        if (!this.farStepCache.has(fst) || this.dirtyFarSteps.has(fst)) {
           this.pendingFarSteps.push(fst)
         }
       }
@@ -665,7 +682,7 @@ export class GroundCoverRing {
     // Time-budgeted incremental far-step builds (max 2/frame) to prevent cruise/station-load hitches
     for (let built = 0; built < 2 && this.pendingFarSteps.length > 0; ) {
       const nextFst = this.pendingFarSteps.shift()!
-      if (!this.farStepCache.has(nextFst)) {
+      if (!this.farStepCache.has(nextFst) || this.dirtyFarSteps.delete(nextFst)) {
         this.farStepCache.set(nextFst, this.buildFarStep(nextFst))
         this.needsRepack = true
         built++
@@ -687,14 +704,40 @@ export class GroundCoverRing {
     }
   }
 
-  /** A stop or clearing that loads after initial grass generation clears stale cached steps. */
+  /** Marks existing cached steps dirty for budgeted in-place replacement so ground cover never vanishes for a frame. */
+  private markStepsDirty(centerS: number): void {
+    const centerStep = Math.floor(centerS / RING_STEP_M)
+    const minSt = centerStep - 5
+    const maxSt = centerStep + 7
+    this.pendingSteps.length = 0
+    for (let st = minSt; st <= maxSt; st++) {
+      this.dirtySteps.add(st)
+      this.pendingSteps.push(st)
+    }
+    this.pendingSteps.sort((a, b) => Math.abs(a - centerStep) - Math.abs(b - centerStep))
+
+    const farCenterStep = Math.floor((centerS + FORWARD_LEAD_M) / FAR_STEP_M)
+    const minF = farCenterStep - 6
+    const maxF = farCenterStep + 7
+    this.pendingFarSteps.length = 0
+    for (let fst = minF; fst <= maxF; fst++) {
+      this.dirtyFarSteps.add(fst)
+      this.pendingFarSteps.push(fst)
+    }
+    this.pendingFarSteps.sort((a, b) => Math.abs(a - farCenterStep) - Math.abs(b - farCenterStep))
+  }
+
+  /** A route leg change clears stale cached steps from the previous leg. */
   private dropStationSteps(): void {
-    this.groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    this.groundVersion = legHousesVersion() + trackClearanceVersion()
+    this.builtUpVersion = stationKitBuiltUpVersion()
     this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.pendingSteps.length = 0
     this.pendingFarSteps.length = 0
+    this.dirtySteps.clear()
+    this.dirtyFarSteps.clear()
     this.lastRingStep = this.lastFarRingStep = Number.NaN
     this.needsRepack = true
   }
