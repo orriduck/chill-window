@@ -290,9 +290,19 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       const isSteelGirder = r.cls <= 1
       const girderCol = isSteelGirder ? GIRDER_STEEL : GIRDER_CONCRETE
       const soffitCol = isSteelGirder ? SOFFIT_STEEL : SOFFIT
+      // Sample deck depths at every part boundary and limit sharp step jumps that create soffit spikes (B02/B10).
+      const depths = Array.from({ length: parts + 1 }, (_, k) => depth(at((k * n) / parts, 0, 0)))
+      const partStepM = len / parts
+      const maxDepthStep = Math.max(0.35, partStepM * 0.18)
+      for (let k = 1; k < depths.length; k++) {
+        depths[k] = Math.max(depths[k - 1] - maxDepthStep, Math.min(depths[k - 1] + maxDepthStep, depths[k]))
+      }
+      for (let k = depths.length - 2; k >= 0; k--) {
+        depths[k] = Math.max(depths[k + 1] - maxDepthStep, Math.min(depths[k + 1] + maxDepthStep, depths[k]))
+      }
       for (let k = 0; k < parts; k++) {
         const a = (k * n) / parts, b = ((k + 1) * n) / parts
-        const da = depth(at(a, 0, 0)), db = depth(at(b, 0, 0))
+        const da = depths[k], db = depths[k + 1]
         quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], soffitCol)
         if (Math.max(da, db) <= SLAB_M + 0.05) continue
         quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], girderCol)
@@ -311,7 +321,11 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     for (let i = 1; i < r.pts.length; i++) {
       const n = bits(r, i)
       rows.push(Array.from({ length: n }, (_, k) => {
-        const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + ((r.pts[i][c] - r.pts[i - 1][c]) * (k + 0.5)) / n), [sa, sl] = r.side[i - 1]
+        const u = (k + 0.5) / n
+        const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + (r.pts[i][c] - r.pts[i - 1][c]) * u)
+        // Interpolate the segment side normal so curved ramps probe the actual deck edge (B02/B10/B11).
+        const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
+        const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
         const beside = over(a + sa * r.half * f, l + sl * r.half * f, -0.35).filter((c) => c.road !== r && Math.abs(c.y - y) < SAME_SURFACE_M)
         return all.push({ open: !beside.length, junction: beside.some((c) => Math.abs(c.ua * sa + c.ul * sl) > JUNCTION_SIN), len: (r.run[i] - r.run[i - 1]) / n }) - 1
       }))
@@ -342,9 +356,15 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       if (ground === null) continue
       const d = deckDepth(r, [c.a, c.l, c.y])
       const top = c.y - d
-      if (top - ground < 1.6) break
+      if (top - ground < 2.2) break
       const feet = offsets.map((o) => [c.a - c.ul * o * r.half, c.l + c.ua * o * r.half])
-      if (feet.some(([a, l]) => rails(a, l, TRACK_HALF_M) !== null || over(a, l, 1.5).some((o) => o.road !== r && o.y < c.y - 2.5))) continue
+      // Check both the columns (with footing clearance) and the cap center against any lower deck (B05).
+      const pierPoints = [...feet, [c.a, c.l]]
+      const blocksLowerDeck = pierPoints.some(([a, l]) =>
+        rails(a, l, TRACK_HALF_M) !== null ||
+        over(a, l, 2.2).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 1.5)
+      )
+      if (blocksLowerDeck) continue
       const capH = Math.min(1.2, Math.max(0.55, (top - ground) * 0.45))
       const [tx, tz] = world(c.ua, c.ul)
       for (const [a, l] of feet) {
@@ -377,7 +397,9 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const steps = Math.max(1, Math.ceil((r.half * 2) / 1.5))
     for (let k = 0; k <= steps; k++) {
       const o = -r.half + (r.half * 2 * k) / steps
-      if (rails(at[0] - s.ul * o, at[1] + s.ua * o, TRACK_HALF_M) !== null) return
+      const pa = at[0] - s.ul * o, pl = at[1] + s.ua * o
+      if (rails(pa, pl, TRACK_HALF_M) !== null) return
+      if (over(pa, pl, 1.0).some((c) => c.road !== r && c.y < y - 0.5 && c.y > footBase)) return
     }
     const [x, z] = world(at[0], at[1]), [tx, tz] = world(s.ua, s.ul)
     box(acc, x, z, tx, tz, 0.9, r.half, footBase - 1.5, y - 0.06, PIER, SURF_PLAIN)

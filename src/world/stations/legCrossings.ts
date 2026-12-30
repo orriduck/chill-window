@@ -844,20 +844,25 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     let { left, right } = r
     if (c.kind === 'level') {
       const t2 = at.track2(s.past)
-      const latL = s.lat + s.sideLat * c.halfM, latR = s.lat - s.sideLat * c.halfM
-      const minLat = Math.min(s.lat, latL, latR), maxLat = Math.max(s.lat, latL, latR)
-      const distOut = minLat >= t2 + PANEL_SIDE_M ? minLat - (t2 + PANEL_SIDE_M)
-        : maxLat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - maxLat
+      const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)
+        : s.lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - s.lat
         : -1
       const apronY = s.rail - PANEL_LOW_M - 0.01
-      if (distOut <= 0) {
-        // Keep both road edges symmetrically tucked just below the crossing panel to prevent skewed 0.25 m twists.
+      if (distOut <= 0.15) {
+        // Only tuck to the flangeway panel inside/right at the panel seam itself so skewed
+        // approaches never dive beneath the grass strip under the crossing gate (B41/B42).
         left = Math.min(left, apronY)
         right = Math.min(right, apronY)
       } else if (distOut < 3.0) {
-        const w = smoothstep(distOut / 3.0)
-        left = Math.min(left, apronY + (left - apronY) * w)
-        right = Math.min(right, apronY + (right - apronY) * w)
+        const w = smoothstep((distOut - 0.15) / 2.85)
+        const targetL = apronY + (left - apronY) * w
+        const targetR = apronY + (right - apronY) * w
+        const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
+        const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
+        const floorL = Number.isFinite(gL) ? Math.max(gL, Number.isFinite(gM) ? gM : gL) + lift - at.anchor.y : -Infinity
+        const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
+        left = Math.max(floorL, Math.min(left, targetL))
+        right = Math.max(floorR, Math.min(right, targetR))
       }
     }
     const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
@@ -1428,10 +1433,13 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     const clear = (q: Sample) => [-reach, reach].every((off) => { const lat = q.lat + q.sideLat * off; return near < 0 ? lat < -BARRIER_LAT_M + 1 : lat > t2 + BARRIER_LAT_M - 1 }) && (near < 0 ? q.lat < -BARRIER_LAT_M : q.lat > t2 + BARRIER_LAT_M)
     const free = line.filter(clear)
     if (free.length === 0) continue
-    const s = free.reduce((m, q) => (Math.abs(q.run - mid) < Math.abs(m.run - mid) ? q : m)), y = s.rail + Math.min(0.1, s.h) - 0.2
+    const s = free.reduce((m, q) => (Math.abs(q.run - mid) < Math.abs(m.run - mid) ? q : m))
     // Traffic keeps right: seen by a driver who comes to the line, the post stands on the right.
     const comes = (near < 0) === up ? 1 : -1, side = -comes, off = side * (c.halfM + 0.9), long = c.halfM + 0.9 + (c.halfM < 2.4 || c.oneway ? c.halfM : -0.2)
     const post = { ...s, x: s.x + s.uz * off, z: s.z - s.ux * off }
+    // Seat gate cabinet and signal pole base at or above local ground so embankments never bury them (B43).
+    const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)
+    const y = Math.max(s.rail + Math.min(0.1, s.h) - 0.2, Number.isFinite(postGround) ? postGround - anchor.y : -Infinity)
     const hasGate = !us || c.cls < PATH_CLS
     if (hasGate) {
       boxOn(acc, post, 0.26, 0.22, 0, y - 0.6, y + 1.2, POST, SURF_PLAIN)

@@ -462,7 +462,8 @@ export class PortlandStationScenes {
         // On the north arm, decreasing distance can put a tree block far
         // from the west tile's chainage while still directly under its deck.
         if (site.at) return from <= SOUTH_S - portlandGeometry.toe + FORK_KEEP_M && to >= SOUTH_S - portlandGeometry.toe - FORK_KEEP_M
-        return (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400
+        const margin = site.feature?.water ? 650 : 400
+        return (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - margin && SOUTH_S - site.d < to + margin
       })
         .map(slot => slot[key]!)
       if (hits.length < 2) return hits[0] ?? null

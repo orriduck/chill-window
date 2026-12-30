@@ -18,7 +18,10 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
   const land = coast ? coastLand : northLand, start = coast ? rail.junction : rail.toe
   if (feature.water) {
     const ring = feature.water.map(([x, z]): Point => [x, z]), root = m.build(id), level = feature.level!
-    root.add(waterMesh(pondGeometry(ring, level - land.altitude(start - d)), level < TIDAL_BELOW_M ? 'sea' : 'still', `${id}_water`))
+    // The Charles River basin (Grand Junction, first ~900 m of north) sits near sea level but is calm river water, not open ocean.
+    const charlesBasin = !coast && feature.at < 900 && level < TIDAL_BELOW_M
+    const kind = charlesBasin ? 'river' : level < TIDAL_BELOW_M ? 'sea' : 'still'
+    root.add(waterMesh(pondGeometry(ring, level - land.altitude(start - d)), kind, `${id}_water`))
     return root
   }
   if (feature.span) {

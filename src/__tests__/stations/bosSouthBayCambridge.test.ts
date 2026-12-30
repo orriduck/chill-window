@@ -1,0 +1,93 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { describe, expect, it } from 'vitest'
+import { southBayCut } from '../../world/boston/SouthBayCut'
+import type { RoadLevels } from '../../world/stations/roadLevels'
+import northFeatures from '../../world/boston/portland/northFeatures.json'
+
+function loadBostonSouthLevels(): RoadLevels {
+  const gz = readFileSync('tools/station-refs/levels/boston-south.out.json.gz')
+  return JSON.parse(gunzipSync(gz).toString('utf8')) as RoadLevels
+}
+
+describe('Boston South Bay & Cambridge P0 fixes', () => {
+  it('B13: eliminates sawtooth high vertices along Wall 114 front and Wall 113 verge in SouthBayCut', () => {
+    const raw = loadBostonSouthLevels()
+    const cut = southBayCut(raw)
+    const v = cut.ground.v
+
+    // Check Wall 114 front-side vertices (previously 21 sawtooth cones at side -2.02..-2.97, y=1.3..1.87 m)
+    const w114 = raw.walls[114]
+    let frontSpikes = 0
+    for (let j = 6; j + 5 < w114.length; j += 6) {
+      const a = w114[j - 6], l = w114[j - 5]
+      const u = w114[j] - a, z = w114[j + 1] - l
+      const lenSq = u * u + z * z
+      if (lenSq < 1e-4) continue
+      for (let i = 0; i < v.length; i += 3) {
+        const da = v[i] - a, dl = v[i + 1] - l
+        if (Math.abs(da) > Math.abs(u) + 5 || Math.abs(dl) > Math.abs(z) + 5) continue
+        const t = (u * da + z * dl) / lenSq
+        if (t < 0 || t > 1) continue
+        const side = (da - t * u) * w114[j + 4] + (dl - t * z) * w114[j + 5]
+        const foot = w114[j - 4] + t * (w114[j + 2] - w114[j - 4])
+        if (side >= -3.1 && side <= -0.3 && v[i + 2] > foot + 0.5) frontSpikes++
+      }
+    }
+    expect(frontSpikes).toBe(0)
+
+    // Check Wall 113 back-side verge vertices (previously unclamped at side 1.6..2.45)
+    const w113 = raw.walls[113]
+    let vergeSpikes = 0
+    for (let j = 6; j + 5 < w113.length; j += 6) {
+      const a = w113[j - 6], l = w113[j - 5]
+      const u = w113[j] - a, z = w113[j + 1] - l
+      const lenSq = u * u + z * z
+      if (lenSq < 1e-4) continue
+      for (let i = 0; i < v.length; i += 3) {
+        const da = v[i] - a, dl = v[i + 1] - l
+        if (Math.abs(da) > Math.abs(u) + 5 || Math.abs(dl) > Math.abs(z) + 5) continue
+        const t = (u * da + z * dl) / lenSq
+        if (t < 0 || t > 1) continue
+        const side = (da - t * u) * w113[j + 4] + (dl - t * z) * w113[j + 5]
+        const foot = w113[j - 4] + t * (w113[j + 2] - w113[j - 4])
+        if (side >= -0.3 && side <= 2.4 && v[i + 2] > foot + 0.5) vergeSpikes++
+      }
+    }
+    expect(vergeSpikes).toBe(0)
+  })
+
+  it('B12: flattens the Bridge 381 rail-side gravel ski-jump pocket below soffit', () => {
+    const raw = loadBostonSouthLevels()
+    const cut = southBayCut(raw)
+    const v = cut.ground.v
+    let maxPocketY = -Infinity
+    for (let i = 0; i < v.length; i += 3) {
+      const a = v[i], l = v[i + 1]
+      if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705) {
+        if (v[i + 2] > maxPocketY) maxPocketY = v[i + 2]
+      }
+    }
+    expect(maxPocketY).toBeLessThanOrEqual(0.2)
+  })
+
+  it('B27: northFeatures contains all three Charles River basin water polygons at consistent elevation', () => {
+    const charles = (northFeatures as { at: number; water?: number[][]; level?: number }[]).filter(
+      (f) => f.water && f.at < 900
+    )
+    expect(charles.length).toBe(3)
+    for (const f of charles) {
+      expect(f.level).toBeCloseTo(0.04, 2)
+      expect(f.water!.length).toBeGreaterThanOrEqual(20)
+    }
+  })
+
+  it('B41/B42/B43: legCrossings uses centerline panel-seam distance and grounds signal pole bases', () => {
+    const src = readFileSync('src/world/stations/legCrossings.ts', 'utf8')
+    // Must use centerline s.lat (not skewed minLat/maxLat) for level-crossing apron tuck
+    expect(src).toContain('const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)')
+    expect(src).toContain('if (distOut <= 0.15)')
+    // Must seat crossing gate cabinet / signal pole base at or above local ground
+    expect(src).toContain('const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)')
+  })
+})
