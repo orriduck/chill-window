@@ -3,6 +3,7 @@ import { portlandHasCrossing } from '../../crossings'
 import { GLOBAL_STATIONS, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
+import { setLegTreeWater } from '../../stations/stationKits'
 import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
@@ -373,11 +374,21 @@ export class PortlandStationScenes {
     // Publishing each one separately rebuilt the entire station grass ring.
     const lines = !route ? '' : route.atPortlandFork ? 'coast' : 'north'
     if (lines && (lines !== this.lines || route !== this.route)) {
+      // Release any previously registered water clearings before rebuilding.
+      for (const slot of this.clear) {
+        if (slot.site.feature?.water && slot.footprints) {
+          setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
+        }
+      }
       this.clear = works.flatMap(site => {
         const { width, angle, water } = site.feature as LineFeature
         if (!(width || water) || (site.coast && lines === 'north')) return []
         const { add, ...prints } = clearings(site, spline)
-        if (water) add(water.flat(), true)
+        if (water) {
+          add(water.flat(), true)
+          // Register directly into ForestLodSystem's unconditional inRiver() water mask (B28).
+          setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)
+        }
         else {
           const at = crossingPoint(angle!), half = width! / 2
           add([...at(-24, half), ...at(24, half), ...at(24, -half), ...at(-24, -half)], true)
@@ -386,6 +397,11 @@ export class PortlandStationScenes {
       })
       this.clearTrees(route)
     } else if (!lines && this.clear.length) {
+      for (const slot of this.clear) {
+        if (slot.site.feature?.water && slot.footprints) {
+          setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
+        }
+      }
       this.clear = []
       this.clearTrees(route)
     }
@@ -462,7 +478,7 @@ export class PortlandStationScenes {
         // On the north arm, decreasing distance can put a tree block far
         // from the west tile's chainage while still directly under its deck.
         if (site.at) return from <= SOUTH_S - portlandGeometry.toe + FORK_KEEP_M && to >= SOUTH_S - portlandGeometry.toe - FORK_KEEP_M
-        const margin = site.feature?.water ? 650 : 400
+        const margin = site.feature?.water ? 1000 : 400
         return (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - margin && SOUTH_S - site.d < to + margin
       })
         .map(slot => slot[key]!)
@@ -479,6 +495,11 @@ export class PortlandStationScenes {
     for (const [id, entry] of this.preloaded) this.dropPreload(id, entry)
     for (const [id, slot] of this.slots) this.remove(id, slot)
     if (this.corridor.length || this.clear.length) {
+      for (const slot of this.clear) {
+        if (slot.site.feature?.water && slot.footprints) {
+          setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
+        }
+      }
       this.corridor = []
       this.clear = []
       this.clearTrees(null)

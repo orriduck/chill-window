@@ -591,10 +591,14 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
             left = left * ownL + baseL * (1 - ownL)
             right = right * ownR + baseR * (1 - ownR)
           }
-          // Never let a level-crossing approach dip underneath Ring0 terrain between the rails and the far blend end.
+          // Never let a level-crossing approach dip underneath Ring0 terrain between the rails and the far blend end,
+          // and cap lateral cross-slope so skewed crossings stay flat instead of tilting up toward adjacent buildings (B41/B42/N09).
           if (s.lat < -PANEL_SIDE_M - 0.5 || s.lat > at.track2(s.past) + PANEL_SIDE_M + 0.5) {
-            left = Math.max(left, baseL, midLift)
-            right = Math.max(right, baseR, midLift)
+            const topEdge = Math.max(left, right, baseL, baseR, midLift)
+            const maxCross = Math.min(0.25, c.halfM * 0.03)
+            const lowEdge = Math.max(topEdge - maxCross, Math.min(left, right, baseL, baseR))
+            left = baseL >= baseR ? topEdge : lowEdge
+            right = baseR >= baseL ? topEdge : lowEdge
           }
         } else {
           const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
@@ -848,21 +852,27 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
         : s.lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - s.lat
         : -1
       const apronY = s.rail - PANEL_LOW_M - 0.01
+      const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
+      const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
+      const floorL = Number.isFinite(gL) ? Math.max(gL, Number.isFinite(gM) ? gM : gL) + lift - at.anchor.y : -Infinity
+      const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
+      const floorTop = Math.max(floorL, floorR)
+      const maxCross = Math.min(0.25, c.halfM * 0.03)
+      const flatFloorL = Number.isFinite(floorTop) ? Math.max(floorL, floorTop - maxCross) : -Infinity
+      const flatFloorR = Number.isFinite(floorTop) ? Math.max(floorR, floorTop - maxCross) : -Infinity
       if (distOut <= 0.15) {
-        // Only tuck to the flangeway panel inside/right at the panel seam itself so skewed
-        // approaches never dive beneath the grass strip under the crossing gate (B41/B42).
-        left = Math.min(left, apronY)
-        right = Math.min(right, apronY)
+        // Keep the panel seam flush with the flangeway panel without diving under rising grass directly beneath the gate (B41/N09).
+        left = Math.max(flatFloorL, Math.min(left, apronY))
+        right = Math.max(flatFloorR, Math.min(right, apronY))
       } else if (distOut < 3.0) {
         const w = smoothstep((distOut - 0.15) / 2.85)
         const targetL = apronY + (left - apronY) * w
         const targetR = apronY + (right - apronY) * w
-        const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
-        const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
-        const floorL = Number.isFinite(gL) ? Math.max(gL, Number.isFinite(gM) ? gM : gL) + lift - at.anchor.y : -Infinity
-        const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
-        left = Math.max(floorL, Math.min(left, targetL))
-        right = Math.max(floorR, Math.min(right, targetR))
+        left = Math.max(flatFloorL, Math.min(left, targetL))
+        right = Math.max(flatFloorR, Math.min(right, targetR))
+      } else {
+        left = Math.max(flatFloorL, left)
+        right = Math.max(flatFloorR, right)
       }
     }
     const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
@@ -887,9 +897,10 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       quad(acc, [[prevEdge.lx, back, prevEdge.lz], [prevEdge.rx, back, prevEdge.rz], [s.x - px, bottom, s.z - pz], [s.x + px, bottom, s.z + pz]], [0, -1, 0], SOFFIT, SURF_PLAIN)
       streetWall(acc, [prevEdge.lx, prevEdge.ly, prevEdge.lz], [s.x + px, left, s.z + pz], back, bottom, prevEdge.run, s.run, s.uz, -s.ux)
       streetWall(acc, [prevEdge.rx, prevEdge.ry, prevEdge.rz], [s.x - px, right, s.z - pz], back, bottom, prevEdge.run, s.run, -s.uz, s.ux)
-    } else if (before && prevEdge && c.kind !== 'over' && !isPath && own < 1 && prevEdge.ownL < 1) for (const k of [0, 1] as const) {
+    } else if (before && prevEdge && c.kind !== 'over' && !isPath && (c.kind === 'level' || (own < 1 && prevEdge.ownL < 1))) for (const k of [0, 1] as const) {
       const [y0, y1, g0, g1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
-      if (Math.max(y0 - g0, y1 - g1) - lift < STREET_WALL_FROM_M) continue
+      const wallFrom = c.kind === 'level' ? 0.08 : STREET_WALL_FROM_M
+      if (Math.max(y0 - g0, y1 - g1) - lift < wallFrom) continue
       const p = k ? [prevEdge.rx, y0, prevEdge.rz] : [prevEdge.lx, y0, prevEdge.lz], q = k ? [s.x - px, y1, s.z - pz] : [s.x + px, y1, s.z + pz]
       if (blocksOtherCrossing(c, list, p[0], p[2], q[0], q[2], Math.min(g0, g1) - STREET_WALL_FOOT_M, Math.max(y0, y1), at)) continue
       streetWall(acc, p, q, g0 - STREET_WALL_FOOT_M, g1 - STREET_WALL_FOOT_M, prevEdge.run, s.run, s.uz * sign, -s.ux * sign)

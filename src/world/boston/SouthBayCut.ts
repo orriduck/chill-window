@@ -15,13 +15,24 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   const walls: Wall[] = []
   for (const w of data.walls) {
     if (walls.some(other => near(other, w[0], w[1]) && near(other.slice(-7), w[w.length - 7], w[w.length - 6]))) continue
-    if (near(w, -599.89, 707.56) || near(w, -366.35, 7.04)) continue
+    // Drop phantom high wall 34 floating over the sunken Pike near (a=-629, l=892) (B11):
+    // its front face points away from the tracks so only its 0.9 m cap hangs across the sky.
+    if (near(w, -599.89, 707.56) || near(w, -366.35, 7.04) || near(w, -629.99, 897.04)) continue
     if (near(w, -761.59, 1267.3)) {
       // Where the two edges meet, end the rail-side curb under the
       // road shoulder. Keep the section beside the wider verge.
       const start = w.findIndex((v, i) => i % 6 === 1 && v < 1030)
       if (start > 0) walls.push([...w.slice(start - 1, -1), 0])
-    } else if (near(w, -635.33, 908.71)) walls.push([...w.slice(0, -1), 0])
+    } else if (near(w, -635.33, 908.71)) {
+      // Clamp the LiDAR bridge-edge spike on Wall 111 at l = 884..899 (top 3.88 m -> ~0.92 m) (B12).
+      const clamped = [...w.slice(0, -1), 0]
+      for (let i = 0; i + 5 < clamped.length; i += 6) {
+        if (clamped[i + 1] >= 884 && clamped[i + 1] <= 899 && clamped[i + 3] > 0.92) {
+          clamped[i + 3] = 0.92
+        }
+      }
+      walls.push(clamped)
+    }
     else walls.push(w)
   }
   const strand = (a: number, l: number) => walls.find(w => near(w, a, l))
@@ -130,11 +141,14 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   }
   // Under Bridge 381 (between Wall 113 and Wall 114, l = 1070..1090), a pocket of
   // coarse LiDAR ground vertices rises to 7.57 m right toward the bridge soffit (B12).
-  // Bring that rail-side cut floor pocket down cleanly to match the adjacent wall footing.
+  // Also clamp the visible gravel ski-jump pocket raycasted by Astra at
+  // (a = -633..-627, l = 885..901) next to Wall 111 down to cut-floor level (0.86 m).
   for (let i = 0; i < v.length; i += 3) {
     const a = v[i], l = v[i + 1]
     if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705 && result[i + 2] > 0.2) {
       result[i + 2] = Math.min(result[i + 2], -0.37)
+    } else if (l >= 885 && l <= 901 && a >= -633 && a <= -627 && result[i + 2] > 0.92) {
+      result[i + 2] = Math.min(result[i + 2], 0.86)
     }
   }
   // A coarse ground triangle can also slice through the vertical NEC_Cover
