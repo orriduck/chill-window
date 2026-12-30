@@ -698,6 +698,12 @@ export class LegTowns {
     return Boolean(job.next().done)
   }
 
+  tilesDone(): [done: number, all: number] {
+    let done = 0
+    for (const t of this.tiles.values()) if (!t.job) done++
+    return [done, this.tiles.size]
+  }
+
   /** True while the houses and streets around the train still load or build. */
   get pending(): boolean {
     if (this.loading && !this.houses) return true

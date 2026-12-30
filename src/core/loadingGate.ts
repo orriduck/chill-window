@@ -3,7 +3,7 @@ export interface LoadingWork {
   /** The station near the train: files, geometry and shaders. */
   station: { pending: boolean; progress: number }
   /** Land, trees, houses of the line and tracks. */
-  scenery: { pending: boolean; land: number; work: string }
+  scenery: { pending: boolean; land: number; towns: number; work: string }
   shadersPending: number
   shadersDone: number
 }
@@ -33,7 +33,7 @@ export class LoadingGate {
       this.movedMs = now
     }
     const complete = (!station.pending && !scenery.pending && shadersPending === 0) || now - this.movedMs > LOADING_STALL_MS
-    const share = scenery.land * 0.3 + (scenery.land < 1 ? 0 : station.pending ? station.progress * 0.45 : scenery.pending ? 0.5 : 0.65)
+    const share = scenery.land * 0.3 + (scenery.land < 1 ? 0 : station.pending ? station.progress * 0.3 : scenery.pending ? 0.3 + scenery.towns * 0.35 : 0.65)
     const real = this.from + (this.to - this.from) * share
     const creep = Math.min(this.shown + (CREEP_PER_S * Math.max(0, now - this.lastMs)) / 1000, real + CREEP_AHEAD)
     this.lastMs = now

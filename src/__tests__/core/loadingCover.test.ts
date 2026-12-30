@@ -23,7 +23,7 @@ function loadHeavyStation(cancelAtMs = Infinity) {
     const station = Math.max(0, Math.min(1, (done - LAND) / STATION))
     const left: LoadingWork = {
       station: { pending: station < 1, progress: station },
-      scenery: { pending: !built, land: Math.min(1, done / LAND), work: String(done) },
+      scenery: { pending: !built, land: Math.min(1, done / LAND), towns: Math.max(0, (done - LAND - STATION) / TOWNS), work: String(done) },
       shadersPending: shaders, shadersDone: 20 - shaders
     }
     const { complete, progress } = gate.step(clock, left)
@@ -54,7 +54,7 @@ it('answers Cancel within a frame of work, at any moment of the load', () => {
 
 it('does not open the cover while anything still loads, and gives up only when nothing moves any more', () => {
   const gate = new LoadingGate(0, FROM, TO)
-  const slow = (n: number): LoadingWork => ({ station: { pending: true, progress: 0.5 }, scenery: { pending: true, land: 1, work: String(n) }, shadersPending: 1, shadersDone: 0 })
+  const slow = (n: number): LoadingWork => ({ station: { pending: true, progress: 0.5 }, scenery: { pending: true, land: 1, towns: 0, work: String(n) }, shadersPending: 1, shadersDone: 0 })
   let ms = 0
   for (let n = 0; ms < 300_000; n++, ms += 10_000) expect(gate.step(ms, slow(n))).toMatchObject({ complete: false })
   const stuck = gate.step(ms, slow(1e6)).complete

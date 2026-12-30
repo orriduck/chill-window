@@ -438,6 +438,12 @@ interface ForkArm {
   rows: { s: number; x: number; z: number }[]
 }
 
+function townShare(towns: readonly { tilesDone(): [number, number] }[]): number {
+  let done = 0, all = 0
+  for (const t of towns) { const [d, n] = t.tilesDone(); done += d; all += n }
+  return all ? done / all : 0
+}
+
 export class WorldStreamer {
   public readonly group = new THREE.Group()
   private readonly chunksGroup = new THREE.Group()
@@ -2243,11 +2249,12 @@ export class WorldStreamer {
       this.lineTracks.pending || Boolean(this.stationSurroundings?.towns.pending || this.stationSurroundings?.northTowns.pending)
   }
 
-  /** What is done so far: `land` rises from 0 to 1, `work` changes with every piece of land, trees or houses. */
-  public sceneryProgress(): { land: number; work: string } {
+  /** What is done so far: `land` and `towns` rise from 0 to 1, `work` changes with every piece of land, trees or houses. */
+  public sceneryProgress(): { land: number; towns: number; work: string } {
     const s = this.stationSurroundings
     return {
       land: this.rebuild ? 1 - Math.exp(-this.rebuild.done / 60) : 1,
+      towns: s ? townShare([s.towns, s.northTowns]) : 0,
       work: `${this.rebuild?.done ?? '-'}:${this.forestLod.stepsDone}:${s ? s.towns.stepsDone + s.northTowns.stepsDone : 0}`
     }
   }
