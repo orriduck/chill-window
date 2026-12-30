@@ -1,0 +1,281 @@
+{
+  "source": "OpenStreetMap retained rail-source.osm",
+  "sourceSHA256": "68e6dee688987f0bc5971f2f7a64e7d6f4a2eb24840290f1a759136b47e4e7fd",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "license": "ODbL-1.0",
+  "origin": [
+    46.8187093,
+    -71.2144405
+  ],
+  "bearingDeg": 164.2,
+  "ways": [
+    {
+      "id": "way/510228034",
+      "version": "13",
+      "timestamp": "2026-12-21T05:58:05Z",
+      "nodes": [
+        3301623315,
+        4992734556
+      ],
+      "lonLat": [
+        [
+          -71.215023,
+          46.819844
+        ],
+        [
+          -71.2145601,
+          46.8183835
+        ]
+      ],
+      "local": [
+        [
+          -133.4743922318673,
+          -8.294411233571559
+        ],
+        [
+          32.38070699470222,
+          -18.62073463484254
+        ]
+      ],
+      "tags": {
+        "electrified": "no",
+        "gauge": "1435",
+        "layer": "-1",
+        "name": "Subdivision Bridge",
+        "name:en": "Bridge Subdivision",
+        "name:fr": "Subdivision Bridge",
+        "operator": "VIA Rail",
+        "operator:wikidata": "Q876720",
+        "owner": "VIA Rail",
+        "owner:wikidata": "Q876720",
+        "passenger_lines": "2",
+        "railway": "rail",
+        "railway:traffic_mode": "passenger",
+        "reporting_marks": "VIA",
+        "tunnel": "yes",
+        "usage": "main"
+      }
+    },
+    {
+      "id": "way/510228035",
+      "version": "13",
+      "timestamp": "2026-12-21T05:58:05Z",
+      "nodes": [
+        3301623317,
+        4992734557
+      ],
+      "lonLat": [
+        [
+          -71.2148821,
+          46.8198627
+        ],
+        [
+          -71.2144253,
+          46.818405
+        ]
+      ],
+      "local": [
+        [
+          -132.55597073739662,
+          2.5880149431461845
+        ],
+        [
+          32.87316395935759,
+          -8.100158103563745
+        ]
+      ],
+      "tags": {
+        "electrified": "no",
+        "gauge": "1435",
+        "layer": "-1",
+        "name": "Subdivision Bridge",
+        "name:en": "Bridge Subdivision",
+        "name:fr": "Subdivision Bridge",
+        "operator": "VIA Rail",
+        "operator:wikidata": "Q876720",
+        "owner": "VIA Rail",
+        "owner:wikidata": "Q876720",
+        "passenger_lines": "2",
+        "railway": "rail",
+        "railway:traffic_mode": "passenger",
+        "reporting_marks": "VIA",
+        "tunnel": "yes",
+        "usage": "main"
+      }
+    },
+    {
+      "id": "way/510228036",
+      "version": "13",
+      "timestamp": "2026-12-21T05:58:05Z",
+      "nodes": [
+        291659728,
+        4992734558
+      ],
+      "lonLat": [
+        [
+          -71.2147284,
+          46.8196282
+        ],
+        [
+          -71.214349,
+          46.8184173
+        ]
+      ],
+      "local": [
+        [
+          -104.28149783533033,
+          6.741677505596449
+        ],
+        [
+          33.13794469772282,
+          -2.1413113069873786
+        ]
+      ],
+      "tags": {
+        "electrified": "no",
+        "gauge": "1435",
+        "layer": "-1",
+        "name": "Subdivision Bridge",
+        "name:en": "Bridge Subdivision",
+        "name:fr": "Subdivision Bridge",
+        "operator": "VIA Rail",
+        "operator:wikidata": "Q876720",
+        "owner": "VIA Rail",
+        "owner:wikidata": "Q876720",
+        "passenger_lines": "2",
+        "railway": "rail",
+        "railway:traffic_mode": "passenger",
+        "reporting_marks": "VIA",
+        "tunnel": "yes",
+        "usage": "main"
+      }
+    },
+    {
+      "id": "way/510228037",
+      "version": "13",
+      "timestamp": "2026-12-21T05:58:05Z",
+      "nodes": [
+        3301623314,
+        4992734559
+      ],
+      "lonLat": [
+        [
+          -71.214575,
+          46.8196506
+        ],
+        [
+          -71.2142187,
+          46.8184389
+        ]
+      ],
+      "local": [
+        [
+          -103.4999751288025,
+          18.651336923471412
+        ],
+        [
+          33.52646995071966,
+          8.052816809950176
+        ]
+      ],
+      "tags": {
+        "electrified": "no",
+        "gauge": "1435",
+        "layer": "-1",
+        "name": "Subdivision Bridge",
+        "name:en": "Bridge Subdivision",
+        "name:fr": "Subdivision Bridge",
+        "operator": "VIA Rail",
+        "operator:wikidata": "Q876720",
+        "owner": "VIA Rail",
+        "owner:wikidata": "Q876720",
+        "passenger_lines": "2",
+        "railway": "rail",
+        "railway:traffic_mode": "passenger",
+        "reporting_marks": "VIA",
+        "tunnel": "yes",
+        "usage": "main"
+      }
+    },
+    {
+      "id": "way/510228038",
+      "version": "7",
+      "timestamp": "2025-03-14T20:48:12Z",
+      "nodes": [
+        4992734560,
+        4992734561
+      ],
+      "lonLat": [
+        [
+          -71.2147415,
+          46.819155
+        ],
+        [
+          -71.2144854,
+          46.8183603
+        ]
+      ],
+      "local": [
+        [
+          -53.923390691981155,
+          -8.544173002302264
+        ],
+        [
+          36.41062216189753,
+          -13.853840822905624
+        ]
+      ],
+      "tags": {
+        "bench": "no",
+        "bin": "no",
+        "lit": "yes",
+        "network": "VIA Rail",
+        "public_transport": "platform",
+        "railway": "platform",
+        "shelter": "no",
+        "tactile_paving": "yes",
+        "train": "yes"
+      }
+    },
+    {
+      "id": "way/510228039",
+      "version": "7",
+      "timestamp": "2025-03-14T20:48:08Z",
+      "nodes": [
+        4992734562,
+        4992734563
+      ],
+      "lonLat": [
+        [
+          -71.2145158,
+          46.8191834
+        ],
+        [
+          -71.2142779,
+          46.81839
+        ]
+      ],
+      "local": [
+        [
+          -52.285898806107056,
+          8.840725412833375
+        ],
+        [
+          37.53194902678418,
+          2.237869157744033
+        ]
+      ],
+      "tags": {
+        "bench": "no",
+        "bin": "no",
+        "lit": "yes",
+        "network": "VIA Rail",
+        "public_transport": "platform",
+        "railway": "platform",
+        "shelter": "yes",
+        "tactile_paving": "yes",
+        "train": "yes"
+      }
+    }
+  ]
+}

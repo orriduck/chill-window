@@ -1,0 +1,4317 @@
+{
+  "attribution": "Natural Resources Canada HRDEM, OGL-Canada-2.0; OpenStreetMap contributors, ODbL-1.0",
+  "heightDatum": "CGVD2013",
+  "note": "Qualified exterior surface planes only. Rejected bridge-deck returns remain rejected. Across covered spans profiles are inferred between exterior controls; no actual soffit or bridge-under-road floor is observed. The shared original vertical datum is unchanged.",
+  "inputs": [
+    {
+      "group": "dufferin-192-source-levels",
+      "file": "source-surface-profiles.json",
+      "sha256": "b56488760f9a98b4bcc32b5705070d4d2f5044fad8f21e143cc6ef51ac603a1e"
+    },
+    {
+      "group": "dufferin-192-source-levels",
+      "file": "local-source.osm",
+      "sha256": "3c8f98d003087f62864a195c751b8a21ceacf735744f0ff8a338fabdd3127e08"
+    },
+    {
+      "group": "dufferin-192-source-levels",
+      "file": "input-identity.json",
+      "sha256": "8329ebe48a24aae5bb6c04a24316112afa6137467599000f91267b4d5690358c"
+    },
+    {
+      "group": "laurentienne-185-111-source-levels",
+      "file": "source-surface-profiles.json",
+      "sha256": "2094cc0160674ae4e72178773bf5b09f6677e464eeb756cafa701703f440ad5e"
+    },
+    {
+      "group": "laurentienne-185-111-source-levels",
+      "file": "local-source.osm",
+      "sha256": "628026a05db7ffcae9e09f3c4c1089fb9a10597670417d7906afb1eb2ca4ffc5"
+    },
+    {
+      "group": "laurentienne-185-111-source-levels",
+      "file": "input-identity.json",
+      "sha256": "8d491301458e6b8fd71d50ac9bfe28eed439e0f532250ab0f34e64a8e8134b0a"
+    }
+  ],
+  "ways": [
+    {
+      "osmId": 616177089,
+      "osmVersion": 4,
+      "timestamp": "2026-12-04T00:03:27Z",
+      "tags": {
+        "destination:street": "Boulevard des Capucins;Boulevard Jean-Lesage",
+        "highway": "motorway_link",
+        "lanes": "1",
+        "maxspeed": "100",
+        "maxspeed:advisory": "35",
+        "oneway": "yes",
+        "surface": "asphalt"
+      },
+      "nodes": [
+        265662919,
+        14449747511,
+        14449747512,
+        14449747513,
+        14449747514,
+        14449747515,
+        14449747516,
+        14449747517,
+        14449747518,
+        14449747519,
+        14449747520,
+        14449747521,
+        14449747522,
+        14449747523,
+        14449747524,
+        14449747525,
+        14449747526,
+        14449747527,
+        14449747528,
+        14449747529,
+        14449747530,
+        14449747531,
+        14449747532,
+        14449747533,
+        14449747534,
+        14449747535,
+        14449747536,
+        14449747537,
+        14449747538,
+        14449747539,
+        14449747540,
+        14449747541,
+        14449747542,
+        14449747543,
+        14449747544,
+        14449747545,
+        14449747546,
+        14449747547,
+        14449747548,
+        14449747549,
+        14449747550,
+        14449747551,
+        14444284262
+      ],
+      "lonLat": [
+        [
+          -71.2187444,
+          46.8228589
+        ],
+        [
+          -71.2187333,
+          46.8227806
+        ],
+        [
+          -71.218723,
+          46.8227107
+        ],
+        [
+          -71.2187108,
+          46.822631
+        ],
+        [
+          -71.2187011,
+          46.8225671
+        ],
+        [
+          -71.2186953,
+          46.8225276
+        ],
+        [
+          -71.2186927,
+          46.8224937
+        ],
+        [
+          -71.2186932,
+          46.822459
+        ],
+        [
+          -71.218697,
+          46.8224265
+        ],
+        [
+          -71.2187039,
+          46.822397
+        ],
+        [
+          -71.2187158,
+          46.8223666
+        ],
+        [
+          -71.2187329,
+          46.822334
+        ],
+        [
+          -71.2187527,
+          46.8223035
+        ],
+        [
+          -71.2187743,
+          46.8222768
+        ],
+        [
+          -71.2187973,
+          46.8222531
+        ],
+        [
+          -71.2188214,
+          46.8222323
+        ],
+        [
+          -71.2188478,
+          46.8222127
+        ],
+        [
+          -71.2188767,
+          46.8221937
+        ],
+        [
+          -71.2189081,
+          46.8221756
+        ],
+        [
+          -71.2189419,
+          46.8221587
+        ],
+        [
+          -71.2189802,
+          46.8221423
+        ],
+        [
+          -71.2190235,
+          46.8221263
+        ],
+        [
+          -71.2190671,
+          46.8221131
+        ],
+        [
+          -71.2191094,
+          46.8221034
+        ],
+        [
+          -71.2191548,
+          46.822096
+        ],
+        [
+          -71.2192049,
+          46.8220905
+        ],
+        [
+          -71.2192554,
+          46.8220876
+        ],
+        [
+          -71.2193049,
+          46.8220873
+        ],
+        [
+          -71.2193526,
+          46.8220898
+        ],
+        [
+          -71.2193984,
+          46.822095
+        ],
+        [
+          -71.2194443,
+          46.8221032
+        ],
+        [
+          -71.2194912,
+          46.8221147
+        ],
+        [
+          -71.2195355,
+          46.8221283
+        ],
+        [
+          -71.2195758,
+          46.8221437
+        ],
+        [
+          -71.2196136,
+          46.8221612
+        ],
+        [
+          -71.2196492,
+          46.8221811
+        ],
+        [
+          -71.2196842,
+          46.8222043
+        ],
+        [
+          -71.2197193,
+          46.8222312
+        ],
+        [
+          -71.2197656,
+          46.8222733
+        ],
+        [
+          -71.2198269,
+          46.8223346
+        ],
+        [
+          -71.2198839,
+          46.8223929
+        ],
+        [
+          -71.2199302,
+          46.8224409
+        ],
+        [
+          -71.2199629,
+          46.8224749
+        ]
+      ],
+      "observations": [
+        {
+          "sourceSFromWayStartM": 0.0,
+          "sourceNodes": [
+            265662919,
+            14449747511
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2187444,
+            46.82285889999999
+          ],
+          "DSMPlaneM_CGVD2013": 11.882970339080739,
+          "planeRMS": 0.12883269288101695,
+          "planeShare": 0.7142857142857143,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 5.0,
+          "sourceNodes": [
+            265662919,
+            14449747511
+          ],
+          "sourceT": 0.5717487536171711,
+          "lonLat": [
+            -71.21873805358439,
+            46.822814132072914
+          ],
+          "DSMPlaneM_CGVD2013": 10.80803432204492,
+          "planeRMS": 0.09128156696107452,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 10.0,
+          "sourceNodes": [
+            14449747511,
+            14449747512
+          ],
+          "sourceT": 0.1606812407602869,
+          "lonLat": [
+            -71.21873164498119,
+            46.82276936838142
+          ],
+          "DSMPlaneM_CGVD2013": 10.367159566020382,
+          "planeRMS": 0.007865383670669529,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 15.0,
+          "sourceNodes": [
+            14449747511,
+            14449747512
+          ],
+          "sourceT": 0.8008965372136606,
+          "lonLat": [
+            -71.21872505076327,
+            46.822724617332234
+          ],
+          "DSMPlaneM_CGVD2013": 10.105107375038566,
+          "planeRMS": 0.0713310893635539,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 20.0,
+          "sourceNodes": [
+            14449747512,
+            14449747513
+          ],
+          "sourceT": 0.38671727623351193,
+          "lonLat": [
+            -71.21871828204445,
+            46.82267987863344
+          ],
+          "DSMPlaneM_CGVD2013": 9.80169063180412,
+          "planeRMS": 0.04803522382629009,
+          "planeShare": 0.7272727272727273,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 25.0,
+          "sourceNodes": [
+            14449747512,
+            14449747513
+          ],
+          "sourceT": 0.947986090060806,
+          "lonLat": [
+            -71.2187114345687,
+            46.8226351455087
+          ],
+          "DSMPlaneM_CGVD2013": 9.469622445866271,
+          "planeRMS": 0.08152032557062408,
+          "planeShare": 0.9090909090909091,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 30.0,
+          "sourceNodes": [
+            14449747513,
+            14449747514
+          ],
+          "sourceT": 0.6352314663591977,
+          "lonLat": [
+            -71.21870463825181,
+            46.82259040870952
+          ],
+          "DSMPlaneM_CGVD2013": 10.714827695644475,
+          "planeRMS": 0.08894375287155468,
+          "planeShare": 0.5714285714285714,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 35.0,
+          "sourceNodes": [
+            14449747514,
+            14449747515
+          ],
+          "sourceT": 0.5426803246919273,
+          "lonLat": [
+            -71.21869795245294,
+            46.822545664127254
+          ],
+          "DSMPlaneM_CGVD2013": 9.218831381664309,
+          "planeRMS": 0.135437624955414,
+          "planeShare": 0.7692307692307693,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 40.0,
+          "sourceNodes": [
+            14449747515,
+            14449747516
+          ],
+          "sourceT": 0.79016626160997,
+          "lonLat": [
+            -71.2186932455674,
+            46.82250081336377
+          ],
+          "DSMPlaneM_CGVD2013": 9.123534546335764,
+          "planeRMS": 0.10146616870059062,
+          "planeShare": 0.4166666666666667,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 45.0,
+          "sourceNodes": [
+            14449747517,
+            14449747518
+          ],
+          "sourceT": 0.09674950426690754,
+          "lonLat": [
+            -71.2186935676483,
+            46.822455855641124
+          ],
+          "DSMPlaneM_CGVD2013": 17.93986227420803,
+          "planeRMS": 0.03202057240603651,
+          "planeShare": 0.3076923076923077,
+          "qualifiedExposedCandidate": false,
+          "attribution": "inside conservative upper84 corridor; lower floor unobserved, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 50.0,
+          "sourceNodes": [
+            14449747518,
+            14449747519
+          ],
+          "sourceT": 0.5197621470260976,
+          "lonLat": [
+            -71.21870058635967,
+            46.82241116701672
+          ],
+          "DSMPlaneM_CGVD2013": 17.63689275720455,
+          "planeRMS": 0.11289737215554897,
+          "planeShare": 0.9230769230769231,
+          "qualifiedExposedCandidate": false,
+          "attribution": "inside conservative upper84 corridor; lower floor unobserved, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 54.56943041086595,
+          "sourceNodes": [
+            14449747519,
+            14449747520
+          ],
+          "sourceT": 0.8500328196888354,
+          "lonLat": [
+            -71.21871401539137,
+            46.822371159002344
+          ],
+          "DSMPlaneM_CGVD2013": 17.588224335694804,
+          "planeRMS": 0.08527316246228314,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "inside conservative upper84 corridor; lower floor unobserved, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 55.0,
+          "sourceNodes": [
+            14449747519,
+            14449747520
+          ],
+          "sourceT": 0.9730811256805357,
+          "lonLat": [
+            -71.21871547966556,
+            46.82236741833378
+          ],
+          "DSMPlaneM_CGVD2013": 17.594950775299743,
+          "planeRMS": 0.07729176418643373,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "inside conservative upper84 corridor; lower floor unobserved, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 60.0,
+          "sourceNodes": [
+            14449747521,
+            14449747522
+          ],
+          "sourceT": 0.2840052649859198,
+          "lonLat": [
+            -71.21873852330648,
+            46.822325337839736
+          ],
+          "DSMPlaneM_CGVD2013": 18.378697010804235,
+          "planeRMS": 0.06338883126318962,
+          "planeShare": 0.3076923076923077,
+          "qualifiedExposedCandidate": false,
+          "attribution": "inside conservative upper84 corridor; lower floor unobserved, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 65.0,
+          "sourceNodes": [
+            14449747522,
+            14449747523
+          ],
+          "sourceT": 0.6899523070637208,
+          "lonLat": [
+            -71.21876760297208,
+            46.82228507827381
+          ],
+          "DSMPlaneM_CGVD2013": 7.376166105979039,
+          "planeRMS": 0.091568014700525,
+          "planeShare": 0.7692307692307693,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 70.0,
+          "sourceNodes": [
+            14449747524,
+            14449747525
+          ],
+          "sourceT": 0.2646455056566866,
+          "lonLat": [
+            -71.21880367795849,
+            46.82224759537394
+          ],
+          "DSMPlaneM_CGVD2013": 7.074353102550666,
+          "planeRMS": 0.006042736533721725,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 75.0,
+          "sourceNodes": [
+            14449747525,
+            14449747526
+          ],
+          "sourceT": 0.9528971485286414,
+          "lonLat": [
+            -71.21884655648515,
+            46.822213623216015
+          ],
+          "DSMPlaneM_CGVD2013": 6.8522200799012944,
+          "planeRMS": 0.01029202129173459,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 80.0,
+          "sourceNodes": [
+            14449747527,
+            14449747528
+          ],
+          "sourceT": 0.577472317117206,
+          "lonLat": [
+            -71.21889483263332,
+            46.82218324775207
+          ],
+          "DSMPlaneM_CGVD2013": 6.643331453689777,
+          "planeRMS": 0.006814460625875396,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 85.0,
+          "sourceNodes": [
+            14449747529,
+            14449747530
+          ],
+          "sourceT": 0.14146403136835428,
+          "lonLat": [
+            -71.21894731807383,
+            46.82215637999063
+          ],
+          "DSMPlaneM_CGVD2013": 6.43420957928901,
+          "planeRMS": 0.0070264695177507195,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 90.0,
+          "sourceNodes": [
+            14449747530,
+            14449747531
+          ],
+          "sourceT": 0.5444167166129856,
+          "lonLat": [
+            -71.21900377324708,
+            46.82213358933451
+          ],
+          "DSMPlaneM_CGVD2013": 6.2473083497437285,
+          "planeRMS": 0.005926306296857677,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 95.0,
+          "sourceNodes": [
+            14449747531,
+            14449747532
+          ],
+          "sourceT": 0.904960774797818,
+          "lonLat": [
+            -71.21906295629073,
+            46.822114354518476
+          ],
+          "DSMPlaneM_CGVD2013": 6.075095212565187,
+          "planeRMS": 0.004139319743956059,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 100.0,
+          "sourceNodes": [
+            14449747533,
+            14449747534
+          ],
+          "sourceT": 0.3514643732488887,
+          "lonLat": [
+            -71.21912535648403,
+            46.82210079916568
+          ],
+          "DSMPlaneM_CGVD2013": 5.90657425063681,
+          "planeRMS": 0.006643841396239257,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 105.0,
+          "sourceNodes": [
+            14449747534,
+            14449747535
+          ],
+          "sourceT": 0.6950547266391847,
+          "lonLat": [
+            -71.21918962224296,
+            46.82209217720132
+          ],
+          "DSMPlaneM_CGVD2013": 5.7507020846066315,
+          "planeRMS": 0.005729525345382363,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 110.0,
+          "sourceNodes": [
+            14449747535,
+            14449747536
+          ],
+          "sourceT": 0.9877390923473632,
+          "lonLat": [
+            -71.2192547808242,
+            46.82208763555677
+          ],
+          "DSMPlaneM_CGVD2013": 5.597937742952372,
+          "planeRMS": 0.006002977880336735,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 115.0,
+          "sourceNodes": [
+            14449747537,
+            14449747538
+          ],
+          "sourceT": 0.32199175424888365,
+          "lonLat": [
+            -71.21932025900628,
+            46.82208810498157
+          ],
+          "DSMPlaneM_CGVD2013": 5.462876313648127,
+          "planeRMS": 0.0042927333454636585,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 120.0,
+          "sourceNodes": [
+            14449747538,
+            14449747539
+          ],
+          "sourceT": 0.71284426179394,
+          "lonLat": [
+            -71.21938524826635,
+            46.82209350679205
+          ],
+          "DSMPlaneM_CGVD2013": 5.344923385758519,
+          "planeRMS": 0.004238167484483573,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 125.0,
+          "sourceNodes": [
+            14449747540,
+            14449747541
+          ],
+          "sourceT": 0.09572827821173521,
+          "lonLat": [
+            -71.21944878965542,
+            46.82210430087604
+          ],
+          "DSMPlaneM_CGVD2013": 5.239857497216251,
+          "planeRMS": 0.010959706994359466,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 130.0,
+          "sourceNodes": [
+            14449747541,
+            14449747542
+          ],
+          "sourceT": 0.4222657181364967,
+          "lonLat": [
+            -71.21950990636864,
+            46.82212044281591
+          ],
+          "DSMPlaneM_CGVD2013": 5.23700869039993,
+          "planeRMS": 0.07998934676720199,
+          "planeShare": 0.9333333333333333,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 135.0,
+          "sourceNodes": [
+            14449747542,
+            14449747543
+          ],
+          "sourceT": 0.8128158550320332,
+          "lonLat": [
+            -71.21956825647725,
+            46.82214081736528
+          ],
+          "DSMPlaneM_CGVD2013": 5.03170585424674,
+          "planeRMS": 0.0032636909476663157,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 140.0,
+          "sourceNodes": [
+            14449747544,
+            14449747545
+          ],
+          "sourceT": 0.24611590421953855,
+          "lonLat": [
+            -71.21962236172378,
+            46.82216609770756
+          ],
+          "DSMPlaneM_CGVD2013": 4.94437360661439,
+          "planeRMS": 0.004994605260385238,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 145.0,
+          "sourceNodes": [
+            14449747545,
+            14449747546
+          ],
+          "sourceT": 0.63539865515377,
+          "lonLat": [
+            -71.21967143894943,
+            46.82219584125011
+          ],
+          "DSMPlaneM_CGVD2013": 4.87213790863945,
+          "planeRMS": 0.0058149884740531,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 150.0,
+          "sourceNodes": [
+            14449747546,
+            14449747547
+          ],
+          "sourceT": 0.9083412038597005,
+          "lonLat": [
+            -71.2197160827748,
+            46.822228734378854
+          ],
+          "DSMPlaneM_CGVD2013": 4.82556694600085,
+          "planeRMS": 0.003695053286352665,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 155.0,
+          "sourceNodes": [
+            14449747547,
+            14449747548
+          ],
+          "sourceT": 0.7899538392123144,
+          "lonLat": [
+            -71.21975587485673,
+            46.8222644570583
+          ],
+          "DSMPlaneM_CGVD2013": 4.785781467234687,
+          "planeRMS": 0.004464229865366312,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 160.0,
+          "sourceNodes": [
+            14449747548,
+            14449747549
+          ],
+          "sourceT": 0.4559341207426711,
+          "lonLat": [
+            -71.21979354874415,
+            46.82230124876605
+          ],
+          "DSMPlaneM_CGVD2013": 4.755764876019486,
+          "planeRMS": 0.002736239885649919,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 165.0,
+          "sourceNodes": [
+            14449747549,
+            14449747550
+          ],
+          "sourceT": 0.06447565312415504,
+          "lonLat": [
+            -71.21983057510847,
+            46.82233835893151
+          ],
+          "DSMPlaneM_CGVD2013": 4.762869247757109,
+          "planeRMS": 0.07470565118804717,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 170.0,
+          "sourceNodes": [
+            14449747549,
+            14449747550
+          ],
+          "sourceT": 0.7050970722535131,
+          "lonLat": [
+            -71.21986709052017,
+            46.82237570716255
+          ],
+          "DSMPlaneM_CGVD2013": 5.42689043512884,
+          "planeRMS": 0.09446371373802481,
+          "planeShare": 0.9230769230769231,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 175.0,
+          "sourceNodes": [
+            14449747550,
+            14449747551
+          ],
+          "sourceT": 0.42165271051491343,
+          "lonLat": [
+            -71.21990342251034,
+            46.82241313933261
+          ],
+          "DSMPlaneM_CGVD2013": 5.055661412970178,
+          "planeRMS": 0.12799754699272964,
+          "planeShare": 0.8461538461538461,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 180.0,
+          "sourceNodes": [
+            14449747551,
+            14444284262
+          ],
+          "sourceT": 0.2868171431995204,
+          "lonLat": [
+            -71.21993957891631,
+            46.82245065178391
+          ],
+          "DSMPlaneM_CGVD2013": 5.810878048170889,
+          "planeRMS": 0.0953459134637217,
+          "planeShare": 0.6666666666666666,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 183.22989335876153,
+          "sourceNodes": [
+            14449747551,
+            14444284262
+          ],
+          "sourceT": 1.0,
+          "lonLat": [
+            -71.2199629,
+            46.82247490000001
+          ],
+          "DSMPlaneM_CGVD2013": 4.814317995843029,
+          "planeRMS": 0.09974069933720411,
+          "planeShare": 0.8333333333333334,
+          "qualifiedExposedCandidate": false,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        }
+      ],
+      "maximumInterpolatedGapM": 40.1,
+      "separateUnobservedContinuation": true,
+      "endpointSameNode": {
+        "node": 265662919,
+        "atStart": true,
+        "otherWay": 552581409,
+        "otherEnd": 1
+      }
+    },
+    {
+      "osmId": 25635520,
+      "osmVersion": 11,
+      "timestamp": "2026-11-17T00:15:09Z",
+      "tags": {
+        "cycleway:both": "no",
+        "foot": "use_sidepath",
+        "highway": "residential",
+        "lanes": "2",
+        "maxspeed": "40",
+        "name": "Rue de Stadacon\u00e9",
+        "sidewalk:left": "no",
+        "sidewalk:right": "separate",
+        "surface": "asphalt"
+      },
+      "nodes": [
+        281143941,
+        14384970464,
+        14384970465,
+        14384970466,
+        14384970467,
+        14384970468,
+        14384970469,
+        14384970470,
+        14384970471,
+        14384970472,
+        14384970473,
+        14384970474,
+        14384970475,
+        14384970476,
+        14384970477,
+        14384970478,
+        14384970479,
+        14384970480,
+        14384970481,
+        14384970482,
+        281143944,
+        14384970484,
+        14384970483,
+        13312466655,
+        14384970485,
+        277487846
+      ],
+      "lonLat": [
+        [
+          -71.2402713,
+          46.8204732
+        ],
+        [
+          -71.2403063,
+          46.8204876
+        ],
+        [
+          -71.240337,
+          46.8204973
+        ],
+        [
+          -71.240371,
+          46.8205048
+        ],
+        [
+          -71.2404066,
+          46.8205092
+        ],
+        [
+          -71.2404432,
+          46.8205104
+        ],
+        [
+          -71.2404871,
+          46.8205088
+        ],
+        [
+          -71.2405405,
+          46.8205045
+        ],
+        [
+          -71.2406016,
+          46.8204986
+        ],
+        [
+          -71.2406698,
+          46.8204915
+        ],
+        [
+          -71.2407359,
+          46.8204856
+        ],
+        [
+          -71.2407968,
+          46.8204817
+        ],
+        [
+          -71.2408582,
+          46.8204796
+        ],
+        [
+          -71.2409221,
+          46.8204792
+        ],
+        [
+          -71.2409843,
+          46.8204806
+        ],
+        [
+          -71.2410434,
+          46.8204839
+        ],
+        [
+          -71.241101,
+          46.8204894
+        ],
+        [
+          -71.2411576,
+          46.8204973
+        ],
+        [
+          -71.2412164,
+          46.8205075
+        ],
+        [
+          -71.2412721,
+          46.8205181
+        ],
+        [
+          -71.2413413,
+          46.8205359
+        ],
+        [
+          -71.2413981,
+          46.820554
+        ],
+        [
+          -71.2414832,
+          46.820582
+        ],
+        [
+          -71.241554,
+          46.8206062
+        ],
+        [
+          -71.2424258,
+          46.8209268
+        ],
+        [
+          -71.2425625,
+          46.8209768
+        ]
+      ],
+      "observations": [
+        {
+          "sourceSFromWayStartM": 0.0,
+          "sourceNodes": [
+            281143941,
+            14384970464
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2402713,
+            46.820473199999995
+          ],
+          "DSMPlaneM_CGVD2013": 5.233102435718575,
+          "planeRMS": 0.007416347779685545,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 5.0,
+          "sourceNodes": [
+            14384970464,
+            14384970465
+          ],
+          "sourceT": 0.7314313548450735,
+          "lonLat": [
+            -71.24032875494153,
+            46.82049469488497
+          ],
+          "DSMPlaneM_CGVD2013": 5.266717753431736,
+          "planeRMS": 0.009240166895452803,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 10.0,
+          "sourceNodes": [
+            14384970466,
+            14384970467
+          ],
+          "sourceT": 0.5732454320341311,
+          "lonLat": [
+            -71.24039140753672,
+            46.82050732228127
+          ],
+          "DSMPlaneM_CGVD2013": 5.3075248595128,
+          "planeRMS": 0.010315167870379977,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 15.0,
+          "sourceNodes": [
+            14384970468,
+            14384970469
+          ],
+          "sourceT": 0.30585933938216886,
+          "lonLat": [
+            -71.24045662722534,
+            46.820509910626846
+          ],
+          "DSMPlaneM_CGVD2013": 5.335829264677335,
+          "planeRMS": 0.010675831143022509,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 20.0,
+          "sourceNodes": [
+            14384970469,
+            14384970470
+          ],
+          "sourceT": 0.6511330179957558,
+          "lonLat": [
+            -71.24052187050422,
+            46.820506000130834
+          ],
+          "DSMPlaneM_CGVD2013": 5.330323124677363,
+          "planeRMS": 0.009144890521596095,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 25.0,
+          "sourceNodes": [
+            14384970470,
+            14384970471
+          ],
+          "sourceT": 0.7579607853969085,
+          "lonLat": [
+            -71.24058681140532,
+            46.820500028034324
+          ],
+          "DSMPlaneM_CGVD2013": 5.329922256807902,
+          "planeRMS": 0.009862532721627307,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 30.0,
+          "sourceNodes": [
+            14384970471,
+            14384970472
+          ],
+          "sourceT": 0.733408319604365,
+          "lonLat": [
+            -71.2406516184493,
+            46.82049339280488
+          ],
+          "DSMPlaneM_CGVD2013": 5.344764150532304,
+          "planeRMS": 0.008840571764545514,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 35.0,
+          "sourceNodes": [
+            14384970472,
+            14384970473
+          ],
+          "sourceT": 0.7071352681531459,
+          "lonLat": [
+            -71.24071654164287,
+            46.82048732790585
+          ],
+          "DSMPlaneM_CGVD2013": 5.364263868966287,
+          "planeRMS": 0.008277926272209867,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 40.0,
+          "sourceNodes": [
+            14384970473,
+            14384970474
+          ],
+          "sourceT": 0.7521242090197021,
+          "lonLat": [
+            -71.24078170436526,
+            46.8204826667186
+          ],
+          "DSMPlaneM_CGVD2013": 5.3874541240466405,
+          "planeRMS": 0.00837375646207444,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 45.0,
+          "sourceNodes": [
+            14384970474,
+            14384970475
+          ],
+          "sourceT": 0.8192344594541066,
+          "lonLat": [
+            -71.24084710099625,
+            46.82047997961008
+          ],
+          "DSMPlaneM_CGVD2013": 5.428145343542875,
+          "planeRMS": 0.006413791424962931,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 50.0,
+          "sourceNodes": [
+            14384970475,
+            14384970476
+          ],
+          "sourceT": 0.8514794860643135,
+          "lonLat": [
+            -71.2409126095393,
+            46.82047925941047
+          ],
+          "DSMPlaneM_CGVD2013": 5.465613050356574,
+          "planeRMS": 0.005061997359025432,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 55.0,
+          "sourceNodes": [
+            14384970476,
+            14384970477
+          ],
+          "sourceT": 0.9003797356694788,
+          "lonLat": [
+            -71.24097810361947,
+            46.820480460533155
+          ],
+          "DSMPlaneM_CGVD2013": 5.494515714910088,
+          "planeRMS": 0.009455977061306998,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 60.0,
+          "sourceNodes": [
+            14384970478,
+            14384970479
+          ],
+          "sourceT": 0.0005100684818429104,
+          "lonLat": [
+            -71.24104342937994,
+            46.820483902805385
+          ],
+          "DSMPlaneM_CGVD2013": 5.506500068246144,
+          "planeRMS": 0.009921465014916978,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 65.0,
+          "sourceNodes": [
+            14384970479,
+            14384970480
+          ],
+          "sourceT": 0.12811430540247062,
+          "lonLat": [
+            -71.24110825126881,
+            46.8204904121046
+          ],
+          "DSMPlaneM_CGVD2013": 5.524399148791661,
+          "planeRMS": 0.007720392655503402,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 68.84272003660661,
+          "sourceNodes": [
+            14384970480,
+            14384970481
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2411576,
+            46.8204973
+          ],
+          "DSMPlaneM_CGVD2013": 5.531223674222822,
+          "planeRMS": 0.00563950571805776,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 70.0,
+          "sourceNodes": [
+            14384970480,
+            14384970481
+          ],
+          "sourceT": 0.2500650944112718,
+          "lonLat": [
+            -71.24117230382555,
+            46.820499850666835
+          ],
+          "DSMPlaneM_CGVD2013": 5.537701100829198,
+          "planeRMS": 0.0051695314669877295,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 75.0,
+          "sourceNodes": [
+            14384970481,
+            14384970482
+          ],
+          "sourceT": 0.3467457745101123,
+          "lonLat": [
+            -71.24123571373727,
+            46.82051117550832
+          ],
+          "DSMPlaneM_CGVD2013": 5.55836328183954,
+          "planeRMS": 0.008078888086884095,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 80.0,
+          "sourceNodes": [
+            14384970482,
+            281143944
+          ],
+          "sourceT": 0.3757290590168769,
+          "lonLat": [
+            -71.24129810044569,
+            46.820524787982265
+          ],
+          "DSMPlaneM_CGVD2013": 5.560369414544334,
+          "planeRMS": 0.008774854062496925,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 85.0,
+          "sourceNodes": [
+            281143944,
+            14384970484
+          ],
+          "sourceT": 0.30966377638170717,
+          "lonLat": [
+            -71.2413588888985,
+            46.82054150491745
+          ],
+          "DSMPlaneM_CGVD2013": 5.5562143422600885,
+          "planeRMS": 0.00832759466048889,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 90.0,
+          "sourceNodes": [
+            14384970484,
+            14384970483
+          ],
+          "sourceT": 0.2362440902043833,
+          "lonLat": [
+            -71.24141820436425,
+            46.82056061484039
+          ],
+          "DSMPlaneM_CGVD2013": 5.547168028125287,
+          "planeRMS": 0.006206356945275648,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 95.0,
+          "sourceNodes": [
+            14384970484,
+            14384970483
+          ],
+          "sourceT": 0.9305770481435306,
+          "lonLat": [
+            -71.241477292104,
+            46.82058005615944
+          ],
+          "DSMPlaneM_CGVD2013": 5.537664482920298,
+          "planeRMS": 0.006532163871725066,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 100.0,
+          "sourceNodes": [
+            14384970483,
+            13312466655
+          ],
+          "sourceT": 0.7456309911828333,
+          "lonLat": [
+            -71.24153599066825,
+            46.82060004427425
+          ],
+          "DSMPlaneM_CGVD2013": 5.533553412945263,
+          "planeRMS": 0.008245709963568238,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 105.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.04591031076309397,
+          "lonLat": [
+            -71.24159402438556,
+            46.820620918995445
+          ],
+          "DSMPlaneM_CGVD2013": 5.5556962714632885,
+          "planeRMS": 0.007542754502488847,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 110.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.11216244076059752,
+          "lonLat": [
+            -71.24165178270808,
+            46.82064215961911
+          ],
+          "DSMPlaneM_CGVD2013": 5.5818913132054675,
+          "planeRMS": 0.007169336101424267,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 115.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.17841457075810105,
+          "lonLat": [
+            -71.24170954107537,
+            46.82066340021275
+          ],
+          "DSMPlaneM_CGVD2013": 5.636710078866135,
+          "planeRMS": 0.008713026636646559,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 120.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.2446667007556046,
+          "lonLat": [
+            -71.2417672994874,
+            46.82068464077636
+          ],
+          "DSMPlaneM_CGVD2013": 5.678318816921157,
+          "planeRMS": 0.009102158497524342,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 125.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.3109188307531081,
+          "lonLat": [
+            -71.2418250579442,
+            46.82070588130994
+          ],
+          "DSMPlaneM_CGVD2013": 5.698840927153257,
+          "planeRMS": 0.0060461708325618545,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 130.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.3771709607506117,
+          "lonLat": [
+            -71.24188281644577,
+            46.820727121813505
+          ],
+          "DSMPlaneM_CGVD2013": 5.728357856521508,
+          "planeRMS": 0.007606508283980773,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 135.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.4434230907481152,
+          "lonLat": [
+            -71.24194057499209,
+            46.820748362287034
+          ],
+          "DSMPlaneM_CGVD2013": 5.745740055241792,
+          "planeRMS": 0.011349922279901366,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 140.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.5096752207456188,
+          "lonLat": [
+            -71.24199833358317,
+            46.82076960273054
+          ],
+          "DSMPlaneM_CGVD2013": 5.871115667457537,
+          "planeRMS": 0.08863522786037505,
+          "planeShare": 0.9523809523809523,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 145.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.5759273507431223,
+          "lonLat": [
+            -71.24205609221902,
+            46.820790843144025
+          ],
+          "DSMPlaneM_CGVD2013": 5.763668703585943,
+          "planeRMS": 0.007955389084331289,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 150.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.6421794807406258,
+          "lonLat": [
+            -71.24211385089964,
+            46.82081208352748
+          ],
+          "DSMPlaneM_CGVD2013": 5.771213040352791,
+          "planeRMS": 0.008562240614513933,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 155.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.7084316107381293,
+          "lonLat": [
+            -71.24217160962502,
+            46.8208333238809
+          ],
+          "DSMPlaneM_CGVD2013": 5.772316398821283,
+          "planeRMS": 0.0062002138449275285,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 160.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.7746837407356328,
+          "lonLat": [
+            -71.24222936839516,
+            46.82085456420431
+          ],
+          "DSMPlaneM_CGVD2013": 5.775621518146812,
+          "planeRMS": 0.005027164146593722,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 165.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.8409358707331365,
+          "lonLat": [
+            -71.24228712721006,
+            46.82087580449766
+          ],
+          "DSMPlaneM_CGVD2013": 5.799198256251997,
+          "planeRMS": 0.004706186606253033,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 170.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.90718800073064,
+          "lonLat": [
+            -71.24234488606973,
+            46.82089704476102
+          ],
+          "DSMPlaneM_CGVD2013": 5.8174136515290735,
+          "planeRMS": 0.005045905849318812,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 175.0,
+          "sourceNodes": [
+            13312466655,
+            14384970485
+          ],
+          "sourceT": 0.9734401307281435,
+          "lonLat": [
+            -71.24240264497415,
+            46.82091828499434
+          ],
+          "DSMPlaneM_CGVD2013": 5.833912067494667,
+          "planeRMS": 0.004315949213787107,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 180.0,
+          "sourceNodes": [
+            14384970485,
+            277487846
+          ],
+          "sourceT": 0.2534405243005876,
+          "lonLat": [
+            -71.24246044529609,
+            46.82093947204211
+          ],
+          "DSMPlaneM_CGVD2013": 5.835103593848796,
+          "planeRMS": 0.004436885391771223,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 185.0,
+          "sourceNodes": [
+            14384970485,
+            277487846
+          ],
+          "sourceT": 0.6764694537600917,
+          "lonLat": [
+            -71.24251827334705,
+            46.820960623491075
+          ],
+          "DSMPlaneM_CGVD2013": 5.806035741805822,
+          "planeRMS": 0.00533197860388828,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 188.82397660903803,
+          "sourceNodes": [
+            14384970485,
+            277487846
+          ],
+          "sourceT": 1.0,
+          "lonLat": [
+            -71.2425625,
+            46.82097679999999
+          ],
+          "DSMPlaneM_CGVD2013": 5.775500803102953,
+          "planeRMS": 0.005408899287467092,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        }
+      ],
+      "maximumInterpolatedGapM": 40.1,
+      "separateUnobservedContinuation": false
+    },
+    {
+      "osmId": 476959360,
+      "osmVersion": 17,
+      "timestamp": "2026-11-17T01:45:21Z",
+      "tags": {
+        "cycleway:both": "no",
+        "foot": "use_sidepath",
+        "highway": "residential",
+        "lanes": "2",
+        "maxheight": "5",
+        "maxheight:signed": "no",
+        "maxspeed": "50",
+        "name": "Rue du Cardinal-Maurice-Roy",
+        "sidewalk:left": "no",
+        "sidewalk:right": "separate",
+        "surface": "asphalt"
+      },
+      "nodes": [
+        276487703,
+        14385037946,
+        14385014965,
+        14385014966,
+        14385014967,
+        14385014968,
+        14385014969,
+        14385014970,
+        14385014971,
+        14385014972,
+        14385014973,
+        14385014974,
+        14385014975,
+        14385014976,
+        14385014977,
+        14385014978,
+        14385014979,
+        14385014980,
+        14385014981,
+        14385014982,
+        14385014983,
+        14385014984,
+        14385014985,
+        14385014986,
+        14385014987,
+        14385014988,
+        14385014989,
+        14385014990,
+        14385014991,
+        14385014992,
+        14385014993,
+        14385014994,
+        14385014995,
+        14385014996,
+        14385014997,
+        14385014998,
+        14385014999,
+        14385015000,
+        14385025201,
+        14385025202,
+        14385025203,
+        14385025204,
+        14385025205,
+        14385025206,
+        14385025207,
+        14385025208,
+        14385025209,
+        14385025210,
+        14385025211,
+        14385025212,
+        14385025213,
+        14385025214,
+        14385025215,
+        14375753889,
+        276487748
+      ],
+      "lonLat": [
+        [
+          -71.2383873,
+          46.818841
+        ],
+        [
+          -71.238419,
+          46.8188591
+        ],
+        [
+          -71.2384459,
+          46.8188776
+        ],
+        [
+          -71.2384706,
+          46.8188972
+        ],
+        [
+          -71.2384895,
+          46.8189167
+        ],
+        [
+          -71.2385068,
+          46.8189367
+        ],
+        [
+          -71.238524,
+          46.8189575
+        ],
+        [
+          -71.2385397,
+          46.8189817
+        ],
+        [
+          -71.2385536,
+          46.8190103
+        ],
+        [
+          -71.2385667,
+          46.8190417
+        ],
+        [
+          -71.2385793,
+          46.8190754
+        ],
+        [
+          -71.2386015,
+          46.8191438
+        ],
+        [
+          -71.2386364,
+          46.8192576
+        ],
+        [
+          -71.2386702,
+          46.819365
+        ],
+        [
+          -71.2386979,
+          46.8194486
+        ],
+        [
+          -71.2387267,
+          46.8195313
+        ],
+        [
+          -71.2387589,
+          46.8196209
+        ],
+        [
+          -71.2387914,
+          46.8197093
+        ],
+        [
+          -71.2388233,
+          46.8197939
+        ],
+        [
+          -71.2388534,
+          46.819871
+        ],
+        [
+          -71.2388813,
+          46.8199393
+        ],
+        [
+          -71.2389097,
+          46.8200074
+        ],
+        [
+          -71.2389393,
+          46.820078
+        ],
+        [
+          -71.2389752,
+          46.8201605
+        ],
+        [
+          -71.239019,
+          46.8202578
+        ],
+        [
+          -71.2390539,
+          46.8203368
+        ],
+        [
+          -71.2390743,
+          46.8203863
+        ],
+        [
+          -71.2390879,
+          46.8204234
+        ],
+        [
+          -71.2390974,
+          46.8204534
+        ],
+        [
+          -71.2391032,
+          46.8204803
+        ],
+        [
+          -71.2391053,
+          46.8205053
+        ],
+        [
+          -71.2391036,
+          46.8205291
+        ],
+        [
+          -71.2390981,
+          46.820552
+        ],
+        [
+          -71.2390885,
+          46.820574
+        ],
+        [
+          -71.2390748,
+          46.820595
+        ],
+        [
+          -71.2390585,
+          46.8206146
+        ],
+        [
+          -71.2390401,
+          46.8206325
+        ],
+        [
+          -71.2390186,
+          46.82065
+        ],
+        [
+          -71.2389937,
+          46.8206676
+        ],
+        [
+          -71.2389656,
+          46.8206845
+        ],
+        [
+          -71.2389344,
+          46.8207003
+        ],
+        [
+          -71.2389033,
+          46.8207133
+        ],
+        [
+          -71.2388731,
+          46.8207227
+        ],
+        [
+          -71.2388436,
+          46.8207301
+        ],
+        [
+          -71.2388145,
+          46.8207361
+        ],
+        [
+          -71.2387835,
+          46.8207401
+        ],
+        [
+          -71.2387497,
+          46.8207419
+        ],
+        [
+          -71.2387132,
+          46.8207416
+        ],
+        [
+          -71.2386741,
+          46.8207389
+        ],
+        [
+          -71.2386208,
+          46.8207315
+        ],
+        [
+          -71.2385495,
+          46.8207186
+        ],
+        [
+          -71.2384537,
+          46.8206994
+        ],
+        [
+          -71.2383313,
+          46.8206737
+        ],
+        [
+          -71.2382302,
+          46.8206516
+        ],
+        [
+          -71.2381495,
+          46.8206312
+        ]
+      ],
+      "observations": [
+        {
+          "sourceSFromWayStartM": 0.0,
+          "sourceNodes": [
+            276487703,
+            14385037946
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2383873,
+            46.81884099999999
+          ],
+          "DSMPlaneM_CGVD2013": 5.72685144108489,
+          "planeRMS": 0.007641994128905854,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 5.0,
+          "sourceNodes": [
+            14385037946,
+            14385014965
+          ],
+          "sourceT": 0.6379197435989166,
+          "lonLat": [
+            -71.23843616003897,
+            46.81887090151602
+          ],
+          "DSMPlaneM_CGVD2013": 5.702255570051829,
+          "planeRMS": 0.0043205250628259185,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 10.0,
+          "sourceNodes": [
+            14385014966,
+            14385014967
+          ],
+          "sourceT": 0.40980706432374825,
+          "lonLat": [
+            -71.23847834535185,
+            46.81890519123817
+          ],
+          "DSMPlaneM_CGVD2013": 5.637694794245213,
+          "planeRMS": 0.0038305643485274585,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 15.0,
+          "sourceNodes": [
+            14385014968,
+            14385014969
+          ],
+          "sourceT": 0.3301158161554191,
+          "lonLat": [
+            -71.23851247799055,
+            46.8189435664093
+          ],
+          "DSMPlaneM_CGVD2013": 5.589464678119358,
+          "planeRMS": 0.0022394291765256468,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 20.0,
+          "sourceNodes": [
+            14385014970,
+            14385014971
+          ],
+          "sourceT": 0.08178224101584926,
+          "lonLat": [
+            -71.23854083677259,
+            46.818984038972175
+          ],
+          "DSMPlaneM_CGVD2013": 5.552737148107342,
+          "planeRMS": 0.005516561776640592,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 25.0,
+          "sourceNodes": [
+            14385014971,
+            14385014972
+          ],
+          "sourceT": 0.5295116819545257,
+          "lonLat": [
+            -71.23856053660107,
+            46.81902692666706
+          ],
+          "DSMPlaneM_CGVD2013": 5.495927717071252,
+          "planeRMS": 0.008290280852099818,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 30.0,
+          "sourceNodes": [
+            14385014972,
+            14385014973
+          ],
+          "sourceT": 0.8511046065055725,
+          "lonLat": [
+            -71.238577423917,
+            46.81907038222536
+          ],
+          "DSMPlaneM_CGVD2013": 5.436750607231858,
+          "planeRMS": 0.007728549707840642,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 35.0,
+          "sourceNodes": [
+            14385014973,
+            14385014974
+          ],
+          "sourceT": 0.5679273474984234,
+          "lonLat": [
+            -71.23859190797982,
+            46.81911424623131
+          ],
+          "DSMPlaneM_CGVD2013": 5.381054250778091,
+          "planeRMS": 0.008460099203763567,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 40.0,
+          "sourceNodes": [
+            14385014974,
+            14385014975
+          ],
+          "sourceT": 0.12640941119568067,
+          "lonLat": [
+            -71.23860591167984,
+            46.81915818539185
+          ],
+          "DSMPlaneM_CGVD2013": 5.31816644457325,
+          "planeRMS": 0.006278791341786742,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 45.0,
+          "sourceNodes": [
+            14385014974,
+            14385014975
+          ],
+          "sourceT": 0.5131786187708492,
+          "lonLat": [
+            -71.23861940991434,
+            46.81920219972873
+          ],
+          "DSMPlaneM_CGVD2013": 5.259474130063265,
+          "planeRMS": 0.004392357221192222,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 50.0,
+          "sourceNodes": [
+            14385014974,
+            14385014975
+          ],
+          "sourceT": 0.8999478263460179,
+          "lonLat": [
+            -71.23863290817214,
+            46.81924621406333
+          ],
+          "DSMPlaneM_CGVD2013": 5.249845599218163,
+          "planeRMS": 0.0038350993354464087,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 55.0,
+          "sourceNodes": [
+            14385014975,
+            14385014976
+          ],
+          "sourceT": 0.3034610503953231,
+          "lonLat": [
+            -71.23864665696848,
+            46.819290191718316
+          ],
+          "DSMPlaneM_CGVD2013": 5.258304067130159,
+          "planeRMS": 0.004216099209938106,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 60.0,
+          "sourceNodes": [
+            14385014975,
+            14385014976
+          ],
+          "sourceT": 0.7128172312478016,
+          "lonLat": [
+            -71.23866049320786,
+            46.81933415657209
+          ],
+          "DSMPlaneM_CGVD2013": 5.238983854735907,
+          "planeRMS": 0.00597028091046052,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 65.0,
+          "sourceNodes": [
+            14385014976,
+            14385014977
+          ],
+          "sourceT": 0.15657665785533884,
+          "lonLat": [
+            -71.23867453716746,
+            46.819378089809206
+          ],
+          "DSMPlaneM_CGVD2013": 5.219508467104472,
+          "planeRMS": 0.006136527858661904,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 70.0,
+          "sourceNodes": [
+            14385014976,
+            14385014977
+          ],
+          "sourceT": 0.6812049019916078,
+          "lonLat": [
+            -71.23868906936596,
+            46.81942194873083
+          ],
+          "DSMPlaneM_CGVD2013": 5.18336398389363,
+          "planeRMS": 0.009021920681457055,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 75.0,
+          "sourceNodes": [
+            14385014977,
+            14385014978
+          ],
+          "sourceT": 0.20753966487262362,
+          "lonLat": [
+            -71.23870387713472,
+            46.819465763531106
+          ],
+          "DSMPlaneM_CGVD2013": 5.180990690784409,
+          "planeRMS": 0.007041547410675371,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 80.0,
+          "sourceNodes": [
+            14385014977,
+            14385014978
+          ],
+          "sourceT": 0.736517489965528,
+          "lonLat": [
+            -71.23871911169472,
+            46.819509509997374
+          ],
+          "DSMPlaneM_CGVD2013": 5.199546069610506,
+          "planeRMS": 0.0323238706473996,
+          "planeShare": 0.9473684210526315,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 85.0,
+          "sourceNodes": [
+            14385014978,
+            14385014979
+          ],
+          "sourceT": 0.2446208720555029,
+          "lonLat": [
+            -71.23873457678171,
+            46.81955321803125
+          ],
+          "DSMPlaneM_CGVD2013": 12.303538200304397,
+          "planeRMS": 0.085139192687754,
+          "planeShare": 0.42857142857142855,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 90.0,
+          "sourceNodes": [
+            14385014978,
+            14385014979
+          ],
+          "sourceT": 0.7320080669812226,
+          "lonLat": [
+            -71.23875027064874,
+            46.81959688792399
+          ],
+          "DSMPlaneM_CGVD2013": 11.689241910045322,
+          "planeRMS": 0.0836509657287637,
+          "planeShare": 0.85,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 95.0,
+          "sourceNodes": [
+            14385014979,
+            14385014980
+          ],
+          "sourceT": 0.22207706968106602,
+          "lonLat": [
+            -71.23876611749512,
+            46.81964053161402
+          ],
+          "DSMPlaneM_CGVD2013": 11.651225596006471,
+          "planeRMS": 0.006272402988095443,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 97.88047488841052,
+          "sourceNodes": [
+            14385014979,
+            14385014980
+          ],
+          "sourceT": 0.5062905533958872,
+          "lonLat": [
+            -71.23877535442904,
+            46.819665656086464
+          ],
+          "DSMPlaneM_CGVD2013": 11.66463065988856,
+          "planeRMS": 0.005716098187277432,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 100.0,
+          "sourceNodes": [
+            14385014979,
+            14385014980
+          ],
+          "sourceT": 0.7154219081629833,
+          "lonLat": [
+            -71.23878215120065,
+            46.81968414329793
+          ],
+          "DSMPlaneM_CGVD2013": 11.660220339348582,
+          "planeRMS": 0.0028815759413525193,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 105.0,
+          "sourceNodes": [
+            14385014980,
+            14385014981
+          ],
+          "sourceT": 0.21780575512131994,
+          "lonLat": [
+            -71.23879834799467,
+            46.819727726367894
+          ],
+          "DSMPlaneM_CGVD2013": 11.718654753939829,
+          "planeRMS": 0.08641985185510696,
+          "planeShare": 0.9523809523809523,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 110.0,
+          "sourceNodes": [
+            14385014980,
+            14385014981
+          ],
+          "sourceT": 0.7325110269505116,
+          "lonLat": [
+            -71.23881476709151,
+            46.81977127043404
+          ],
+          "DSMPlaneM_CGVD2013": 10.611879015944215,
+          "planeRMS": 0.07258612669930356,
+          "planeShare": 0.4,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 115.0,
+          "sourceNodes": [
+            14385014981,
+            14385014982
+          ],
+          "sourceT": 0.2706537104797849,
+          "lonLat": [
+            -71.23883144666782,
+            46.8198147674021
+          ],
+          "DSMPlaneM_CGVD2013": 11.836705910814748,
+          "planeRMS": 0.08525857486534394,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 117.6072285695311,
+          "sourceNodes": [
+            14385014981,
+            14385014982
+          ],
+          "sourceT": 0.5644894402174281,
+          "lonLat": [
+            -71.23884029112111,
+            46.81983742213711
+          ],
+          "DSMPlaneM_CGVD2013": 11.766186046406819,
+          "planeRMS": 0.009957954758146682,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 120.0,
+          "sourceNodes": [
+            14385014981,
+            14385014982
+          ],
+          "sourceT": 0.8341557623740846,
+          "lonLat": [
+            -71.23884840808222,
+            46.81985821341001
+          ],
+          "DSMPlaneM_CGVD2013": 11.755607491858111,
+          "planeRMS": 0.0025650666745144794,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 125.0,
+          "sourceNodes": [
+            14385014982,
+            14385014983
+          ],
+          "sourceT": 0.44747410511953445,
+          "lonLat": [
+            -71.23886588451843,
+            46.81990156248247
+          ],
+          "DSMPlaneM_CGVD2013": 11.966975938988123,
+          "planeRMS": 0.10770569883291414,
+          "planeShare": 0.9,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 130.0,
+          "sourceNodes": [
+            14385014983,
+            14385014984
+          ],
+          "sourceT": 0.08168230702370673,
+          "lonLat": [
+            -71.23888361977473,
+            46.81994486256545
+          ],
+          "DSMPlaneM_CGVD2013": 6.6109159458409845,
+          "planeRMS": 0.0813696173747973,
+          "planeShare": 0.2857142857142857,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 135.0,
+          "sourceNodes": [
+            14385014983,
+            14385014984
+          ],
+          "sourceT": 0.7166616618364694,
+          "lonLat": [
+            -71.2389016531836,
+            46.8199881046601
+          ],
+          "DSMPlaneM_CGVD2013": 5.304182997921403,
+          "planeRMS": 0.01736759888977836,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 140.0,
+          "sourceNodes": [
+            14385014984,
+            14385014985
+          ],
+          "sourceT": 0.3390515199395179,
+          "lonLat": [
+            -71.23891973591596,
+            46.820031337038415
+          ],
+          "DSMPlaneM_CGVD2013": 5.390091099829049,
+          "planeRMS": 0.009560825299523316,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 145.0,
+          "sourceNodes": [
+            14385014984,
+            14385014985
+          ],
+          "sourceT": 0.9512972625749333,
+          "lonLat": [
+            -71.23893785839711,
+            46.82007456158697
+          ],
+          "DSMPlaneM_CGVD2013": 5.441826796617068,
+          "planeRMS": 0.008215323649357507,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 150.0,
+          "sourceNodes": [
+            14385014985,
+            14385014986
+          ],
+          "sourceT": 0.4808380737831807,
+          "lonLat": [
+            -71.23895656207262,
+            46.82011766914288
+          ],
+          "DSMPlaneM_CGVD2013": 5.472420148880319,
+          "planeRMS": 0.0069222074690397754,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 155.0,
+          "sourceNodes": [
+            14385014986,
+            14385014987
+          ],
+          "sourceT": 0.002731982206238454,
+          "lonLat": [
+            -71.2389753196606,
+            46.82016076582189
+          ],
+          "DSMPlaneM_CGVD2013": 5.497139992654536,
+          "planeRMS": 0.0059044408583070526,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 160.0,
+          "sourceNodes": [
+            14385014986,
+            14385014987
+          ],
+          "sourceT": 0.4443985997035049,
+          "lonLat": [
+            -71.23899466463843,
+            46.82020373998633
+          ],
+          "DSMPlaneM_CGVD2013": 5.5137621340168,
+          "planeRMS": 0.004790356071539424,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 165.0,
+          "sourceNodes": [
+            14385014986,
+            14385014987
+          ],
+          "sourceT": 0.8860652172007715,
+          "lonLat": [
+            -71.23901400964823,
+            46.820246714146684
+          ],
+          "DSMPlaneM_CGVD2013": 5.538665284337024,
+          "planeRMS": 0.0059663620428977975,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 170.0,
+          "sourceNodes": [
+            14385014987,
+            14385014988
+          ],
+          "sourceT": 0.40430010260921073,
+          "lonLat": [
+            -71.23903311006079,
+            46.820289739709715
+          ],
+          "DSMPlaneM_CGVD2013": 5.57016726112548,
+          "planeRMS": 0.00549624730531049,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 175.0,
+          "sourceNodes": [
+            14385014987,
+            14385014988
+          ],
+          "sourceT": 0.9491536684452333,
+          "lonLat": [
+            -71.23905212546046,
+            46.82033278314013
+          ],
+          "DSMPlaneM_CGVD2013": 5.606356391659597,
+          "planeRMS": 0.006323653173022947,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 180.0,
+          "sourceNodes": [
+            14385014988,
+            14385014989
+          ],
+          "sourceT": 0.7927582610375774,
+          "lonLat": [
+            -71.23907007226532,
+            46.82037604153429
+          ],
+          "DSMPlaneM_CGVD2013": 5.662837610973887,
+          "planeRMS": 0.005187266198477135,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 185.0,
+          "sourceNodes": [
+            14385014989,
+            14385014990
+          ],
+          "sourceT": 0.8970495293584333,
+          "lonLat": [
+            -71.2390864998727,
+            46.820419580537646
+          ],
+          "DSMPlaneM_CGVD2013": 5.729961441034027,
+          "planeRMS": 0.008595702682387118,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 190.0,
+          "sourceNodes": [
+            14385014991,
+            14385014992
+          ],
+          "sourceT": 0.38024348206656833,
+          "lonLat": [
+            -71.23909960541147,
+            46.82046362854972
+          ],
+          "DSMPlaneM_CGVD2013": 5.7920729120153105,
+          "planeRMS": 0.006925416207234919,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 195.0,
+          "sourceNodes": [
+            14385014993,
+            14385014994
+          ],
+          "sourceT": 0.12944589132640422,
+          "lonLat": [
+            -71.23910507994206,
+            46.820508380812214
+          ],
+          "DSMPlaneM_CGVD2013": 5.8544107384269415,
+          "planeRMS": 0.00640269221596809,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 200.0,
+          "sourceNodes": [
+            14385014995,
+            14385014996
+          ],
+          "sourceT": 0.04467032159464963,
+          "lonLat": [
+            -71.23909767116508,
+            46.8205529827471
+          ],
+          "DSMPlaneM_CGVD2013": 5.908625367582322,
+          "planeRMS": 0.0024785845280474337,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 205.0,
+          "sourceNodes": [
+            14385014997,
+            14385014998
+          ],
+          "sourceT": 0.0013136292138880238,
+          "lonLat": [
+            -71.23907477858785,
+            46.82059502574713
+          ],
+          "DSMPlaneM_CGVD2013": 5.9823662904637835,
+          "planeRMS": 0.02661119163590512,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 210.0,
+          "sourceNodes": [
+            14385014999,
+            14385015000
+          ],
+          "sourceT": 0.02325218004083738,
+          "lonLat": [
+            -71.23903960007829,
+            46.82063290691318
+          ],
+          "DSMPlaneM_CGVD2013": 6.024144967703004,
+          "planeRMS": 0.0064553609577874815,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 215.0,
+          "sourceNodes": [
+            14385015000,
+            14385025201
+          ],
+          "sourceT": 0.9219469978939858,
+          "lonLat": [
+            -71.23899564352034,
+            46.82066622626734
+          ],
+          "DSMPlaneM_CGVD2013": 6.111632795503621,
+          "planeRMS": 0.04724477755688373,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 220.0,
+          "sourceNodes": [
+            14385025202,
+            14385025203
+          ],
+          "sourceT": 0.6544913764725263,
+          "lonLat": [
+            -71.23894517987114,
+            46.82069484096468
+          ],
+          "DSMPlaneM_CGVD2013": 6.16371432722241,
+          "planeRMS": 0.03285239163744125,
+          "planeShare": 0.9523809523809523,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 225.0,
+          "sourceNodes": [
+            14385025204,
+            14385025205
+          ],
+          "sourceT": 0.47396682075620145,
+          "lonLat": [
+            -71.23888898620336,
+            46.82071775528908
+          ],
+          "DSMPlaneM_CGVD2013": 6.201063433208107,
+          "planeRMS": 0.005230259995048296,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 230.0,
+          "sourceNodes": [
+            14385025206,
+            14385025207
+          ],
+          "sourceT": 0.5487640689413679,
+          "lonLat": [
+            -71.23882763096643,
+            46.82073339258531
+          ],
+          "DSMPlaneM_CGVD2013": 6.22748691906363,
+          "planeRMS": 0.007656735869536463,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 235.0,
+          "sourceNodes": [
+            14385025208,
+            14385025209
+          ],
+          "sourceT": 0.5979515931250267,
+          "lonLat": [
+            -71.23876328923646,
+            46.820741176314066
+          ],
+          "DSMPlaneM_CGVD2013": 6.244740487196477,
+          "planeRMS": 0.00723425002671189,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 240.0,
+          "sourceNodes": [
+            14385025210,
+            14385025211
+          ],
+          "sourceT": 0.391686828664417,
+          "lonLat": [
+            -71.23869788504459,
+            46.82074054244716
+          ],
+          "DSMPlaneM_CGVD2013": 6.28965026294642,
+          "planeRMS": 0.006566827063837569,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 245.0,
+          "sourceNodes": [
+            14385025211,
+            14385025212
+          ],
+          "sourceT": 0.7653625486080032,
+          "lonLat": [
+            -71.23863330617492,
+            46.8207332363194
+          ],
+          "DSMPlaneM_CGVD2013": 6.331965623506142,
+          "planeRMS": 0.008544515892525778,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 250.0,
+          "sourceNodes": [
+            14385025212,
+            14385025213
+          ],
+          "sourceT": 0.715610191789085,
+          "lonLat": [
+            -71.23856977699002,
+            46.820722268633105
+          ],
+          "DSMPlaneM_CGVD2013": 6.39918867146476,
+          "planeRMS": 0.010151742121953035,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 255.0,
+          "sourceNodes": [
+            14385025213,
+            14385025214
+          ],
+          "sourceT": 0.44644859451810515,
+          "lonLat": [
+            -71.23850673021654,
+            46.820710028197055
+          ],
+          "DSMPlaneM_CGVD2013": 6.468259615322821,
+          "planeRMS": 0.009892040102254819,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 260.0,
+          "sourceNodes": [
+            14385025214,
+            14385025215
+          ],
+          "sourceT": 0.0803188469693742,
+          "lonLat": [
+            -71.23844386896897,
+            46.82069733581054
+          ],
+          "DSMPlaneM_CGVD2013": 6.528265437004816,
+          "planeRMS": 0.014854945554553441,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 265.0,
+          "sourceNodes": [
+            14385025214,
+            14385025215
+          ],
+          "sourceT": 0.5922402953204255,
+          "lonLat": [
+            -71.23838120977427,
+            46.82068417944048
+          ],
+          "DSMPlaneM_CGVD2013": 6.5935692376700406,
+          "planeRMS": 0.010363581882406216,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 270.0,
+          "sourceNodes": [
+            14385025215,
+            14375753889
+          ],
+          "sourceT": 0.1256567066277304,
+          "lonLat": [
+            -71.23831859610257,
+            46.820670922991766
+          ],
+          "DSMPlaneM_CGVD2013": 6.660233032557848,
+          "planeRMS": 0.006657872015405248,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 275.0,
+          "sourceNodes": [
+            14385025215,
+            14375753889
+          ],
+          "sourceT": 0.7432189803044689,
+          "lonLat": [
+            -71.23825616055346,
+            46.8206572748692
+          ],
+          "DSMPlaneM_CGVD2013": 6.716668428241329,
+          "planeRMS": 0.011361588594414284,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 280.0,
+          "sourceNodes": [
+            14375753889,
+            276487748
+          ],
+          "sourceT": 0.4451232335524774,
+          "lonLat": [
+            -71.23819427854772,
+            46.82064251949321
+          ],
+          "DSMPlaneM_CGVD2013": 6.7832911979047354,
+          "planeRMS": 0.00877804487639271,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 283.6412415347746,
+          "sourceNodes": [
+            14375753889,
+            276487748
+          ],
+          "sourceT": 1.0,
+          "lonLat": [
+            -71.2381495,
+            46.8206312
+          ],
+          "DSMPlaneM_CGVD2013": 6.813513706627951,
+          "planeRMS": 0.004527504384440459,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        }
+      ],
+      "maximumInterpolatedGapM": 55.1,
+      "separateUnobservedContinuation": false
+    },
+    {
+      "osmId": 1436270236,
+      "osmVersion": 9,
+      "timestamp": "2026-11-17T01:45:21Z",
+      "tags": {
+        "cycleway:left": "separate",
+        "cycleway:right": "no",
+        "foot": "use_sidepath",
+        "highway": "residential",
+        "lane_markings": "yes",
+        "lanes": "2",
+        "maxheight": "4.85",
+        "maxspeed": "40",
+        "name": "Rue Bourdages",
+        "sidewalk": "no",
+        "surface": "asphalt"
+      },
+      "nodes": [
+        281143941,
+        14384970463,
+        14384941801,
+        14384941802,
+        14384941803,
+        14384941804,
+        14384941805,
+        14384941806,
+        14384941807,
+        14385040215,
+        14384941808,
+        14384941809,
+        14385040217,
+        14384941810,
+        14384941811,
+        14384941812,
+        14384941813,
+        14384941814,
+        14384941815,
+        14384941816,
+        14384941817,
+        14384941818,
+        14384941819,
+        14384941820,
+        14384941821,
+        14384941822,
+        14384941823,
+        276487948
+      ],
+      "lonLat": [
+        [
+          -71.2402713,
+          46.8204732
+        ],
+        [
+          -71.2402518,
+          46.8204616
+        ],
+        [
+          -71.2402345,
+          46.8204484
+        ],
+        [
+          -71.2402141,
+          46.8204295
+        ],
+        [
+          -71.2401976,
+          46.8204097
+        ],
+        [
+          -71.2401837,
+          46.8203877
+        ],
+        [
+          -71.2401719,
+          46.8203633
+        ],
+        [
+          -71.2401536,
+          46.8203142
+        ],
+        [
+          -71.2401259,
+          46.820233
+        ],
+        [
+          -71.2401121,
+          46.8201882
+        ],
+        [
+          -71.2400855,
+          46.8201015
+        ],
+        [
+          -71.2400311,
+          46.8199134
+        ],
+        [
+          -71.2400005,
+          46.8198057
+        ],
+        [
+          -71.2399894,
+          46.8197666
+        ],
+        [
+          -71.2399694,
+          46.8196938
+        ],
+        [
+          -71.2399552,
+          46.8196359
+        ],
+        [
+          -71.2399414,
+          46.8195734
+        ],
+        [
+          -71.2399299,
+          46.8195137
+        ],
+        [
+          -71.2399214,
+          46.8194596
+        ],
+        [
+          -71.2399152,
+          46.8194084
+        ],
+        [
+          -71.2399112,
+          46.8193595
+        ],
+        [
+          -71.2399092,
+          46.8193074
+        ],
+        [
+          -71.2399092,
+          46.8192505
+        ],
+        [
+          -71.2399116,
+          46.8191935
+        ],
+        [
+          -71.2399166,
+          46.8191381
+        ],
+        [
+          -71.2399242,
+          46.8190855
+        ],
+        [
+          -71.2399324,
+          46.8190424
+        ],
+        [
+          -71.2399421,
+          46.8189994
+        ]
+      ],
+      "observations": [
+        {
+          "sourceSFromWayStartM": 0.0,
+          "sourceNodes": [
+            281143941,
+            14384970463
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2402713,
+            46.820473199999995
+          ],
+          "DSMPlaneM_CGVD2013": 5.234763481573487,
+          "planeRMS": 0.00484830815551239,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 5.0,
+          "sourceNodes": [
+            14384941801,
+            14384941802
+          ],
+          "sourceT": 0.4043225432439344,
+          "lonLat": [
+            -71.24022625181838,
+            46.8204407583044
+          ],
+          "DSMPlaneM_CGVD2013": 5.199892338551853,
+          "planeRMS": 0.004673253114907479,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 10.0,
+          "sourceNodes": [
+            14384941803,
+            14384941804
+          ],
+          "sourceT": 0.3401408591902459,
+          "lonLat": [
+            -71.24019287204077,
+            46.820402216901314
+          ],
+          "DSMPlaneM_CGVD2013": 5.158051485783796,
+          "planeRMS": 0.007848284753935742,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 15.0,
+          "sourceNodes": [
+            14384941805,
+            14384941806
+          ],
+          "sourceT": 0.06799874271735536,
+          "lonLat": [
+            -71.24017065562191,
+            46.82035996126185
+          ],
+          "DSMPlaneM_CGVD2013": 5.131421695710639,
+          "planeRMS": 0.004146881577715162,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 20.0,
+          "sourceNodes": [
+            14384941805,
+            14384941806
+          ],
+          "sourceT": 0.9554842305824675,
+          "lonLat": [
+            -71.24015441463784,
+            46.82031638572436
+          ],
+          "DSMPlaneM_CGVD2013": 5.1190056782919084,
+          "planeRMS": 0.003164482345388183,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 25.0,
+          "sourceNodes": [
+            14384941806,
+            14384941807
+          ],
+          "sourceT": 0.5122865289291008,
+          "lonLat": [
+            -71.2401394096522,
+            46.820272602334995
+          ],
+          "DSMPlaneM_CGVD2013": 5.109115147370471,
+          "planeRMS": 0.004676612506222029,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 30.0,
+          "sourceNodes": [
+            14384941807,
+            14385040215
+          ],
+          "sourceT": 0.09402447245104648,
+          "lonLat": [
+            -71.24012460246124,
+            46.82022878770371
+          ],
+          "DSMPlaneM_CGVD2013": 5.128596712324646,
+          "planeRMS": 0.11781712332528109,
+          "planeShare": 0.8571428571428571,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 35.0,
+          "sourceNodes": [
+            14385040215,
+            14384941808
+          ],
+          "sourceT": 0.03943413548934925,
+          "lonLat": [
+            -71.24011105105028,
+            46.82018478106062
+          ],
+          "DSMPlaneM_CGVD2013": 5.700460468534583,
+          "planeRMS": 0.04756359796156315,
+          "planeShare": 0.4,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 40.0,
+          "sourceNodes": [
+            14385040215,
+            14384941808
+          ],
+          "sourceT": 0.5470877624611896,
+          "lonLat": [
+            -71.24009754745433,
+            46.8201407674921
+          ],
+          "DSMPlaneM_CGVD2013": 11.849787441633618,
+          "planeRMS": 0.065526140824244,
+          "planeShare": 0.9090909090909091,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 45.0,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.025291589795651687,
+          "lonLat": [
+            -71.24008412413255,
+            46.82009674265243
+          ],
+          "DSMPlaneM_CGVD2013": 11.52933340961118,
+          "planeRMS": 0.0036687338022954106,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 47.90526603082703,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.16157522466892038,
+          "lonLat": [
+            -71.24007671028049,
+            46.82007110770283
+          ],
+          "DSMPlaneM_CGVD2013": 11.578894671662628,
+          "planeRMS": 0.009936232921286623,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 50.0,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.2598374686019265,
+          "lonLat": [
+            -71.24007136480297,
+            46.82005262457583
+          ],
+          "DSMPlaneM_CGVD2013": 11.659694006995297,
+          "planeRMS": 0.067484171891287,
+          "planeShare": 0.9523809523809523,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 55.0,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.49438334740820133,
+          "lonLat": [
+            -71.24005860549556,
+            46.82000850649713
+          ],
+          "DSMPlaneM_CGVD2013": 11.859884486183217,
+          "planeRMS": 0.0875225213799342,
+          "planeShare": 0.3,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 60.0,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.7289292262144762,
+          "lonLat": [
+            -71.2400458462103,
+            46.819964388416324
+          ],
+          "DSMPlaneM_CGVD2013": 11.619628848012809,
+          "planeRMS": 0.08619420675514256,
+          "planeShare": 0.9,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 65.0,
+          "sourceNodes": [
+            14384941808,
+            14384941809
+          ],
+          "sourceT": 0.9634751050207511,
+          "lonLat": [
+            -71.24003308694721,
+            46.819920270333405
+          ],
+          "DSMPlaneM_CGVD2013": 11.572476708025583,
+          "planeRMS": 0.00421489581267591,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 66.98530722283981,
+          "sourceNodes": [
+            14384941809,
+            14385040217
+          ],
+          "sourceT": 0.09892570697938573,
+          "lonLat": [
+            -71.24002807286759,
+            46.81990274570189
+          ],
+          "DSMPlaneM_CGVD2013": 11.592162596536685,
+          "planeRMS": 0.00783819475324388,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 70.0,
+          "sourceNodes": [
+            14384941809,
+            14385040217
+          ],
+          "sourceT": 0.3460760027431258,
+          "lonLat": [
+            -71.24002051005962,
+            46.81987612761588
+          ],
+          "DSMPlaneM_CGVD2013": 11.600274470147228,
+          "planeRMS": 0.0027408297117669372,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 75.0,
+          "sourceNodes": [
+            14384941809,
+            14385040217
+          ],
+          "sourceT": 0.7559855922644715,
+          "lonLat": [
+            -71.24000796682888,
+            46.81983198035284
+          ],
+          "DSMPlaneM_CGVD2013": 11.84471382473814,
+          "planeRMS": 0.11856590976072631,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 80.0,
+          "sourceNodes": [
+            14385040217,
+            14384941810
+          ],
+          "sourceT": 0.45696808359964264,
+          "lonLat": [
+            -71.23999542765215,
+            46.81978783254813
+          ],
+          "DSMPlaneM_CGVD2013": 11.47983646485679,
+          "planeRMS": 0.09413998344089024,
+          "planeShare": 0.2857142857142857,
+          "qualifiedExposedCandidate": false,
+          "attribution": "within conservative upper bridge corridor; lower floor not observed, unsafe"
+        },
+        {
+          "sourceSFromWayStartM": 85.0,
+          "sourceNodes": [
+            14384941810,
+            14384941811
+          ],
+          "sourceT": 0.31514726028772877,
+          "lonLat": [
+            -71.2399830970486,
+            46.81974365728002
+          ],
+          "DSMPlaneM_CGVD2013": 5.135073584066631,
+          "planeRMS": 0.017668265232415364,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 90.0,
+          "sourceNodes": [
+            14384941810,
+            14384941811
+          ],
+          "sourceT": 0.9222898184113063,
+          "lonLat": [
+            -71.23997095420157,
+            46.81969945730142
+          ],
+          "DSMPlaneM_CGVD2013": 5.170829180565075,
+          "planeRMS": 0.007030835983321192,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 95.0,
+          "sourceNodes": [
+            14384941811,
+            14384941812
+          ],
+          "sourceT": 0.668010047678777,
+          "lonLat": [
+            -71.2399599142537,
+            46.81965512221857
+          ],
+          "DSMPlaneM_CGVD2013": 5.254078778779621,
+          "planeRMS": 0.006054193327918235,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 100.0,
+          "sourceNodes": [
+            14384941812,
+            14384941813
+          ],
+          "sourceT": 0.40317712420632434,
+          "lonLat": [
+            -71.23994963615154,
+            46.81961070143007
+          ],
+          "DSMPlaneM_CGVD2013": 5.359238312235804,
+          "planeRMS": 0.004945653059361338,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 105.0,
+          "sourceNodes": [
+            14384941813,
+            14384941814
+          ],
+          "sourceT": 0.12041962446108692,
+          "lonLat": [
+            -71.23994001517285,
+            46.81956621094854
+          ],
+          "DSMPlaneM_CGVD2013": 5.439691486877354,
+          "planeRMS": 0.009641897066539305,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 110.0,
+          "sourceNodes": [
+            14384941813,
+            14384941814
+          ],
+          "sourceT": 0.8673365925568893,
+          "lonLat": [
+            -71.23993142562759,
+            46.819521620005546
+          ],
+          "DSMPlaneM_CGVD2013": 5.53078842854193,
+          "planeRMS": 0.008382780349182543,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 115.0,
+          "sourceNodes": [
+            14384941814,
+            14384941815
+          ],
+          "sourceT": 0.679794208413039,
+          "lonLat": [
+            -71.23992412174717,
+            46.819476923133486
+          ],
+          "DSMPlaneM_CGVD2013": 5.645409608339433,
+          "planeRMS": 0.006273130781635974,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 120.0,
+          "sourceNodes": [
+            14384941815,
+            14384941816
+          ],
+          "sourceT": 0.536343535297919,
+          "lonLat": [
+            -71.2399180746684,
+            46.81943213921112
+          ],
+          "DSMPlaneM_CGVD2013": 5.7674210255333245,
+          "planeRMS": 0.008338820414956176,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 125.0,
+          "sourceNodes": [
+            14384941816,
+            14384941817
+          ],
+          "sourceT": 0.43199865110616475,
+          "lonLat": [
+            -71.2399134720043,
+            46.819387275266045
+          ],
+          "DSMPlaneM_CGVD2013": 5.900062646671215,
+          "planeRMS": 0.010269888839628703,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 130.0,
+          "sourceNodes": [
+            14384941817,
+            14384941818
+          ],
+          "sourceT": 0.3292538353558058,
+          "lonLat": [
+            -71.2399105414917,
+            46.81934234587524
+          ],
+          "DSMPlaneM_CGVD2013": 6.032933237549118,
+          "planeRMS": 0.007820629857894026,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 135.0,
+          "sourceNodes": [
+            14384941818,
+            14384941819
+          ],
+          "sourceT": 0.17611764111712436,
+          "lonLat": [
+            -71.23990919999983,
+            46.81929737890627
+          ],
+          "DSMPlaneM_CGVD2013": 6.148638093382325,
+          "planeRMS": 0.010276296274147322,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 140.0,
+          "sourceNodes": [
+            14384941818,
+            14384941819
+          ],
+          "sourceT": 0.9666114997313079,
+          "lonLat": [
+            -71.23990919999996,
+            46.819252399805684
+          ],
+          "DSMPlaneM_CGVD2013": 6.26901154013352,
+          "planeRMS": 0.011688522367914884,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 145.0,
+          "sourceNodes": [
+            14384941819,
+            14384941820
+          ],
+          "sourceT": 0.7554616109377038,
+          "lonLat": [
+            -71.23991101310814,
+            46.81920743868823
+          ],
+          "DSMPlaneM_CGVD2013": 6.400345076407166,
+          "planeRMS": 0.008349126512601345,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 150.0,
+          "sourceNodes": [
+            14384941820,
+            14384941821
+          ],
+          "sourceT": 0.5591191450290401,
+          "lonLat": [
+            -71.23991439559674,
+            46.819162524799445
+          ],
+          "DSMPlaneM_CGVD2013": 6.52656673591347,
+          "planeRMS": 0.008892750179071832,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 155.0,
+          "sourceNodes": [
+            14384941821,
+            14384941822
+          ],
+          "sourceT": 0.3879721703718476,
+          "lonLat": [
+            -71.23991954859004,
+            46.819117692663916
+          ],
+          "DSMPlaneM_CGVD2013": 6.639954331364935,
+          "planeRMS": 0.0077436287013366596,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 160.0,
+          "sourceNodes": [
+            14384941822,
+            14384941823
+          ],
+          "sourceT": 0.29053667325227084,
+          "lonLat": [
+            -71.23992658240195,
+            46.819072977869446
+          ],
+          "DSMPlaneM_CGVD2013": 6.738873884145628,
+          "planeRMS": 0.006090944514339704,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 165.0,
+          "sourceNodes": [
+            14384941823,
+            276487948
+          ],
+          "sourceT": 0.3249996070526508,
+          "lonLat": [
+            -71.23993555249774,
+            46.819028425016995
+          ],
+          "DSMPlaneM_CGVD2013": 6.844933012856103,
+          "planeRMS": 0.007561864972047717,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 168.26495627132442,
+          "sourceNodes": [
+            14384941823,
+            276487948
+          ],
+          "sourceT": 1.0,
+          "lonLat": [
+            -71.2399421,
+            46.81899940000001
+          ],
+          "DSMPlaneM_CGVD2013": 6.897821652051486,
+          "planeRMS": 0.007777000003434498,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        }
+      ],
+      "maximumInterpolatedGapM": 55.1,
+      "separateUnobservedContinuation": false
+    },
+    {
+      "osmId": 1580316494,
+      "osmVersion": 3,
+      "timestamp": "2026-11-18T02:21:51Z",
+      "tags": {
+        "cycleway:both": "no",
+        "highway": "residential",
+        "lanes": "2",
+        "maxheight": "5",
+        "maxheight:signed": "no",
+        "maxspeed": "50",
+        "name": "Rue du Cardinal-Maurice-Roy",
+        "sidewalk": "no",
+        "surface": "asphalt"
+      },
+      "nodes": [
+        14385004425,
+        14385037990,
+        14385004469,
+        14385014955,
+        14385014956,
+        14385014957,
+        14385025217,
+        14385014958,
+        14385014959,
+        12507720693,
+        14385014960,
+        14385014961,
+        14385014962,
+        14385014963,
+        276487703
+      ],
+      "lonLat": [
+        [
+          -71.2373029,
+          46.8186904
+        ],
+        [
+          -71.2374008,
+          46.8186997
+        ],
+        [
+          -71.2374481,
+          46.8187043
+        ],
+        [
+          -71.2376958,
+          46.8187298
+        ],
+        [
+          -71.2378721,
+          46.8187472
+        ],
+        [
+          -71.2380151,
+          46.8187624
+        ],
+        [
+          -71.2380636,
+          46.8187672
+        ],
+        [
+          -71.2381174,
+          46.8187737
+        ],
+        [
+          -71.2381766,
+          46.8187805
+        ],
+        [
+          -71.2382142,
+          46.8187865
+        ],
+        [
+          -71.238257,
+          46.8187953
+        ],
+        [
+          -71.238291,
+          46.8188045
+        ],
+        [
+          -71.2383231,
+          46.8188146
+        ],
+        [
+          -71.2383547,
+          46.8188268
+        ],
+        [
+          -71.2383873,
+          46.818841
+        ]
+      ],
+      "observations": [
+        {
+          "sourceSFromWayStartM": 0.0,
+          "sourceNodes": [
+            14385004425,
+            14385037990
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2373029,
+            46.818690399999994
+          ],
+          "DSMPlaneM_CGVD2013": 6.154965707400852,
+          "planeRMS": 0.005203206652200954,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 5.0,
+          "sourceNodes": [
+            14385004425,
+            14385037990
+          ],
+          "sourceT": 0.6629620409312803,
+          "lonLat": [
+            -71.23736780398038,
+            46.818696565556415
+          ],
+          "DSMPlaneM_CGVD2013": 6.142965421475162,
+          "planeRMS": 0.0042934632900430425,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 10.0,
+          "sourceNodes": [
+            14385037990,
+            14385004469
+          ],
+          "sourceT": 0.6742826383752053,
+          "lonLat": [
+            -71.23743269356798,
+            46.818702801702315
+          ],
+          "DSMPlaneM_CGVD2013": 6.137097178201882,
+          "planeRMS": 0.005392039227076331,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 15.0,
+          "sourceNodes": [
+            14385004469,
+            14385014955
+          ],
+          "sourceT": 0.1994739956538242,
+          "lonLat": [
+            -71.23749750969154,
+            46.81870938663006
+          ],
+          "DSMPlaneM_CGVD2013": 6.12962669887092,
+          "planeRMS": 0.008111198251284172,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 20.0,
+          "sourceNodes": [
+            14385004469,
+            14385014955
+          ],
+          "sourceT": 0.46107231394518206,
+          "lonLat": [
+            -71.23756230758542,
+            46.818716057411166
+          ],
+          "DSMPlaneM_CGVD2013": 6.112326650723379,
+          "planeRMS": 0.005471628042457746,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 25.0,
+          "sourceNodes": [
+            14385004469,
+            14385014955
+          ],
+          "sourceT": 0.7226706322365399,
+          "lonLat": [
+            -71.23762710549404,
+            46.818722728155294
+          ],
+          "DSMPlaneM_CGVD2013": 6.097796526407425,
+          "planeRMS": 0.006455970616593401,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 30.0,
+          "sourceNodes": [
+            14385004469,
+            14385014955
+          ],
+          "sourceT": 0.9842689505278978,
+          "lonLat": [
+            -71.23769190341737,
+            46.81872939886242
+          ],
+          "DSMPlaneM_CGVD2013": 6.06553050180148,
+          "planeRMS": 0.0059881547741487025,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 35.0,
+          "sourceNodes": [
+            14385014955,
+            14385014956
+          ],
+          "sourceT": 0.34574926196101036,
+          "lonLat": [
+            -71.2377567555831,
+            46.81873581606812
+          ],
+          "DSMPlaneM_CGVD2013": 6.033708898167966,
+          "planeRMS": 0.019031407141475904,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 40.0,
+          "sourceNodes": [
+            14385014955,
+            14385014956
+          ],
+          "sourceT": 0.713620210842657,
+          "lonLat": [
+            -71.23782161123255,
+            46.81874221701963
+          ],
+          "DSMPlaneM_CGVD2013": 5.996556666367693,
+          "planeRMS": 0.006918932879302663,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 45.0,
+          "sourceNodes": [
+            14385014956,
+            14385014957
+          ],
+          "sourceT": 0.10030551722942777,
+          "lonLat": [
+            -71.23788644368562,
+            46.818748724651996
+          ],
+          "DSMPlaneM_CGVD2013": 5.962926023660933,
+          "planeRMS": 0.00951220429205934,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 50.0,
+          "sourceNodes": [
+            14385014956,
+            14385014957
+          ],
+          "sourceT": 0.5531090596761207,
+          "lonLat": [
+            -71.23795119458636,
+            46.81875560727998
+          ],
+          "DSMPlaneM_CGVD2013": 5.934914128195167,
+          "planeRMS": 0.008746779666137313,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 55.0,
+          "sourceNodes": [
+            14385014957,
+            14385025217
+          ],
+          "sourceT": 0.017460258003690818,
+          "lonLat": [
+            -71.23801594682244,
+            46.81876248380941
+          ],
+          "DSMPlaneM_CGVD2013": 5.90379944266399,
+          "planeRMS": 0.010599898000234106,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 60.0,
+          "sourceNodes": [
+            14385025217,
+            14385014958
+          ],
+          "sourceT": 0.3180974351727639,
+          "lonLat": [
+            -71.23808071364071,
+            46.8187692676361
+          ],
+          "DSMPlaneM_CGVD2013": 5.860101941766061,
+          "planeRMS": 0.011247233911955767,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 65.0,
+          "sourceNodes": [
+            14385014958,
+            14385014959
+          ],
+          "sourceT": 0.47102483194484346,
+          "lonLat": [
+            -71.23814528466833,
+            46.81877690297271
+          ],
+          "DSMPlaneM_CGVD2013": 5.808532811095886,
+          "planeRMS": 0.011748026378801641,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 70.0,
+          "sourceNodes": [
+            14385014959,
+            12507720693
+          ],
+          "sourceT": 0.8748618242880222,
+          "lonLat": [
+            -71.23820949480415,
+            46.81878574917163
+          ],
+          "DSMPlaneM_CGVD2013": 5.78202912074241,
+          "planeRMS": 0.006143102647936608,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 70.36862481368166,
+          "sourceNodes": [
+            12507720693,
+            14385014960
+          ],
+          "sourceT": 0.0,
+          "lonLat": [
+            -71.2382142,
+            46.8187865
+          ],
+          "DSMPlaneM_CGVD2013": 5.781472173617655,
+          "planeRMS": 0.00717738349834391,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 75.0,
+          "sourceNodes": [
+            14385014960,
+            14385014961
+          ],
+          "sourceT": 0.4381700724010366,
+          "lonLat": [
+            -71.23827189778108,
+            46.818799331165934
+          ],
+          "DSMPlaneM_CGVD2013": 5.781090297721068,
+          "planeRMS": 0.0062363037404944005,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 80.0,
+          "sourceNodes": [
+            14385014962,
+            14385014963
+          ],
+          "sourceT": 0.2669639166737442,
+          "lonLat": [
+            -71.2383315360584,
+            46.81881785696066
+          ],
+          "DSMPlaneM_CGVD2013": 5.761694688590147,
+          "planeRMS": 0.004719366704781643,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        },
+        {
+          "sourceSFromWayStartM": 84.97424152872557,
+          "sourceNodes": [
+            14385014963,
+            276487703
+          ],
+          "sourceT": 1.0,
+          "lonLat": [
+            -71.2383873,
+            46.81884099999999
+          ],
+          "DSMPlaneM_CGVD2013": 5.727742232010215,
+          "planeRMS": 0.007434741396191936,
+          "planeShare": 1.0,
+          "qualifiedExposedCandidate": true,
+          "attribution": "exterior approach candidate; verify local obstruction"
+        }
+      ],
+      "maximumInterpolatedGapM": 40.1,
+      "separateUnobservedContinuation": false
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import {
 import type { StationDescriptor } from '../world/BiomeRegistry'
 import { buildYardTrackGeometry, rigidYardLine, throughContinuationEndZ, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
 import type { YardTrackGraph } from './yardTrackGraph'
+import { yardOverheadPlan, type YardCeilings } from './yardOverhead'
 
 export const YARD_PLATFORM_TOP_Y = 0.96
 export const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
@@ -365,7 +366,7 @@ export function buildStationYardTracksAndGantries(
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
   line?: YardLineMap,
-  options?: { skipBufferStops?: boolean; isHero?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph }
+  options?: { skipBufferStops?: boolean; isHero?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph; overheadFaces?: YardCeilings }
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
@@ -427,6 +428,43 @@ export function buildStationYardTracksAndGantries(
   const dropperGeom = new THREE.BoxGeometry(0.07, 0.86, 0.07)
 
   for (const gz of gantryZs) {
+    const clear = options?.overheadFaces && yardOverheadPlan(options.overheadFaces, gz, layout.trackLocalXs, gantryMinX, gantryMaxX)
+    if (clear) {
+      for (const { x, anchorX, ceiling } of clear.hangers) {
+        const top = ceiling - 0.05, bottom = x === anchorX ? 5.65 : 5.9, length = top - bottom
+        const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.07, length, 0.07), mats.ironMat)
+        hanger.position.set(anchorX, (top + bottom) / 2, gz)
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.3), mats.brushedSteelMat)
+        bracket.position.set(anchorX, ceiling - 0.04, gz)
+        if (x !== anchorX) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x - anchorX) + 0.07, 0.12, 0.12), mats.brushedSteelMat)
+          arm.position.set((x + anchorX) / 2, 5.9, gz)
+          const dropper = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.25, 0.07), mats.ironMat)
+          dropper.position.set(x, 5.775, gz)
+          staticRoot.add(arm, dropper)
+        }
+        const insulator = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), mats.ironMat)
+        insulator.position.set(x, Math.min(top - 0.12, bottom + 0.15), gz)
+        staticRoot.add(hanger, bracket, insulator)
+      }
+      for (const portal of clear.portals) {
+        for (const x of [portal.minX, portal.maxX]) {
+          const col = new THREE.Mesh(colGeom, mats.ironMat); col.position.set(x, 3.75, gz); staticRoot.add(col)
+        }
+        const beamMin = Math.min(portal.minX, ...portal.tracks) - 0.25, beamMax = Math.max(portal.maxX, ...portal.tracks) + 0.25
+        const width = beamMax - beamMin, mid = (beamMin + beamMax) / 2
+        for (const y of [6.52, 7.30]) {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, 0.22), mats.brushedSteelMat); beam.position.set(mid, y, gz); staticRoot.add(beam)
+        }
+        for (let x = beamMin + 1.6; x <= beamMax - 1.2; x += 3.2) {
+          const strut = new THREE.Mesh(strutGeom, mats.brushedSteelMat); strut.position.set(x, 6.91, gz); staticRoot.add(strut)
+        }
+        for (const x of portal.tracks) {
+          const dropper = new THREE.Mesh(dropperGeom, mats.ironMat); dropper.position.set(x, 6.08, gz); staticRoot.add(dropper)
+        }
+      }
+      continue
+    }
     for (const cx of [gantryMinX, gantryMaxX]) {
       const col = new THREE.Mesh(colGeom, mats.ironMat)
       col.position.set(cx, 3.75, gz)

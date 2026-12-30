@@ -1,5 +1,6 @@
 {
   "from": "saint-georges-qc",
+  "sceneryRegistration": true,
   "to": "quebec-city",
   "legM": 116159,
   "epsg": 32619,
@@ -35,6 +36,8 @@
     "rivers":{"Rivière Chaudière":110,"Rivière Famine":45,"Rivière Saint-Charles":65,"Rivière Etchemin":70,"Rivière Beaurivage":45,"Fleuve Saint-Laurent":720,"Saint-Laurent":720,"Rivière Bélair":18}
   },
   "crossings": {
+    "riverBankPaths":[109467.5],
+    "waterLevels":[[109486,-8.96]],
     "source":"terrarium","groundCredit":"AWS Terrain Tiles, relative relief only",
     "over":[[1500,114659]],"under":[[1500,114659],[115762,115910]],
     "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
@@ -49,5 +52,5 @@
     "gradedLevelRanges":[[1500,3516,0.06]],
     "inferredLevelRanges":[[1500,39999]],"subways":[],"gradeSeparatedRoadsOnly":true,"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
   },
-  "roads":{"bridgeApproaches":[[null,94299,94352]],"fromM":1500,"toM":114659,"widths":"mapped","skipDriveways":true,"skipDeadEndService":true,"reachM":[[0,500],[114659,500]]}
+  "roads":{"continuousGradesM":[[102400,116159]],"bridgeApproaches":[[null,94299,94352]],"fromM":1500,"toM":114659,"widths":"mapped","skipDriveways":true,"skipDeadEndService":true,"reachM":[[0,500],[114659,500]]}
 }

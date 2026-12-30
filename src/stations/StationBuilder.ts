@@ -46,7 +46,7 @@ import {
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
 import { GLOBAL_STATIONS, getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
-import { hasHeroStation, hasStationKit, usesStreetStation } from '../world/stations/stationKits'
+import { hasHeroStation, hasStationKit, usesStreetStation, stationPacksIfReady } from '../world/stations/stationKits'
 import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -3233,7 +3233,7 @@ export class StationManager {
       const isThroughReverse = reversalFold?.mode === 'through-reverse'
       const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
       const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
-      const surveyedYard = desc.stationId === 'boston-south'
+      const surveyedYard = desc.stationId === 'boston-south' || desc.stationId === 'quebec-city'
       const heroOwnsSidingZone = desc.stationId === 'chicago-union'
       const trackLayout = heroOwnsSidingZone
         ? { ...yardLayout, extraTrackLocalXs: [], parkedTrainTrackLocalX: null }
@@ -3261,6 +3261,7 @@ export class StationManager {
         {
           skipBufferStops: isHero || isThroughReverse,
           isHero,
+          overheadFaces: stationPacksIfReady()?.entry(desc.stationId)?.yardCeilings,
           extraTracks: desc.stationId === 'zurich-hb' ? ZURICH_SURVEYED_TRACKS : undefined,
           throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
         }

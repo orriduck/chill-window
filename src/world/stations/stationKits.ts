@@ -3,6 +3,8 @@ import { TRACK_CROWN_BELOW_RAIL_M, evaluateTrack2LateralOffset } from '../WorldS
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
+import { toSourceStationPoint, sourceStationReach } from './kitSourceCoordinates'
+import { terrainSourceWater, type TerrainSourceWater, type TerrainWaterKind } from './terrainSourceWater'
 import { terminusFoldForStop } from '../terminus'
 import { departureCover, departureProfile, departureProfileHeight, hasMeasuredSide, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
@@ -257,6 +259,7 @@ export interface StationKitTerrain {
   trackside?: Trackside
   /** Surveyed land of a road interchange, in the frame of the kit. */
   levels?: LevelGround
+  sourceWater?: TerrainSourceWater
 }
 
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
@@ -295,15 +298,16 @@ const TRACK_DATUM_FULL_M = 15
 const TRACK_DATUM_MAX_M = 30
 
 const kitTerrains = new Map<string, StationKitTerrain>()
+const sourceWaterInputs = new WeakMap<StationKitTerrain,{polygons:readonly (readonly (readonly number[])[])[];radius:number;guard:number}>()
 let terrainVersion = 0
 const terrainLoadedAt = new Map<string, number>()
 const TERRAIN_LOG_MAX = 24
 const terrainLoadLog: { version: number; id: string }[] = []
 
-export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
+export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null, forceVersion = false): void {
   const prev = kitTerrains.get(id) ?? null
   if (terrain) {
-    if (prev === terrain) return
+    if (prev === terrain && !forceVersion) return
     kitTerrains.set(id, terrain)
   } else {
     if (!prev) return
@@ -433,6 +437,8 @@ export async function ensureStationPacksAt(focusS: number): Promise<void> {
 
 /** Ground height in metres relative to the stop at track-local (along, left), bilinear between cells. */
 export function sampleStationKitTerrain(t: StationKitTerrain, along: number, left: number): number {
+  const source = toSourceStationPoint(t, along, left)
+  along = source.along; left = source.left
   const c = (t.n - 1) / 2
   const fi = Math.min(t.n - 1.001, Math.max(0, along / t.cellM + c))
   const fj = Math.min(t.n - 1.001, Math.max(0, left / t.cellM + c))
@@ -444,6 +450,45 @@ export function sampleStationKitTerrain(t: StationKitTerrain, along: number, lef
   const r0 = i * t.n + j
   const r1 = r0 + t.n
   return ((h[r0] * (1 - b) + h[r0 + 1] * b) * (1 - a) + (h[r1] * (1 - b) + h[r1 + 1] * b) * a) / 10
+}
+
+/** Preserve terrain identity for outer source-coordinate WeakMaps. Register once before sampling. */
+export function setStationKitTerrainSourceWater(id: string, polygonsDm: readonly (readonly (readonly number[])[])[], coverageRadiusM: number, edgeGuardM = 1, invalidate = true): boolean {
+  const t = kitTerrains.get(id)
+  if (!t) return false
+  const previous = sourceWaterInputs.get(t)
+  if(previous?.polygons===polygonsDm && previous.radius===coverageRadiusM && previous.guard===edgeGuardM)return true
+  t.sourceWater = terrainSourceWater(polygonsDm,coverageRadiusM,edgeGuardM)
+  sourceWaterInputs.set(t,{polygons:polygonsDm,radius:coverageRadiusM,guard:edgeGuardM})
+  if(invalidate)setStationKitTerrain(id,t,true)
+  return true
+}
+
+/** Same existing station frame as applyStationKitFlatten. Any new placement inverse wraps this entry outside. */
+export function stationKitTerrainShore(s: number, stopPos: StopWorldPos): TerrainSourceWater | null {
+  const k = nearestStationKit(s, STATION_KIT_LOAD_M), t = k && kitTerrains.get(k.id)
+  if (!k || !t?.sourceWater || Math.abs(k.along) >= REAL_LINE_FROM_M) return null
+  const p = stopPosition(k.stopS, stopPos)
+  if (p.fx === undefined) return null
+  const radius = stationTerrainRadius(t) - TERRAIN_FADE_M
+  const at = (wx: number, wz: number): [number, number] => {
+    const dx = wx - p.x, dz = wz - p.z
+    const original=toSourceStationPoint(t,dx * p.fx! + dz * (p.fz ?? 0),dx * (p.lx ?? 0) + dz * (p.lz ?? 0)); return [original.along,original.left]
+  }
+  return {
+    hasBoundary: t.sourceWater.hasBoundary,
+    kind(wx, wz) { return Math.hypot(wx-p.x,wz-p.z) >= radius ? 'unknown' : t.sourceWater!.kind(...at(wx,wz)) },
+    nearBoundary(wx,wz,reachM) { return Math.hypot(wx-p.x,wz-p.z)+reachM < radius && t.sourceWater!.nearBoundary(...at(wx,wz),sourceStationReach(t,(wx-p.x)*p.fx!+(wz-p.z)*(p.fz??0),(wx-p.x)*(p.lx??0)+(wz-p.z)*(p.lz??0),reachM)) }
+  }
+}
+
+export function stationKitTerrainWaterKind(s: number, wx: number, wz: number, stopPos: StopWorldPos): TerrainWaterKind {
+  return stationKitTerrainShore(s,stopPos)?.kind(wx,wz) ?? 'unknown'
+}
+
+export function hasStationKitTerrainSourceWater():boolean {
+  for(const terrain of kitTerrains.values()) if(terrain.sourceWater && terrain.sourceWater.hasBoundary !== false) return true
+  return false
 }
 
 /** The land of a kit city is flat at the stop's track height out to this radius, then blends back by the outer one. */

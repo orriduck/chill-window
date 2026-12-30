@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
+import { registerSceneryPoint } from '../sceneryRegistration'
 import { crossingsOf, decodeCrossings, mouthsOf, openingOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { RING0_MAX_LATERAL_M } from '../UnifiedWorldSurface'
@@ -180,6 +181,11 @@ export function decodeTowns(d: TownData): TownHouse[] {
     })
   }
   for (let i = 0; i < n; i++) if (out[i].flags! & WING_FLAG) out[i].wingOf = houseOfWing(out, i)
+  if (d.registration) {
+    const placed = out.map((h, old) => { const p = registerSceneryPoint(d.registration, h.past, h.lateralM); return { old, house: { ...h, past: p.past, lateralM: p.right, turn: h.turn - p.turn } } }).sort((a, b) => a.house.past - b.house.past)
+    const indices = new Map(placed.map((h, i) => [h.old, i]))
+    return placed.map(({ house }) => ({ ...house, ...(house.wingOf === undefined ? {} : { wingOf: indices.get(house.wingOf) }) }))
+  }
   return out
 }
 
@@ -1208,7 +1214,8 @@ export class LegTowns {
       water: (x, z) => { const r = river?.(x, z); return r && r.out < 0.5 ? r.y + OVER_RIVER_M : -Infinity },
       seen: this.gradeSeen,
       portals: mouthsAt
-    } : undefined, (c) => c.low ? undefined : this.builder?.crossingHeights(c, crossingPlace(c)), onRails(this.surface))
+    } : undefined, (c) => c.low ? undefined : this.builder?.crossingHeights(c, crossingPlace(c)), onRails(this.surface),
+    (c) => this.builder?.crossingRoadFaces(c, crossingPlace(c)) ?? [])
     if (this.line?.id === 'south-bend-toledo') {
       // Pigeon Street and South Hawley Street have surveyed dry abutments
       // just inside the river buffer. Keep the deck joined to the bank roads.

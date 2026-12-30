@@ -1,3 +1,5 @@
+import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
+import { refineTerrainAttributes, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
 import * as THREE from 'three/webgpu'
 import { openFieldShare } from './openFields'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -37,10 +39,12 @@ interface ConcentricRingBuffer {
   biomeData: Float32Array
   patchData: Float32Array
   rawHeights: Float32Array
+  rawExactHeights: Float64Array
   nearestSArr: Float64Array
   lateralArr: Float32Array
   // Scratch swap arrays for zero-GC sliding-window incremental shifts
   tmpRawHeights: Float32Array
+  tmpRawExactHeights: Float64Array
   tmpNormals: Float32Array
   tmpNearestS: Float64Array
   tmpLateral: Float32Array
@@ -179,9 +183,11 @@ export class ConcentricTerrainSystem {
     const biomeData = new Float32Array(vertCount * 4)
     const patchData = new Float32Array(vertCount * 4)
     const rawHeights = new Float32Array(vertCount)
+    const rawExactHeights = new Float64Array(0)
     const nearestSArr = new Float64Array(vertCount)
     const lateralArr = new Float32Array(vertCount)
     const tmpRawHeights = new Float32Array(vertCount)
+    const tmpRawExactHeights = new Float64Array(0)
     const tmpNormals = new Float32Array(vertCount * 3)
     const tmpNearestS = new Float64Array(vertCount)
     const tmpLateral = new Float32Array(vertCount)
@@ -257,9 +263,11 @@ export class ConcentricTerrainSystem {
       biomeData,
       patchData,
       rawHeights,
+      rawExactHeights,
       nearestSArr,
       lateralArr,
       tmpRawHeights,
+      tmpRawExactHeights,
       tmpNormals,
       tmpNearestS,
       tmpLateral,
@@ -408,6 +416,7 @@ export class ConcentricTerrainSystem {
     r1CZ: number
   ): void {
     const ring = this.ring2
+    this.ensureNativeExactFrame(ring)
     const {
       vertsPerSide,
       cells,
@@ -415,6 +424,7 @@ export class ConcentricTerrainSystem {
       biomeData,
       patchData,
       rawHeights,
+      rawExactHeights,
       nearestSArr,
       lateralArr,
       centerWX,
@@ -430,12 +440,14 @@ export class ConcentricTerrainSystem {
         const wx = centerWX + (ix - halfCells) * gridStep
         const vIdx = rowOff + ix
         const surf = this.surface.evaluateWorldSurface(wx, wz)
+        rawExactHeights[vIdx] = surf.height
         if (
           Math.abs(surf.height - rawHeights[vIdx]) > 1e-3 ||
           Math.abs(this.surface.stripKey(surf) - nearestSArr[vIdx]) > 1e-2 ||
           Math.abs(surf.lateralM - lateralArr[vIdx]) > 1e-2
         ) {
           rawHeights[vIdx] = surf.height
+          rawExactHeights[vIdx] = surf.height
           nearestSArr[vIdx] = this.surface.stripKey(surf)
           lateralArr[vIdx] = surf.lateralM
 
@@ -474,6 +486,7 @@ export class ConcentricTerrainSystem {
     forceFull: boolean,
     forceFullNormals = false
   ): { didSlide: boolean; dzCells: number } {
+    this.ensureNativeExactFrame(ring)
     const {
       vertsPerSide,
       cells,
@@ -482,9 +495,11 @@ export class ConcentricTerrainSystem {
       biomeData,
       patchData,
       rawHeights,
+      rawExactHeights,
       nearestSArr,
       lateralArr,
       tmpRawHeights,
+      tmpRawExactHeights,
       tmpNormals,
       tmpNearestS,
       tmpLateral,
@@ -510,6 +525,7 @@ export class ConcentricTerrainSystem {
     if (canSlide) {
       // Snapshot surviving interior cells + normals into pre-allocated scratch buffers (zero GC!)
       tmpRawHeights.set(rawHeights)
+      tmpRawExactHeights.set(rawExactHeights)
       tmpNormals.set(normals)
       tmpNearestS.set(nearestSArr)
       tmpLateral.set(lateralArr)
@@ -529,6 +545,7 @@ export class ConcentricTerrainSystem {
           if (zValid && srcX >= 0 && srcX < vertsPerSide) {
             const vSrc = rowSrc + srcX
             rawHeights[vDst] = tmpRawHeights[vSrc]
+            rawExactHeights[vDst] = tmpRawExactHeights[vSrc]
             nearestSArr[vDst] = tmpNearestS[vSrc]
             lateralArr[vDst] = tmpLateral[vSrc]
 
@@ -554,6 +571,7 @@ export class ConcentricTerrainSystem {
             const wx = centerWX + (ix - halfCells) * gridStep
             const surf = this.surface.evaluateWorldSurface(wx, wz)
             rawHeights[vDst] = surf.height
+            rawExactHeights[vDst] = surf.height
             nearestSArr[vDst] = this.surface.stripKey(surf)
             lateralArr[vDst] = surf.lateralM
 
@@ -592,6 +610,7 @@ export class ConcentricTerrainSystem {
           const wx = centerWX + (ix - halfCells) * gridStep
           const surf = this.surface.evaluateWorldSurface(wx, wz)
           rawHeights[vIdx] = surf.height
+          rawExactHeights[vIdx] = surf.height
           nearestSArr[vIdx] = this.surface.stripKey(surf)
           lateralArr[vIdx] = surf.lateralM
 
@@ -625,6 +644,11 @@ export class ConcentricTerrainSystem {
     slideDx = 0,
     slideDz = 0
   ): void {
+    const baseGeometry = ring.mesh.userData.sourceShoreBase ??= {
+      attributes: { ...ring.mesh.geometry.attributes }, index: ring.mesh.geometry.getIndex()
+    }
+    for (const [name, attr] of Object.entries(baseGeometry.attributes)) ring.mesh.geometry.setAttribute(name, attr as THREE.BufferAttribute)
+    ring.mesh.geometry.setIndex(baseGeometry.index)
     const {
       vertsPerSide,
       cells,
@@ -814,6 +838,70 @@ export class ConcentricTerrainSystem {
       ;(geom.getAttribute('normal') as THREE.BufferAttribute).needsUpdate = true
       ;(geom.getAttribute('aBiomeData') as THREE.BufferAttribute).needsUpdate = true
       ;(geom.getAttribute('aPatchData') as THREE.BufferAttribute).needsUpdate = true
+    }
+    this.refineMappedShore(ring)
+  }
+
+  private readonly nativeExactFrames = new WeakMap<ConcentricRingBuffer,string>()
+
+  private mappedShoreFrame():string {
+    return `${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg??''}:${this.surface.getCacheBounds()?.centerS}`
+  }
+
+  private ensureNativeExactFrame(ring:ConcentricRingBuffer):void {
+    if(!hasStationKitTerrainSourceWater()){
+      if(ring.rawExactHeights.length){ring.rawExactHeights=new Float64Array(0);ring.tmpRawExactHeights=new Float64Array(0)}
+      this.nativeExactFrames.delete(ring);return
+    }
+    const frame=this.mappedShoreFrame()
+    if(ring.rawExactHeights.length!==ring.rawHeights.length){ring.rawExactHeights=new Float64Array(ring.rawHeights.length).fill(Number.NaN);ring.tmpRawExactHeights=new Float64Array(ring.rawHeights.length).fill(Number.NaN)}
+    if(this.nativeExactFrames.get(ring)!==frame){ring.rawExactHeights.fill(Number.NaN);this.nativeExactFrames.set(ring,frame)}
+  }
+
+  private readonly shoreRefinementAdjacency = new WeakMap<ConcentricRingBuffer,TerrainNormalAdjacency>()
+
+  private readonly shoreRefinementBuffers = new WeakMap<ConcentricRingBuffer,Map<string,THREE.BufferAttribute>>()
+
+  private readonly shoreRefinementNormals = new WeakMap<ConcentricRingBuffer,THREE.BufferAttribute>()
+
+  private readonly shoreRefinementCaches = new WeakMap<ConcentricRingBuffer,TerrainRefinementCache>()
+
+  private refineMappedShore(ring: ConcentricRingBuffer): void {
+    if(!hasStationKitTerrainSourceWater()){this.shoreRefinementCaches.delete(ring);this.shoreRefinementNormals.delete(ring);this.shoreRefinementBuffers.delete(ring);this.shoreRefinementAdjacency.delete(ring);return}
+    const base = ring.mesh.geometry, step=ring.gridStep, half=ring.cells*.5
+    let cache=this.shoreRefinementCaches.get(ring)
+    if(!cache){cache=terrainRefinementCache();this.shoreRefinementCaches.set(ring,cache)}
+    const frame=this.mappedShoreFrame()
+    const near = (x:number,z:number,reach:number) => stationKitTerrainShore(this.surface.projectWorldXZToSpline(x,z).s,this.surface.getStopWorldPos())?.nearBoundary(x,z,reach) ?? false
+    const attributes = {
+      uv: {array:base.getAttribute('uv').array,itemSize:2},
+      aBiomeData: {array:ring.biomeData,itemSize:4}, aPatchData: {array:ring.patchData,itemSize:4}
+    }
+    const refined = refineTerrainAttributes(ring.centerWX-half*step,ring.centerWZ-half*step,ring.cells,step,ring.centerWX,ring.centerWZ,ring.positions,ring.rawHeights,base.getIndex()!.array,attributes,(x,z)=>this.surface.evaluateWorldSurface(x,z).height,near,cache,frame,this.nativeExactFrames?.get(ring)===frame?ring.rawExactHeights:undefined)
+    if(!refined)return
+    let buffers=this.shoreRefinementBuffers.get(ring)
+    if(!buffers){buffers=new Map();this.shoreRefinementBuffers.set(ring,buffers)}
+    const attribute=(name:string,array:Float32Array|Uint32Array,size:number)=>{
+      let old=buffers!.get(name)
+      if(!old||old.array.buffer!==array.buffer||old.array.byteOffset!==array.byteOffset||old.array.length!==array.length){old=new THREE.BufferAttribute(array,size);buffers!.set(name,old)}
+      old.needsUpdate=true
+      return old
+    }
+    base.setAttribute('position',attribute('position',refined.positions,3))
+    base.setIndex(attribute('index',refined.indices,1))
+    for(const[name,a]of Object.entries(refined.attributes))base.setAttribute(name,attribute(name,a.array,a.itemSize))
+    let normal=this.shoreRefinementNormals.get(ring)
+    if(!normal||normal.count!==refined.positions.length/3){normal=new THREE.BufferAttribute(new Float32Array(refined.positions.length),3);this.shoreRefinementNormals.set(ring,normal)}
+    base.setAttribute('normal',normal)
+    const adjacency=this.shoreRefinementAdjacency.get(ring)
+    if(refined.normalChanges&&adjacency){
+      const result=updateTerrainNormals(refined.positions,refined.indices,normal.array as Float32Array,refined.normalChanges,adjacency)
+      Object.assign(cache.stats,{normalVerticesUpdated:result.vertices,normalFaceVisits:result.faceVisits})
+      if(result.vertices)normal.needsUpdate=true
+    }else{
+      base.computeVertexNormals()
+      this.shoreRefinementAdjacency.set(ring,terrainNormalAdjacency(ring.cells,refined.positions.length/3,refined.indices))
+      Object.assign(cache.stats,{normalVerticesUpdated:refined.positions.length/3,normalFaceVisits:refined.indices.length/3})
     }
   }
 

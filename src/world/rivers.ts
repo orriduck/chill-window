@@ -1,6 +1,7 @@
 import { crossingsOf } from './crossings'
 import { legLineAt } from './legScape'
 import type { GreatBridge, MeasuredLine } from './measuredLine'
+import { registerSceneryPoint } from './sceneryRegistration'
 
 /**
  * Rivers beside a measured line. The measured land is a mean over 320 m and has no river beds, so each river cuts its own:
@@ -97,7 +98,10 @@ function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
   const gorges = (line.greatBridges ?? []).map((b) => [toGame(b.midM), b.spanM / 2] as const)
   const passages: Set<number>[] = []
   const rivers = (line.rivers ?? []).map(([halfM, ...v]): River => {
-    const points = lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => [toGame(v[2 * k]), v[2 * k + 1]]))
+    const points = lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => {
+      const p = registerSceneryPoint(line.crossings?.registration, v[2 * k], v[2 * k + 1])
+      return [toGame(p.past), p.right]
+    }))
     const { bridges, under } = lineBridges(line, halfM, points)
     passages.push(under)
     const surveyedBanks = bridges.some(b => line.crossings?.aprons?.some(([m]) => Math.abs(toGame(m) - b.past) < 1))

@@ -7,9 +7,12 @@ type Colour = [number, number, number]
 
 /** What a road on or beside a mapped deck must tell and take. */
 export interface DeckRoad {
+  surveyed?: boolean
   pts: Point[]
   bands: { half: number }[]
   dyAt?: (s: number, totalLen: number) => number
+  /** Absolute observed/engineered surface, already solved with its approaches. */
+  heightAt?: (s: number, totalLen: number) => number
   floorAt?: (s: number, totalLen: number) => number
   isBridge?: boolean
   isRailBridge?: boolean
@@ -20,6 +23,7 @@ export interface DeckRoad {
 }
 
 export interface MappedDeck {
+  surveyed?: boolean
   ring: Point[]
   contains(a: number, l: number): boolean
   y(a: number, l: number): number
@@ -36,7 +40,8 @@ const BLEND_MIN_M = 12
 const KNOT_TOL_M = 0.03
 /** The slab lies this far under the road, so the paint wins the depth test. */
 const SLAB_UNDER_M = 0.06
-const DEPTH_M = 0.8
+export const MAPPED_DECK_DEPTH_M = 0.8
+const DEPTH_M = MAPPED_DECK_DEPTH_M
 const PARAPET_H_M = 0.85
 const PARAPET_W_M = 0.3
 const PARAPET_DROP_M = 0.65
@@ -100,17 +105,19 @@ export function mappedDecks(kit: StationKitData, placer: KitPlacer, roads: reado
     const ring: Point[] = []
     for (let i = 0; i + 1 < row.length; i += 2) ring.push([row[i] / 10, row[i + 1] / 10])
     const on: { at: Point; y: number }[] = []
+    let surveyed = false
     let ua = 0, ul = 0
     for (const road of roads) {
       if (road.pts.length < 2) continue
       const pts = dense(road.pts), long = lengthOf(pts)
       if (!pts.some(([a, l]) => ringContains(ring, a, l))) continue
+      surveyed ||= road.heightAt !== undefined
       let s = 0
       pts.forEach((p, i) => {
         if (i) s += dist(pts[i - 1], p)
         if (!ringContains(ring, p[0], p[1]) && ((i > 0 && i < pts.length - 1) || offRing(ring, p) > RIM_REACH_M)) return
         const dy = Math.max(0, road.dyAt?.(s, long) ?? 0)
-        on.push({ at: p, y: road.floorAt ? Math.max(flat(p), road.floorAt(s, long) + dy) : flat(p) + dy })
+        on.push({ at: p, y: road.heightAt?.(s, long) ?? (road.floorAt ? Math.max(flat(p), road.floorAt(s, long) + dy) : flat(p) + dy) })
         const q = pts[i + 1] ?? pts[i - 1], way = pts[i + 1] ? 1 : -1, da = (q[0] - p[0]) * way, dl = (q[1] - p[1]) * way, side = da * ua + dl * ul < 0 ? -1 : 1
         ua += da * side
         ul += dl * side
@@ -125,7 +132,13 @@ export function mappedDecks(kit: StationKitData, placer: KitPlacer, roads: reado
     }
     // From the height of the streets at both ends a deck climbs no more than a road can.
     const rows = [...bins.values()].sort((p, q) => p[0] - q[0]), first = rows[0], last = rows[rows.length - 1]
-    const line = hull(rows.map(([s, y]) => [s, Math.min(y, first[1] + GRADE * (s - first[0]), last[1] + GRADE * (last[0] - s))]))
+    const line = surveyed ? rows.map(p => [...p] as Point) : hull(rows.map(([s, y]) => [s, Math.min(y, first[1] + GRADE * (s - first[0]), last[1] + GRADE * (last[0] - s))]))
+    if (surveyed) {
+      // Raise a continuous envelope; clipping a crest to its two end heights
+      // would undo the rail-clearance constraint of the observed road.
+      for (let i = 1; i < line.length; i++) line[i][1] = Math.max(line[i][1], line[i - 1][1] - 0.08 * (line[i][0] - line[i - 1][0]))
+      for (let i = line.length - 2; i >= 0; i--) line[i][1] = Math.max(line[i][1], line[i + 1][1] - 0.08 * (line[i + 1][0] - line[i][0]))
+    }
     const y = (a: number, l: number) => {
       const s = along([a, l])
       let i = 1
@@ -134,29 +147,32 @@ export function mappedDecks(kit: StationKitData, placer: KitPlacer, roads: reado
       if (!q) return p[1]
       return p[1] + (q[1] - p[1]) * Math.max(0, Math.min(1, (s - p[0]) / (q[0] - p[0] || 1)))
     }
-    return [{ ring, contains: (a: number, l: number) => ringContains(ring, a, l), y, axis, knots: line.map((p) => p[0]), gates: [] }]
+    return [{ ring, surveyed, contains: (a: number, l: number) => ringContains(ring, a, l), y, axis, knots: line.map((p) => p[0]), gates: [] }]
   })
 }
 
 /** Cuts the roads at the rims of the decks: on a deck a road is paint, beside it the road comes up to the deck without a step. */
 export function layOnDecks<T extends DeckRoad>(decks: readonly MappedDeck[], roads: readonly T[], placer: KitPlacer): T[] {
   if (decks.length === 0) return [...roads]
-  const deckAt = ([a, l]: Point) => decks.find((d) => d.contains(a, l)) ?? null
   const flat = ([a, l]: Point) => {
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     return kitFlatY(placer.ground(x, z), placer.track(x, z)[1])
   }
   return roads.flatMap((road) => {
     if (road.pts.length < 2) return [road]
-    const pts = dense(road.pts), on = pts.map(deckAt)
+    const pts = dense(road.pts), long = lengthOf(pts)
+    let chainage = 0
+    const stationAt = pts.map((p, i) => { if (i) chainage += dist(pts[i - 1], p); return chainage })
+    const deckAt = ([a, l]: Point, s = 0) => decks.find(d => d.contains(a, l) && (!road.heightAt || Math.abs(road.heightAt(s, long) - d.y(a, l)) < 1.5)) ?? null
+    const on = pts.map((p, i) => deckAt(p, stationAt[i]))
     if (!on.some(Boolean)) return [road]
-    const long = lengthOf(pts), half = Math.max(...road.bands.map((b) => b.half))
+    const half = Math.max(...road.bands.map((b) => b.half))
     for (const [i, joined] of [[0, road.joined?.[0]], [pts.length - 1, road.joined?.[1]]] as const) {
       const p = pts[i], q = pts[Math.abs(i - 1)], n = dist(p, q) || 1, ahead = (m: number): Point => [p[0] + ((p[0] - q[0]) * m) / n, p[1] + ((p[1] - q[1]) * m) / n]
       if (on[i] !== on[Math.abs(i - 1)]) continue
       // A junction cuts its streets back: the road goes on over the rim in its own direction.
       let reach = 0
-      while (on[i] && reach < JUNCTION_REACH_M && deckAt(ahead(reach)) === on[i]) reach++
+      while (on[i] && reach < JUNCTION_REACH_M && deckAt(ahead(reach), stationAt[i]) === on[i]) reach++
       const deck = reach > 0 && reach < JUNCTION_REACH_M ? on[i] : decks.find((d) => offRing(d.ring, p) < RIM_REACH_M)
       deck?.gates.push({ at: ahead(reach < JUNCTION_REACH_M ? reach : 0), half, bridge: Boolean(road.isBridge && joined) })
     }
@@ -167,7 +183,7 @@ export function layOnDecks<T extends DeckRoad>(decks: readonly MappedDeck[], roa
         let lo = 0, hi = 1
         for (let k = 0; k < 12; k++) {
           const t = (lo + hi) / 2
-          if (deckAt(lerp(pts[i - 1], pts[i], t)) === on[i - 1]) lo = t
+          if (deckAt(lerp(pts[i - 1], pts[i], t), stationAt[i - 1] + (stationAt[i] - stationAt[i - 1]) * t) === on[i - 1]) lo = t
           else hi = t
         }
         const rim = lerp(pts[i - 1], pts[i], hi), long0 = dist(pts[i - 1], pts[i]) || 1
@@ -181,9 +197,9 @@ export function layOnDecks<T extends DeckRoad>(decks: readonly MappedDeck[], roa
     }
     return runs.filter((run) => run.pts.length > 1 && lengthOf(run.pts) > 0.2).map((run) => {
       const i = runs.indexOf(run)
-      if (run.deck) return { ...road, pts: run.pts, noBallastCut: true, isBridge: false, isRailBridge: false, dyAt: undefined, floorAt: undefined, joined: undefined, deckY: run.deck.y }
+      if (run.deck) return { ...road, pts: run.pts, noBallastCut: true, isBridge: false, isRailBridge: false, dyAt: undefined, floorAt: undefined, heightAt: undefined, joined: undefined, deckY: run.deck.y }
       const own = lengthOf(run.pts), dy = (q: number) => Math.max(0, road.dyAt?.(run.from + q, long) ?? 0)
-      const height = (p: Point, q: number) => (road.floorAt ? Math.max(flat(p), road.floorAt(run.from + q, long) + dy(q)) : flat(p) + dy(q))
+      const height = (p: Point, q: number) => road.heightAt?.(run.from + q, long) ?? (road.floorAt ? Math.max(flat(p), road.floorAt(run.from + q, long) + dy(q)) : flat(p) + dy(q))
       const step = [runs[i - 1], runs[i + 1]].map((next, end) => {
         const p = run.pts[end ? run.pts.length - 1 : 0]
         return next?.deck ? next.deck.y(p[0], p[1]) - height(p, end ? own : 0) : 0
@@ -192,6 +208,7 @@ export function layOnDecks<T extends DeckRoad>(decks: readonly MappedDeck[], roa
       return {
         ...road,
         pts: run.pts,
+        ...(road.heightAt ? { heightAt: (q: number) => road.heightAt!(run.from + q, long) + fade(step[0], q) + fade(step[1], own - q) } : {}),
         ...(road.dyAt || step.some((up) => Math.abs(up) > 0.01) ? { dyAt: (q: number) => dy(q) + fade(step[0], q) + fade(step[1], own - q) } : {}),
         ...(road.floorAt ? { floorAt: (q: number) => road.floorAt!(run.from + q, long) } : {}),
         joined: [Boolean(runs[i - 1]) || Boolean(road.joined?.[0]), Boolean(runs[i + 1]) || Boolean(road.joined?.[1])] as const
@@ -231,7 +248,7 @@ export function* buildMappedDecks(decks: readonly MappedDeck[], kit: StationKitD
   for (const mapped of decks) {
     const deck = opts.taper(mapped) ? taperEnds(mapped) : mapped
     const along = ([a, l]: Point) => a * deck.axis[0] + l * deck.axis[1]
-    const top = ([a, l]: Point) => deck.y(a, l) - SLAB_UNDER_M
+    const top = ([a, l]: Point) => deck.y(a, l) - (deck.surveyed ? 0.002 : SLAB_UNDER_M)
     const paving = opts.paving(deck)
     const cuts = deck.knots.slice(1, -1)
     for (let k = 0; k <= cuts.length; k++) {

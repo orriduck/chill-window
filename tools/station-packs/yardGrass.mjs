@@ -24,7 +24,7 @@ const segDist = (a, l, [a0, l0], [a1, l1]) => {
 
 /** `{ cellM, rows: [[i, j0, code, count, code, count, ...], ...] }`, row = along, column = left; null without refreshed tracks.
  * `bare(a, l)` is true where the kit lays no ground and the terrain shows. */
-export function yardGrassCells(kit, geomMod, bare = () => false) {
+export function yardGrassCells(kit, geomMod, bare = () => false, placer) {
   if (!kit.railM) return null
   const C = GRASS_CELL_M
   const cells = new Map()
@@ -38,7 +38,7 @@ export function yardGrassCells(kit, geomMod, bare = () => false) {
         }
     }
   }
-  for (const row of kit.rails) mark(points(row, 0, 0.1), RAIL_REACH_M, (key) => cells.set(key, 0))
+  for (const row of geomMod.alignedKitRailPaths(kit, placer)) mark(row, RAIL_REACH_M, (key) => cells.set(key, 0))
 
   const drop = (key) => cells.delete(key)
   const fill = (ring) => {
@@ -59,7 +59,7 @@ export function yardGrassCells(kit, geomMod, bare = () => false) {
   }
   for (const row of kit.tram ?? []) mark(points(row, 0, 0.1), 3, drop)
 
-  const water = geomMod.kitWater(kit), classOf = geomMod.groundClasses(kit), yardAt = geomMod.railYardAt(kit)
+  const water = geomMod.kitWater(kit), classOf = geomMod.groundClasses(kit), yardAt = geomMod.railYardAt(kit, placer)
   const G = geomMod.GROUND_CELL_M
   const rows = new Map()
   for (const key of cells.keys()) {

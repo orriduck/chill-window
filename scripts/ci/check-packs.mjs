@@ -59,9 +59,13 @@ function kitMatchesSource(packKitBuf, srcKitBuf) {
   const packed = unpackKitRows(JSON.parse(packKitBuf.toString('utf8')))
   const src = JSON.parse(srcKitBuf.toString('utf8'))
   if (!Array.isArray(packed.bakedRings) || packed.bakedRings.length === 0) return packKitBuf.equals(srcKitBuf)
-  for (const key of ['id', 'travelBearingDeg', 'tileM', 'b', 'bf', 'bt', 'lc', 'green', 'trees', 'c', 'd', 'rails', 'railUse', 'railM', 'e', 'ef', 'ct', 'rM', 'skyline']) {
+  const keys = packed.sourceFrame === 1
+    ? ['id', 'travelBearingDeg', 'tileM', 'bt', 'lc', 'railUse', 'railM', 'ct', 'rM', 'skyline']
+    : ['id', 'travelBearingDeg', 'tileM', 'b', 'bf', 'bt', 'lc', 'green', 'trees', 'c', 'd', 'rails', 'railUse', 'railM', 'e', 'ef', 'ct', 'rM', 'skyline']
+  for (const key of keys) {
     if (JSON.stringify(packed[key] ?? null) !== JSON.stringify(src[key] ?? null)) return false
   }
+  if (packed.sourceFrame === 1 && (packed.rails?.length ?? 0) !== (src.rails?.length ?? 0)) return false
   return true
 }
 

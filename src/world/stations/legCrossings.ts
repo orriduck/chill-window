@@ -37,7 +37,7 @@ export interface CrossingPlace {
   /** Mouth of a mapped tunnel at world `(x, z)`. */
   tunnelAt?: (x: number, z: number) => boolean
   /** Heights of the places where other streets meet this one, in metres along it. */
-  joints?: readonly { run: number; y: number }[]
+  joints?: readonly { run: number; y: number; lx?: number; lz?: number }[]
 }
 
 type Vec3 = [number, number, number]
@@ -103,10 +103,14 @@ const bothFaces = (acc: Acc, line: readonly Sample[], off: number, y0: (s: Sampl
 function railing(acc: Acc, line: readonly Sample[], off: number, foot: (s: Sample) => number): void {
   for (const h of [0.55, RAIL_TOP_M]) bothFaces(acc, line, off, (s) => foot(s) + h - 0.06, (s) => foot(s) + h, STEEL)
   let next = line[0]?.run ?? 0
+  let lastPost = -Infinity
   for (const s of line) if (s.run >= next) {
     boxOn(acc, s, 0.035, 0.035, off, foot(s), foot(s) + RAIL_TOP_M, STEEL, SURF_PLAIN)
+    lastPost = s.run
     next = s.run + 2
   }
+  const end = line.at(-1)
+  if (end && end.run - lastPost > 0.05) boxOn(acc, end, 0.035, 0.035, off, foot(end), foot(end) + RAIL_TOP_M, STEEL, SURF_PLAIN)
 }
 
 function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
@@ -526,13 +530,28 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
         }
       }
     }
+    // A verified source-node handoff uses the already solved road's whole
+    // cross-section. Blend its grade back over the approach, never the deck core.
+    for (const joint of at.joints ?? []) {
+      const end = rows.find(r => r && Math.abs(r.s.run - joint.run) < 1e-6)
+      if (!end || end.own >= 1) continue
+      const y = joint.y + lift - anchor.y
+      for (const r of rows) if (r && r.own < 1) {
+        const floor = y - Math.abs(r.along - end.along) * 0.05
+        r.left = Math.max(r.left, floor); r.right = Math.max(r.right, floor)
+      }
+      end.left = end.right = y
+      if (joint.lx !== undefined && joint.lz !== undefined) {
+        end.s.uz = joint.lx; end.s.ux = -joint.lz
+      }
+    }
     if (c.continuousDeck) for (const r of rows) {
       if (!r || r.own < 1) continue
       r.left = r.right = Math.max(r.left, r.right)
       r.s.h = r.left - lift - r.s.rail
     }
   } else {
-    if (at.river) {
+    if (at.river && !c.riverBankPath) {
       // Any level/under crossing approach that crosses a river uses the same
       // bank heights and freeboard as town-road river bridges (legRoads.decks).
       const heights = decks(pts.map((p) => ({ x: p.x + anchor.x, z: p.z + anchor.z })), at.ground, at.river, STEP_M)
@@ -605,6 +624,24 @@ export function crossingHeights(c: Crossing, at: CrossingPlace): ({ x: number; z
   const line = sampleStreet(c, at)
   if (c.kind === 'over') holdDeckHeight(c, line)
   return layCrossing(c, line, at).rows.map((r) => r && { x: r.s.x + at.anchor.x, z: r.s.z + at.anchor.z, y: (r.left + r.right) / 2 - surfaceLift(c) + at.anchor.y })
+}
+
+/** Actual asphalt triangles, in world metres, for full-width bridge clearance.
+ * Unlike crossingHeights this retains each side's final paved elevation.
+ */
+export function crossingRoadFaces(c: Crossing, at: CrossingPlace): [number, number, number][][] {
+  if (c.kind !== 'under') return []
+  const line = sampleStreet(c, at), { rows } = layCrossing(c, line, at)
+  const faces: [number, number, number][][] = []
+  let prev: [number, number, number][] | null = null
+  for (const r of rows) {
+    if (!r) { prev = null; continue }
+    const { s } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    const pair: [number, number, number][] = [[s.x + px + at.anchor.x, r.left + at.anchor.y, s.z + pz + at.anchor.z], [s.x - px + at.anchor.x, r.right + at.anchor.y, s.z - pz + at.anchor.z]]
+    if (prev) faces.push([prev[0], prev[1], pair[1]], [prev[0], pair[1], pair[0]])
+    prev = pair
+  }
+  return faces
 }
 
 function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
@@ -1052,6 +1089,7 @@ export function subtractBridgeIntervals(
 
 /** A bridge of the line over a street or a stream. `beside` are the other streets below the same bridge, `near` all that its feet may stand in. */
 function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], near: readonly Crossing[], at: CrossingPlace): void {
+  if (c.crossesRail === false) return
   const here = c.points[c.mid].past, [rawA, rawB] = openingOf(c)
   const segments = subtractBridgeIntervals(here + rawA, here + rawB, at.skipLineBridgeRanges)
   if (segments.length === 0) return

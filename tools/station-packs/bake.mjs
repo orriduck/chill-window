@@ -35,10 +35,29 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'yardGrass.mjs')))
   // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadSurfaceSurvey.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadParapets.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/sceneryRegistration.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/legRoads.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/legCrossings.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/connectedStreetSurfaces.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/townLooks.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/streetPropGeometry.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/mappedDecks.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/kitTrackGraph.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/kitRailAlignment.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/kitSourceMapping.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/kitSourceCoordinates.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/prepareStationSource.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/terrainSourceWater.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/shoreTerrainGrid.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/shoreTerrainAttributes.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/shoreTerrainCoarsen.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadLevelCrossings.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadSupportLayout.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadJunctionSurface.ts')))
+  .update(readFileSync(join(__dirname, '../station-refs/lib/roadGraph.mjs')))
+  .update(readFileSync(join(__dirname, '../station-refs/lib/roadPolygonUnion.mjs')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/yardCatenary.ts')))
   // The ballast and yard exclusions of stationExclusion() cut the baked ground.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationSurroundings.ts')))
@@ -202,11 +221,17 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       // Reviewed traces are offline bake inputs, never part of the streamed kit.
       const path = join(__dirname, '../../docs/landscape/stations/footways', id + '.json')
       const footway = existsSync(path) ? readFileSync(path) : null
+      const surveyPath = join(__dirname, '../../docs/landscape/stations/road-heights', `${id}.json`)
+      const surfaceSurvey = existsSync(surveyPath) ? readFileSync(surveyPath) : null
+      const sourceShapePath=join(__dirname,'../../docs/landscape/stations/road-registration',`${id}-road-shapes.json`)
+      const sourceShapes=existsSync(sourceShapePath)?readFileSync(sourceShapePath):null
       const inputHash = sha(
         Buffer.concat([
           Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:${terrainEncoded?.meta.trackDatum ? 'track-datum:' : ''}${terrainEncoded?.meta.trackside ? JSON.stringify(terrainEncoded.meta.trackside) : ''}`),
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
+          ...(surfaceSurvey ? [surfaceSurvey] : []),
+          ...(sourceShapes ? [sourceShapes] : []),
           ...(levels ? [levels] : []),
           ...(boston ? [readFileSync(join(localDir, 'SouthBayCut.ts'))] : []),
           ...(id === 'shanghai-hongqiao' ? [readFileSync(join(__dirname, 'shenlanRoad.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
@@ -325,6 +350,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     const hash = sha(JSON.stringify(fileEntries))
     const path = `stations/${id}/${hash}/`
     const manifest = { v: PACK_FORMAT_VERSION, id, hash, files: fileEntries, shared: [] }
+    const yardCeilings = JSON.parse(kitBuf.toString('utf8')).yardCeilings
     for (const p of parts) files.set(path + p.name, p.buf)
     files.set(path + 'manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'))
     packs.push({
@@ -337,6 +363,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       hash,
       bytes: parts.reduce((n, p) => n + p.buf.length, 0),
       files: fileEntries,
+      ...(yardCeilings ? { yardCeilings } : {}),
       source: { kitBytes: rawKitBuf.length, terrainBytes: terrainSrc }
     })
   }

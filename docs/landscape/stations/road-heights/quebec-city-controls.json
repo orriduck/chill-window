@@ -1,0 +1,1356 @@
+{
+  "attribution": "Natural Resources Canada HRDEM Mosaic, OGL-Canada-2.0; OpenStreetMap contributors, ODbL-1.0",
+  "heightDatum": "CGVD2013, EPSG:3979; historical road surface observations, not steel rail or soffit",
+  "source": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/9_3-mosaic-1m-dsm.tif",
+  "note": "Portal-roof returns and mixed surfaces excluded. Missing approach/bridge intervals remain inferred and are recorded by the generator.",
+  "observations": [
+    {
+      "osmId": 25290920,
+      "s": 10.0,
+      "along": -119.40430864971458,
+      "left": -35.94248940382357,
+      "surfaceZ": 1.0237460865105676,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 15.0,
+      "along": -124.39370567126637,
+      "left": -35.61703992797495,
+      "surfaceZ": 1.3121268689011956,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 20.0,
+      "along": -129.38310269281817,
+      "left": -35.29159045212633,
+      "surfaceZ": 1.6043724335103497,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 25.0,
+      "along": -134.37249971436995,
+      "left": -34.96614097627771,
+      "surfaceZ": 1.9139827802067626,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 30.0,
+      "along": -139.36189673592173,
+      "left": -34.640691500429085,
+      "surfaceZ": 2.2441431254267945,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 35.0,
+      "along": -144.3512937574735,
+      "left": -34.31524202458046,
+      "surfaceZ": 2.5850134436360452,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 40.0,
+      "along": -149.34069077902532,
+      "left": -33.98979254873184,
+      "surfaceZ": 2.924166725955524,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 45.0,
+      "along": -154.3300878005771,
+      "left": -33.66434307288322,
+      "surfaceZ": 3.26536282083246,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 50.0,
+      "along": -159.31948482212889,
+      "left": -33.3388935970346,
+      "surfaceZ": 3.6059872264664734,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 60.0,
+      "along": -169.29849444550422,
+      "left": -32.6913818621877,
+      "surfaceZ": 4.249655942291519,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 65.0,
+      "along": -174.2888927569371,
+      "left": -32.3816647440818,
+      "surfaceZ": 4.571942456697127,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 70.0,
+      "along": -179.27929106837,
+      "left": -32.07194762597591,
+      "surfaceZ": 4.903913805939594,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 75.0,
+      "along": -184.26968937980286,
+      "left": -31.76223050787001,
+      "surfaceZ": 5.2348332040603704,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 80.0,
+      "along": -189.26008769123575,
+      "left": -31.452513389764118,
+      "surfaceZ": 5.555643753966735,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 85.0,
+      "along": -194.25048600266862,
+      "left": -31.142796271658224,
+      "surfaceZ": 5.861872060530677,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 90.0,
+      "along": -199.24088431410152,
+      "left": -30.83307915355233,
+      "surfaceZ": 6.164091885693322,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 95.0,
+      "along": -204.2352745094387,
+      "left": -30.597661039775595,
+      "surfaceZ": 6.438196220987141,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290920,
+      "s": 100.0,
+      "along": -209.2301296958956,
+      "left": -30.370897580804204,
+      "surfaceZ": 6.72880113513257,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1585097361,
+      "s": 5.0,
+      "along": -220.4128559417292,
+      "left": -30.31087061062151,
+      "surfaceZ": 7.223501333043296,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1585097361,
+      "s": 9.247712158670666,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.421495004781758,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "s": 0.0,
+      "along": -238.07716151745493,
+      "left": -37.23742648008603,
+      "surfaceZ": 7.962499432383959,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "s": 5.0,
+      "along": -233.61055274202678,
+      "left": -34.99033813129591,
+      "surfaceZ": 7.737234046784463,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "s": 10.0,
+      "along": -229.14394396659864,
+      "left": -32.74324978250578,
+      "surfaceZ": 7.581483364280948,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "s": 15.0,
+      "along": -224.6773351911705,
+      "left": -30.496161433715656,
+      "surfaceZ": 7.427420307329844,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "s": 15.023045631401086,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.426670012068926,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25200358,
+      "s": 0.0,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.427092047328095,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25200358,
+      "s": 5.0,
+      "along": -229.41492218283125,
+      "left": -28.94964719711046,
+      "surfaceZ": 7.643092399437063,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25200358,
+      "s": 10.0,
+      "along": -234.1730963383823,
+      "left": -27.41349007446764,
+      "surfaceZ": 7.870482067101895,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 0.0,
+      "along": -167.47520961651995,
+      "left": -212.25128783448838,
+      "surfaceZ": 15.913591739936269,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 5.0,
+      "along": -162.47534875717204,
+      "left": -212.21398653208632,
+      "surfaceZ": 15.891049235898217,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 10.0,
+      "along": -157.47548789782414,
+      "left": -212.17668522968427,
+      "surfaceZ": 15.834456357639215,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 15.0,
+      "along": -152.47562703847626,
+      "left": -212.1393839272822,
+      "surfaceZ": 15.781828200789011,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 20.0,
+      "along": -147.47576617912836,
+      "left": -212.10208262488015,
+      "surfaceZ": 15.750768762059332,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 25.0,
+      "along": -142.47590531978045,
+      "left": -212.0647813224781,
+      "surfaceZ": 15.742954215111062,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 30.0,
+      "along": -137.47604446043255,
+      "left": -212.02748002007604,
+      "surfaceZ": 15.73467644591273,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "s": 35.0,
+      "along": -132.47618360108464,
+      "left": -211.99017871767398,
+      "surfaceZ": 15.732795533343635,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 0.0,
+      "along": -167.47520961651995,
+      "left": -212.25128783448838,
+      "surfaceZ": 15.916183559867962,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 5.0,
+      "along": -162.51879941619327,
+      "left": -212.91007302413507,
+      "surfaceZ": 15.87732471885533,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 10.0,
+      "along": -157.56238921586663,
+      "left": -213.5688582137818,
+      "surfaceZ": 15.805103681240729,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 15.0,
+      "along": -152.60597901553996,
+      "left": -214.2276434034285,
+      "surfaceZ": 15.733610879451236,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 20.0,
+      "along": -147.6495688152133,
+      "left": -214.8864285930752,
+      "surfaceZ": 15.686952913593515,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 25.0,
+      "along": -142.69315861488664,
+      "left": -215.5452137827219,
+      "surfaceZ": 15.686982843587751,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 30.0,
+      "along": -137.73674841456,
+      "left": -216.20399897236862,
+      "surfaceZ": 15.704856819440916,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "s": 35.0,
+      "along": -132.78033821423332,
+      "left": -216.86278416201532,
+      "surfaceZ": 15.628355561137495,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "s": 210.0,
+      "along": 121.159675136479,
+      "left": -221.10767221813225,
+      "surfaceZ": 14.909844874432965,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "s": 215.0,
+      "along": 126.0519412799119,
+      "left": -222.13862690529345,
+      "surfaceZ": 14.894439902085024,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "s": 220.0,
+      "along": 130.93606149410152,
+      "left": -223.20875428002913,
+      "surfaceZ": 14.863300395536294,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "s": 225.0,
+      "along": 135.80627557957484,
+      "left": -224.34057350660956,
+      "surfaceZ": 14.84337120411011,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "s": 239.6792263388314,
+      "along": 150.09917372165256,
+      "left": -227.6860765723254,
+      "surfaceZ": 14.942391960115218,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583718794,
+      "s": 0.0,
+      "along": 150.09917372165256,
+      "left": -227.6860765723254,
+      "surfaceZ": 14.928033191008952,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 175.0,
+      "along": 188.85510258375487,
+      "left": -233.18908499487137,
+      "surfaceZ": 15.075961947623954,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 180.0,
+      "along": 184.12197858154946,
+      "left": -231.57739731428705,
+      "surfaceZ": 15.078389387816891,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 185.0,
+      "along": 179.365570385773,
+      "left": -230.0360578549874,
+      "surfaceZ": 15.069571994899306,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 190.0,
+      "along": 174.5964186432205,
+      "left": -228.53489162323848,
+      "surfaceZ": 15.096712235013191,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 200.0,
+      "along": 165.01361405355348,
+      "left": -225.6769898687918,
+      "surfaceZ": 15.103308230855834,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "s": 203.79648912166272,
+      "along": 161.36951419668696,
+      "left": -224.61215848115864,
+      "surfaceZ": 15.130442685256558,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 0.0,
+      "along": 161.36951419668696,
+      "left": -224.61215848115864,
+      "surfaceZ": 15.118402459870824,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 5.0,
+      "along": 156.55716903536398,
+      "left": -223.25520083690765,
+      "surfaceZ": 15.177103049132267,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 15.0,
+      "along": 146.8963828466498,
+      "left": -220.67495313995028,
+      "surfaceZ": 15.202530476953168,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 20.0,
+      "along": 142.02574737351628,
+      "left": -219.54494867630723,
+      "surfaceZ": 15.185944232678585,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 30.0,
+      "along": 132.26176684914574,
+      "left": -217.38556869238124,
+      "surfaceZ": 15.3104155948623,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "s": 40.0,
+      "along": 122.47566938812021,
+      "left": -215.32896052458182,
+      "surfaceZ": 15.254086382727753,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25290915,
+      "s": 540.0,
+      "along": 404.314677566873,
+      "left": -409.3081983365079,
+      "surfaceZ": 28.01081018707175,
+      "method": "qualified road-masked DSM plane",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": 0.0,
+        "sourceSurfaceZ": 28.01081018707175,
+        "crossfall": -0.040385522095919314,
+        "rmsM": 0.07108412196535337,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 3.65
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 140.0,
+      "along": -548.3465801299045,
+      "left": -119.83974981625822,
+      "surfaceZ": 11.312593941663925,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 11.365218499393057,
+        "crossfall": -0.05262455772913165,
+        "rmsM": 0.004788858576861948,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 150.0,
+      "along": -558.4681660705334,
+      "left": -119.94314054751875,
+      "surfaceZ": 10.528833105692996,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 10.559435724693428,
+        "crossfall": -0.03060261900043063,
+        "rmsM": 0.011015054534919844,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 155.0,
+      "along": -563.5002456994775,
+      "left": -120.46922509862178,
+      "surfaceZ": 10.154255758682075,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 10.18146451202324,
+        "crossfall": -0.02720875334116538,
+        "rmsM": 0.010258706354987155,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 160.0,
+      "along": -568.5450904336791,
+      "left": -121.35146937102832,
+      "surfaceZ": 9.793887611431474,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 9.809444382204989,
+        "crossfall": -0.015556770773513943,
+        "rmsM": 0.0049677376717305825,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 165.0,
+      "along": -573.4465925920177,
+      "left": -122.53106035368995,
+      "surfaceZ": 9.4514521890587,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 9.475612590066596,
+        "crossfall": -0.024160401007895446,
+        "rmsM": 0.0039015543570603403,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290911,
+      "s": 170.0,
+      "along": -578.2579301192253,
+      "left": -123.89158642814957,
+      "surfaceZ": 9.103530432981067,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -1.0,
+        "sourceSurfaceZ": 9.150769701197989,
+        "crossfall": -0.04723926821692127,
+        "rmsM": 0.005835488005234164,
+        "maskAlongHalfM": 2.5,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 25290915,
+      "s": 570.0,
+      "along": 434.50050871104276,
+      "left": -411.52295803631336,
+      "surfaceZ": 29.88030395958922,
+      "method": "qualified off-axis DSM plane; axis height inferred from measured plane crossfall",
+      "confidence": "medium_local_band",
+      "observation": {
+        "referenceYear": 2017,
+        "offsetM": -2.5,
+        "sourceSurfaceZ": 29.79184609045014,
+        "crossfall": 0.03538314765563214,
+        "rmsM": 0.06918627342534248,
+        "maskAlongHalfM": 5.0,
+        "maskAcrossHalfM": 0.8
+      }
+    },
+    {
+      "osmId": 102222884,
+      "s": 67.72052215053202,
+      "along": -400.61950743372375,
+      "left": -81.38494045945065,
+      "surfaceZ": 7.625307250502785,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 21,
+      "outwardGradePct": -2.9770194480750236,
+      "crossfallPct": -3.4185913450907797
+    },
+    {
+      "osmId": 102222884,
+      "s": 57.72052215053202,
+      "along": -410.25886514444767,
+      "left": -84.04508013028834,
+      "surfaceZ": 7.262026511782538,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -4.757704400562345,
+      "crossfallPct": -3.487486672708209
+    },
+    {
+      "osmId": 102222884,
+      "s": 52.72052215053202,
+      "along": -415.07943472159855,
+      "left": -85.3722541058395,
+      "surfaceZ": 7.091829415206908,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -2.6993164115000794,
+      "crossfallPct": -2.7591724061915976
+    },
+    {
+      "osmId": 102222884,
+      "s": 47.72052215053202,
+      "along": -419.8912013390107,
+      "left": -86.73126183928252,
+      "surfaceZ": 6.972443220643166,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -2.4561798965375905,
+      "crossfallPct": -2.640157966472786
+    },
+    {
+      "osmId": 102222884,
+      "s": 42.72052215053202,
+      "along": -424.69488802280017,
+      "left": -88.11815046141822,
+      "surfaceZ": 6.846538594931344,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -2.297706847025178,
+      "crossfallPct": -2.69307550561979
+    },
+    {
+      "osmId": 25366442,
+      "s": 5.0,
+      "along": -390.99648191933807,
+      "left": -78.66600213181968,
+      "surfaceZ": 7.998590950693237,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -3.8228213510675313,
+      "crossfallPct": -2.336182158154318
+    },
+    {
+      "osmId": 1527400676,
+      "s": 5.0,
+      "along": -404.0311408923684,
+      "left": -70.19017785906772,
+      "surfaceZ": 7.624536151172854,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -3.8877087966379085,
+      "crossfallPct": 1.0151497063864823
+    },
+    {
+      "osmId": 1527400676,
+      "s": 10.0,
+      "along": -408.84687480862846,
+      "left": -71.53505958166735,
+      "surfaceZ": 7.458690073036351,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -2.9632753314629965,
+      "crossfallPct": 0.8731508558941963
+    },
+    {
+      "osmId": 1527400676,
+      "s": 15.0,
+      "along": -413.6626087248885,
+      "left": -72.87994130426699,
+      "surfaceZ": 7.324704161619004,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -2.5701443402630337,
+      "crossfallPct": 0.4320428373158185
+    },
+    {
+      "osmId": 1527400676,
+      "s": 20.0,
+      "along": -418.4756577625944,
+      "left": -74.23428229932625,
+      "surfaceZ": 7.199234473267822,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -2.5202416255994757,
+      "crossfallPct": 0.483235997849793
+    },
+    {
+      "osmId": 1527400676,
+      "s": 25.0,
+      "along": -423.279836576705,
+      "left": -75.61987456332409,
+      "surfaceZ": 7.082739483553041,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -2.331779462454374,
+      "crossfallPct": 0.31790395038112207
+    },
+    {
+      "osmId": 1527400676,
+      "s": 30.0,
+      "along": -428.0840153908156,
+      "left": -77.00546682732192,
+      "surfaceZ": 6.979944690306432,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -1.9005473570278826,
+      "crossfallPct": -0.10352392919800238
+    },
+    {
+      "osmId": 591793541,
+      "s": 158.68569286115397,
+      "along": -394.41051612269,
+      "left": -67.46217506919422,
+      "surfaceZ": 8.006486083765493,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -3.9640881553851073,
+      "crossfallPct": 2.285161274083615
+    },
+    {
+      "osmId": 591793541,
+      "s": 153.68569286115397,
+      "along": -389.6056252692716,
+      "left": -66.07905400192037,
+      "surfaceZ": 8.188399553361444,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -3.594966369567923,
+      "crossfallPct": 1.9776585954740862
+    },
+    {
+      "osmId": 24419289,
+      "s": 0.0,
+      "along": -218.40852811983422,
+      "left": -42.42350672861506,
+      "surfaceZ": 6.971613052339898,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -5.069687624146906,
+      "crossfallPct": 1.0245062591001486
+    },
+    {
+      "osmId": 24419289,
+      "s": 15.0,
+      "along": -203.43245506273234,
+      "left": -43.269914895884384,
+      "surfaceZ": 6.460539036157049,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 22,
+      "sampleCount": 22,
+      "outwardGradePct": -1.986562114093165,
+      "crossfallPct": 2.428586069126452
+    },
+    {
+      "osmId": 24419289,
+      "s": 20.0,
+      "along": -198.44134292864416,
+      "left": -43.567713393195255,
+      "surfaceZ": 6.3639241381549105,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -1.8694679300275934,
+      "crossfallPct": 2.700375956013987
+    },
+    {
+      "osmId": 24419289,
+      "s": 25.0,
+      "along": -193.4516776533183,
+      "left": -43.889023897548306,
+      "surfaceZ": 6.291004671614885,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -1.1527301011981839,
+      "crossfallPct": 2.9806927923089552
+    },
+    {
+      "osmId": 24419289,
+      "s": 30.0,
+      "along": -188.4620123779925,
+      "left": -44.21033440190136,
+      "surfaceZ": 6.246571682862298,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": -0.5559508858321831,
+      "crossfallPct": 3.3371588216794286
+    },
+    {
+      "osmId": 24419289,
+      "s": 35.0,
+      "along": -183.4727505440018,
+      "left": -44.537629624072274,
+      "surfaceZ": 6.241658143290321,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 21,
+      "sampleCount": 21,
+      "outwardGradePct": 0.21199306771700854,
+      "crossfallPct": 3.4555941971160777
+    },
+    {
+      "osmId": 24419289,
+      "s": 40.0,
+      "along": -178.48510551385053,
+      "left": -44.8889087911281,
+      "surfaceZ": 6.269674109548978,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 22,
+      "sampleCount": 22,
+      "outwardGradePct": 0.991336856941557,
+      "crossfallPct": 3.2422784156131494
+    },
+    {
+      "osmId": 591793540,
+      "s": 15.340859570681488,
+      "along": -223.24328776439967,
+      "left": -41.14871294949571,
+      "surfaceZ": 7.227491192396799,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20,
+      "outwardGradePct": -4.856972727459131,
+      "crossfallPct": -0.058796377757921764
+    },
+    {
+      "osmId": 591793540,
+      "s": 10.340859570681488,
+      "along": -228.07804740896512,
+      "left": -39.87391917037636,
+      "surfaceZ": 7.458723634861374,
+      "method": "qualified local DSM road-interior plane at exact original source chainage",
+      "confidence": "medium",
+      "inliers": 19,
+      "sampleCount": 19,
+      "outwardGradePct": -4.583129522312429,
+      "crossfallPct": -0.4901229567430835
+    }
+  ],
+  "nodes": [
+    {
+      "osmId": 1585097361,
+      "node": 180828587,
+      "s": 9.247712158670666,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.421495004781758,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24419291,
+      "node": 180828587,
+      "s": 15.023045631401086,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.426670012068926,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25200358,
+      "node": 180828587,
+      "s": 0.0,
+      "along": -224.65674802728023,
+      "left": -30.485804319753278,
+      "surfaceZ": 7.427092047328095,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1431164063,
+      "node": 265662938,
+      "s": 0.0,
+      "along": -167.47520961651995,
+      "left": -212.25128783448838,
+      "surfaceZ": 15.916183559867962,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583712405,
+      "node": 265662938,
+      "s": 0.0,
+      "along": -167.47520961651995,
+      "left": -212.25128783448838,
+      "surfaceZ": 15.913591739936269,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25313539,
+      "node": 3957308425,
+      "s": 239.6792263388314,
+      "along": 150.09917372165256,
+      "left": -227.6860765723254,
+      "surfaceZ": 14.942391960115218,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 1583718794,
+      "node": 3957308425,
+      "s": 0.0,
+      "along": 150.09917372165256,
+      "left": -227.6860765723254,
+      "surfaceZ": 14.928033191008952,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 24445810,
+      "node": 265685890,
+      "s": 203.79648912166272,
+      "along": 161.36951419668696,
+      "left": -224.61215848115864,
+      "surfaceZ": 15.130442685256558,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25366446,
+      "node": 265685890,
+      "s": 0.0,
+      "along": 161.36951419668696,
+      "left": -224.61215848115864,
+      "surfaceZ": 15.118402459870824,
+      "method": "common OSM-node qualified DSM road plane",
+      "confidence": "medium"
+    },
+    {
+      "osmId": 25734049,
+      "node": 3957351134,
+      "s": 146.49448360131652,
+      "along": -1065.0241198079152,
+      "left": 96.25482573336691,
+      "surfaceZ": 16.922364231248974,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 14,
+      "sampleCount": 16
+    },
+    {
+      "osmId": 1589899054,
+      "node": 3957351134,
+      "s": 0.0,
+      "along": -1065.0241198079152,
+      "left": 96.25482573336691,
+      "surfaceZ": 16.922176623876815,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 13,
+      "sampleCount": 15
+    },
+    {
+      "osmId": 25734049,
+      "node": 265662847,
+      "s": 0.0,
+      "along": -1192.6983590486434,
+      "left": 167.5101446412387,
+      "surfaceZ": 15.616554115543783,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 16,
+      "sampleCount": 16
+    },
+    {
+      "osmId": 1589899072,
+      "node": 265662847,
+      "s": 71.66628761683845,
+      "along": -1192.6983590486434,
+      "left": 167.5101446412387,
+      "surfaceZ": 15.63100555480692,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 23,
+      "sampleCount": 23
+    },
+    {
+      "osmId": 1589899054,
+      "node": 265203603,
+      "s": 79.21594895702877,
+      "along": -997.2713844687289,
+      "left": 55.209321433617305,
+      "surfaceZ": 17.190907476172825,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 16,
+      "sampleCount": 16
+    },
+    {
+      "osmId": 1589899055,
+      "node": 265203603,
+      "s": 78.91969650551384,
+      "along": -997.2713844687289,
+      "left": 55.209321433617305,
+      "surfaceZ": 17.192577566291142,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 15,
+      "sampleCount": 15
+    },
+    {
+      "osmId": 1430926082,
+      "node": 265203603,
+      "s": 0.0,
+      "along": -997.2713844687289,
+      "left": 55.209321433617305,
+      "surfaceZ": 17.189246750757057,
+      "method": "common OSM-node qualified DSM local road plane",
+      "confidence": "medium",
+      "inliers": 20,
+      "sampleCount": 20
+    }
+  ],
+  "historicalTailShape": [
+    {
+      "osmId": 25290915,
+      "s": 540.0,
+      "along": 404.314677566873,
+      "left": -409.3081983365079,
+      "surfaceZ": 28.134943180468454,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 550.0,
+      "along": 414.2952533562717,
+      "left": -409.8834718294886,
+      "surfaceZ": 28.733762788271008,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 565.0,
+      "along": 429.2836257312196,
+      "left": -409.3982895931557,
+      "surfaceZ": 29.489942009541046,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 570.0,
+      "along": 434.2699956343019,
+      "left": -409.03360797626726,
+      "surfaceZ": 29.859178488439998,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 575.0,
+      "along": 439.24806647213,
+      "left": -408.5668824042682,
+      "surfaceZ": 30.11417856811272,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 580.0,
+      "along": 444.2074197450437,
+      "left": -407.9306315775963,
+      "surfaceZ": 30.42435781342774,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 595.0,
+      "along": 458.8959907544125,
+      "left": -404.91887383944487,
+      "surfaceZ": 31.37780756005032,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 600.0,
+      "along": 463.7343580927425,
+      "left": -403.6583327087681,
+      "surfaceZ": 31.70421856667248,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 605.0,
+      "along": 468.5183544137508,
+      "left": -402.20695978766366,
+      "surfaceZ": 32.02385963912593,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 610.0,
+      "along": 473.239338269776,
+      "left": -400.56086418576075,
+      "surfaceZ": 32.36562207037167,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 615.0,
+      "along": 477.9119304951121,
+      "left": -398.782329453359,
+      "surfaceZ": 32.72821852781057,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 620.0,
+      "along": 482.52985581250437,
+      "left": -396.8665381800297,
+      "surfaceZ": 33.089992777729336,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 630.0,
+      "along": 491.60736648075664,
+      "left": -392.6747392696978,
+      "surfaceZ": 33.76560950448365,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 635.0,
+      "along": 496.0726391568984,
+      "left": -390.42555209422454,
+      "surfaceZ": 34.05673682218373,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 640.0,
+      "along": 500.4970466567829,
+      "left": -388.09678424493177,
+      "surfaceZ": 34.418221441302705,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290915,
+      "s": 641.5073558524605,
+      "along": 501.82659654075803,
+      "left": -387.38655979310784,
+      "surfaceZ": 34.493373324117464,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290911,
+      "s": 160.0,
+      "along": -568.5450904336791,
+      "left": -121.35146937102832,
+      "surfaceZ": 9.982342011727248,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    },
+    {
+      "osmId": 25290911,
+      "s": 165.0,
+      "along": -573.4465925920177,
+      "left": -122.53106035368995,
+      "surfaceZ": 9.64399063049238,
+      "referenceYear": 2014,
+      "confidence": "medium_historical"
+    }
+  ],
+  "bridgeInterpolation": [
+    {
+      "osmId": 25290915,
+      "maxGapM": 80,
+      "method": "structural interpolation between qualified 2017 surfaces, shape checked against qualified 2014 deck returns; not a new surface observation"
+    }
+  ]
+}

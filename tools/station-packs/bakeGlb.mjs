@@ -63,7 +63,11 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
   const osmPath = join(rootDir, 'docs/landscape/stations/osm', `${id}.json`)
   const osm = existsSync(osmPath) ? JSON.parse(readFileSync(osmPath, 'utf8')) : null
-  return serializeRoadGraph(compileRoadGraph({ streets, osm }))
+  const surveyPath = join(rootDir, 'docs/landscape/stations/road-heights', `${id}.json`)
+  const survey = existsSync(surveyPath) ? JSON.parse(readFileSync(surveyPath, 'utf8')) : null
+  const sourcePath=join(rootDir,'docs/landscape/stations/road-registration',`${id}-road-shapes.json`)
+  const sourceGeometry=existsSync(sourcePath)?JSON.parse(readFileSync(sourcePath,'utf8')):undefined
+  return serializeRoadGraph(compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) }), survey)
 }
 
 /** Whether a point (track-local metres) lies in the strip beside an open line whose streets are models (tools/station-refs/legroads.py). */
@@ -457,6 +461,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (bostonDeparture) anchor.set(0, anchor.y, 0)
   const lines = bostonDeparture ? southLines(mods, stopS, CLEARANCE_REACH_M) : null
   let placer = surrMod.makePlacer(spline, surface, stopS, anchor)
+  drain(surrMod.prepareKitSourceFrame(kit, placer))
   if (lines) {
     placer = groundUnderLines(placer, Object.values(lines))
     if (housesClearOf(kit.b, Object.values(lines)).length !== kit.b.length) throw new Error(`${id}: a house stands on a line, run tools/station-refs/portland/cropCorridor.mjs`)
@@ -505,7 +510,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
-  const ex = surrMod.stationExclusion(id, stopS)
+  const ex = surrMod.stationExclusion(id, stopS, spline)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
   const placements = []
@@ -608,6 +613,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
   record('roads', streets)
+  const yardCeilings = []
+  if (id === 'quebec-city') for (let i = 0; i < streets.idx.length; i += 3) {
+    const ids = streets.idx.slice(i, i + 3)
+    if (!ids.every(v => streets.nrm[v * 3 + 1] < -0.5)) continue
+    const points = ids.map(v => {
+      const x = streets.pos[v * 3], z = streets.pos[v * 3 + 2]
+      return [placer.lx * x + placer.lz * z, streets.pos[v * 3 + 1], placer.fx * x + placer.fz * z]
+    })
+    if (Math.max(...points.map(p => p[2])) < -650 || Math.min(...points.map(p => p[2])) > 40 || Math.min(...points.map(p => p[0])) > 12 || Math.max(...points.map(p => p[0])) < -65) continue
+    yardCeilings.push(points.flat().map(n => Math.round(n * 1000) / 1000))
+  }
   record('far crossings', farCrossings)
   const edges = new Map(farCrossings.idx.length ? [['far', farCrossings]] : [])
   if (beside) {
@@ -653,7 +669,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     record('rail works', works)
     record('yard masts', masts)
   }
-  const sweep = clearanceSweep(lines ?? gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M, 2, railMod.surveyedSecondTrackDrop))
+  const rawTracks = lines ?? gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M, 2, railMod.surveyedSecondTrackDrop)
+  const sweepTracks = ex.nativeBranches && !ex.nativeBranches.includes(1)
+    ? { main: rawTracks.main.filter((p) => p.d <= ex.trackEndAlong) }
+    : rawTracks
+  const sweep = clearanceSweep(sweepTracks)
   const clearance = ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
   const fouled = checkClearance ? newClearanceHits(id, clearance) : []
   if (fouled.length) throw new Error(`${id}: baked objects inside the clearance of the train:\n${fouled.join('\n')}`)
@@ -783,7 +803,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     // Beside the departure line of a terminus buildGround stops short and buildTrackside does not run.
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     return placer.routeS(x, z) > stopS + ex.trackEndAlong && Math.abs(placer.track(x, z)[1]) < geomMod.TRACKSIDE_HALF_M - 4
-  })
+  }, placer)
   const vergeTrees =
     Math.floor((kit.trees?.length ?? 0) / 2) < geomMod.STREET_TREE_SYNTH_MAX_OSM
       ? geomMod.synthesizeVergeStreetTrees(kit, placer, below)
@@ -796,6 +816,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     license: kit.license,
     travelBearingDeg: kit.travelBearingDeg,
     platformSideInGame: kit.platformSideInGame,
+    ...(kit.sourceFrame ? { sourceFrame: kit.sourceFrame, sourceWater: kit.sourceWater } : {}),
     tileM: kit.tileM,
     station: null,
     ...(kit.pal ? { pal: kit.pal } : {}),
@@ -812,10 +833,14 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     c: kit.c ?? [],
     d: kit.d ?? [],
     roads: [],
+    ...(yardCeilings.length ? { yardCeilings } : {}),
     ...(kit.rails ? { rails: kit.rails } : {}),
     ...(kit.railUse ? { railUse: kit.railUse } : {}),
     ...(kit.railMouths ? { railMouths: kit.railMouths } : {}),
     ...(kit.railDecks ? { railDecks: kit.railDecks } : {}),
+    ...(kit.railGuide ? { railGuide: kit.railGuide } : {}),
+    ...(kit.railMain ? { railMain: kit.railMain } : {}),
+    ...(kit.railJoins ? { railJoins: kit.railJoins } : {}),
     ...(kit.railM ? { railM: kit.railM } : {}),
     ...(grass ? { grass } : {}),
     ...(kit.e ? { e: kit.e } : {}),

@@ -2,6 +2,7 @@ import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
 import { evaluateElevation } from './WorldSpline'
+import { sceneryFromGame, registerSceneryPoint, type SceneryRegistration } from './sceneryRegistration'
 
 /**
  * Streets, paths and streams that cross a measured line (tools/station-refs/legcrossings.py), with their surveyed height over the rail.
@@ -10,6 +11,13 @@ import { evaluateElevation } from './WorldSpline'
 type PavingEnd = readonly [past: number, right: number, surfaceOverRail: number, paintRun: number]
 
 export interface CrossingData {
+  registration?: SceneryRegistration
+  /** Mapped bank paths that stay outside the source water polygon. */
+  riverBankPaths?: readonly number[]
+  /** Open-span crossings whose approach fill ends at the abutment plane. */
+  boundedApproaches?: readonly number[]
+  /** Historical water/bridge-surface proxies, [survey centre, water over bridge surface]. */
+  waterLevels?: readonly (readonly [number, number])[]
   /** Crossing, unrounded half width and the cut ends of the baked station street. */
   stationJoins?: readonly (readonly [number, number, PavingEnd, PavingEnd])[]
   firstM: number
@@ -54,6 +62,10 @@ export interface CrossingData {
 export type CrossingKind = 'over' | 'under' | 'level' | 'water'
 
 export interface Crossing {
+  riverBankPath?: boolean
+  boundedApproach?: boolean
+  /** False when registration puts this mapped street wholly beside the rail. */
+  crossesRail?: boolean
   kind: CrossingKind
   /** Class of the station kits, or `PATH_CLS` for a path. */
   cls: number
@@ -103,7 +115,7 @@ export const PATH_CLS = 11
 const KINDS: readonly CrossingKind[] = ['over', 'under', 'level', 'water']
 const HEAD_BYTES = 15
 
-export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => number = (m) => m): Crossing[] {
+export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => number = (m) => m, deferRegistration = false): Crossing[] {
   const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), view = new DataView(b.buffer), out: Crossing[] = []
   let start = 0
   for (let i = 0; i < b.length;) {
@@ -143,6 +155,11 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     for (const c of out) if (c.kind === 'over' && c.points[c.mid].past >= start && c.points[c.mid].past <= end) c.columnBent = true
   }
   const bridgeAt = (m: number) => out.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+  for (const m of d.boundedApproaches ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing bounded road approach at ${m}`)
+    c.boundedApproach = true
+  }
   for (const [m, end] of d.trailLandings ?? []) {
     const c = bridgeAt(m)
     if (!c || c.cls !== PATH_CLS) throw new Error(`Missing path bridge at ${m}`)
@@ -186,7 +203,42 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     if (!c || c.cls < PATH_CLS) throw new Error(`Missing pedestrian bridge at ${m}`)
     c.entrance = { end, depth }
   }
+  for (const m of d.riverBankPaths ?? []) {
+    const c = out.find(c => c.kind !== 'water' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+    if (!c) throw new Error(`Missing mapped bank path at ${m}`)
+    c.riverBankPath = true
+  }
+  for (const [m, level] of d.waterLevels ?? []) {
+    const c = out.find(c => c.kind === 'water' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+    if (!c) throw new Error(`Missing water-level reference at ${m}`)
+    const delta = level - c.points[c.mid].h
+    c.points = c.points.map(p => ({ ...p, h: p.h + delta }))
+  }
+  if (!deferRegistration) registerCrossingGeometry(out, d, toGame)
   return out
+}
+
+function registerCrossingGeometry(list: Crossing[], data: CrossingData, toGame: (m: number) => number): void {
+  if (!data.registration) return
+  const place = (past: number, lat: number) => sceneryFromGame(data.registration, toGame, past, lat)
+  for (const c of list) {
+    const middle = c.points[c.mid].past
+    let run = 0
+    c.points = c.points.map((q, i, ps) => {
+      const p = place(q.past, q.lat)
+      if (i) { const prev = place(ps[i - 1].past, ps[i - 1].lat); run += Math.hypot(p.past - prev.past, p.right - prev.right) }
+      return { past: p.past, lat: p.right, h: q.h + p.dy, run }
+    })
+    if (c.span) { const at = c.points[c.mid].past; c.span = c.span.map(s => place(middle + s, 0).past - at) as [number, number] }
+    if (c.stationJoin) c.stationJoin = c.stationJoin.map(([s, l, h, run]) => { const p = place(s, l); return [p.past, p.right, h + p.dy, run] }) as unknown as typeof c.stationJoin
+    c.approachGrades = c.approachGrades?.map(g => ({ ...g, points: g.points.map(q => { const p = place(q.past, q.lat); return { past: p.past, lat: p.right, h: q.h + p.dy } }).sort((a, b) => a.lat - b.lat) }))
+    c.aprons = c.aprons?.map(a => { const p = place(a.past, a.lat), m = a.mouth && place(a.mouth[0], a.mouth[1]); return { ...a, past: p.past, lat: p.right, h: a.h + p.dy, mouth: m ? [m.past, m.right, a.mouth![2]] : undefined } })
+    c.piers = c.piers?.map(lat => place(middle, lat).right)
+    c.legs = c.legs?.map(lat => place(middle, lat).right)
+    c.from = Math.min(place(c.from, 0).past, c.span ? c.points[c.mid].past + c.span[0] : Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past - p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past - g.radius)))
+    c.to = Math.max(place(c.to, 0).past, c.span ? c.points[c.mid].past + c.span[1] : -Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past + p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past + g.radius)))
+    c.crossesRail = Math.min(...c.points.map(p => p.lat)) <= c.halfM + BED_RIGHT_M && Math.max(...c.points.map(p => p.lat)) >= -c.halfM - BED_LEFT_M
+  }
 }
 
 /** Beside the line the bed keeps its own shape, from the left track to the second one on the right. */
@@ -229,7 +281,7 @@ function indexRoadGrades(data: CrossingData, line: SurveyedLine) {
   const cells = new Map<number, RoadGrade[]>()
   for (const verge of [false, true]) for (const [flat, radius, ...v] of (verge ? data.vergeGrades : data.roadGrades) ?? []) {
     if (flat < 0 || radius <= flat || v.length < 6 || v.length % 3) throw new Error(`Invalid road grade on ${line.line.id}`)
-    const points = Array.from({ length: v.length / 3 }, (_, i) => ({ past: gamePast(line, v[i * 3]), lat: v[i * 3 + 1], h: v[i * 3 + 2] }))
+    const points = Array.from({ length: v.length / 3 }, (_, i) => { const p = registerSceneryPoint(data.registration, v[i * 3], v[i * 3 + 1]); return { past: gamePast(line, p.past), lat: p.right, h: v[i * 3 + 2] + p.dy } })
     const pasts = points.map(p => p.past), grade = { flat, radius, points, verge }
     for (let k = Math.floor((Math.min(...pasts) - radius) / CELL_M); k <= Math.floor((Math.max(...pasts) + radius) / CELL_M); k++) {
       cells.set(k, [...(cells.get(k) ?? []), grade])
@@ -265,7 +317,7 @@ function all(): IndexedLine[] {
   return (lines ??= surveyedLines().flatMap((l) => {
     const data = l.line.crossings
     if (!data) return []
-    const baseS = l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
+    const baseS = l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), toGame = (m: number) => gamePast(l, m), list = decodeCrossings(data, toGame, true), cells = new Map<number, Crossing[]>()
     for (const [past, a, b] of data.wideSpans ?? []) {
       const middle = gamePast(l, past)
       const c = list.find(c => (c.kind === 'water' || c.kind === 'under') && Math.abs(c.points[c.mid].past - middle) < 0.5)
@@ -275,8 +327,6 @@ function all(): IndexedLine[] {
       c.from = Math.min(c.from, start)
       c.to = Math.max(c.to, end)
     }
-    keepDry(l, baseS, list)
-    for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
     for (const [lowerM, upperM] of data.doubleDecks ?? []) {
@@ -293,7 +343,10 @@ function all(): IndexedLine[] {
       upper.legs = [] // Upper bearings rest on the lower deck's side posts.
     }
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
-    const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
+    registerCrossingGeometry(list, data, toGame)
+    keepDry(l, baseS, list)
+    for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
+    const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => { const p = registerSceneryPoint(data.registration, past, lat); return { past: toGame(p.past), lat: p.right, turn: (turn * Math.PI) / 180 - p.turn, halfM, kind: MOUTHS[kind] } })
     return [{ data, grades: (data.roadGrades || data.vergeGrades) && indexRoadGrades(data, l), at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
   }))
 }
@@ -358,7 +411,7 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     if (c.low && (inBed || Math.sign(lat) !== c.low)) continue
     const cut = c.kind === 'under' || c.kind === 'water', deep = c.kind === 'water' ? WATER_DEPTH_M : 0
     if (inBed) {
-      if (!cut) continue
+      if (!cut || c.crossesRail === false) continue
       const o = openingOf(c), street = crossingAt(c, lat)
       if (past > street.past + o[0] - BEHIND_FRONT_M && past < street.past + o[1] + BEHIND_FRONT_M) high = Math.min(high, railY + street.h - deep)
       continue
@@ -373,6 +426,19 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
       const t = Math.min(1, Math.max(0, ((past - a.past) * dp + (lat - a.lat) * dl) / Math.max(1e-6, dp * dp + dl * dl)))
       const d = Math.hypot(past - a.past - dp * t, lat - a.lat - dl * t)
       if (d < best) { best = d; h = a.h + (b.h - a.h) * t; run = a.run + (b.run - a.run) * t }
+    }
+    // Skipping deck segments alone is insufficient: the approach's endpoint
+    // can still bank up the ground backwards under an open, elevated span.
+    // Keep fill on the approach side of its abutment, on the same source path.
+    if (c.kind === 'over' && c.boundedApproach) {
+      let deckBest = Infinity, deckRun = 0
+      for (let i = c.lo; i < c.hi; i++) {
+        const a = p[i], b = p[i + 1], dp = b.past - a.past, dl = b.lat - a.lat
+        const t = Math.min(1, Math.max(0, ((past - a.past) * dp + (lat - a.lat) * dl) / Math.max(1e-6, dp * dp + dl * dl)))
+        const distance = Math.hypot(past - a.past - dp * t, lat - a.lat - dl * t)
+        if (distance < deckBest) { deckBest = distance; deckRun = a.run + (b.run - a.run) * t }
+      }
+      if (deckBest + 1e-6 < best && deckRun > p[c.lo].run + 1e-4 && deckRun < p[c.hi].run - 1e-4) continue
     }
     if (best > c.reachM) continue
     const mid = p[c.mid].run, left = run < mid ? run : end - run
@@ -412,7 +478,7 @@ export function crossingBreaksFence(s: number): boolean {
 
 export function crossingBreaksFenceInList(past: number, list: readonly Crossing[]): boolean {
   return list.some((c) => {
-    if (c.kind === 'over' || c.low) return false
+    if (c.kind === 'over' || c.low || c.crossesRail === false) return false
     const [a, b] = c.kind === 'level' ? [-1, 1].map((f) => f * (c.halfM + 1.5) * crossingSkew(c)) : openingOf(c)
     return [-BED_LEFT_M, BED_RIGHT_M].some((lat) => { const d = past - crossingAt(c, lat).past; return d > a - 2 && d < b + 2 })
   })
@@ -472,14 +538,14 @@ const MAST_LEGS_M = [-2.85, 7.05]
 export function roomForMast(s: number): boolean {
   const at = near(s)
   return !at || (deckOverLine(s) >= MAST_CLEAR_M && !at.list.some((c) =>
-    c.kind === 'level' && MAST_LEGS_M.some((lat) => Math.abs(at.past - crossingAt(c, lat).past) < (c.halfM + 0.5) * crossingSkew(c))))
+    c.crossesRail !== false && c.kind === 'level' && MAST_LEGS_M.some((lat) => Math.abs(at.past - crossingAt(c, lat).past) < (c.halfM + 0.5) * crossingSkew(c))))
 }
 
 /** Length (m) of the railway bridge under the train, 0 where the line lies on the ground. */
 export function bridgeUnderLine(s: number): number {
   const at = near(s)
   let lengthM = 0
-  for (const c of at?.list ?? []) if (c.kind === 'under' || c.kind === 'water') {
+  for (const c of at?.list ?? []) if (c.crossesRail !== false && (c.kind === 'under' || c.kind === 'water')) {
     const [from, to] = openingOf(c), d = at!.past - crossingAt(c, 0).past
     if (d >= from && d <= to) lengthM = Math.max(lengthM, to - from)
   }
@@ -489,7 +555,7 @@ export function bridgeUnderLine(s: number): number {
 /** Metres along the line to the nearest deck over it, 0 below one. */
 export function deckOverLine(s: number): number {
   let d = Infinity
-  for (const c of near(s)?.list ?? []) if (c.kind === 'over') {
+  for (const c of near(s)?.list ?? []) if (c.crossesRail !== false && c.kind === 'over') {
     const half = (c.halfM + 2) * crossingSkew(c), at = near(s)!.past
     const a = crossingAt(c, -2).past, b = crossingAt(c, 6).past
     d = Math.min(d, Math.max(0, Math.min(a, b) - half - at, at - Math.max(a, b) - half))

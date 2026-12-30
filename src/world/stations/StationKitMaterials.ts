@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { facadeBrickCoverage } from './facadeBrickFilter'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
@@ -289,6 +290,8 @@ export function createStationKitMaterials(
   const eaveMargin = mix(float(0.55), float(0.28), isOneStorey)
   const allowed = facadeOn.mul(blankReturn.oneMinus()).mul(step(roomTop, wallH.sub(eaveMargin)).max(isGlass))
     .mul(mix(step(1.5, cellX.abs().add(1)), step(0, yb), tagged.max(isOneStorey)))
+    // A foundation exposed by sloping ground does not repeat lower storeys.
+    .mul(mix(float(1), step(0, yb), isWall))
   const fw = mix(float(0.07), float(0.05), isGlass)
   const archOk = (x: Node, y: Node, half: Node, top: Node) => mix(float(1), step(x.mul(x).add(y.sub(top.sub(half)).max(0).pow(2)), half.mul(half)), isArch)
   const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh)).mul(archOk(cu, cy, wHalf, wh))
@@ -419,8 +422,11 @@ export function createStationKitMaterials(
   const brickRowI = floor(p.y.div(0.08))
   const brickU = u.div(0.24).add(brickRowI.mul(0.5))
   const brickColI = floor(brickU)
-  const brickMortar = step(0.12, fract(p.y.div(0.08))).mul(step(0.06, fract(brickU)))
-  const brickTone = hash3(brickColI, brickRowI, style).sub(0.5).mul(0.16)
+  const brickMortar = facadeBrickCoverage(u, p.y, fwidth(u), fwidth(p.y))
+  // A discrete per-brick hash has no spatial average at a cell boundary.
+  // Retain its near detail, but remove it before the cells approach Nyquist.
+  const brickToneVis = float(1).sub(smoothstep(0.12, 0.45, brickPx))
+  const brickTone = hash3(brickColI, brickRowI, style).sub(0.5).mul(0.16).mul(brickToneVis)
   const clapPx = fwidth(p.y).div(0.16)
   const clapVis = float(1).sub(smoothstep(0.28, 0.85, clapPx)).mul(float(1).sub(farFade))
   const clapF = fract(p.y.div(0.16))

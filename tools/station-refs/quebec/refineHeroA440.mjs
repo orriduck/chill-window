@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { retargetDeckProfile } from './heightProfiles.mjs'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
@@ -112,26 +113,13 @@ function encodeCrossingsRaw(items, alongM) {
 }
 
 const crossItems = decodeCrossingsRaw(CROSSINGS)
-const roadsAll = decodeRoads(ROADS).roads
+const roadsAll = decodeRoads({ ...ROADS, registration: undefined }).roads
 const hScale = CROSSINGS.heightM
 
 // Helper: smoothly blend a delta across [lo..hi] with a LINEAR taper to 0 at endpoints
 // (minimum possible peak slope — 36% gentler than a cosine S-curve).
 function applySmoothDeckTarget(it, targetSpanH) {
-  const n = it.pts.length
-  const midH = it.pts[it.mid][2] * hScale
-  const delta = targetSpanH - midH
-  const dLo = Math.max(1, it.pts[it.lo][1] - it.pts[0][1])
-  const dHi = Math.max(1, it.pts[n - 1][1] - it.pts[it.hi][1])
-  const newPts = it.pts.map(([p, l, h], i) => {
-    let w = 1.0
-    if (i < it.lo) {
-      w = Math.max(0, Math.min(1, (l - it.pts[0][1]) / dLo))
-    } else if (i > it.hi) {
-      w = Math.max(0, Math.min(1, (it.pts[n - 1][1] - l) / dHi))
-    }
-    return [p, l, Math.round((h * hScale + delta * w) / hScale)]
-  })
+  const newPts = retargetDeckProfile(it.pts, it.lo, it.hi, it.mid, hScale, targetSpanH)
   for (let i = 1; i < newPts.length; i++) {
     if (Math.abs(newPts[i][2] - newPts[i - 1][2]) > 120) {
       throw new Error(`height step too large at i=${i}`)
@@ -202,7 +190,7 @@ console.log(`  [columnBents] enabled for ${JSON.stringify(columnBents)}`)
 // 2. ENRICH towns.ts in km 106.5–112.0 with missing real OSM buildings
 //    (strict rail + road + crossing clearance -> ZERO added house-on-street)
 // =========================================================================
-const existingTowns = decodeTowns(TOWNS)
+const existingTowns = decodeTowns({ ...TOWNS, registration: undefined })
 const ZONE_MIN = 106500, ZONE_MAX = 112000
 const existingNear = existingTowns.filter((t) => t.past >= ZONE_MIN - 60 && t.past <= ZONE_MAX + 60)
 

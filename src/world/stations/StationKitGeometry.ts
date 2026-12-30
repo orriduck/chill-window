@@ -1,17 +1,24 @@
 import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M } from './stationKits'
-import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, type MappedDeck } from './mappedDecks'
+import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, MAPPED_DECK_DEPTH_M, type MappedDeck } from './mappedDecks'
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
 import { photo } from './townLooks'
 import { SLEEPER_PITCH_M } from '../trackBedPattern'
 import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
-import { type NetTrack } from '../trackNetwork'
+import { TrackNetwork, type NetTrack } from '../trackNetwork'
+import {roadRailCrossings,crossingRailSurface,formCrossingPavement,type RoadRailCrossing} from './roadLevelCrossings'
 import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrackOptions, type KitTrackResult, type TrackPiece } from './kitTrackLay'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
 import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
+import { alignKitRailPoint } from './kitRailAlignment'
+import { prepareStationRoadGraph } from './prepareStationSource'
 import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
+import { registeredRoadSurfaces, type RoadSurfaceSurvey } from './roadSurfaceSurvey'
+import { openRoadParapets, type RoadParapet } from './roadParapets'
+import { roadSupportLayout, type RoadSupportPlan } from './roadSupportLayout'
+import { junctionBoundaryPoint, junctionRingHeights, junctionTriangles, type RoadBoundary } from './roadJunctionSurface'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -64,6 +71,15 @@ export interface StationKitData {
   d: number[][]
   roads: number[][]
   rails?: number[][]
+  railGuide?: import('./kitRailAlignment').KitRailGuide
+  /** Local source coordinates prepared once through the surveyed rail frame. */
+  sourceFrame?: 1
+  /** Untransformed source water rings for terrain classification (decimetres). */
+  sourceWater?: number[][][]
+  /** Source rows owned by the unchanged running line, rather than a second copy. */
+  railMain?: number[]
+  /** Actual source-node joins to the player-owned main: [row,end]. */
+  railJoins?: [number, number][]
   /** Per `rails` row: 0 running line, 1 yard or siding, 2 crossover or spur. */
   railUse?: number[]
   /** Ends of `rails` rows [row, 0 first or 1 last point] where the track goes into a tunnel. */
@@ -151,6 +167,9 @@ export interface KitPlacer {
   readonly maxSlope?: number
   /** Game-line coordinates of anchor-relative XZ: route distance from the stop and signed offset to the left of the line. */
   track(x: number, z: number): [number, number]
+  /** Distance to the finite running path, including the residual beyond its
+   * buffers. A clamped route coordinate alone must not extend its ballast. */
+  runningDistance?(x:number,z:number):number
   /** Height of the drawn terrain at anchor-relative XZ: `low` never above any terrain ring, `high` never below one, `mid` the analytic surface. */
   ground(x: number, z: number): { low: number; mid: number; high: number }
   /** The same without the surveyed levels of an interchange. */
@@ -184,6 +203,9 @@ export interface KitPlacer {
 
 /** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
 export interface KitExclusion {
+  nativeBranches?: readonly number[]
+  /** Native cross-section centres where a reversing station has no template yard. */
+  tracksAt?(along: number): number[]
   /** Main line: no footprint may reach into `left` in [minLeft, maxLeft] anywhere. */
   trackMinLeft: number
   trackMaxLeft: number
@@ -1637,6 +1659,7 @@ export interface SerializedRoadGraph {
   portals: number[][]
   /** [edgeAIdx, edgeBIdx, separationDm] paired opposite-direction dual-carriageway edges. */
   duals: number[][]
+  surfaceSurvey?: RoadSurfaceSurvey
 }
 
 /** One side of a raised road: end points in anchor-relative XZ with their road heights. */
@@ -1751,13 +1774,22 @@ interface RibbonBand {
 }
 
 interface RibbonOptions {
+  supports?: RoadSupportPlan[]
+  endSections?: Map<number, (RoadBoundary & {x:number;z:number})[]>
+  endFrames?: ReadonlyMap<string, readonly [number,number]>
+  endCuts?: RoadSurfaceSurvey['cutSections']
+  sourceSections?: RoadSurfaceSurvey['roadSections']
+  levelCrossings?:readonly RoadRailCrossing[]
+  endWidths?: ReadonlyMap<number, readonly [number | undefined,number | undefined]>
+  endLifts?: ReadonlyMap<number, readonly [number | undefined,number | undefined]>
+  parapets?: RoadParapet[]
   rampSides?: RampSide[]
   /** True where the road passes over a track: a carried road is a deck there, with no fill or abutment. */
   overTrack?: (x: number, z: number) => boolean
   /** True where a mapped track lies near (x, z): keeps bridge piers clear of ALL kit.rails as well as ex.rails. */
   pierBlocked?: (x: number, z: number) => boolean
   /** True between two tracks: a street at ground level ends there, also when it goes on under or over the yard. */
-  inYard?: (x: number, z: number) => boolean
+  inYard?: (x: number, z: number, roadY?:number) => boolean
   corridorStep?: number
   skirts?: boolean
 }
@@ -1772,6 +1804,9 @@ export function pushSkirtVert(acc: Acc, x: number, y: number, z: number, nx: num
 }
 
 interface RibbonPath {
+  edge?: number
+  surveyed?: boolean
+  gradeKnots?:readonly number[]
   pts: [number, number][]
   bands: RibbonBand[]
   mark?: number
@@ -1788,6 +1823,8 @@ interface RibbonPath {
   joined?: readonly [boolean, boolean]
   /** Height of the mapped deck that carries this piece: the road is only paint on it. */
   deckY?: (a: number, l: number) => number
+  /** A continuous observed road surface, registered to the rail datum. */
+  heightAt?: (s: number, totalLen: number) => number
 }
 
 /** Between two decks too near for this grade a motorway keeps its height. */
@@ -1860,19 +1897,25 @@ function streetTrack(placer: KitPlacer, x: number, z: number): [number, number] 
 /** No pier or bank wall stands here: a track or its ballast is too near. */
 function besideRails(placer: KitPlacer, ex: KitExclusion, x: number, z: number, skipSharedBallast = false): boolean {
   const [ga, gl] = placer.track(x, z)
-  return Math.abs(gl) < TRACK_CLEAR_M ||
-    ex.ballast.some((b) => (!skipSharedBallast || !b.shared) && ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
-    ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
+  return runningNear(placer,x,z,TRACK_CLEAR_M)&&Math.abs(gl) < TRACK_CLEAR_M ||
+    ex.ballast.some((b) => runningNear(placer,x,z,Math.max(Math.abs(b.left0),Math.abs(b.left1))+2.2) && (!skipSharedBallast || !b.shared) && ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
+    ex.rails.some((r) => runningNear(placer,x,z,Math.abs(r.left)+TRACK_CLEAR_M) && ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
+}
+
+function runningNear(placer:KitPlacer,x:number,z:number,reach:number):boolean {
+  return !placer.runningDistance||placer.runningDistance(x,z)<=reach
 }
 
 function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPath[], maxDistM: number, step: number, opts?: RibbonOptions): Generator<void, void, void> {
   const corridorStep = opts?.corridorStep ?? step
+  const ballastReach=Math.max(0,...ex.ballast.map(b=>Math.max(Math.abs(b.left0),Math.abs(b.left1))))
   const emitSkirts = Boolean(opts?.skirts)
   const skirtCol = rgb(ROAD_SKIRT_COLOUR)
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
   let work = 0
-  for (const { pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined, deckY } of paths) {
+  for (const { edge, pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined, deckY, heightAt, surveyed, gradeKnots } of paths) {
+    const pavingStart=acc.idx.length
     const deckDepth = floorAt ? CUTTING_DECK_DEPTH_M : BRIDGE_DECK_DEPTH_M
     if (pts.length < 2) continue
     // The street behind a deck is a ramp or a fill: it goes on over the wide ballast areas of a yard.
@@ -1880,16 +1923,22 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     const w = Math.max(...bands.map((b) => b.half))
     const dense: [number, number][] = []
     const isOrig: boolean[] = []
+    let pathAlong=0
     for (let i = 0; i < pts.length - 1; i++) {
       const [a0, l0] = pts[i]
       const [a1, l1] = pts[i + 1]
       const segDist = Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1))
       const segStep = deckY ? DECK_PAINT_STEP_M : segDist <= ROAD_DETAIL_MAX_M ? step : corridorStep
-      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / segStep))
-      for (let k = 0; k < n; k++) {
-        dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
-        isOrig.push(k === 0)
+      const distance=Math.hypot(a1-a0,l1-l0),n=Math.max(1,Math.ceil(distance/segStep))
+      const at=Array.from({length:n},(_,k)=>({t:k/n,pinned:k===0}))
+      for(const knot of gradeKnots??[]) if(knot>pathAlong+1e-6&&knot<pathAlong+distance-1e-6) at.push({t:(knot-pathAlong)/(distance||1),pinned:true})
+      at.sort((a,b)=>a.t-b.t)
+      for(let k=0;k<at.length;k++) {
+        const p=at[k]
+        if(k&&Math.abs(p.t-at[k-1].t)<1e-8) {isOrig[isOrig.length-1] ||= p.pinned;continue}
+        dense.push([a0+(a1-a0)*p.t,l0+(l1-l0)*p.t]);isOrig.push(p.pinned)
       }
+      pathAlong+=distance
     }
     dense.push(pts[pts.length - 1])
     isOrig.push(true)
@@ -1898,6 +1947,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     for (let i = 1; i < dense.length; i++) totalLen += Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1])
 
     interface RibbonBandSample {
+      half: number
       lx: number; lz: number; yL: number; lowL: number; toeYL: number; toeLX: number; toeLZ: number; dropL: number; outL: number
       rx: number; rz: number; yR: number; lowR: number; toeYR: number; toeRX: number; toeRZ: number; dropR: number; outR: number
     }
@@ -1920,17 +1970,23 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const tlen = Math.hypot(ta, tl) || 1
       const ua = ta / tlen
       const ul = tl / tlen
-      const pa = -ul
-      const pl = ua
+      let pa = -ul, pl = ua
+      const frame=(i===0||i===dense.length-1)?opts?.endFrames?.get(`${Math.round(a*100)},${Math.round(l*100)}`):undefined
+      if(frame) {
+        const cosine=frame[0]*pa+frame[1]*pl
+        if(Math.abs(cosine)>.5) {pa=frame[0]/cosine;pl=frame[1]/cosine}
+      }
       const cx = placer.fx * a + placer.lx * l
       const cz = placer.fz * a + placer.lz * l
       const [ga, gl] = streetTrack(placer, cx, cz)
       let dy = dyAt ? Math.max(0, dyAt(along, totalLen)) : 0
+      const observedY = heightAt?.(along, totalLen)
+      const roadY=observedY===undefined?undefined:observedY+.02
       // The head of a ramp is in the air beside the ballast: it goes on up to its deck.
       const overRails = gl - w < GAUGE_ROAD_M && gl + w > -TERMINUS_TRACK_SPACING_M - GAUGE_ROAD_M
-      const onBallast = !skipBallast && (dy < RAMP_HEAD_DY_M || overRails)
+      const onBallast = !skipBallast && (dy < RAMP_HEAD_DY_M || overRails) && runningNear(placer,cx,cz,w+1+ballastReach)
       const crosses = onBallast && prevGl !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prevGl!, gl) < b.left1 + 1 + w && Math.max(prevGl!, gl) > b.left0 - 1 - w)
-      const cut = crosses || Math.hypot(a, l) > maxDistM || (onBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)) || (!skipBallast && !isBridge && opts?.inYard?.(cx, cz) === true)
+      const cut = crosses || Math.hypot(a, l) > maxDistM || (onBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)) || (!skipBallast && !isBridge && opts?.inYard?.(cx, cz,roadY) === true)
       if (cut) {
         prevGl = null
         stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, dy: 0, orig: isOrig[i], cut: true, over: false, deck: false, bands: [] })
@@ -1942,13 +1998,78 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const pz = placer.fz * pa + placer.lz * pl
       const tx = placer.fx * ua + placer.lx * ul
       const tz = placer.fz * ua + placer.lz * ul
+      const source=edge===undefined?undefined:opts?.sourceSections?.[edge]
+      const sourceSection=(()=>{
+        if(!source?.length) return undefined
+        let j=1
+        while(j<source.length-1&&source[j].along<along) j++
+        const p=source[Math.max(0,j-1)],q=source[Math.min(source.length-1,j)],t=Math.max(0,Math.min(1,(along-p.along)/(q.along-p.along||1)))
+        return {left:p.left.map((v,k)=>v+(q.left[k]-v)*t),right:p.right.map((v,k)=>v+(q.right[k]-v)*t),half:p.half+(q.half-p.half)*t}
+      })()
       const curBands: RibbonBandSample[] = bands.map((band) => {
-        const lx = cx + px * band.half, lz = cz + pz * band.half
-        const rx = cx - px * band.half, rz = cz - pz * band.half
+        let pavingLift = surveyed ? 0.02 : band.lift
+        if(!surveyed&&edge!==undefined) for(const end of [0,1] as const) {
+          const target=opts?.endLifts?.get(edge)?.[end]
+          if(target===undefined) continue
+          const t=Math.min(1,Math.max(0,(end?totalLen-along:along)/4)),blend=1-t*t*(3-2*t)
+          pavingLift+=(target-band.lift)*blend
+        }
+        const profileHalf=(sourceSection?.half??w)*band.half/w
+        let half=profileHalf
+        const widths=edge===undefined?undefined:opts?.endWidths?.get(edge)
+        if(widths) for(const end of [0,1] as const) {
+          const target=widths[end]
+          if(target===undefined||target>=profileHalf) continue
+          // Join the known narrower section inside the wider road's own
+          // envelope, with a gradual shoulder transition on that arm.
+          const reach=Math.min(totalLen/2,Math.max(10,(profileHalf-target)*15))
+          const t=Math.min(1,(end?totalLen-along:along)/(reach||1)),blend=t*t*(3-2*t)
+          half=Math.min(half,target+(profileHalf-target)*blend)
+        }
+        let lx = cx + px * half, lz = cz + pz * half
+        let rx = cx - px * half, rz = cz - pz * half
+        if(sourceSection) {
+          const {left,right}=sourceSection
+          const mx=(left[0]+right[0])/2,mz=(left[1]+right[1])/2,ratio=half/(sourceSection.half||w)
+          const la=mx+(left[0]-mx)*ratio,ll=mz+(left[1]-mz)*ratio,ra=mx+(right[0]-mx)*ratio,rl=mz+(right[1]-mz)*ratio
+          lx=placer.fx*la+placer.lx*ll;lz=placer.fz*la+placer.lz*ll
+          rx=placer.fx*ra+placer.lx*rl;rz=placer.fz*ra+placer.lz*rl
+        }
+        if(source?.length) for(const end of [0,1]) {
+          const p=pts[end?pts.length-1:0],q=pts[end?pts.length-2:1],frame=opts?.endFrames?.get(`${Math.round(p[0]*100)},${Math.round(p[1]*100)}`)
+          if(!frame) continue
+          const da=(p[0]-q[0])*(end?1:-1),dl=(p[1]-q[1])*(end?1:-1),n=Math.hypot(da,dl)||1,cosine=frame[0]*(-dl/n)+frame[1]*(da/n)
+          if(Math.abs(cosine)<.5) continue
+          const reach=Math.min(totalLen/2,Math.max(12,w*4)),t=Math.min(1,(end?totalLen-along:along)/(reach||1)),blend=1-t*t*t*(t*(6*t-15)+10)
+          const x=(placer.fx*frame[0]+placer.lx*frame[1])*half/cosine,z=(placer.fz*frame[0]+placer.lz*frame[1])*half/cosine
+          lx+=(cx+x-lx)*blend;lz+=(cz+z-lz)*blend;rx+=(cx-x-rx)*blend;rz+=(cz-z-rz)*blend
+        }
+        if(edge!==undefined) for(const end of [0,1]) {
+          const section=opts?.endCuts?.[edge]?.[end]
+          if(!section) continue
+          const reach=Math.min(totalLen/2,Math.max(12,w*4)),t=Math.min(1,(end?totalLen-along:along)/(reach||1)),blend=1-t*t*t*(t*(6*t-15)+10)
+          if(blend<=0) continue
+          const p=pts[end?pts.length-1:0],ax=placer.fx*p[0]+placer.lx*p[1],az=placer.fz*p[0]+placer.lz*p[1]
+          const endHalf=source?.[end?source.length-1:0]?.half??w
+          const offsets=section.map(([a,l])=>[(placer.fx*a+placer.lx*l-ax)*half/endHalf,(placer.fz*a+placer.lz*l-az)*half/endHalf])
+          lx+=(cx+offsets[0][0]-lx)*blend;lz+=(cz+offsets[0][1]-lz)*blend
+          rx+=(cx+offsets[1][0]-rx)*blend;rz+=(cz+offsets[1][1]-rz)*blend
+        }
         const gL = placer.ground(lx, lz)
         const gR = placer.ground(rx, rz)
-        let yL = (deckY?.(a, l) ?? Math.max(kitFlatY(gL, gl) + (floorAt ? 0 : dy), floor)) + band.lift
-        let yR = (deckY?.(a, l) ?? Math.max(kitFlatY(gR, gl) + (floorAt ? 0 : dy), floor)) + band.lift
+        let yL = (deckY?.(a, l) ?? observedY ?? Math.max(kitFlatY(gL, gl) + (floorAt ? 0 : dy), floor)) + pavingLift
+        let yR = (deckY?.(a, l) ?? observedY ?? Math.max(kitFlatY(gR, gl) + (floorAt ? 0 : dy), floor)) + pavingLift
+        if(edge!==undefined&&observedY!==undefined) for(const crossing of opts?.levelCrossings??[]) {
+          if(!crossing.edges.includes(edge)||Math.hypot(cx-crossing.x,cz-crossing.z)>20) continue
+          const rail=crossing.nodes.reduce((p,q)=>Math.hypot(p.x-crossing.x,p.z-crossing.z)<Math.hypot(q.x-crossing.x,q.z-crossing.z)?p:q)
+          const sideReach=Math.max(Math.abs((lx-cx)*rail.px+(lz-cz)*rail.pz),Math.abs((rx-cx)*rail.px+(rz-cz)*rail.pz))
+          const center=crossingRailSurface(crossing,cx,cz),t=Math.max(0,Math.min(1,(center.distance-1.1-sideReach)/2)),weight=1-t*t*(3-2*t)
+          // The longitudinal solve fixes the road centre. Its actual two
+          // edges must also follow the railway's grade and cant: a sloping
+          // railway is not a horizontal plane across an oblique road.
+          yL+=(crossingRailSurface(crossing,lx,lz).y-center.y)*weight
+          yR+=(crossingRailSurface(crossing,rx,rz).y-center.y)*weight
+        }
         if (isBridge && !floorAt) {
           // Keep bridge deck flat across terrain valleys near tracks so it neither dips sharply toward the rail nor violates loading gauge.
           const overL = besideRails(placer, ex, lx, lz) || opts?.pierBlocked?.(lx, lz) === true
@@ -1958,8 +2079,11 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
             const railYR = placer.railY?.(rx, rz, ga) ?? 0
             const railBase = Math.max(railYL, railYR)
             const deckFloor = railBase + Math.max(dy, BRIDGE_DECK_DEPTH_M + 5.2) + band.lift
-            if (overL) yL = Math.max(yL, deckFloor)
-            if (overR) yR = Math.max(yR, deckFloor)
+            if (observedY !== undefined) yL = yR = Math.max(yL, yR, railBase + BRIDGE_DECK_DEPTH_M + 5.2 + band.lift)
+            else {
+              if (overL) yL = Math.max(yL, deckFloor)
+              if (overR) yR = Math.max(yR, deckFloor)
+            }
           }
         }
         const toeYL = Math.min(gL.low - ROAD_SKIRT_BURY_M, yL - ROAD_SKIRT_MIN_DROP_M)
@@ -1969,13 +2093,21 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         const outL = Math.min(0.5, dropL * 0.55)
         const outR = Math.min(0.5, dropR * 0.55)
         return {
+          half,
           lx, lz, yL, lowL: gL.low, toeYL, toeLX: lx + px * outL, toeLZ: lz + pz * outL, dropL, outL,
           rx, rz, yR, lowR: gR.low, toeYR, toeRX: rx - px * outR, toeRZ: rz - pz * outR, dropR, outR
         }
       })
-      if (floorAt) dy = Math.max(...curBands.map((b, bi) => Math.max(b.yL - b.lowL, b.yR - b.lowR) - bands[bi].lift))
+      if (floorAt || heightAt) dy = Math.max(...curBands.map((b, bi) => Math.max(b.yL - b.lowL, b.yR - b.lowR) - bands[bi].lift))
       const over = floorAt !== undefined && opts?.overTrack !== undefined && [-w, 0, w].some((q) => opts.overTrack!(cx + px * q, cz + pz * q))
       stations.push({ cx, cz, px, pz, gl, tx, tz, along, dy, orig: isOrig[i], cut: false, over, deck: Boolean(isBridge) || over, bands: curBands })
+    }
+    if(edge!==undefined && opts?.endSections) for(const st of [stations[0],stations.at(-1)!]) {
+      const b=st?.bands[0]
+      if(!b||st.cut) continue
+      const sections=opts.endSections.get(edge)??[]
+      sections.push({x:st.cx,z:st.cz,left:[b.lx,b.yL,b.lz],right:[b.rx,b.yR,b.rz]})
+      opts.endSections.set(edge,sections)
     }
     const deckEnd = (i: number) => stations[i].deck !== stations[i - 1]?.deck || stations[i].deck !== stations[i + 1]?.deck
 
@@ -2001,6 +2133,8 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
               const ab = aSt.bands[bi], bb = bSt.bands[bi], mb = mSt.bands[bi]
               dev = Math.max(
                 dev,
+                opts?.endFrames?.size?Math.hypot(mb.lx-(ab.lx+(bb.lx-ab.lx)*t),mb.lz-(ab.lz+(bb.lz-ab.lz)*t)):0,
+                opts?.endFrames?.size?Math.hypot(mb.rx-(ab.rx+(bb.rx-ab.rx)*t),mb.rz-(ab.rz+(bb.rz-ab.rz)*t)):0,
                 Math.abs(mb.yL - (ab.yL + (bb.yL - ab.yL) * t)),
                 Math.abs(mb.yR - (ab.yR + (bb.yR - ab.yR) * t)),
                 Math.abs(mb.toeYL - (ab.toeYL + (bb.toeYL - ab.toeYL) * t)),
@@ -2060,12 +2194,13 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
           }
           const pt = prevTop?.[bi]
           const stopCode = mark === ROAD_ZEBRA_CODE ? (band.stopBar === 'full' ? 1 : band.stopBar === 'approach' ? 0.5 : 0) : 0
-          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, band.half / 16), band.oneway ? 1 : 0, stopCode]
+          const pCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, pb.half / 16), band.oneway ? 1 : 0, stopCode]
+          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, cb.half / 16), band.oneway ? 1 : 0, stopCode]
           const surf = mark === undefined ? SURF_PLAIN : mark
-          const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol, surf, band.half, prev.along)
-          const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol, surf, -band.half, prev.along)
-          const cL = mark === undefined ? pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol) : pushVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol, surf, band.half, cur.along)
-          const cR = mark === undefined ? pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol) : pushVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol, surf, -band.half, cur.along)
+          const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, pCol, surf, pb.half, prev.along)
+          const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, pCol, surf, -pb.half, prev.along)
+          const cL = mark === undefined ? pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol) : pushVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol, surf, cb.half, cur.along)
+          const cR = mark === undefined ? pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol) : pushVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol, surf, -cb.half, cur.along)
           upTri(acc, pL, pR, cR)
           upTri(acc, pL, cR, cL)
           nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
@@ -2082,6 +2217,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
               const lo1 = pushSkirtVert(acc, cb.lx, cb.yL - deckDepth, cb.lz, pN[0], 0, pN[2], concreteCol)
               const lt1 = pushSkirtVert(acc, cb.lx, cb.yL + BRIDGE_PARAPET_H_M, cb.lz, pN[0], 0, pN[2], concreteCol)
               const lt0 = pushSkirtVert(acc, pb.lx, pb.yL + BRIDGE_PARAPET_H_M, pb.lz, pN[0], 0, pN[2], concreteCol)
+              opts?.parapets?.push({ faces: [acc.idx.length / 3, acc.idx.length / 3 + 1], a: [pb.lx, pb.yL, pb.lz], b: [cb.lx, cb.yL, cb.lz] })
               orientTri(acc, lo0, lo1, lt1, pN)
               orientTri(acc, lo0, lt1, lt0, pN)
               // Right outer deck fascia + parapet wall
@@ -2089,6 +2225,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
               const ro1 = pushSkirtVert(acc, cb.rx, cb.yR - deckDepth, cb.rz, mN[0], 0, mN[2], concreteCol)
               const rt1 = pushSkirtVert(acc, cb.rx, cb.yR + BRIDGE_PARAPET_H_M, cb.rz, mN[0], 0, mN[2], concreteCol)
               const rt0 = pushSkirtVert(acc, pb.rx, pb.yR + BRIDGE_PARAPET_H_M, pb.rz, mN[0], 0, mN[2], concreteCol)
+              opts?.parapets?.push({ faces: [acc.idx.length / 3, acc.idx.length / 3 + 1], a: [pb.rx, pb.yR, pb.rz], b: [cb.rx, cb.yR, cb.rz] })
               orientTri(acc, ro0, rt1, ro1, mN)
               orientTri(acc, ro0, rt0, rt1, mN)
               if (fullDetail) {
@@ -2097,6 +2234,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
                 const li1 = pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, mN[0], 0, mN[2], concreteCol)
                 const lit1 = pushSkirtVert(acc, cb.lx, cb.yL + BRIDGE_PARAPET_H_M, cb.lz, mN[0], 0, mN[2], concreteCol)
                 const lit0 = pushSkirtVert(acc, pb.lx, pb.yL + BRIDGE_PARAPET_H_M, pb.lz, mN[0], 0, mN[2], concreteCol)
+                opts?.parapets?.push({ faces: [acc.idx.length / 3, acc.idx.length / 3 + 1], a: [pb.lx, pb.yL, pb.lz], b: [cb.lx, cb.yL, cb.lz] })
                 orientTri(acc, li0, lit1, li1, mN)
                 orientTri(acc, li0, lit0, lit1, mN)
                 // Right inner parapet face
@@ -2104,6 +2242,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
                 const ri1 = pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, pN[0], 0, pN[2], concreteCol)
                 const rit1 = pushSkirtVert(acc, cb.rx, cb.yR + BRIDGE_PARAPET_H_M, cb.rz, pN[0], 0, pN[2], concreteCol)
                 const rit0 = pushSkirtVert(acc, pb.rx, pb.yR + BRIDGE_PARAPET_H_M, pb.rz, pN[0], 0, pN[2], concreteCol)
+                opts?.parapets?.push({ faces: [acc.idx.length / 3, acc.idx.length / 3 + 1], a: [pb.rx, pb.yR, pb.rz], b: [cb.rx, cb.yR, cb.rz] })
                 orientTri(acc, ri0, ri1, rit1, pN)
                 orientTri(acc, ri0, rit1, rit0, pN)
                 // Deck underside soffit (visible from train passing beneath overpass)
@@ -2215,14 +2354,38 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         if (st.cut || st.dy < BRIDGE_PIER_MIN_DY_M || st.along < nextPierS) continue
         if (!isRailBridge && Math.hypot(st.cx, st.cz) > ROAD_DETAIL_MAX_M) continue
         nextPierS = st.along + BRIDGE_PIER_STEP_M
-        if (pierFootprintOnTrack(st.cx, st.cz, st.tx, st.tz, BRIDGE_PIER_HALF_M)) continue
+        if (!opts?.supports && pierFootprintOnTrack(st.cx, st.cz, st.tx, st.tz, BRIDGE_PIER_HALF_M)) continue
         const b0 = st.bands[0]
         if (!b0) continue
         const gC = placer.ground(st.cx, st.cz)
         const deckBot = (b0.yL + b0.yR) * 0.5 - deckDepth + 0.05
-        emitBridgePier(acc, st.cx, st.cz, st.tx, st.tz, BRIDGE_PIER_HALF_M, gC.low - 0.5, deckBot, concreteCol)
+        if (opts?.supports) {
+          const candidates:import('./roadSupportLayout').RoadSupport[] = []
+          const atDistance=function*(distances:Iterable<number>) {
+          for (const ds of distances) {
+            const at = st.along + ds
+            if (at < 0 || at > totalLen) continue
+            const j = stations.findIndex(p => p.along >= at), a = stations[Math.max(0,j-1)], b = stations[Math.max(0,j)]
+            if (!a?.bands[0] || !b?.bands[0] || a.cut || b.cut) continue
+            const t = (at-a.along)/(b.along-a.along || 1)
+            const sideRoom = Math.max(0,bands[0].half-1)
+            for (const dl of [0, ...Array.from({length:Math.floor(sideRoom/1.5)},(_,k)=>1.5*(k+1)).flatMap(v=>[v,-v]), sideRoom, -sideRoom]) {
+              const x = a.cx+(b.cx-a.cx)*t+st.px*dl, z=a.cz+(b.cz-a.cz)*t+st.pz*dl
+              const topA=(a.bands[0].yL+a.bands[0].yR)*.5, topB=(b.bands[0].yL+b.bands[0].yR)*.5
+              let foot:number|undefined
+              yield {x,z,ux:st.tx,uz:st.tz,half:BRIDGE_PIER_HALF_M,get foot(){return foot??=placer.ground(x,z).low-.5},head:topA+(topB-topA)*t-deckDepth+.05,depth:deckDepth-.05}
+            }
+          }
+          }
+          candidates.push(...atDistance([0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12,14,-14,16,-16,18,-18,20,-20,22,-22,24,-24,26,-26,28,-28,30,-30]))
+          // Search the same supported span continuously enough to find a
+          // narrow clearance window between the original coarse stations.
+          const refined=function*(){for(let i=1;i<=300;i++)if(i%20) {yield i/10;yield -i/10}}
+          opts.supports.push({ candidates, refineCandidates:()=>atDistance(refined()), colour: concreteCol })
+        } else emitBridgePier(acc, st.cx, st.cz, st.tx, st.tz, BRIDGE_PIER_HALF_M, gC.low - 0.5, deckBot, concreteCol)
       }
     }
+    if(edge!==undefined) formCrossingPavement(acc,pavingStart,opts?.levelCrossings?.filter(c=>c.edges.includes(edge))??[],ROAD_MARK_CODE)
   }
 }
 
@@ -2545,8 +2708,8 @@ function solveRoadGraphElevations(
   for (let ei = 0; ei < nEdges; ei++) {
     const pts = edgePts[ei]
     if (pts.length < 2) { edgeEndJunc[ei] = [-1, -1]; continue }
-    const j0 = findJunctionAt(pts[0][0], pts[0][1])
-    const j1 = findJunctionAt(pts[pts.length - 1][0], pts[pts.length - 1][1])
+    const j0 = roadGraph.surfaceSurvey?.endJunctions?.[ei]?.[0] ?? findJunctionAt(pts[0][0], pts[0][1])
+    const j1 = roadGraph.surfaceSurvey?.endJunctions?.[ei]?.[1] ?? findJunctionAt(pts[pts.length - 1][0], pts[pts.length - 1][1])
     edgeEndJunc[ei] = [j0, j1]
     const b = bridgeByEdge.get(ei)
     if (!b) continue
@@ -2725,7 +2888,12 @@ function emitJunctionPolygons(
   acc: Acc,
   maxDistM: number,
   floors?: ReadonlyMap<number, number>,
-  pierBlocked?: (x: number, z: number) => boolean
+  pierBlocked?: (x: number, z: number) => boolean,
+  surfaceHeights?: ReadonlyMap<number, number>,
+  surfaceBridges?: ReadonlySet<number>,
+  supports?: RoadSupportPlan[],
+  junctionBoundaries?: ReadonlyMap<number, readonly RoadBoundary[]>,
+  levelCrossings:readonly RoadRailCrossing[]=[]
 ): void {
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
@@ -2735,13 +2903,19 @@ function emitJunctionPolygons(
     const row = roadGraph.junctions[ji]
     const dominantCls = row[0]
     const flags = row[1]
-    const isBridge = Boolean(flags & KIT_ROAD_FLAG_BRIDGE) || decodeFlagsLayer(flags) > 0
+    const isBridge = Boolean(flags & KIT_ROAD_FLAG_BRIDGE) || decodeFlagsLayer(flags) > 0 || surfaceBridges?.has(ji)
     const noBallastCut = Boolean(flags & KIT_ROAD_FLAG_NO_BALLAST_CUT)
     const dy = junctionDy[ji] ?? 0
+    const surfaceY = surfaceHeights?.get(ji)
     const [ca, cl] = centroid(poly)
     const dist = Math.hypot(ca, cl)
     if (!Number.isFinite(ca) || !Number.isFinite(cl) || dist > maxDistM) continue
-    const usePoly = dist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyOuterJunctionPoly(poly, dominantCls >= 5 && poly.length <= 9 ? 3 : 4) : poly
+    const simplified = surfaceY===undefined && dist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyOuterJunctionPoly(poly, dominantCls >= 5 && poly.length <= 9 ? 3 : 4) : poly
+    const usePoly=surfaceY===undefined?simplified:simplified.map(([a,l]):[number,number]=>{
+      const [x,z]=junctionBoundaryPoint(placer.fx*a+placer.lx*l,placer.fz*a+placer.lz*l,junctionBoundaries?.get(ji)??[])
+      return [placer.fx*x+placer.fz*z,placer.lx*x+placer.lz*z]
+    })
+    const ringY=surfaceY===undefined?[]:junctionRingHeights(usePoly.map(([a,l])=>[placer.fx*a+placer.lx*l,placer.fz*a+placer.lz*l]),junctionBoundaries?.get(ji)??[],surfaceY+.02)
 
     const xs: number[] = []
     const zs: number[] = []
@@ -2755,7 +2929,7 @@ function emitJunctionPolygons(
       const x = placer.fx * a + placer.lx * l
       const z = placer.fz * a + placer.lz * l
       const [ga, gl] = streetTrack(placer, x, z)
-      if (!isBridge && !noBallastCut && !floors?.has(ji) && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)) {
+      if (!isBridge && !noBallastCut && !floors?.has(ji) && ex.ballast.some((b) => runningNear(placer,x,z,Math.max(Math.abs(b.left0),Math.abs(b.left1))+.8) && ga > b.along0 && ga < b.along1 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)) {
         onBallast = true
         break
       }
@@ -2767,13 +2941,15 @@ function emitJunctionPolygons(
         crossesRail = true
         maxRailY = Math.max(maxRailY, placer.railY?.(x, z, ga) ?? 0)
       }
-      ys.push(gY + lift)
+      ys.push(surfaceY === undefined ? gY + lift : ringY[ys.length])
     }
     if (onBallast) continue
     // Keep the entire bridge junction level above terrain valleys and train loading gauge when crossing a rail.
     if (isBridge && crossesRail) {
-      const levelY = Math.max(maxGroundY + lift, maxRailY + Math.max(dy, BRIDGE_DECK_DEPTH_M + 5.2) + roadLiftM(dominantCls))
-      for (let k = 0; k < ys.length; k++) ys[k] = levelY
+      const levelY = surfaceY === undefined
+        ? Math.max(maxGroundY + lift, maxRailY + Math.max(dy, BRIDGE_DECK_DEPTH_M + 5.2) + roadLiftM(dominantCls))
+        : Math.max(surfaceY, maxRailY + BRIDGE_DECK_DEPTH_M + 5.2) + roadLiftM(dominantCls)
+      for (let k = 0; k < ys.length; k++) ys[k] = surfaceY===undefined?levelY:Math.max(ys[k],maxRailY+BRIDGE_DECK_DEPTH_M+5.2+.02)
     }
     if (floors?.has(ji)) {
       const out = signedArea(xs, zs) > 0 ? 1 : -1
@@ -2788,12 +2964,14 @@ function emitJunctionPolygons(
     }
 
     const contour = usePoly.map(([a, l]) => new THREE.Vector2(a, l))
-    const tris = usePoly.length === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(contour, [])
+    const initialTris = usePoly.length === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(contour, [])
+    const tris = surfaceY===undefined?initialTris:junctionTriangles(usePoly,initialTris)
     if (!tris.length) continue
 
     // tint.z = 1 selects plain junction asphalt/pavers in StationKitMaterials (streetish=1, zero lane dashes/gutter).
     const jTint: [number, number, number] = [Math.min(1, 3.5 / 16), 0, 1]
     const surf = ROAD_MARK_CODE + dominantCls
+    const pavingStart=acc.idx.length
     const base = acc.pos.length / 3
     for (let k = 0; k < usePoly.length; k++) {
       pushVert(acc, xs[k], ys[k], zs[k], 0, 1, 0, jTint, surf, 0, 0)
@@ -2805,6 +2983,7 @@ function emitJunctionPolygons(
       upTri(acc, base + i0, base + i1, base + i2)
     }
 
+    formCrossingPavement(acc,pavingStart,levelCrossings.filter(c=>c.edges.some(edge=>roadGraph.surfaceSurvey?.endJunctions?.[edge]?.includes(ji))),ROAD_MARK_CODE)
     // Elevated bridge junctions get a solid underside soffit cap and a central support pier (when off rail ballast).
     if (dy >= BRIDGE_PARAPET_MIN_DY_M) {
       const sBase = acc.pos.length / 3
@@ -2840,10 +3019,27 @@ function emitJunctionPolygons(
           isOnTrack(cx + jHalf, cz - jHalf) ||
           isOnTrack(cx + jHalf, cz + jHalf) ||
           isOnTrack(cx - jHalf, cz + jHalf)
-        if (!onTrack) {
+        if (supports || !onTrack) {
           const gC = placer.ground(cx, cz)
-          const deckBot = kitFlatY(gC, placer.track(cx, cz)[1]) + lift - BRIDGE_DECK_DEPTH_M + 0.05
-          emitBridgePier(acc, cx, cz, placer.fx, placer.fz, jHalf, gC.low - 0.5, deckBot, concreteCol)
+          const deckBot = (surfaceY === undefined ? kitFlatY(gC, placer.track(cx, cz)[1]) + lift : Math.min(...ys)) - BRIDGE_DECK_DEPTH_M + 0.05
+          if (supports) {
+            const candidates = []
+            for (const r of [0,2,4,6,8,10,12,14,16,18,20,24,28,32]) for (let k=0;k<(r?24:1);k++) {
+              const x=cx+r*Math.cos(k*Math.PI/12), z=cz+r*Math.sin(k*Math.PI/12)
+              let top: number | undefined
+              for (const [a,b,c] of tris) {
+                const det=(zs[b]-zs[c])*(xs[a]-xs[c])+(xs[c]-xs[b])*(zs[a]-zs[c])
+                if(Math.abs(det)<1e-9) continue
+                const u=((zs[b]-zs[c])*(x-xs[c])+(xs[c]-xs[b])*(z-zs[c]))/det
+                const v=((zs[c]-zs[a])*(x-xs[c])+(xs[a]-xs[c])*(z-zs[c]))/det
+                if(u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7) { top=ys[a]*u+ys[b]*v+ys[c]*(1-u-v); break }
+              }
+              // A broad fork may be carried by the adjoining bridge arm;
+              // final triangle coverage below rejects anything off that deck.
+              candidates.push({x,z,ux:placer.fx,uz:placer.fz,half:jHalf,foot:placer.ground(x,z).low-.5,head:top===undefined?deckBot:top-BRIDGE_DECK_DEPTH_M+.05,depth:BRIDGE_DECK_DEPTH_M-.05})
+            }
+            supports.push({candidates,colour:concreteCol})
+          } else emitBridgePier(acc, cx, cz, placer.fx, placer.fz, jHalf, gC.low - 0.5, deckBot, concreteCol)
         }
       }
     }
@@ -3533,18 +3729,39 @@ const GAUGE_CELL_M = 20
 /** Mapped tracks farther than this from the game line belong to other lines. */
 const GAUGE_LINE_M = 30
 
+const alignedRails = new WeakMap<KitPlacer, WeakMap<object, [number, number][][]>>()
+/** The same source-to-native transform for paving masks and the Track Tool. */
+export function alignedKitRailPaths(kit: Pick<StationKitData, 'rails' | 'railGuide' | 'railMain'>, placer?: KitPlacer): [number, number][][] {
+  if (!kit.railGuide || !placer) return (kit.rails ?? []).map(r => outlineFromFlat(r, 0, 0.1))
+  let cache = alignedRails.get(placer)
+  if (!cache) { cache = new WeakMap(); alignedRails.set(placer, cache) }
+  const known = cache.get(kit)
+  if (known) return known
+  const primary = new Set(kit.railMain)
+  const paths = (kit.rails ?? []).filter((_, i) => !primary.has(i)).map(row => {
+    const points: [number, number][] = []
+    walkPolyline(outlineFromFlat(row, 0, 0.1), 4, (a, l) => {
+      const p = alignKitRailPoint(a, l, kit.railGuide!, placer.line)
+      points.push(p ? [p.x * placer.fx + p.z * placer.fz, p.x * placer.lx + p.z * placer.lz] : [a, l])
+    })
+    return points
+  })
+  cache.set(kit, paths)
+  return paths
+}
+
 /** Whether a point lies within the clearance of a running track or of a mapped track beside it. */
 function trackGauge(kit: StationKitData, placer: KitPlacer): (x: number, z: number) => boolean {
   const cells = new Map<string, [number, number][]>()
-  for (const rail of kit.rails ?? []) walkPolyline(outlineFromFlat(rail, 0, 0.1), 2, (a, l) => {
+  for (const rail of alignedKitRailPaths(kit, placer)) walkPolyline(rail, 2, (a, l) => {
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l, key = `${Math.floor(x / GAUGE_CELL_M)},${Math.floor(z / GAUGE_CELL_M)}`
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key)!.push([x, z])
   })
   return (x, z) => {
     const left = placer.track(x, z)[1]
-    if (left < GAUGE_ROAD_M && left > -TERMINUS_TRACK_SPACING_M - GAUGE_ROAD_M) return true
-    if (Math.abs(left) > GAUGE_LINE_M) return false
+    if (runningNear(placer,x,z,GAUGE_ROAD_M+(kit.railGuide?0:TERMINUS_TRACK_SPACING_M)) && left < GAUGE_ROAD_M && left > -(kit.railGuide ? 0 : TERMINUS_TRACK_SPACING_M) - GAUGE_ROAD_M) return true
+    if (!kit.railGuide && Math.abs(left) > GAUGE_LINE_M) return false
     const i = Math.floor(x / GAUGE_CELL_M), j = Math.floor(z / GAUGE_CELL_M)
     for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (cells.get(`${i + u},${j + v}`)?.some(([a, b]) => Math.hypot(a - x, b - z) < GAUGE_ROAD_M)) return true
     return false
@@ -3554,19 +3771,35 @@ function trackGauge(kit: StationKitData, placer: KitPlacer): (x: number, z: numb
 const YARD_GAP_M = 18
 
 /** Whether a point lies between two mapped tracks that share their ground. */
-function betweenTracks(kit: StationKitData, placer: KitPlacer): (x: number, z: number) => boolean {
-  const cells = new Map<string, [number, number][]>(), key = (i: number, j: number) => `${i},${j}`, at = (v: number) => Math.floor(v / YARD_GAP_M)
-  for (const rail of kit.rails ?? []) walkPolyline(outlineFromFlat(rail, 0, 0.1), 2, (a, l) => {
-    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l, k = key(at(x), at(z)), list = cells.get(k)
-    if (list) list.push([x, z])
-    else cells.set(k, [[x, z]])
-  })
-  return (x, z) => {
-    const near: [number, number, number][] = []
-    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const [a, b] of cells.get(key(at(x) + u, at(z) + v)) ?? []) {
-      const d = Math.hypot(a - x, b - z)
-      if (d < YARD_GAP_M) near.push([a - x, b - z, d])
+function betweenTracks(kit: StationKitData, placer: KitPlacer,tracks?:readonly NetTrack[]): (x: number, z: number,roadY?:number) => boolean {
+  const cells = new Map<string, [number, number,number,number][]>(), key = (i: number, j: number) => `${i},${j}`, at = (v: number) => Math.floor(v / YARD_GAP_M)
+  const add=(x:number,z:number,y:number,owner:number)=>{
+    const k=key(at(x),at(z)),list=cells.get(k),point:[number,number,number,number]=[x,z,y,owner]
+    if(list) list.push(point)
+    else cells.set(k,[point])
+  }
+  if(tracks) tracks.forEach((track,owner)=>{
+    for(let i=1;i<track.nodes.length;i++) {
+      const p=track.nodes[i-1],q=track.nodes[i],n=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/2))
+      for(let k=0;k<=n;k++) {const t=k/n;add(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t,p.y+(q.y-p.y)*t,owner)}
     }
+  })
+  else alignedKitRailPaths(kit, placer).forEach((rail,owner)=>walkPolyline(rail,2,(a,l)=>add(placer.fx*a+placer.lx*l,placer.fz*a+placer.lz*l,NaN,owner)))
+  return (x, z,roadY) => {
+    const byOwner=new Map<number,[number,number,number]>()
+    const rawNear:[number,number,number][]=[]
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const [a, b,y,owner] of cells.get(key(at(x) + u, at(z) + v)) ?? []) {
+      // A road below the entire rail stack passes under this owner. Its
+      // projection between elevated tracks is not a ground-level yard cut.
+      if(roadY!==undefined&&Number.isFinite(y)&&roadY<y-RAIL_STACK_M) continue
+      const d = Math.hypot(a - x, b - z)
+      if(d<YARD_GAP_M) {
+        if(!tracks) rawNear.push([a-x,b-z,d])
+        else if(d<(byOwner.get(owner)?.[2]??Infinity)) byOwner.set(owner,[a-x,b-z,d])
+      }
+    }
+    const near=tracks?[...byOwner.values()]:rawNear
+    if(near.length<2) return false
     const first = near.reduce((m, p) => (p[2] < m[2] ? p : m), near[0])
     return near.some(([a, b, d]) => d + first[2] < YARD_GAP_M && a * first[0] + b * first[1] < -0.9 * d * first[2])
   }
@@ -3655,7 +3888,8 @@ function trackDetours(edgePts: [number, number][][], edgeDecs: DecodedKitRoad[],
   const trackAt = (a: number, l: number) => streetTrack(placer, placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)
   const onBallast = (a: number, l: number, w: number): boolean => {
     const [ga, gl] = trackAt(a, l)
-    return ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)
+    const x=placer.fx*a+placer.lx*l,z=placer.fz*a+placer.lz*l
+    return ex.ballast.some((b) => runningNear(placer,x,z,Math.max(Math.abs(b.left0),Math.abs(b.left1))+w+1) && ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)
   }
   interface End { ei: number; p: [number, number]; inward: [number, number]; along: number; side: number; dy: number; dec: DecodedKitRoad }
   const ends = new Map<number, End[]>(), lost = junctionPolys.map((poly, ji) => !floors?.has(ji) && poly.length >= 3 && poly.some(([a, l]) => onBallast(a, l, 0)))
@@ -3852,8 +4086,10 @@ function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: nu
  * `cls:9` service roads. Sits 3.5 cm below the lowest road asphalt (zero intersection z-fighting) and 10.5 cm above
  * surrounding lot ground with a clean vertical curb return, kept strictly clear of rail ballast, yards, and water.
  */
+interface ServiceApronPath { pts:[number,number][]; half:number; surface?:(a:number,l:number)=>number }
+
 function* emitRingAServiceAprons(
-  servicePaths: readonly { pts: [number, number][]; half: number }[],
+  servicePaths: readonly ServiceApronPath[],
   allRoadEndpoints: readonly [number, number][],
   placer: KitPlacer,
   ex: KitExclusion,
@@ -3900,7 +4136,7 @@ function* emitRingAServiceAprons(
   }
 
   let apronSamples = 0
-  for (const { pts, half } of servicePaths) {
+  for (const { pts, half, surface } of servicePaths) {
     if (pts.length < 2) continue
     const innerOff = Math.max(0.4, half - 0.08)
     const outerOff = half + SERVICE_CURB_WIDTH_M
@@ -3929,7 +4165,7 @@ function* emitRingAServiceAprons(
           ) continue
           const sample = (a: number, l: number) => {
             const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-            const g = placer.ground(x, z), y = kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
+            const g = placer.ground(x, z), y = surface?surface(a,l)+SERVICE_CURB_LIFT_M-roadLiftM(SERVICE_ROAD_CLS):kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
             return { x, z, y, low: g.low - 0.05 }
           }
           const pi0 = sample(ia0, il0), po0 = sample(oa0, ol0), pi1 = sample(ia1, il1), po1 = sample(oa1, ol1)
@@ -3969,7 +4205,8 @@ function* emitRingAServiceAprons(
       if (!clearCircle) continue
       const atAsphalt = (a: number, l: number) => {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        return pushVert(acc, x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + roadLiftM(SERVICE_ROAD_CLS) - 0.004, z, 0, 1, 0, [Math.min(1, 3.5 / 16), 0, 1], ROAD_MARK_CODE + SERVICE_ROAD_CLS, 0, 0)
+        const y=surface?surface(a,l):kitFlatY(placer.ground(x, z), placer.track(x, z)[1])+roadLiftM(SERVICE_ROAD_CLS)
+        return pushVert(acc, x, y - 0.004, z, 0, 1, 0, [Math.min(1, 3.5 / 16), 0, 1], ROAD_MARK_CODE + SERVICE_ROAD_CLS, 0, 0)
       }
       const mid = atAsphalt(p[0], p[1])
       const rim = Array.from({ length: TURN_HEAD_SIDES }, (_, k) => {
@@ -3985,7 +4222,7 @@ function* emitRingAServiceAprons(
         const sample = (r: number) => {
           const a = p[0] + ca * r, l = p[1] + cl * r
           const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-          const g = placer.ground(x, z), y = kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
+          const g = placer.ground(x, z), y = surface?surface(a,l)+SERVICE_CURB_LIFT_M-roadLiftM(SERVICE_ROAD_CLS):kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
           return { x, z, y, low: g.low - 0.05 }
         }
         return {
@@ -4025,7 +4262,8 @@ function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, plac
 
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
-  const rg = opts?.roadGraph ?? null, inYard = betweenTracks(kit, placer)
+  const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
+  let inYard = betweenTracks(kit, placer)
   const water = kitWater(kit)
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
@@ -4047,7 +4285,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
     const allEndpoints: [number, number][] = []
-    const serviceApronPaths: { pts: [number, number][]; half: number }[] = []
+    const serviceApronPaths: ServiceApronPath[] = []
     for (const { dec, pts } of surfaceRows) {
       if (pts.length < 2) continue
       allEndpoints.push(pts[0], pts[pts.length - 1])
@@ -4063,9 +4301,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   // Decode roadGraph edges and junction polygons cleanly once.
   const edgeDecs = rg.edges.map(decodeKitRoad)
-  const edgePts = rg.edges.map((row, i) => outlineFromFlat(row, edgeDecs[i].coordOffset, 0.1))
-  const junctionPolys = rg.junctions.map((row) => {
-    const raw = outlineFromFlat(row, 2, 0.1)
+  const edgePts = rg.edges.map((row, i) => {
+    const pts=outlineFromFlat(row,edgeDecs[i].coordOffset,.1),cuts=rg.surfaceSurvey?.cutPoints?.[i]
+    if(cuts?.length===2&&pts.length>=2) {pts[0]=[...cuts[0]];pts[pts.length-1]=[...cuts[1]]}
+    return pts
+  })
+  const junctionPolys = rg.junctions.map((row,i) => {
+    const precise=rg.surfaceSurvey?.polygons?.[i]
+    const raw:[number,number][]=precise?precise.map(p=>[...p]):outlineFromFlat(row, 2, 0.1)
     if (raw.length > 2 && Math.hypot(raw[0][0] - raw[raw.length - 1][0], raw[0][1] - raw[raw.length - 1][1]) < 0.05) {
       raw.pop()
     }
@@ -4080,8 +4323,49 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   }
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
-
   const mappedTrack = trackGauge(kit, placer)
+  let levelCrossings:RoadRailCrossing[]=[]
+  if(kit.railGuide||rg.surfaceSurvey?.levelCrossings?.length) {
+    const graph:KitTrackGraph={runs:[],buffers:[],stats:null as unknown as KitTrackGraph['stats']}
+    yield* buildKitTrackGraph(kit.rails??[],placer,ex,kit.railM??maxDistM,graph,kit.railMouths,kit.railDecks,kit.railGuide,kit.railMain,kit.railJoins)
+    const {tracks,runs}=kitTracks(graph,placer,ex),network=new TrackNetwork(tracks)
+    network.resolveHeights()
+    if(kit.railGuide) inYard=betweenTracks(kit,placer,tracks)
+    levelCrossings=roadRailCrossings(rg.surfaceSurvey?.levelCrossings??[],graph,tracks,runs,placer,kit.railMain,{edges:edgePts,ends:rg.surfaceSurvey?.endPoints,halves:edgeDecs.map(d=>d.halfWidthM)})
+  }
+  const surfaces = registeredRoadSurfaces(rg.surfaceSurvey, placer, edgePts, elev.edgeEndJunc, junctionPolys, {
+    levelCrossings, halfWidths: edgeDecs.map((d) => d.halfWidthM), bridges: edgeDecs.map((d,i) => d.bridge || d.layer > 0 || elev.edgeIsBridge[i]),
+    fallbackHeight(edge, a, l) {
+      const pts = edgePts[edge], p = pts[0], q = pts.at(-1)!, length = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+      const pa = -(q[1] - p[1]) / length, pl = (q[0] - p[0]) / length, half = edgeDecs[edge].halfWidthM
+      let best=Infinity,along=0,at=0,total=0
+      for(let i=1;i<pts.length;i++) {
+        const p=pts[i-1],q=pts[i],da=q[0]-p[0],dl=q[1]-p[1],len=Math.hypot(da,dl)
+        const t=Math.max(0,Math.min(1,((a-p[0])*da+(l-p[1])*dl)/(len*len||1)))
+        const d=(a-p[0]-da*t)**2+(l-p[1]-dl*t)**2
+        if(d<best) {best=d;at=along+len*t}
+        along+=len;total+=len
+      }
+      const rise=elev.edgeDyAt[edge]?.(at,total) ?? 0
+      return rise+Math.max(...[-half, 0, half].map(off => {
+        const x = placer.fx * (a + pa * off) + placer.lx * (l + pl * off), z = placer.fz * (a + pa * off) + placer.lz * (l + pl * off)
+        const [, gl] = placer.track(x, z)
+        return kitFlatY(placer.ground(x, z), gl)
+      }))
+    },
+    railFloor(a, l, pa, pl, half) {
+      let floor: number | null = null
+      for (let k = 0; k <= Math.ceil(half * 2); k++) {
+        const off = -half + half * 2 * k / Math.max(1, Math.ceil(half * 2)), aa = a + pa * off, ll = l + pl * off
+        const x = placer.fx * aa + placer.lx * ll, z = placer.fz * aa + placer.lz * ll
+        if (!besideRails(placer, ex, x, z) && !mappedTrack(x,z)) continue
+        const [ga] = placer.track(x, z), y = (placer.railY?.(x, z, ga) ?? 0) + Math.max(BRIDGE_DECK_DEPTH_M, MAPPED_DECK_DEPTH_M) + 6.1
+        floor = Math.max(floor ?? -Infinity, y)
+      }
+      return floor
+    }
+  })
+
   const overTrack = opts?.surveyedCutting ? mappedTrack : undefined
 
   const crossed = new Set(opts?.surveyedCutting && omitCorridor ? corridorCrossings(kit, placer, opts.modelledStreets).graph.edges : [])
@@ -4089,20 +4373,31 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   // 1. Setback-trimmed near road edges (0-2 km) with bridge clearance profiles & noBallastCut preservation.
   const paths: RibbonPath[] = []
+  const absorbedRoads=new Set(rg.surfaceSurvey?.absorbedEdges??[])
   for (let ei = 0; ei < rg.edges.length; ei++) {
     const rawPts = edgePts[ei]
-    if (rawPts.length < 2 || decks?.dropped.has(ei)) continue
+    if (rawPts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
     const dec = edgeDecs[ei]
-    const isBridge = elev.edgeIsBridge[ei]
-    const isRailBridge = elev.edgeIsRailBridge[ei]
+    const isBridge = surfaces.edges.has(ei) ? surfaces.bridges.has(ei) : elev.edgeIsBridge[ei]
+    let isRailBridge = elev.edgeIsRailBridge[ei]
+    if (isBridge && kit.railGuide && !isRailBridge) {
+      for (let i=1;i<rawPts.length&&!isRailBridge;i++) {
+        const p=rawPts[i-1],q=rawPts[i],da=q[0]-p[0],dl=q[1]-p[1],length=Math.hypot(da,dl)||1,n=Math.ceil(length/4)
+        for(let k=0;k<=n&&!isRailBridge;k++) for(const side of [-1,-.5,0,.5,1]) {
+          const a=p[0]+da*k/n-dl/length*dec.halfWidthM*side,l=p[1]+dl*k/n+da/length*dec.halfWidthM*side
+          if(mappedTrack(placer.fx*a+placer.lx*l,placer.fz*a+placer.lz*l)) {isRailBridge=true;break}
+        }
+      }
+    }
     const minDist = Math.min(
       Math.hypot(rawPts[0][0], rawPts[0][1]),
       Math.hypot(rawPts[rawPts.length - 1][0], rawPts[rawPts.length - 1][1])
     )
     const free = freePart(rawPts)
     if (!free) continue
-    const pts = minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(free.pts, 1.6) : free.pts, rise = elev.edgeDyAt[ei], whole = polylineLen2D(rawPts)
+    const pts = !rg.surfaceSurvey && minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(free.pts, 1.6) : free.pts, rise = elev.edgeDyAt[ei], whole = polylineLen2D(rawPts)
     paths.push({
+      edge: ei,
       pts,
       bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls,
@@ -4110,7 +4405,10 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       dyAt: free.pts === rawPts || !rise ? rise : (s) => rise(s + free.fromM, whole),
       isBridge,
       isRailBridge,
-      joined: [0, 1].map((k) => (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
+      surveyed: surfaces.edges.has(ei),
+      gradeKnots:surfaces.knots.get(ei)?.map(s=>s-(free.pts===rawPts?0:free.fromM)),
+      heightAt: surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined,
+      joined: [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
   }
@@ -4154,9 +4452,41 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
 
+  const parapets: RoadParapet[] | undefined = rg.surfaceSurvey ? [] : undefined
+  const supports: RoadSupportPlan[] | undefined = rg.surfaceSurvey ? [] : undefined
+  const endSections: Map<number,(RoadBoundary & {x:number;z:number})[]> | undefined = rg.surfaceSurvey ? new Map() : undefined
+  const endFrames=new Map<string,readonly [number,number]>()
+  const endWidths=new Map<number,[number|undefined,number|undefined]>()
+  const endLifts=new Map<number,[number|undefined,number|undefined]>()
+  if(rg.surfaceSurvey) {
+    const ends=new Map<string,{edge:number;end:number;point:[number,number];normal:[number,number]}[]>()
+    for(let edge=0;edge<edgePts.length;edge++) for(const end of [0,1]) {
+      const key=rg.surfaceSurvey.endKeys?.[edge]?.[end],pts=edgePts[edge]
+      if(!key||pts.length<2||(elev.edgeEndJunc[edge]?.[end]??-1)>=0) continue
+      const p=pts[end?pts.length-1:0],q=pts[end?pts.length-2:1],da=(p[0]-q[0])*(end?1:-1),dl=(p[1]-q[1])*(end?1:-1),length=Math.hypot(da,dl)||1
+      const at=ends.get(key)??[];at.push({edge,end,point:p,normal:[-dl/length,da/length]});ends.set(key,at)
+    }
+    for(const at of ends.values()) {
+      if(at.length!==2) continue
+      const [a,b]=at
+      if(Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1])>.02) continue
+      const sign=a.normal[0]*b.normal[0]+a.normal[1]*b.normal[1]<0?-1:1,x=a.normal[0]+sign*b.normal[0],l=a.normal[1]+sign*b.normal[1],length=Math.hypot(x,l)||1
+      endFrames.set(`${Math.round(a.point[0]*100)},${Math.round(a.point[1]*100)}`,[x/length,l/length])
+      const half=Math.min(edgeDecs[a.edge].halfWidthM,edgeDecs[b.edge].halfWidthM)
+      for(const arm of at) {
+        const widths=endWidths.get(arm.edge)??[undefined,undefined];widths[arm.end]=half;endWidths.set(arm.edge,widths)
+      }
+      if(!surfaces.edges.has(a.edge)&&!surfaces.edges.has(b.edge)) {
+        const lift=Math.max(roadLiftM(edgeDecs[a.edge].cls),roadLiftM(edgeDecs[b.edge].cls))
+        for(const arm of at) {
+          const lifts=endLifts.get(arm.edge)??[undefined,undefined];lifts[arm.end]=lift;endLifts.set(arm.edge,lifts)
+        }
+      }
+    }
+  }
   const laid = layOnDecks(mapped, paths, placer)
   yield* layMappedDecks(mapped, kit, placer, ex, acc)
-  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, inYard })
+  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, inYard, parapets, supports, endSections, endFrames, endWidths, endLifts, endCuts:rg.surfaceSurvey?.cutSections, sourceSections:rg.surfaceSurvey?.roadSections, levelCrossings })
 
   const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
   emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))
@@ -4165,10 +4495,10 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   // Shared Ring A concrete sidewalk/curb aprons & stubbed loading turnarounds for ground-level cls:9 service roads.
   if (!kit.frontageSections?.length) {
     const allEndpoints: [number, number][] = []
-    const serviceApronPaths: { pts: [number, number][]; half: number }[] = []
+    const serviceApronPaths: ServiceApronPath[] = []
     for (let ei = 0; ei < rg.edges.length; ei++) {
       const pts = edgePts[ei]
-      if (pts.length < 2 || decks?.dropped.has(ei)) continue
+      if (pts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
       allEndpoints.push(pts[0], pts[pts.length - 1])
       const dec = edgeDecs[ei]
       if (
@@ -4178,15 +4508,36 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         !decks?.floorAt.has(ei) &&
         !mapped.some((d) => pts.some(([a, l]) => d.contains(a, l)))
       ) {
-        serviceApronPaths.push({ pts, half: dec.halfWidthM })
+        const height=surfaces.edges.get(ei)
+        serviceApronPaths.push({ pts, half: dec.halfWidthM, ...(height?{surface:(a:number,l:number)=>{
+          let distance=Infinity,along=0,at=0
+          for(let i=1;i<pts.length;i++) {
+            const p=pts[i-1],q=pts[i],da=q[0]-p[0],dl=q[1]-p[1],length=Math.hypot(da,dl),t=Math.max(0,Math.min(1,((a-p[0])*da+(l-p[1])*dl)/(length*length||1))),d=Math.hypot(a-p[0]-da*t,l-p[1]-dl*t)
+            if(d<distance) {distance=d;at=along+length*t}
+            along+=length
+          }
+          return height(at,along)+.02
+        }}:{}) })
       }
     }
     yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
   }
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
-  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack)
+  const surveyedBridgeJunctions = new Set([...surfaces.bridges].flatMap(ei => elev.edgeEndJunc[ei] ?? []))
+  const junctionBoundaries = new Map<number,RoadBoundary[]>()
+  for(const [edge,sections] of endSections??[]) for(const end of [0,1]) {
+    const ji=elev.edgeEndJunc[edge]?.[end],point=edgePts[edge]?.[end?edgePts[edge].length-1:0]
+    if(ji===undefined||ji<0||!point||!sections.length) continue
+    const x=placer.fx*point[0]+placer.lx*point[1],z=placer.fz*point[0]+placer.lz*point[1]
+    const closest=sections.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
+    if(Math.hypot(closest.x-x,closest.z-z)>.2) continue
+    const arms=junctionBoundaries.get(ji)??[];arms.push(closest);junctionBoundaries.set(ji,arms)
+  }
+  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, surfaces.junctions, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings)
   yield
+
+  openRoadParapets(acc, parapets ?? [], ROAD_MARK_CODE)
 
   // 4. Exact setback & mid-block crossings from roadGraph.crossings.
   yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
@@ -4194,6 +4545,24 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   // 5. Subtle tunnel portal headwalls / recessed mouths.
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
+  for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
+    emitBridgePier(acc,p.x,p.z,p.ux,p.uz,p.half,p.foot,p.head,colour)
+    // The bearing wedge meets the actual downward triangles across its
+    // complete footprint, including a grade change through the column top.
+    for (const poly of p.bearing ?? []) {
+      const ids=poly.map(([x,y,z])=>pushSkirtVert(acc,x,y,z,0,1,0,colour))
+      for(let i=1;i+1<ids.length;i++) upTri(acc,ids[0],ids[i],ids[i+1])
+      for(let i=0;i<poly.length;i++) {
+        const a=poly[i],b=poly[(i+1)%poly.length],mx=(a[0]+b[0])*.5-p.x,mz=(a[2]+b[2])*.5-p.z
+        if(Math.max(a[1],b[1])-p.head<1e-7) continue
+        const u=mx*p.ux+mz*p.uz,v=-mx*p.uz+mz*p.ux
+        if(Math.abs(Math.abs(u)-p.half)>1e-5&&Math.abs(Math.abs(v)-p.half)>1e-5) continue
+        const length=Math.hypot(mx,mz)||1,n:[number,number,number]=[mx/length,0,mz/length]
+        const verts=[[a[0],p.head,a[2]],[b[0],p.head,b[2]],b,a].map(([x,y,z])=>pushSkirtVert(acc,x,y,z,...n,colour))
+        orientTri(acc,verts[0],verts[1],verts[2],n);orientTri(acc,verts[0],verts[2],verts[3],n)
+      }
+    }
+  }
   if (import.meta.env.SSR && kit.frontageSections?.length) {
     inlayFrontages(kit, placer, ex, acc, (poly, reserve) => {
       const [cx, cz] = centroid(poly.map(([x, z]) => [x, z]))
@@ -4231,7 +4600,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     const [ga, gl] = placer.track(x, z)
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
   }
-  const rg = opts?.roadGraph ?? null
+  const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
   const roadRows = rg ? rg.edges : kit.roads
   const decoded = roadRows.map(decodeKitRoad)
   const edgePts = roadRows.map((row, r) => outlineFromFlat(row, decoded[r].coordOffset, 0.1))
@@ -5158,7 +5527,7 @@ export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOpt
  */
 export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph, detail?: KitRailDetailAccs): Generator<void, void, void> {
   const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
-  yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph, kit.railMouths, kit.railDecks)
+  yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph, kit.railMouths, kit.railDecks, kit.railGuide, kit.railMain, kit.railJoins)
   const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: Boolean(detail?.sleepers), ...(detail?.rail3dAcc ? { railCells: { chunkM: Infinity } } : {}) })
   const laid = yield* layKitTracks(tracks.input)
   takeKitTracks(graph, tracks, laid, detail?.joins)
@@ -5247,11 +5616,12 @@ const FINE_LINE_M = 4
 export function kitTracks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): { tracks: NetTrack[]; runs: number; lines: KitLine[] } {
   const fixed: NetTrack[] = [], lines: KitLine[] = []
   const rows = placer.rows?.(0, LINE_ROW_M) ?? [], s0 = Math.round((rows[0]?.s ?? 0) / SLEEPER_PITCH_M) * SLEEPER_PITCH_M
-  for (const branch of new Set(rows.map((r) => r.branch))) for (const second of [0, 1]) {
+  for (const branch of new Set(rows.map((r) => r.branch).filter(b => !ex.nativeBranches || ex.nativeBranches.includes(b)))) for (const second of [0, 1]) {
     let open: TrackNode[] = []
     const close = () => { if (open.length > 1) { fixed.push({ nodes: open, fixed: true }); lines.push({ s0, second: second === 1 }) } open = [] }
     for (const r of rows) if (r.branch === branch) {
       const left = second ? -(r.secondTrackM ?? DOUBLE_TRACK_SPACING_M) : 0
+      if (second && ex.tracksAt && !ex.tracksAt(placer.track(r.x, r.z)[0]).some(x => Math.abs(x - left) < 0.1)) { close(); continue }
       if (second && left > -0.1) { close(); continue }
       open.push({ x: r.x + r.lx * left, y: r.railY + (second ? r.secondUpM ?? 0 : 0), z: r.z + r.lz * left, px: r.lx, pz: r.lz, along: r.s - s0, toeY: r.railY })
     }
@@ -5525,8 +5895,7 @@ export function synthesizeVergeStreetTrees(
   }
 
   const railGrid = new Map<string, [number, number, number, number, number][]>()
-  for (const flat of kit.rails ?? []) {
-    const pts = outlineFromFlat(flat, 0, 0.1)
+  for (const pts of alignedKitRailPaths(kit, placer)) {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
       if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 30) continue
@@ -5726,12 +6095,12 @@ const YARD_MIN_TRACKS = 3
 export type RailYard = (a: number, l: number) => boolean
 
 /** True between, and just outside, at least three surveyed tracks side by side within about 20 m: the ground of a railway yard. */
-export function railYardAt(kit: Pick<StationKitData, 'rails'>): RailYard {
+export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railGuide'>, placer?: KitPlacer): RailYard {
   const cells = new Map<string, Set<number>>()
   const segs: [number, number, number, number][] = []
-  for (const flat of kit.rails ?? []) {
-    for (let k = 0; k + 3 < flat.length; k += 2) {
-      const a0 = flat[k] / 10, l0 = flat[k + 1] / 10, a1 = flat[k + 2] / 10, l1 = flat[k + 3] / 10
+  for (const points of alignedKitRailPaths(kit, placer)) {
+    for (let k = 0; k + 1 < points.length; k++) {
+      const [a0, l0] = points[k], [a1, l1] = points[k + 1]
       const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / (YARD_CELL_M / 2)))
       for (let i = 0; i <= n; i++) {
         const key = `${Math.floor((a0 + ((a1 - a0) * i) / n) / YARD_CELL_M)},${Math.floor((l0 + ((l1 - l0) * i) / n) / YARD_CELL_M)}`
