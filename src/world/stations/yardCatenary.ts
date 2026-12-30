@@ -101,6 +101,18 @@ interface Crossing {
   own: boolean
 }
 
+interface EmittedSpan {
+  x: number
+  z: number
+  lx: number
+  lz: number
+  lMin: number
+  lMax: number
+  y: number
+}
+
+const MAX_SPAN_SUPPORT_M = YARD_ROW_PITCH_M * 1.15
+
 export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[]): Generator<void, void, void> {
   if (!placer.rows) return
   const cellM = 40
@@ -146,6 +158,7 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
   }
   const solid = (ga: number) => ex.ballast.some((b) => !b.shared && ga > b.along0 && ga < b.along1)
   const standing: { x: number; z: number }[] = []
+  const spans: EmittedSpan[] = []
   const gameLines = new Map<number, KitLineRow[]>()
   for (const p of placer.rows(0, GAME_LINE_PITCH_M)) gameLines.set(p.branch, [...(gameLines.get(p.branch) ?? []), p])
   yield
@@ -203,7 +216,9 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
       const group = hits.slice(i, j + 1)
       i = j + 1
       if (group.length < MIN_TRACKS || group[group.length - 1].l - group[0].l < 7) continue
-      emitRow(steel, row, group, hits, placer)
+      const span = emitRow(steel, row, group, hits, placer)
+      if (!span) continue
+      spans.push(span)
       if (group.some((h) => h.own)) standing.push({ x: row.x, z: row.z })
     }
   }
@@ -211,18 +226,69 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
   for (const p of placer.rows(PORTAL_PHASE_M, PORTAL_PITCH_M)) if (standing.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < YARD_ROW_PITCH_M * 0.75)) portals.add(Math.round(p.s))
   yield
 
+  const isSupported = (x: number, y: number, z: number): boolean => {
+    let back = false
+    let ahead = false
+    for (const s of spans) {
+      if (Math.abs(y + RAIL_STACK_M - s.y) >= LEVEL_GAP_M) continue
+      const d = (x - s.x) * s.lz - (z - s.z) * s.lx
+      if (Math.abs(d) > MAX_SPAN_SUPPORT_M) continue
+      const l = (x - s.x) * s.lx + (z - s.z) * s.lz
+      if (l < s.lMin || l > s.lMax) continue
+      if (d <= 0) back = true
+      if (d >= 0) ahead = true
+      if (back && ahead) return true
+    }
+    return false
+  }
+  const clipToPortal = <T extends { x: number; y: number; z: number; ga: number }>(a: T, b: T, keepA: boolean): { x: number; y: number; z: number; ga: number } | null => {
+    const inside = keepA ? a : b
+    let bestT = -1
+    for (const s of spans) {
+      if (Math.abs(inside.y + RAIL_STACK_M - s.y) >= LEVEL_GAP_M) continue
+      const da = (a.x - s.x) * s.lz - (a.z - s.z) * s.lx
+      const db = (b.x - s.x) * s.lz - (b.z - s.z) * s.lx
+      if (da === 0 || db === 0 || (da > 0) === (db > 0)) continue
+      const t = da / (da - db)
+      const lx = a.x + (b.x - a.x) * t
+      const lz = a.z + (b.z - a.z) * t
+      const l = (lx - s.x) * s.lx + (lz - s.z) * s.lz
+      if (l < s.lMin || l > s.lMax) continue
+      if (keepA ? bestT < 0 || t < bestT : t > bestT) bestT = t
+    }
+    if (bestT < 0) return null
+    return {
+      x: a.x + (b.x - a.x) * bestT,
+      y: a.y + (b.y - a.y) * bestT,
+      z: a.z + (b.z - a.z) * bestT,
+      ga: a.ga + (b.ga - a.ga) * bestT
+    }
+  }
+  const messenger = (ga: number) => {
+    const u = ((((ga - PORTAL_PHASE_M) % YARD_ROW_PITCH_M) + YARD_ROW_PITCH_M) % YARD_ROW_PITCH_M) / (YARD_ROW_PITCH_M / 2) - 1
+    return MESSENGER_M - SAG_M * (1 - u * u)
+  }
+
   for (const run of graph.runs) {
     yield
     let from = run.pts[0]
     for (let k = 1; k < run.pts.length; k++) {
       const to = run.pts[k]
       if (to.along - from.along < WIRE_STEP_M && k < run.pts.length - 1) continue
-      const a = from, b = to
+      let a: { x: number; y: number; z: number; ga: number } = from
+      let b: { x: number; y: number; z: number; ga: number } = to
       from = to
-      if (Math.abs(a.gl) > ROW_HALF_M || !standing.some((q) => Math.hypot(q.x - a.x, q.z - a.z) < ROW_HALF_M)) continue
-      const messenger = (ga: number) => {
-        const u = ((((ga - PORTAL_PHASE_M) % YARD_ROW_PITCH_M) + YARD_ROW_PITCH_M) % YARD_ROW_PITCH_M) / (YARD_ROW_PITCH_M / 2) - 1
-        return MESSENGER_M - SAG_M * (1 - u * u)
+      const aOk = isSupported(a.x, a.y, a.z)
+      const bOk = isSupported(b.x, b.y, b.z)
+      if (!aOk && !bOk) continue
+      if (!bOk) {
+        const clipped = clipToPortal(a, b, true)
+        if (!clipped) continue
+        b = clipped
+      } else if (!aOk) {
+        const clipped = clipToPortal(a, b, false)
+        if (!clipped) continue
+        a = clipped
       }
       wire(wires, [a.x, a.y + RAIL_STACK_M + CONTACT_M, a.z], [b.x, b.y + RAIL_STACK_M + CONTACT_M, b.z])
       wire(wires, [a.x, a.y + RAIL_STACK_M + messenger(a.ga), a.z], [b.x, b.y + RAIL_STACK_M + messenger(b.ga), b.z])
@@ -230,7 +296,7 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
   }
 }
 
-function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer): void {
+function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer): EmittedSpan | null {
   const { lx, lz } = row
   const at = (l: number): [number, number] => [row.x + lx * l, row.z + lz * l]
   const y = Math.max(...group.map((h) => h.y))
@@ -240,7 +306,7 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
     for (let d = 0; d <= MAST_SHIFT_M && taken(masts[i]); d += 0.4) masts[i] = i === 0 ? m - d : i === masts.length - 1 || taken(m - d) ? m + d : m - d
   })
   const clearMasts = masts.filter((m) => !taken(m))
-  if (clearMasts.length < 2) return
+  if (clearMasts.length < 2) return null
   for (const m of clearMasts) {
     const [x, z] = at(m)
     const survey = placer.surveyed?.(x, z)
@@ -272,4 +338,5 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
     const [ix, iz] = at(h.l)
     box(acc, ix, iz, lx, lz, 0.06, 0.06, h.y + MESSENGER_M, y + BEAM_LOW_M, INSULATOR, SURF_PLAIN)
   }
+  return { x: row.x, z: row.z, lx, lz, lMin: clearMasts[0], lMax: clearMasts[clearMasts.length - 1], y }
 }
