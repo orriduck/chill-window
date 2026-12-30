@@ -168,7 +168,7 @@
   gap: 0;
 }
 
-.hud-bottom.has-dock {
+.hud-bottom[data-has-dock="true"] {
   --hud-dock-offset: 31px;
 }
 

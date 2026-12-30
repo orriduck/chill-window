@@ -336,7 +336,7 @@ export const App: React.FC = () => {
           {activeDrawer === 'journal' && <journal.Panel onClose={closeDrawer} />}
 
           {/* Journey telemetry and controls share one sign, with a full-width collapsible row flush on top. */}
-          <div className={`hud-bottom${hasDockContent ? ' has-dock' : ''}`}>
+          <div className="hud-bottom" data-has-dock={hasDockContent ? 'true' : undefined}>
             <div className="hud-bar-unit">
               <div
                 className={`hud-dock-row${hasDockContent ? ' is-expanded' : ''}`}
