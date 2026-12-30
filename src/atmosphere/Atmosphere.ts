@@ -74,12 +74,12 @@ const IBL_BAKE_SPECS: Record<IblPresetId, IblBakeSpec> = {
     sunGlowScale: 0.18
   },
   night: {
-    zenith: '#0c1732',
-    horizon: '#1e3357',
+    zenith: '#14264a',
+    horizon: '#28426c',
     sunDisc: '#92b6e6',
-    ground: '#121c2c',
+    ground: '#1a273c',
     sunDir: [-0.35, 0.65, -0.45],
-    sunGlowScale: 0.34
+    sunGlowScale: 0.08
   }
 }
 
@@ -925,7 +925,7 @@ export class Atmosphere {
       .set('#386299')
       .lerp(zenith, 0.42)
       .lerp(this.cTmpWeather.set('#628ec0'), daylightFactor * (1 - goldenFactor * 0.65) * 0.55)
-      .lerp(this.cTmpWeather.set('#1a2f54'), goldenFactor * 0.52 + nightFactor * 0.78)
+      .lerp(this.cTmpWeather.set('#294575'), goldenFactor * 0.48 + nightFactor * 0.72)
     this.cTmpHemiGround.set('#2c3640').lerp(this.cTmpWeather.set('#544c40'), daylightFactor * 0.82).lerp(coolShadowSky, 0.20)
     this.hemiLight.color.copy(coolShadowSky)
     this.hemiLight.groundColor.copy(this.cTmpHemiGround)

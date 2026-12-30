@@ -103,13 +103,13 @@ export function evaluateTrainWindowSpillJS(
     return t * t * (3 - 2 * t)
   }
   const bayLocal = Math.abs(carLocal - Math.floor(carLocal / BAY_PITCH_M + 0.5) * BAY_PITCH_M)
-  const spread = latDist * 0.105 + 0.10
-  const windowPatch =
-    (1 - ss(0.64 - spread, 0.64 + spread, bayLocal)) *
-    (1 - ss(7.25, 7.95, Math.abs(carLocal)))
-  const latMask = ss(1.30, 1.78, latDist) * (1 - ss(2.05, latMaxM, latDist))
+  const spread = latDist * 0.28 + 0.34
+  const bayEdge = 1 - ss(0.68 - spread, 0.68 + spread, bayLocal)
+  const carEdge = 1 - ss(7.25, 8.05, Math.abs(carLocal))
+  const windowPatch = (bayEdge * 0.32 + 0.68) * carEdge
+  const latMask = ss(1.30, 1.95, latDist) * (1 - ss(2.35, latMaxM, latDist))
   const vertMask = 1 - ss(0.45, 2.55, vertDist)
-  const strength = latMask * vertMask * (windowPatch * 0.85 + 0.15)
+  const strength = latMask * vertMask * windowPatch
   return { coachIndex: bestIdx, carLocal, latDist, vertDist, strength }
 }
 
@@ -174,12 +174,12 @@ export function trainWindowSpillNode(latMaxM: number, intensityScale: number) {
 
     const bayCell = floor(carLocal.div(BAY_PITCH_M).add(0.5)).mul(BAY_PITCH_M).toVar()
     const bayLocal = abs(carLocal.sub(bayCell)).toVar()
-    const spread = latDist.mul(0.105).add(0.10).toVar()
-    const bayEdge = float(1.0).sub(smoothstep(float(0.64).sub(spread), float(0.64).add(spread), bayLocal)).toVar()
-    const carEdge = float(1.0).sub(smoothstep(float(7.25), float(7.95), abs(carLocal))).toVar()
-    const windowPatch = bayEdge.mul(carEdge).mul(0.85).add(0.15).toVar()
-    const latIn = smoothstep(float(1.30), float(1.78), latDist).toVar()
-    const latOut = float(1.0).sub(smoothstep(float(2.05), float(latMaxM), latDist)).toVar()
+    const spread = latDist.mul(0.28).add(0.34).toVar()
+    const bayEdge = float(1.0).sub(smoothstep(float(0.68).sub(spread), float(0.68).add(spread), bayLocal)).toVar()
+    const carEdge = float(1.0).sub(smoothstep(float(7.25), float(8.05), abs(carLocal))).toVar()
+    const windowPatch = bayEdge.mul(0.32).add(0.68).mul(carEdge).toVar()
+    const latIn = smoothstep(float(1.30), float(1.95), latDist).toVar()
+    const latOut = float(1.0).sub(smoothstep(float(2.35), float(latMaxM), latDist)).toVar()
     const latMask = latIn.mul(latOut).toVar()
     const vertMask = float(1.0).sub(smoothstep(float(0.45), float(2.55), vertDist)).toVar()
     const ny = normalWorld.y.clamp(0.0, 1.0).toVar()
@@ -190,7 +190,7 @@ export function trainWindowSpillNode(latMaxM: number, intensityScale: number) {
     intensity.mulAssign(windowPatch)
     intensity.mulAssign(upCatch)
     intensity.mulAssign(uTrainSpill)
-    intensity.mulAssign(float(intensityScale))
+    intensity.mulAssign(float(intensityScale * 0.62))
 
     return vec3(color('#ffad4d').mul(intensity))
   })()
