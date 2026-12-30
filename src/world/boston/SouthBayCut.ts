@@ -155,18 +155,39 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       result[i + 2] = Math.min(result[i + 2], -1.48)
     }
   }
-  // Chinatown-direction ramp (N11): coarse LiDAR ground triangles sit up to 0.53–1.0 m
-  // above road#131 (bridge ramp, half=7.6) and the joining end of road#134 around
-  // (a = -340..-248, l = 52..82). Lower piercing vertices cleanly beneath the road deck.
-  for (const r of data.roads) {
-    if (r[0] !== 0 || r[2] < 7) continue
+  // Chinatown-direction ramp (N11 / Round 7 red boxes):
+  // 1) Coarse LiDAR ground triangles sit above the FULL curved road#134 -> road#131 -> road#132
+  //    corridor (a = -422..-222, l = 48..90) and adjacent grass-island path#287, swallowing white
+  //    lane lines. Lower piercing vertices cleanly beneath the road deck across the full bend.
+  // 2) Beside tunnel portal mouth[10] (-222.02, 56.15, y = -6.89), a gravel/slope mound swallows
+  //    the overpass pier footing. Flatten that portal apron mound cleanly down to -7.04 m.
+  // 3) road#340 (cls=0, half=3.3) runs coplanar into road#134 (cls=0, half=7.6) from a=-419..-343
+  //    with dy ≈ 0.005 m, creating X-shaped z-fighting triangles. Filter out the overlapping stub.
+  const roads = data.roads.filter((r) => {
+    if (r[0] !== 0 || r[2] !== 3.3 || r.length !== 21) return true
+    const a0 = r[3], l0 = r[4], a1 = r[r.length - 3], l1 = r[r.length - 2]
+    const isOverlap340 = Math.abs(a0 + 419.68) < 1 && Math.abs(l0 - 74.01) < 1 && Math.abs(a1 + 342.97) < 1 && Math.abs(l1 - 70.13) < 1
+    return !isOverlap340
+  })
+  for (const r of roads) {
+    const isChinatownMain = r[0] === 0 && r[2] >= 7
+    const isChinatownRamp = (r[0] === 0 || r[0] === 2) && r[2] >= 3
+    const isIslandPath = r[0] === 9 && r[2] >= 2.5
+    if (!isChinatownMain && !isChinatownRamp && !isIslandPath) continue
     for (let j = 3; j + 5 < r.length; j += 3) {
       const a0 = r[j], l0 = r[j + 1], y0 = r[j + 2]
       const a1 = r[j + 3], l1 = r[j + 4], y1 = r[j + 5]
-      if (Math.max(a0, a1) < -342 || Math.min(a0, a1) > -246 || Math.max(l0, l1) < 50 || Math.min(l0, l1) > 84) continue
+      if (isChinatownMain) {
+        if (Math.max(a0, a1) < -422 || Math.min(a0, a1) > -221 || Math.max(l0, l1) < 48 || Math.min(l0, l1) > 90) continue
+      } else if (isChinatownRamp) {
+        if (Math.max(a0, a1) < -390 || Math.min(a0, a1) > -215 || Math.max(l0, l1) < 15 || Math.min(l0, l1) > 110) continue
+      } else {
+        if (Math.max(a0, a1) < -395 || Math.min(a0, a1) > -275 || Math.max(l0, l1) < 76 || Math.min(l0, l1) > 118) continue
+      }
       const u = a1 - a0, z = l1 - l0, lenSq = u * u + z * z
       if (lenSq < 1e-4) continue
-      const halfPad = r[2] + 1.8
+      const halfPad = r[2] + (isChinatownMain ? 2.6 : isChinatownRamp ? 1.4 : 0.8)
+      const maxAbove = isChinatownMain ? 5.0 : isChinatownRamp ? 1.8 : 1.5
       for (let x = Math.floor((Math.min(a0, a1) - halfPad) / 8); x <= Math.floor((Math.max(a0, a1) + halfPad) / 8); x++) {
         for (let y = Math.floor((Math.min(l0, l1) - halfPad) / 8); y <= Math.floor((Math.max(l0, l1) + halfPad) / 8); y++) {
           for (const i of cells.get(x * 1000 + y) ?? []) {
@@ -175,12 +196,22 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
             const dist = Math.hypot(da - t * u, dl - t * z)
             if (dist > halfPad) continue
             const roadY = y0 + t * (y1 - y0)
-            if (result[i + 2] > roadY - 0.16 && result[i + 2] < roadY + 2.0) {
-              result[i + 2] = Math.min(result[i + 2], roadY - 0.18)
+            if (result[i + 2] > roadY - 0.16 && result[i + 2] < roadY + maxAbove) {
+              result[i + 2] = Math.min(result[i + 2], roadY - 0.22)
             }
           }
         }
       }
+    }
+  }
+  // Flatten the concrete/gravel mound right beside tunnel portal mouth[10] (-222.02, 56.15, y=-6.89)
+  // so the portal face reads sharply and the adjacent overpass piers stand cleanly on flat ground,
+  // tapering smoothly between l=75..82 to avoid a jagged crater wall under the brick building.
+  for (let i = 0; i < v.length; i += 3) {
+    const a = v[i], l = v[i + 1]
+    if (a >= -262 && a <= -220 && l >= 48 && l <= 82 && result[i + 2] < 0.2) {
+      const target = l <= 75 ? -7.04 : -7.04 + ((l - 75) / 7) * 5.8
+      if (result[i + 2] > target) result[i + 2] = target
     }
   }
   // A coarse ground triangle can also slice through the vertical NEC_Cover
@@ -212,7 +243,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       }
     }
   }
-  return { ...data, walls, ground: { ...data.ground, v: result } }
+  return { ...data, roads, walls, ground: { ...data.ground, v: result } }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the
