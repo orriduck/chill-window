@@ -456,6 +456,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const side = terrain?.trackside, beside = side ? kitsMod.makeTrackside(side.meta, side.h) : null
   const levelGround = terrain?.levels ? kitsMod.makeLevelGround(terrain.levels.meta, terrain.levels.h) : null
   if (Boolean(levels) !== Boolean(levelGround)) throw new Error(`${id}: run tools/station-refs/roadlevels.py, the levels and their ground grid belong together`)
+  // Keep the compact centre lines before surveyed pavement replaces the source
+  // roads. Boston's procedural forest still needs deck heights after the bake.
+  const deckRoads = bostonDeparture ? kit.roads.filter(row => {
+    const road = geomMod.decodeKitRoad(row)
+    return road.layer > 0 || (road.layer === 0 && road.bridge)
+  }) : []
   // The flat streets stop where the surveyed ones begin.
   if (levels) kit = { ...kit, roads: levelsMod.streetsOutside(kit.roads, levelGround) }
   kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(beside ? { trackside: beside } : {}), ...(levelGround ? { levels: levelGround } : {}) } : null)
@@ -841,6 +847,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     c: kit.c ?? [],
     d: kit.d ?? [],
     roads: [],
+    ...(deckRoads.length ? { deckRoads } : {}),
     ...(yardCeilings.length ? { yardCeilings } : {}),
     ...(kit.rails ? { rails: kit.rails } : {}),
     ...(kit.railUse ? { railUse: kit.railUse } : {}),

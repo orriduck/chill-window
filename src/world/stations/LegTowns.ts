@@ -860,12 +860,9 @@ export class LegTowns {
         this.groundPolys = groundPolys ?? []
         const own = this.ownLeg()
         const runInLeg = <T>(fn: () => T): T => (own ? own.on(fn) : fn())
-        const rawWorld = this.world(baseS)
-        const surveyWorld = (p: number, lat: number) => {
-          const wp = rawWorld(p, lat)
-          const off = this.spline.originOffset
-          return off ? { x: wp.x + off.x, z: wp.z + off.z } : wp
-        }
+        // world(), placeHouse() and tile anchors already use absolute worldPos.
+        // Only render positions are relative to the moving spline origin.
+        const surveyWorld = this.world(baseS)
         this.roads = roads ? decodeRoads(roads, toGame) : null
         if (this.roads && line.filterRoads) {
           const decodedRoads = this.roads
@@ -883,11 +880,7 @@ export class LegTowns {
         }
         if (line.filterHouses) {
           houses = runInLeg(() =>
-            line.filterHouses!(houses, (h) => {
-              const ph = placeHouse(this.spline, baseS, h)
-              const off = this.spline.originOffset
-              return off ? { ...ph, x: ph.x + off.x, z: ph.z + off.z } : ph
-            })
+            line.filterHouses!(houses, (h) => placeHouse(this.spline, baseS, h))
           )
         }
         this.houses = houses
@@ -1278,11 +1271,9 @@ export class LegTowns {
     const local = (past: number, side: number) => { const p = world(past, side); return { x: p.x - anchor.x, z: p.z - anchor.z } }
     if (europe && this.signs === undefined) this.signs = SignAtlas.of(this.roads.exits!)
     const europeFurniture = europe ? new EuropeHighwayFurniture(this.signs, this.roads.exits!.filter((e) => e.past >= from && e.past < from + TILE_M).map((sign) => ({ ...local(sign.past, sign.lateralM), sign }))) : undefined
-    const excludeLight = this.line?.excludeLight
-      ? (lx: number, lz: number) => {
-          const off = this.spline.originOffset
-          return this.line!.excludeLight!(lx + anchor.x + (off?.x ?? 0), lz + anchor.z + (off?.z ?? 0))
-        }
+    const excludeWorldLight = this.line?.excludeLight
+    const excludeLight = excludeWorldLight
+      ? (lx: number, lz: number) => excludeWorldLight(lx + anchor.x, lz + anchor.z)
       : undefined
     const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector(excludeLight) : undefined)
     for (const [i, road] of tileRoads.entries()) {

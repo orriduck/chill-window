@@ -1795,7 +1795,8 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      if ((usesKit && insideStationKitWater(wx, wz)) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
+      // Kit water uses world coordinates, including the bank across the fork.
+      if (insideStationKitWater(wx, wz) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)

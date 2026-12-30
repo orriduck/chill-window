@@ -3,7 +3,7 @@ import { portlandHasCrossing } from '../../crossings'
 import { GLOBAL_STATIONS, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
-import { setLegTreeWater } from '../../stations/stationKits'
+import { insideStationKitWater, setLegTreeWater } from '../../stations/stationKits'
 import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
@@ -321,6 +321,24 @@ const siteAnchor = (site: Site, route: Route, spline: WorldSpline) => {
   return spline.fromSurvey(x, z, pos)
 }
 
+const basin = northFeatures[161]
+const basinCentre = basin.water!.reduce(([x, z], p, _, ring) =>
+  [x + p[0] / ring.length, z + p[1] / ring.length], [0, 0])
+
+/** The first Charles basin sheet duplicates the Boston kit at the same datum.
+ * Keep it as a fallback while the kit streams, without dropping its tree mask. */
+function placeSite(root: Group, site: Site, route: Route, spline: WorldSpline): void {
+  root.position.copy(siteAnchor(site, route, spline))
+  if (site.feature === basin) {
+    const [x, z] = basinCentre
+    const c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y)
+    root.visible = !insideStationKitWater(
+      root.position.x + spline.originOffset.x + x * c + z * s,
+      root.position.z + spline.originOffset.z + z * c - x * s
+    )
+  }
+}
+
 export class PortlandStationScenes {
   private readonly slots = new Map<string, Slot>()
   private readonly preloaded = new Map<string, PreloadEntry>()
@@ -360,7 +378,7 @@ export class PortlandStationScenes {
     const { footprints, ground } = finalize(slot.site, prepared, spline)
     root.name = `StationHero_${id}`
     root.rotation.y = modelTurn(spline)
-    root.position.copy(siteAnchor(slot.site, route, spline))
+    placeSite(root, slot.site, route, spline)
     slot.unbind = bind(id, root)
     slot.root = root
     parent.add(root)
@@ -439,7 +457,7 @@ export class PortlandStationScenes {
       if (!route || !within(slot.site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
         this.remove(id, slot)
       } else if (slot.root) {
-        slot.root.position.copy(siteAnchor(slot.site, route, spline))
+        placeSite(slot.root, slot.site, route, spline)
       }
     }
     if (!route) {

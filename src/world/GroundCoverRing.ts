@@ -37,7 +37,7 @@ import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
 import { riverSpot } from './rivers'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry, extractMergedReedGeometry } from './ReedLod'
-import { STATION_KIT_LOAD_M, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpVersion } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideLegWater, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpVersion } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
@@ -856,7 +856,8 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (usesKit && (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos()))) continue
+      if (insideStationKitWater(wx, wz) || (route && insideLegWater(wx, wz))) continue
+      if (usesKit && insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (isShrub && roadBlocksGreenery(wx, wz, y)) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
@@ -1032,7 +1033,8 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (usesKit && (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos()))) continue
+      if (insideStationKitWater(wx, wz) || (route && insideLegWater(wx, wz))) continue
+      if (usesKit && insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 

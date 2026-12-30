@@ -863,6 +863,11 @@ export function crossingRoadFaces(c: Crossing, at: CrossingPlace): [number, numb
   return faces
 }
 
+function paintedLevel(c: Crossing, at: CrossingPlace): boolean {
+  // Match the road material's major-street paint classes (0 through 4).
+  return c.kind === 'level' && Boolean(at.steelBridges) && c.cls <= 4 && !c.stationJoin
+}
+
 function levelRoadEdges(
   c: Crossing,
   r: { s: Sample; left: number; right: number },
@@ -909,9 +914,33 @@ function levelRoadEdges(
 function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const lift = surfaceLift(c), { rows, ends } = layCrossing(c, line, at)
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
-  // Suppress lane markings only inside the track panel itself so lines extend cleanly across the apron to the panel seam (N09).
+  // Where the panel carries the street markings, keep its overlapping apron painted too.
   const inPanelLat = (lat: number, past: number) =>
-    c.kind === 'level' && lat > -PANEL_SIDE_M + 0.15 && lat < at.track2(past) + PANEL_SIDE_M - 0.15
+    c.kind === 'level' && !paintedLevel(c, at) && lat > -PANEL_SIDE_M + 0.15 && lat < at.track2(past) + PANEL_SIDE_M - 0.15
+  // A skew approach can have one corner over a rail while the other is
+  // still above the grass. Split the asphalt along the apron so its slope
+  // ends before the rail, without lowering the opposite shoulder.
+  const apron = paintedLevel(c, at) ? new Map<number, { distance: number; y: number }>() : null
+  const pave = (a: number, b: number, d: number) => {
+    if (!apron) return upTri(acc, a, b, d)
+    const ids = [a, b, d]
+    const outside = ids.map(i => apron.get(i)!.distance > 0)
+    const lone = outside.findIndex((v, i) => v !== outside[(i + 1) % 3] && v !== outside[(i + 2) % 3])
+    if (lone === -1) return upTri(acc, a, b, d)
+    const i = ids[lone], j = ids[(lone + 1) % 3], k = ids[(lone + 2) % 3]
+    const cut = (to: number) => {
+      const p = apron.get(i)!, q = apron.get(to)!
+      const t = p.distance / (p.distance - q.distance)
+      const mix = (u: number, v: number) => u + (v - u) * t
+      const x = mix(acc.pos[3 * i], acc.pos[3 * to]), z = mix(acc.pos[3 * i + 2], acc.pos[3 * to + 2])
+      const across = mix(acc.span[2 * i], acc.span[2 * to]), along = mix(acc.span[2 * i + 1], acc.span[2 * to + 1])
+      return pushVert(acc, x, mix(p.y, q.y), z, 0, 1, 0, [c.halfM / 16, c.oneway ? 1 : 0, 0], code, across, along)
+    }
+    const u = cut(j), v = cut(k)
+    upTri(acc, i, u, v)
+    upTri(acc, u, j, k)
+    upTri(acc, u, k, v)
+  }
   let before: [number, number] | null = null
   let prevEdge: { bridge: boolean; lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number; ux: number; uz: number; rail: number } | null = null
   const hwSamples: HighwayFurnitureSample[] = []
@@ -962,7 +991,8 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       // instead of fading across the skew triangle via interpolated tint.b from the opposite corner.
       acc.tint[pair[0] * 4 + 2] = 0
       acc.tint[pair[1] * 4 + 2] = 0
-      upTri(acc, pair[0], pair[1], extIdx)
+      apron?.set(extIdx, { distance: -0.15, y: apronY })
+      pave(pair[0], pair[1], extIdx)
       const gCur = Number.isFinite(curG[k]) ? curG[k] : Math.min(curY[k], s.rail) - 1.2
       const gExt = Math.min(apronY, s.rail) - 1.2
       const wallFrom = 0.08
@@ -1003,6 +1033,13 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tintL, code, c.halfM, s.run),
       pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tintR, code, -c.halfM, s.run)
     ]
+    if (apron) {
+      const t2 = at.track2(s.past), side = s.lat < t2 / 2 ? -1 : 1
+      const out = side * (s.lat - (side > 0 ? t2 : 0)) - PANEL_SIDE_M
+      const skew = side * s.sideLat * c.halfM, y = s.rail - PANEL_LOW_M - 0.01
+      apron.set(pair[0], { distance: out + skew, y })
+      apron.set(pair[1], { distance: out - skew, y })
+    }
     prevExtEnd = false
     if (c.kind === 'level' && !isPath) {
       let extStart = false
@@ -1017,8 +1054,8 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       }
     }
     if (before) {
-      upTri(acc, before[0], before[1], pair[1])
-      upTri(acc, before[0], pair[1], pair[0])
+      pave(before[0], before[1], pair[1])
+      pave(before[0], pair[1], pair[0])
       if (c.kind === 'over' && prevEdge) {
         if (Math.min(prevEdge.ownL, own) < 1 && (s.run <= ends[0][0] - WING_M + STEP_M || s.run >= ends[0][1] + WING_M - STEP_M)) {
           rampRetainingWall(acc, [prevEdge.lx, prevEdge.lz], [s.x + px, s.z + pz], prevEdge.ly, left, prevEdge.lg, lg, s.uz, -s.ux, prevEdge.run, s.run)
@@ -1571,6 +1608,25 @@ const PANEL_LOW_M = 0.035
 const GAUGE_HALF_M = 0.72
 const BARRIER_LAT_M = 4.6
 
+/** Evaluate the approach's across/along coordinates on the rail-aligned
+ * panels, keeping the lane centres and dash phase through a skew crossing. */
+function panelSpan(line: readonly Sample[], [x, , z]: Vec3): [number, number] {
+  let nearest = Infinity, across = 0, along = 0
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], dx = b.x - a.x, dz = b.z - a.z
+    const len2 = dx * dx + dz * dz
+    if (len2 < 1e-8) continue
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2))
+    const rx = x - a.x - t * dx, rz = z - a.z - t * dz
+    const dist2 = rx * rx + rz * rz
+    if (dist2 >= nearest) continue
+    nearest = dist2
+    across = (rx * dz - rz * dx) / Math.sqrt(len2)
+    along = a.run + t * (b.run - a.run)
+  }
+  return [across, along]
+}
+
 /** A level crossing: flush flangeway deck panels beside and between the rails, plus regional warning hardware (US MUTCD crossbuck + twin flashing lights + half-gates on North American lines). */
 function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
   const t2 = at.track2(c.points[c.mid].past), { anchor } = at, us = Boolean(at.steelBridges)
@@ -1581,7 +1637,12 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
       const past = crossingAt(c, lat).past - half + (half * 2 * u) / 4, w = at.world(past, lat)
       return [w.x - anchor.x, at.railY(past) - anchor.y - PANEL_LOW_M, w.z - anchor.z]
     })
-    quad(acc, ring, [0, 1, 0], PANEL, SURF_PLAIN)
+    if (paintedLevel(c, at)) {
+      quad(acc, ring, [0, 1, 0], [c.halfM / 16, c.oneway ? 1 : 0, 0], ROAD_MARK_CODE + c.cls,
+        ring.map(p => panelSpan(line, p)))
+    } else {
+      quad(acc, ring, [0, 1, 0], PANEL, SURF_PLAIN)
+    }
   }
   const up = line[line.length - 1].lat > line[0].lat
   const mid = c.points[c.mid].run, reach = c.halfM + 0.9

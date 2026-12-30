@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { Mesh, Vector3 } from 'three/webgpu'
+import { describe, expect, it, vi } from 'vitest'
+import { Mesh, MeshBasicMaterial, Vector3 } from 'three/webgpu'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { portlandGeometry as alignment } from '../../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites } from '../../world/boston/portland/route'
@@ -9,23 +9,38 @@ import { portlandTowns } from '../../world/boston/portland/towns'
 import { stationSteps, type StationPlan } from '../../world/boston/portland/stationPlan'
 import { stationRail } from '../../world/boston/portland/StationScenes'
 import { HighwayFurnitureCollector } from '../../world/stations/highwayFurniture'
-import { decodeRoads } from '../../world/stations/legRoads'
-import { decodeTowns } from '../../world/stations/LegTowns'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { LegTowns } from '../../world/stations/LegTowns'
 import { WorldSpline } from '../../world/WorldSpline'
-import { ROADS as WEST_ROADS } from '../../world/boston/portland/towns/westRoads'
-import { TOWNS as WEST_TOWNS } from '../../world/boston/portland/towns/west'
 
 const AZIMUTH = 20.321733 * Math.PI / 180
 const COS_A = Math.cos(AZIMUTH)
 const SIN_A = Math.sin(AZIMUTH)
 const LEAD_M = 8_000
-const toGame = (m: number) => m + LEAD_M
 
-function makeWestSpline(d = 3700): WorldSpline {
-  const spline = new WorldSpline(SOUTH_S - d)
+// Let the real async loader provide the callbacks. Recreating them with the
+// origin at zero used to hide a second translation in all three exclusions.
+async function loadWest() {
+  const trainS = SOUTH_S - 3700
+  const spline = new WorldSpline(trainS)
   spline.bostonDeparture = true
   spline.portland = new PortlandRoute()
-  return spline
+  spline.originOffset.copy(spline.sampleLocal(trainS).worldPos)
+  const west = portlandTowns('west')(trainS)
+  const filterHouses = vi.fn(west.line.filterHouses!)
+  const filterRoads = vi.fn(west.line.filterRoads!)
+  const place = () => ({ ...west, line: { ...west.line, filterHouses, filterRoads } })
+  const material = new MeshBasicMaterial()
+  const towns = new LegTowns(spline, new UnifiedWorldSurface(spline), material, null,
+    () => ({ leg: 'west', place, on: fn => fn(), serves: () => true }))
+  try {
+    towns.update(trainS, 0, 0)
+    await vi.waitFor(() => expect(filterHouses).toHaveBeenCalledOnce(), { timeout: 5000 })
+    return { filterRoads, filterHouses }
+  } finally {
+    towns.dispose()
+    material.dispose()
+  }
 }
 
 describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)', () => {
@@ -75,21 +90,10 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
     expect(collector.counts.lights).toBe(0)
   })
 
-  it('excludes all west.ts buildings overlapping Pike ramp footprints (B15 & B22)', () => {
-    const spline = makeWestSpline(3700)
-    const baseS = SOUTH_S - LEAD_M
-    const place = portlandTowns('west')(SOUTH_S)
-    const raw = decodeTowns(WEST_TOWNS).map(h => ({ ...h, past: toGame(h.past) }))
-    const placer = (h: (typeof raw)[number]) => {
-      const p = spline.sampleLocal(baseS + h.past)
-      const ox = spline.originOffset.x, oz = spline.originOffset.z
-      const cx = p.worldPos.x + ox - p.flatLeft.x * h.lateralM
-      const cz = p.worldPos.z + oz - p.flatLeft.z * h.lateralM
-      const fx = -p.flatLeft.z, fz = p.flatLeft.x
-      const c = Math.cos(h.turn), s = Math.sin(h.turn)
-      return { x: cx, z: cz, ux: fx * c - fz * s, uz: fx * s + fz * c }
-    }
-    const filtered = place.line.filterHouses!(raw, placer)
+  it('excludes all west.ts buildings overlapping Pike ramp footprints (B15 & B22)', async () => {
+    const { filterHouses } = await loadWest()
+    const [raw, placer] = filterHouses.mock.calls[0]
+    const filtered: typeof raw = filterHouses.mock.results[0].value
     expect(raw.length - filtered.length).toBeGreaterThan(0)
     for (const h of filtered) {
       if (!h.lengthM || !h.widthM) continue
@@ -123,19 +127,11 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
     }
   })
 
-  it('clips non-interstate local road segments crossing Pike ramps (B17 ramp 4 & B22 ramp 11)', () => {
-    const spline = makeWestSpline(3700)
-    const baseS = SOUTH_S - LEAD_M
-    const world = (past: number, lat: number) => {
-      const p = spline.sampleLocal(baseS + past)
-      return {
-        x: p.worldPos.x + spline.originOffset.x - p.flatLeft.x * lat,
-        z: p.worldPos.z + spline.originOffset.z - p.flatLeft.z * lat,
-      }
-    }
-    const place = portlandTowns('west')(SOUTH_S)
-    const decoded = decodeRoads(WEST_ROADS, toGame)
-    const filtered = place.line.filterRoads!(decoded, world)
+  it('clips non-interstate local road segments crossing Pike ramps (B17 ramp 4 & B22 ramp 11)', async () => {
+    const { filterRoads } = await loadWest()
+    const [decoded, project] = filterRoads.mock.calls[0]
+    const world = project!
+    const filtered: typeof decoded = filterRoads.mock.results[0].value
     expect(decoded.roads.length).toBeGreaterThan(filtered.roads.length)
 
     for (const r of filtered.roads) {

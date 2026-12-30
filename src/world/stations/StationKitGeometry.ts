@@ -71,6 +71,8 @@ export interface StationKitData {
   c: number[][]
   d: number[][]
   roads: number[][]
+  /** Original elevated road rows for greenery clearance after the pavement is baked. */
+  deckRoads?: number[][]
   rails?: number[][]
   railGuide?: import('./kitRailAlignment').KitRailGuide
   /** Local source coordinates prepared once through the surveyed rail frame. */
@@ -6329,13 +6331,13 @@ export function synthesizeVergeStreetTrees(
  *  finite height above `anchor.y` so tall trees (`aboveM = 16`) stay out of viaduct decks without blocking low shrubs
  *  (`aboveM = 2.5`) or surface fences. */
 export function extractKitRoadClearanceSegments(
-  kit: Pick<StationKitData, 'roads'>,
+  kit: Pick<StationKitData, 'roads' | 'deckRoads'>,
   placer: KitPlacer,
   anchor: { x: number; y?: number; z: number },
   includeElevated = false
 ): RoadClearanceSegment[] {
   const out: RoadClearanceSegment[] = []
-  for (const row of kit.roads ?? []) {
+  for (const row of kit.deckRoads ?? kit.roads ?? []) {
     const dec = decodeKitRoad(row)
     if (dec.cls > ZEBRA_CLASS_MAX || dec.layer < 0) continue
     const elevated = dec.bridge || dec.layer > 0
