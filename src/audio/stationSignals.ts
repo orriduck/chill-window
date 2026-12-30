@@ -76,7 +76,7 @@ export const VOICES: Record<TrainModelId, TrainSignalVoice> = {
 }
 
 /** Peak of the bell, the chime and the door warning on their buses: over the rolling sound, also in the cabin. */
-const BELL_LEVEL = { window: 0.095, exterior: 0.1 }
+export const BELL_LEVEL = { window: 0.0665, exterior: 0.07 }
 const CHIME_LEVEL = 0.1
 const DOOR_LEVEL = 0.07
 /** Length of the door warning, to the nearest whole pattern of the train (s). */

@@ -256,7 +256,9 @@ export function createEmptyMix(): TrainSoundMix {
 
 /** The wheels and the wind stay under the motor, the air conditioning and the signals. */
 const ROLLING_LEVEL = 0.6
-const MOTOR_LEVEL = { window: 0.032, exterior: 0.038 }
+export const MOTOR_LEVEL = { window: 0.0224, exterior: 0.0266 }
+export const RAIL_JOINT_LEVEL = { window: 0.174, exterior: 0.258 }
+export const WIND_LEVEL = 0.7
 const HVAC_LEVEL = { stand: 0.29, speed: 0.145 }
 
 export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSoundMix): TrainSoundMix {
@@ -318,7 +320,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const railInterval = bed.spacingM / Math.max(1, speedKmh / 3.6)
   const railGain =
     ROLLING_LEVEL * bed.joint * Math.pow(speed200, 0.82) *
-    (isInterior ? 0.145 : 0.215) *
+    (isInterior ? RAIL_JOINT_LEVEL.window : RAIL_JOINT_LEVEL.exterior) *
     (1 + bridgeOrStationJointAccent * 0.42) *
     (1 + neutralJointBoost * 0.38)
   const railFreqHz =
@@ -344,7 +346,9 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const bridgeCrosswind = viaduct * (1 - tunnel * 0.8) * (0.045 + speed200 * 0.085)
   const speedWindScale = isSubseaTunnel ? 1 - tunnel * 0.34 : 1.0
   const windGain =
-    weatherWindBase + Math.pow(speed200, 1.18) * 0.088 * ROLLING_LEVEL * speedWindScale + bridgeCrosswind + coastAeroBreath
+    WIND_LEVEL * (
+      weatherWindBase + Math.pow(speed200, 1.18) * 0.088 * ROLLING_LEVEL * speedWindScale + bridgeCrosswind + coastAeroBreath
+    )
   const windCutoffHz =
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
