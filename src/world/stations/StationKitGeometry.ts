@@ -6324,16 +6324,25 @@ export function synthesizeVergeStreetTrees(
   return out
 }
 
-/** Extracts surface drivable station-kit roads as world-space `RoadClearanceSegment` entries for greenery/fence exclusion. */
+/** Extracts drivable station-kit roads as world-space `RoadClearanceSegment` entries for greenery/fence exclusion.
+ *  When `includeElevated` is true, bridge/elevated decks (`bridge || layer > 0`) are also emitted with an estimated
+ *  finite height above `anchor.y` so tall trees (`aboveM = 16`) stay out of viaduct decks without blocking low shrubs
+ *  (`aboveM = 2.5`) or surface fences. */
 export function extractKitRoadClearanceSegments(
   kit: Pick<StationKitData, 'roads'>,
   placer: KitPlacer,
-  anchor: { x: number; z: number }
+  anchor: { x: number; y?: number; z: number },
+  includeElevated = false
 ): RoadClearanceSegment[] {
   const out: RoadClearanceSegment[] = []
   for (const row of kit.roads ?? []) {
     const dec = decodeKitRoad(row)
-    if (dec.bridge || dec.layer !== 0 || dec.cls > ZEBRA_CLASS_MAX) continue
+    if (dec.cls > ZEBRA_CLASS_MAX || dec.layer < 0) continue
+    const elevated = dec.bridge || dec.layer > 0
+    if (elevated && !includeElevated) continue
+    const deckY = elevated && Number.isFinite(anchor.y) ? (anchor.y as number) + Math.max(1, dec.layer) * 4.0 : Number.NaN
+    // Elevated motorway/ramp decks carry parapets and shoulders wider than bare lane OSM tags.
+    const halfM = elevated && dec.cls <= 1 ? Math.max(dec.halfWidthM, 3.0) : dec.halfWidthM
     const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
@@ -6342,9 +6351,9 @@ export function extractKitRoadClearanceSegments(
         az: placer.fz * a0 + placer.lz * l0 + anchor.z,
         bx: placer.fx * a1 + placer.lx * l1 + anchor.x,
         bz: placer.fz * a1 + placer.lz * l1 + anchor.z,
-        yA: Number.NaN,
-        yB: Number.NaN,
-        halfM: dec.halfWidthM
+        yA: deckY,
+        yB: deckY,
+        halfM
       })
     }
   }

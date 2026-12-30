@@ -43,7 +43,7 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
 import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
-import { roadBlocksGreenery } from './roadClearance'
+import { roadBlocksGreenery, roadClearanceVersion } from './roadClearance'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -698,6 +698,7 @@ export class ForestLodSystem {
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
   private builtUpVersion = stationKitBuiltUpVersion()
   private housesVersion = legHousesVersion()
+  private roadVersion = roadClearanceVersion()
   private readonly staleSlices = new Set<number>()
   private kitTreesBySlice = new Map<number, number[]>()
   private pendingSliceQueue: number[] = []
@@ -1379,6 +1380,7 @@ export class ForestLodSystem {
     this.staleSlices.clear()
     this.builtUpVersion = stationKitBuiltUpVersion()
     this.housesVersion = legHousesVersion()
+    this.roadVersion = roadClearanceVersion()
     this.indexKitTrees()
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
@@ -1415,12 +1417,14 @@ export class ForestLodSystem {
     this.updateShadowBox(trainS, camera)
 
     const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
-    const builtVersion = stationKitBuiltUpVersion(), housesVersion = legHousesVersion()
-    if (builtVersion !== this.builtUpVersion || housesVersion !== this.housesVersion) {
+    const builtVersion = stationKitBuiltUpVersion(), housesVersion = legHousesVersion(), roadVersion = roadClearanceVersion()
+    if (builtVersion !== this.builtUpVersion || housesVersion !== this.housesVersion || roadVersion !== this.roadVersion) {
       const housesChanged = housesVersion !== this.housesVersion
+      const roadsChanged = roadVersion !== this.roadVersion
       const changedStops = builtVersion !== this.builtUpVersion ? stationKitBuiltUpChangedStops(this.builtUpVersion) : []
       this.housesVersion = housesVersion
       this.builtUpVersion = builtVersion
+      this.roadVersion = roadVersion
       this.indexKitTrees()
       this.requeueSliceWork()
       for (const [sl, slice] of this.sliceCache) {
@@ -1432,7 +1436,7 @@ export class ForestLodSystem {
             : changedStops.some((stopS) => Math.abs(sStart - stopS) <= BUILT_UP_REACH_M)
         const housesAffected =
           housesChanged && (Boolean(slice.hadLegHouses) || legHousesNear(sStart, sStart + TREE_SLICE_STEP_M) !== null)
-        if (kitAffected || housesAffected) {
+        if (kitAffected || housesAffected || roadsChanged) {
           this.staleSlices.add(sl)
           this.pendingSliceQueue.push(sl)
         }

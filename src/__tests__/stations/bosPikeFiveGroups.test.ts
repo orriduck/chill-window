@@ -60,6 +60,8 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
     // Exact R11 offending pole coordinates on B17 ramp 5 (H3660):
     expect(excludeLight(2669.167, -1391.459)).toBe(true) // instance #88
     expect(excludeLight(2696.227, -1347.219)).toBe(true) // instance #90
+    // Exact R13 offending pole coordinate on B17 ramp 5:
+    expect(excludeLight(2688.649, -1345.974)).toBe(true) // R13 instance #88
 
     // Verify HighwayFurnitureCollector emits 0 lights when placed along a run crossing ramp 5.
     const collector = new HighwayFurnitureCollector(excludeLight)
@@ -98,6 +100,26 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
         boxHitsPikeRamp(ph.x, ph.z, ph.ux, ph.uz, h.lengthM / 2, h.widthM / 2, 1.0),
         `house at d=${fromD.toFixed(1)} (${ph.x.toFixed(1)},${ph.z.toFixed(1)}) still overlaps Pike ramp`
       ).toBe(false)
+    }
+    // Verify R13 leaked house coordinates are inside Pike ramps and have no surviving filtered house covering them.
+    for (const [label, tx, tz] of [
+      ['B15 r2 9098', 2405.9, -1114.39],
+      ['B15 r0 10086', 2299.03, -1239.61],
+      ['B15 r0 9777', 2311.94, -1224.53],
+      ['B22 r10 2235', 3867.46, -1641.02],
+    ] as const) {
+      expect(pointInPikeRamp(tx, tz, 0), `${label} is inside Pike ramp`).toBe(true)
+      const hit = filtered.some(h => {
+        if (!h.lengthM || !h.widthM) return false
+        const fromD = LEAD_M - h.past
+        if (fromD < 2800 || fromD > 5200) return false
+        const ph = placer(h)
+        const dx = tx - ph.x, dz = tz - ph.z
+        const along = Math.abs(dx * ph.ux + dz * ph.uz)
+        const across = Math.abs(-dx * ph.uz + dz * ph.ux)
+        return along <= h.lengthM / 2 && across <= h.widthM / 2
+      })
+      expect(hit, `${label} (${tx},${tz}) should not remain covered by any filtered house`).toBe(false)
     }
   })
 
@@ -162,5 +184,18 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
       }
     })
     expect(asphaltInsideRamp).toBe(0)
+  })
+
+  it('R14: LegTowns.load runs filterRoads/filterHouses inside own.on leg and after resolveHouseStreetOverlaps', () => {
+    const src = readFileSync('src/world/stations/LegTowns.ts', 'utf8')
+    const loadIdx = src.indexOf('private load(')
+    expect(loadIdx).toBeGreaterThan(0)
+    const body = src.slice(loadIdx, loadIdx + 2800)
+    expect(body).toContain('runInLeg(() => line.filterRoads!')
+    expect(body).toContain('runInLeg(() =>\n            line.filterHouses!')
+    const resolveIdx = body.indexOf('resolveHouseStreetOverlaps(')
+    const filterIdx = body.indexOf('line.filterHouses!')
+    expect(resolveIdx).toBeGreaterThan(0)
+    expect(filterIdx).toBeGreaterThan(resolveIdx)
   })
 })

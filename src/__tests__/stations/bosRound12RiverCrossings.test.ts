@@ -1,14 +1,19 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
 import { loadScapes } from '../../world/legScape'
 import { WorldSpline, evaluateTrack2LateralOffset } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { PortlandRoute } from '../../world/boston/portland/route'
+import { CHARLES_BASIN_OUTER_RING } from '../../world/boston/portland/StationScenes'
 import { portlandTowns } from '../../world/boston/portland/towns'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { roadGround } from '../../world/stations/legRoads'
 import { buildCrossing } from '../../world/stations/legCrossings'
-import { ROAD_MARK_CODE, newAcc } from '../../world/stations/StationKitGeometry'
+import { HouseFootprints } from '../../world/stations/houseFootprints'
+import { setLegTreeWater } from '../../world/stations/stationKits'
+import { ROAD_MARK_CODE, extractKitRoadClearanceSegments, newAcc, type StationKitData } from '../../world/stations/StationKitGeometry'
 import { setRoadClearance, roadBlocksGreenery, clearRoadClearancePrefix } from '../../world/roadClearance'
 
 const NORTH_DATA_OFFSET_M = 11229.58856864531
@@ -185,5 +190,59 @@ describe('Boston R12: river, linden trees, skewed crossing white lines', () => {
     expect(roadBlocksGreenery(0, 0, 9.5, 0.85, 16)).toBe(true) // tree deck clearance (16 m)
     expect(roadBlocksGreenery(10, 0, 9.5, 0.85, 16)).toBe(false) // healthy tree well outside deck
     clearRoadClearancePrefix('r12-test:')
+  })
+
+  it('R14: boston-south elevated kit roads block all 4 R13 street-linden trees while leaving shrubs clear', async () => {
+    await loadScapes()
+    const kit = JSON.parse(readFileSync(resolve('public/stations/boston-south.json'), 'utf8')) as StationKitData
+    const route = new PortlandRoute()
+    const sp = new WorldSpline(SOUTH_S)
+    sp.bostonDeparture = true
+    sp.portland = route
+    const smp = sp.sampleLocal(SOUTH_S)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+    const placer = {
+      fx: smp.tangent.x / fl,
+      fz: smp.tangent.z / fl,
+      lx: smp.flatLeft.x,
+      lz: smp.flatLeft.z,
+      ground: () => ({ y: smp.worldPos.y, h: 0 }),
+      railY: () => smp.worldPos.y,
+    }
+    const anchor = { x: smp.worldPos.x, y: smp.worldPos.y, z: smp.worldPos.z }
+    clearRoadClearancePrefix('r14-linden:')
+    setRoadClearance('r14-linden:bos', extractKitRoadClearanceSegments(kit, placer as never, anchor, true))
+    const r13Lindens: [string, number, number][] = [
+      ['19 (#141)', 179.704, -760.267],
+      ['1 (#147)', 168.922, -703.679],
+      ['55 (#16)', 131.116, -713.029],
+      ['9 (#16)', 130.736, -704.619],
+    ]
+    for (const [label, wx, wz] of r13Lindens) {
+      expect(roadBlocksGreenery(wx, wz, smp.worldPos.y, undefined, 16), `${label} tree blocked under elevated deck`).toBe(true)
+      expect(roadBlocksGreenery(wx, wz, smp.worldPos.y, undefined, 2.5), `${label} shrub stays unblocked under high deck`).toBe(false)
+    }
+    clearRoadClearancePrefix('r14-linden:')
+  })
+
+  it('R14: B27 Charles River bed 17342 and Ring1 11303 are depressed below y=5.142 m water plane', async () => {
+    await loadScapes()
+    const outer = new HouseFootprints()
+    outer.add([...CHARLES_BASIN_OUTER_RING])
+    setLegTreeWater(SOUTH_S - 5454.66, outer, true)
+    try {
+      const route = new PortlandRoute()
+      route.leg = 'west'
+      route.distance = 5400
+      const sp = new WorldSpline(SOUTH_S - 5400)
+      sp.bostonDeparture = true
+      sp.portland = route
+      const surface = new UnifiedWorldSurface(sp)
+      surface.ensureCacheAround(SOUTH_S - 5400)
+      expect(surface.evaluateWorldSurface(4671, -1357).height).toBeLessThanOrEqual(3.642 + 1e-6)
+      expect(surface.evaluateWorldSurface(4696.104, -1226.784).height).toBeLessThanOrEqual(3.642 + 1e-6)
+    } finally {
+      setLegTreeWater(SOUTH_S - 5454.66, outer, false)
+    }
   })
 })

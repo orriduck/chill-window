@@ -1577,7 +1577,7 @@ export class StationSurroundingsSystem {
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
     setStationKitTreesFor(kit.key, Float64Array.from(trees))
-    setRoadClearance(`kit:${kit.key}`, extractKitRoadClearanceSegments(data, placer, kit.anchor))
+    setRoadClearance(`kit:${kit.key}`, extractKitRoadClearanceSegments(data, placer, kit.anchor, true))
     yield
     yield* this.registerPanorama(kit, data)
     kit.progress = 0.2
