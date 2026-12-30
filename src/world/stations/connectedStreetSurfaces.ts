@@ -1,3 +1,5 @@
+import { finishSteps, type Steps } from '../../core/slicedWork'
+
 /** Connected road surfaces are solved after terrain avoidance, before any mesh
  * is emitted. The same solution carries both physical edges and every joint.
  */
@@ -16,6 +18,7 @@ interface Street {
   grade: number
 }
 type P2 = readonly [number, number]
+const ROWS_PER_STEP = 8
 
 /** Convex overlap of a road strip and one actual lower asphalt triangle. */
 function overlap(strip: P2[], tri: RoadSurfaceTriangle): P2[] {
@@ -47,14 +50,16 @@ function triangleY(t: RoadSurfaceTriangle, p: P2): number {
 /** Least raised grade envelope over a connected graph. No road is removed or
  * lowered into the terrain. Lower-road constraints use full overlap polygons.
  */
-export function solveConnectedStreetSurfaces(
+export const solveConnectedStreetSurfaces = (...args: Parameters<typeof solveConnectedStreetSteps>): void => finishSteps(solveConnectedStreetSteps(...args))
+
+export function* solveConnectedStreetSteps(
   streets: readonly Street[],
   ground: (x: number, z: number) => number,
   lower: readonly RoadSurfaceTriangle[],
   headroomM = 4,
   deckDepthM = 0.85,
   connections: readonly StreetSurfaceConnection[] = []
-): void {
+): Steps {
   const nodes: StreetSurfaceRow[] = [], heights: number[] = [], links: { to: number; cost: number }[][] = []
   const ids = new Map<StreetSurfaceRow, number>(), places = new Map<string, number[]>()
   for (const street of streets) {
@@ -62,6 +67,7 @@ export function solveConnectedStreetSurfaces(
     for (const r of street.samples) {
       if (!r) { prev = null; continue }
       const id = nodes.length
+      if (id % ROWS_PER_STEP === 0) yield
       ids.set(r, id); nodes.push(r); links.push([])
       // The crown is part of the surface, not an extra lift applied after its
       // neighbours have already been fixed. Sample the whole lane footprint.

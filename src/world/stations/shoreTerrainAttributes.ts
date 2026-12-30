@@ -1,4 +1,5 @@
 import { coarsenShoreCell } from './shoreTerrainCoarsen'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { shoreGridMesh, shoreGridVertex, type HeightAt, type ShoreNear } from './shoreTerrainGrid'
 export interface TerrainAttribute { array:ArrayLike<number>;itemSize:number }
 export interface TerrainRefinement {positions:Float32Array;indices:Uint32Array;attributes:Record<string,{array:Float32Array;itemSize:number}>;refinedCells:number[];normalChanges?:Uint32Array}
@@ -21,13 +22,19 @@ const growIndex=(a:Uint32Array,n:number)=>a.length>=n?a:new Uint32Array(Math.cei
 /**
  * Retains world-cell topology and source heights across native ring slides. Only newly entering/changed
  * cells sample the field. Existing recess and masks remain native inputs, never cached as raw heights.
- * The 64-cell sampling cache and 16x16 triangle buckets in shoreTerrainGrid are retained.
  */
-export function refineTerrainAttributes(
+export function refineTerrainAttributes(...args:Parameters<typeof refineTerrainSteps>):TerrainRefinement|null {
+ return finishSteps(refineTerrainSteps(...args))
+}
+
+/** New cells in one step. Each group reads its neighbours too, so the result does not depend on the grouping. */
+const CELLS_PER_STEP=8
+
+export function* refineTerrainSteps(
  x0:number,z0:number,cells:number,step:number,centerX:number,centerZ:number,
  baseY:ArrayLike<number>,rawY:ArrayLike<number>,baseIndex:ArrayLike<number>,attributes:Record<string,TerrainAttribute>,
  at:HeightAt,near:ShoreNear,state=terrainRefinementCache(),frame='',knownNativeHeights?:ArrayLike<number>
-):TerrainRefinement|null {
+):Steps<TerrainRefinement|null> {
  if(state.frame!==frame){state.cells.clear();state.frame=frame;delete state.layout}
  state.stats={builtCells:0,reusedCells:0,collapsedCells:0,maximumCollapseErrorM:0,maximumCoarsenErrorM:0,heightQueries:0,nativeHeightReuses:0,layoutReused:false,updatedVertices:0,maskChanges:0}
  const reused=reuseLayout(x0,z0,cells,step,centerX,centerZ,baseY,rawY,baseIndex,attributes,state)
@@ -57,21 +64,22 @@ export function refineTerrainAttributes(
   if(!cell||ids.some((k,a)=>rawY[k]!==cell!.heights[a])){
    stats.builtCells++
    cell={x,z,heights:ids.map(k=>rawY[k]) as [number,number,number,number],positions:null,indices:null,weights:null,corners:null,collapsed:false}
-   state.cells.set(key,cell);pending.push({i,j,k,cell})
+   pending.push({i,j,k,cell})
   }else stats.reusedCells++
   chosen.push({i,j,k,cell})
  }
- if(pending.length){
-  const requested=pending.map(q=>q.j*cells+q.i),selected=new Set(requested)
+ for(let first=0;first<pending.length;first+=CELLS_PER_STEP){
+  const group=pending.slice(first,first+CELLS_PER_STEP),requested=group.map(q=>q.j*cells+q.i),selected=new Set(requested)
   const mesh=shoreGridMesh(x0,z0,cells,step,()=>0,localNear,(i,j)=>selected.has(j*cells+i),requested)
-  for(const q of pending){
+  for(const q of group){
+   yield
    const c=q.cell,range=mesh.cellRanges.get(q.j*cells+q.i)!,vertices=new Map<number,number>(),positions:number[]=[],indices:number[]=[]
    for(let k=range[0];k<range[0]+range[1];k++){
     const id=mesh.indices[k];let v=vertices.get(id)
     if(v===undefined){v=vertices.size;vertices.set(id,v);positions.push(mesh.positions[id*3],0,mesh.positions[id*3+2])}
     indices.push(v)
    }
-   if(positions.length===12&&indices.length===6){c.collapsed=true;continue}
+   if(positions.length===12&&indices.length===6){c.collapsed=true;state.cells.set(c.x+','+c.z,c);continue}
    c.positions=Float64Array.from(positions);c.indices=Uint32Array.from(indices)
    for(let v=0;v<positions.length/3;v++){
     const wx=positions[v*3],wz=positions[v*3+2]
@@ -85,7 +93,9 @@ export function refineTerrainAttributes(
     for(let a=0;a<3;a++){c.corners[v*3+a]=cs[a];c.weights[v*3+a]=ws[a]}
 
    }
+   state.cells.set(c.x+','+c.z,c)
   }
+  yield
  }
  let kept=0;for(const q of chosen){const c=q.cell;if(c.collapsed)stats.collapsedCells++;if(!c.positions)continue;chosen[kept++]=q;extraVertices+=c.positions.length/3;extraIndices+=c.indices!.length}chosen.length=kept
  // An active-window cell cache, not an unbounded history of world coordinates.

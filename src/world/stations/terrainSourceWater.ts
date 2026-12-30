@@ -55,26 +55,41 @@ export function terrainSourceWater(
     }
     return inside
   }
-  const nearEdge = (ring: readonly [number, number][], a: number, l: number, reachM = edgeGuardM) => {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const p = ring[j], q = ring[i], da = q[0] - p[0], dl = q[1] - p[1]
-      const u = Math.max(0, Math.min(1, ((a - p[0]) * da + (l - p[1]) * dl) / (da * da + dl * dl || 1)))
-      if ((a - p[0] - u * da) ** 2 + (l - p[1] - u * dl) ** 2 <= reachM ** 2) return true
-    }
+  // Edges by 64 m cell: a river has thousands of them, and a terrain point asks for the few beside it.
+  const CELL_M = 64, edges: number[] = [], cells = new Map<number, number[]>()
+  const cellOf = (i: number, j: number) => (i + 32768) * 65536 + j + 32768
+  for (const { rings } of polygons) for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [pa, pl] = ring[j], [qa, ql] = ring[i], id = edges.length
+    edges.push(pa, pl, qa - pa, ql - pl)
+    for (let u = Math.floor(Math.min(pa, qa) / CELL_M); u <= Math.floor(Math.max(pa, qa) / CELL_M); u++)
+      for (let v = Math.floor(Math.min(pl, ql) / CELL_M); v <= Math.floor(Math.max(pl, ql) / CELL_M); v++) {
+        const key = cellOf(u, v), at = cells.get(key)
+        if (at) at.push(id); else cells.set(key, [id])
+      }
+  }
+  const nearEdge = (a: number, l: number, reachM = edgeGuardM): boolean => {
+    const reach2 = reachM ** 2
+    for (let u = Math.floor((a - reachM) / CELL_M); u <= Math.floor((a + reachM) / CELL_M); u++)
+      for (let v = Math.floor((l - reachM) / CELL_M); v <= Math.floor((l + reachM) / CELL_M); v++)
+        for (const k of cells.get(cellOf(u, v)) ?? []) {
+          const da = edges[k + 2], dl = edges[k + 3], pa = a - edges[k], pl = l - edges[k + 1]
+          const t = Math.max(0, Math.min(1, (pa * da + pl * dl) / (da * da + dl * dl || 1)))
+          if ((pa - t * da) ** 2 + (pl - t * dl) ** 2 <= reach2) return true
+        }
     return false
   }
   return {
     hasBoundary: true,
     nearBoundary(a, l, reachM) {
       if (!Number.isFinite(a) || !Number.isFinite(l) || !Number.isFinite(reachM) || reachM < 0 || Math.hypot(a, l) + reachM >= coverageRadiusM - edgeGuardM) return false
-      return polygons.some(p => a >= p.a0 - reachM && a <= p.a1 + reachM && l >= p.l0 - reachM && l <= p.l1 + reachM && p.rings.some(r => nearEdge(r, a, l, reachM)))
+      return nearEdge(a, l, reachM)
     },
     kind(a, l) {
       if (!Number.isFinite(a) || !Number.isFinite(l) || Math.hypot(a, l) >= coverageRadiusM - edgeGuardM) return 'unknown'
+      if (nearEdge(a, l)) return 'unknown'
       let wet = false
       for (const p of polygons) {
         if (a < p.a0 - edgeGuardM || a > p.a1 + edgeGuardM || l < p.l0 - edgeGuardM || l > p.l1 + edgeGuardM) continue
-        if (p.rings.some(r => nearEdge(r, a, l))) return 'unknown'
         if (inRing(p.rings[0], a, l) && !p.rings.slice(1).some(r => inRing(r, a, l))) wet = true
       }
       return wet ? 'bed' : 'dry'

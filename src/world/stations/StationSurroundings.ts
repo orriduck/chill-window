@@ -106,10 +106,11 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
+import { LOADING_SLICE_MS } from '../../core/slicedWork'
 import { stationSourceMapping } from './kitSourceMapping'
 import { setStationTerrainSourceMapping } from './kitSourceCoordinates'
 import { yardGrassOf } from './yardGrass'
@@ -132,8 +133,8 @@ function getKitGltfParser() {
 }
 
 export const BUILD_BUDGET_MS = 3
-export const JUMP_CURTAIN_BUILD_BUDGET_MS = 12
-export const BOOT_BUILD_BUDGET_MS = 14
+export const JUMP_CURTAIN_BUILD_BUDGET_MS = LOADING_SLICE_MS
+export const BOOT_BUILD_BUDGET_MS = LOADING_SLICE_MS
 const REVEAL_SECONDS = 2.5
 /** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
 const HERO_DETAIL_CULL_M = 750
@@ -506,6 +507,56 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   }
   // Neighbouring points share the corners of one terrain triangle.
   const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
+  const sampleGround = (x: number, z: number): ReturnType<KitPlacer['ground']> => {
+    const wx = x + anchor.x
+    const wz = z + anchor.z
+    const w = path(x, z)
+    placerWork.samples += 3
+    // Where the arrival line runs beside a surveyed departure line, the ground belongs to the departure line.
+    const own = surveyedRow?.(x, z)
+    const survey = own && side && surface.sampleRing0TriangleHeight && Math.abs(own.left) < side.offsets[side.offsets.length - 1] && hasTrackside(side, own.past, SURVEYED_END_M) ? own : null
+    const sample = () => {
+      if (survey) {
+        placerWork.samples++
+        const y = surface.sampleRing0TriangleHeight!(surveyS + survey.past, -survey.left, ring0Memo).y - anchor.y
+        return { low: y, mid: y, high: y }
+      }
+      const ev = surface.evaluateWorldSurface(wx, wz)
+      const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
+      const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M, ring1Memo).y
+      const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M, ring2Memo).y
+      const absLat = Math.abs(ev.lateralM)
+      const inRing0 = absLat <= RING0_MAX_LATERAL_M && Boolean(surface.sampleRing0TriangleHeight)
+      const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM, ring0Memo).y : mid
+      if (inRing0) placerWork.samples++
+      // Match the actual rendered concentric ring rather than lifting Ring 1 valleys up to coarse Ring 2 triangles.
+      let rendered = t1
+      if (absLat <= RING0_MAX_LATERAL_M - 24) {
+        rendered = t0
+      } else if (absLat <= RING0_MAX_LATERAL_M) {
+        rendered = Math.max(t0, t1)
+      } else if (absLat > RING1_HALF_EXTENT_M - 160) {
+        rendered = Math.max(t1, t2)
+      }
+      return {
+        low: Math.min(mid, t0, t1, t2) - anchor.y,
+        mid: mid - anchor.y,
+        high: rendered - anchor.y
+      }
+    }
+    const anchorS = spline.getAnchorS()
+    const rebaseVersion = spline.getRebaseVersion?.() ?? 0
+    const primary = withCacheFocus(surface, anchorS, rebaseVersion, w.s, sample)
+    if (w.otherS === undefined) return primary
+    const alt = withCacheFocus(surface, anchorS, rebaseVersion, w.otherS, sample)
+    return {
+      low: Math.min(primary.low, alt.low),
+      mid: Math.min(primary.mid, alt.mid),
+      high: primary.high
+    }
+  }
+  const corners: ({ x: number; z: number; y: ReturnType<KitPlacer['ground']> } | undefined)[] = new Array(4096)
+  let cornersVersion = stationKitTerrainVersion()
   const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
   const placer: KitPlacer = {
     fx,
@@ -543,52 +594,12 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return level === null ? placer.openGround!(x, z) : { low: level, mid: level, high: level }
     },
     openGround(x: number, z: number) {
-      const wx = x + anchor.x
-      const wz = z + anchor.z
-      const w = path(x, z)
-      placerWork.samples += 3
-      // Where the arrival line runs beside a surveyed departure line, the ground belongs to the departure line.
-      const own = surveyedRow?.(x, z)
-      const survey = own && side && surface.sampleRing0TriangleHeight && Math.abs(own.left) < side.offsets[side.offsets.length - 1] && hasTrackside(side, own.past, SURVEYED_END_M) ? own : null
-      const sample = () => {
-        if (survey) {
-          placerWork.samples++
-          const y = surface.sampleRing0TriangleHeight!(surveyS + survey.past, -survey.left, ring0Memo).y - anchor.y
-          return { low: y, mid: y, high: y }
-        }
-        const ev = surface.evaluateWorldSurface(wx, wz)
-        const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
-        const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M, ring1Memo).y
-        const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M, ring2Memo).y
-        const absLat = Math.abs(ev.lateralM)
-        const inRing0 = absLat <= RING0_MAX_LATERAL_M && Boolean(surface.sampleRing0TriangleHeight)
-        const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM, ring0Memo).y : mid
-        if (inRing0) placerWork.samples++
-        // Match the actual rendered concentric ring rather than lifting Ring 1 valleys up to coarse Ring 2 triangles.
-        let rendered = t1
-        if (absLat <= RING0_MAX_LATERAL_M - 24) {
-          rendered = t0
-        } else if (absLat <= RING0_MAX_LATERAL_M) {
-          rendered = Math.max(t0, t1)
-        } else if (absLat > RING1_HALF_EXTENT_M - 160) {
-          rendered = Math.max(t1, t2)
-        }
-        return {
-          low: Math.min(mid, t0, t1, t2) - anchor.y,
-          mid: mid - anchor.y,
-          high: rendered - anchor.y
-        }
-      }
-      const anchorS = spline.getAnchorS()
-      const rebaseVersion = spline.getRebaseVersion?.() ?? 0
-      const primary = withCacheFocus(surface, anchorS, rebaseVersion, w.s, sample)
-      if (w.otherS === undefined) return primary
-      const alt = withCacheFocus(surface, anchorS, rebaseVersion, w.otherS, sample)
-      return {
-        low: Math.min(primary.low, alt.low),
-        mid: Math.min(primary.mid, alt.mid),
-        high: primary.high
-      }
+      if (cornersVersion !== stationKitTerrainVersion()) { cornersVersion = stationKitTerrainVersion(); corners.fill(undefined) }
+      const slot = (Math.imul((x * 64) | 0, 0x9e3779b1) ^ Math.imul((z * 64) | 0, 0x85ebca6b)) >>> 20, hit = corners[slot]
+      if (hit && hit.x === x && hit.z === z) return hit.y
+      const y = sampleGround(x, z)
+      corners[slot] = { x, z, y }
+      return y
     },
     farBlocked(x: number, z: number, radiusM: number): boolean {
       const wx = x + anchor.x, wz = z + anchor.z
@@ -655,6 +666,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
 }
 
 const sourceTerrainRegistrations=new WeakMap<object,{water:StationKitData['water'];radius:number|undefined}>()
+export const hasSourceFrame = (id: string) => id === 'quebec-city'
 /** Called before any geometry/terrain sample, in the bake and ordinary load. */
 export function* prepareKitSourceFrame(data: StationKitData, placer: KitPlacer): Generator<void,void,void> {
   if(data.id==='quebec-city'&&data.railGuide) {
@@ -913,8 +925,11 @@ export class StationSurroundingsSystem {
       if (!this.kits.has(key)) this.start(near.id, near.stopS)
     }
 
-    this.towns.update(trainS, dt, this.getBuildBudgetMs())
-    this.northTowns.update(trainS, dt, this.getBuildBudgetMs())
+    // The cover waits for all of it: first the stations, then the houses of the line, in one budget.
+    const covered = this.booting || this.isCurtainActive()
+    const townMs = this.held || (covered && [...this.kits.values()].some((k) => k.state === 'building')) ? 0 : this.getBuildBudgetMs()
+    this.towns.update(trainS, dt, townMs)
+    this.northTowns.update(trainS, dt, covered && this.towns.pending ? 0 : townMs)
 
     if (this.kits.size === 0) {
       this.mats.uReveal.value = 0
@@ -925,7 +940,7 @@ export class StationSurroundingsSystem {
 
     const ordered = this.orderedKits(trainS)
     // Share ONE per-frame build budget across all building kits, nearest kit first.
-    let remainingMs = this.getBuildBudgetMs()
+    let remainingMs = this.held ? 0 : this.getBuildBudgetMs()
     for (const k of ordered) {
       if (k.state === 'building' && k.job && remainingMs > 0) {
         remainingMs -= this.stepBuild(k, remainingMs)
@@ -998,6 +1013,18 @@ export class StationSurroundingsSystem {
     if (this.booting) return BOOT_BUILD_BUDGET_MS
     if (this.isCurtainActive()) return JUMP_CURTAIN_BUILD_BUDGET_MS
     return BUILD_BUDGET_MS
+  }
+
+  /** Nothing is built on land that is still being made. Files go on loading. */
+  held = false
+
+  /** A station with its own source frame moves the land under it: the land waits for its file. */
+  sourceFramePending(trainS: number): boolean {
+    return this.activeKitsInRange(trainS, STATION_KIT_LOAD_M).some((near) => {
+      if (!hasSourceFrame(near.id)) return false
+      const k = this.kits.get(this.kitKey(near.id, near.stopS))
+      return !k || (k.state === 'loading' && !k.data)
+    })
   }
 
   /** Whether any kit near `trainS` still has work to do before it is drawn, and combined progress (0..1). */

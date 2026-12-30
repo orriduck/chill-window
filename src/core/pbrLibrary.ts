@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { SharedTextureCache } from './Assets'
 import { withAssetVersion } from './assetVersion'
-import { loadKtx2RgbaPixels } from './ktx2Loader'
+import { loadKtx2RgbaPixels, type DecodedKtx2Rgba } from './ktx2Loader'
 import {
   DEFAULT_ANISOTROPY_CAP,
   applyTextureSamplingDiscipline,
@@ -116,6 +116,11 @@ export function clonePbrSetWithRepeat(
   }
 }
 
+/** Not in `userData`: `Texture.clone()` sends that through JSON, which took 3 s for these pixels. */
+const rgbaPixels = new WeakMap<THREE.Texture['source'], DecodedKtx2Rgba>()
+
+export const decodedPixels = (tex: THREE.Texture): DecodedKtx2Rgba | undefined => rgbaPixels.get(tex.source)
+
 const TERRAIN_ARRAY_FAMILIES = new Set<PbrFamilyId>(['alpine-granite', 'snow-sastrugi'])
 
 async function loadFamily(
@@ -172,9 +177,7 @@ export async function loadSharedPbrLibrary(
         [set.roughness, withAssetVersion(`/textures/pbr/${id}_roughness.ktx2`)]
       ]
       return entries.map(async ([tex, url]) => {
-        if (!tex.userData.rgbaPixels) {
-          tex.userData.rgbaPixels = await loadKtx2RgbaPixels(url)
-        }
+        if (!rgbaPixels.has(tex.source)) rgbaPixels.set(tex.source, await loadKtx2RgbaPixels(url))
       })
     })
   )

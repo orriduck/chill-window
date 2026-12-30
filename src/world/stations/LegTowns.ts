@@ -12,7 +12,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, layStreetSteps, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
@@ -692,6 +692,26 @@ export class LegTowns {
     return own ? own.place(s) : own === null ? legLineAt(s, LINE_LEAD_M) : null
   }
 
+  stepsDone = 0
+  private step(job: Generator<void, void, void>): boolean {
+    this.stepsDone++
+    return Boolean(job.next().done)
+  }
+
+  tilesDone(): [done: number, all: number] {
+    let done = 0
+    for (const t of this.tiles.values()) if (!t.job) done++
+    return [done, this.tiles.size]
+  }
+
+  /** True while the houses and streets around the train still load or build. */
+  get pending(): boolean {
+    if (this.loading && !this.houses) return true
+    if (this.pendingTiles.size > 0) return true
+    for (const t of this.tiles.values()) if (t.job) return true
+    return false
+  }
+
   update(trainS: number, dt: number, budgetMs: number): void {
     const own = this.ownLeg()
     if (own) own.on(() => this.stream(trainS, dt, budgetMs))
@@ -782,15 +802,16 @@ export class LegTowns {
     for (let k = here - reach; k <= here + reach; k++) {
       if (k >= 0 && !this.tiles.has(k) && away(k) <= SHOW_M) this.tiles.set(k, this.start(k, baseS))
     }
+    if (budgetMs <= 0) return
     const end = performance.now() + budgetMs
     for (const [, t] of [...this.tiles].sort(([a], [b]) => away(a) - away(b))) {
-      while (t.job && performance.now() < end) if (t.job.next().done) {
+      while (t.job && performance.now() < end) if (this.step(t.job)) {
         t.job = null
         if (t.water) setLegTreeWater(t.midS, t.water, true)
       }
     }
     for (const [k, pt] of [...this.pendingTiles].sort(([a], [b]) => away(a) - away(b))) {
-      while (pt.job && performance.now() < end) if (pt.job.next().done) pt.job = null
+      while (pt.job && performance.now() < end) if (this.step(pt.job)) pt.job = null
       if (!pt.job) {
         this.pendingTiles.delete(k)
         const old = this.tiles.get(k)
@@ -1235,7 +1256,10 @@ export class LegTowns {
     const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector() : undefined)
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed, furniture, this.roads.portals)
+      if (road.from < from) continue
+      const roadDryM = Math.max(dryM, lakeY(baseS + road.from))
+      yield* layStreetSteps(road, world, ground, roadDryM, river, layout, onBed)
+      buildTownRoad(streets, road, world, ground, anchor, roadDryM, river, layout, onBed, furniture, this.roads.portals)
     }
     setRoadClearance(
       `${this.roadClearancePrefix}${k}`,

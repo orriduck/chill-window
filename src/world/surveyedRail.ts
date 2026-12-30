@@ -21,6 +21,7 @@ let lines: SurveyedLine[] | null = null
 export function resetSurveyedLines(): void {
   lines = null
   levels.clear()
+  arrivals.clear()
   lifts.clear()
 }
 
@@ -127,8 +128,11 @@ export function surveyedSecondTrackDrop(s: number): number {
 
 /** The line that arrives at a station with its surveyed height. */
 export function arrivalAt(id: string): SurveyedLine | null {
-  return surveyedLines().find((l) => l.line.to === id && l.line.arrive && l.profile) ?? null
+  let l = arrivals.get(id)
+  if (l === undefined) arrivals.set(id, (l = surveyedLines().find((x) => x.line.to === id && x.line.arrive && x.profile) ?? null))
+  return l
 }
+const arrivals = new Map<string, SurveyedLine | null>()
 
 const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10) }
 

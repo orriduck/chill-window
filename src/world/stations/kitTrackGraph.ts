@@ -13,6 +13,7 @@
  *   and its shoulders reach down to the lowest terrain ring, so it never floats.
  * - Ends: every end is a junction, a turnout, a crossing, the kit edge or a real dead end (it gets a buffer stop).
  */
+import type { Steps } from '../../core/slicedWork'
 import { appendAll } from '../../core/stackSafe'
 import { alignKitRailPoint, type KitRailGuide } from './kitRailAlignment'
 
@@ -557,7 +558,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       return null
     }
     let changed = pieces.length !== before
-    for (const pc of pieces)
+    for (const pc of pieces) {
+      yield
       for (const side of [0, 1] as const) {
         if (pc.ends[side] === 'junction') {
           const p = pc.S[side === 0 ? 0 : pc.S.length - 1]
@@ -622,6 +624,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         }
         changed = true
       }
+    }
     if (!changed) break
   }
 
@@ -669,6 +672,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     return true
   }
   for (const pc of pieces) {
+    yield
     const ends = pc.ends
     pc.offset = 0
     const run = pc.S.map((p) => ({ ...p }))
@@ -813,7 +817,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   // 4. Re-stitch: a turnout may have bent a partner away from a junction; move each junction end onto the partner
   //    segment it met (position and height), faded out along the last SNAP_FADE_M, so the join has no gap or step.
   for (let pass = 0; pass < 2; pass++)
-    for (const pc of pieces)
+    for (const pc of pieces) {
+      yield
       for (const side of [0, 1] as const) {
         const link = pc.link[side]
         if (pc.ends[side] !== 'junction' || !link?.pc.run || !pc.run) continue
@@ -835,21 +840,38 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
+    }
   yield
   if (placer.surveyed || ex.tracksAt) {
     const surveyed = placer.surveyed ?? (() => null)
-    const graded = new Set(pieces.filter((pc) => pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || surveyed(p.x, p.z))))
+    const graded = new Set<Piece>()
+    for (const pc of pieces) {
+      if (pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || surveyed(p.x, p.z))) graded.add(pc)
+      yield
+    }
+    const eachPoint = function* (at: (p: KitTrackPoint) => number): Steps<Map<Piece, number[]>> {
+      const out = new Map<Piece, number[]>()
+      for (const pc of graded) {
+        const values: number[] = []
+        for (const p of pc.run!) {
+          values.push(at(p))
+          if (values.length % 16 === 0) yield
+        }
+        out.set(pc, values)
+      }
+      return out
+    }
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
     const overBore = (p: KitTrackPoint) => { const v = surveyed(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
-    const bore = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => {
+    const bore = yield* eachPoint((p) => {
       const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
       const above = overBore(p) ? p.y : -Infinity
       return land - p.y > UNDER_OTHER_M ? above : Math.max(above, land)
-    })]))
-    const most = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => {
+    })
+    const most = yield* eachPoint((p) => {
       const line = gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < BESIDE_GAME_TRACK_M) ? placer.railY?.(p.x, p.z, p.ga) : undefined
       return line === undefined || p.y > line + SURVEYED_ABOVE_M ? Infinity : Math.max(p.y, line - RAIL_STACK_M)
-    })]))
+    })
     // Tracks that share sleepers at a switch climb together, or the higher one steps down where they part.
     const segs = new Map<string, { a: KitTrackPoint; b: KitTrackPoint; pts: readonly KitTrackPoint[] }[]>(), cell = (v: number) => Math.floor(v / TWIN_CELL_M)
     for (const pc of graded) pc.run!.forEach((b, k, pts) => {

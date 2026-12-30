@@ -167,8 +167,34 @@ const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * 
 
 const hit = { scape: null as LegScape | null, past: 0, share: 0, farShare: 0 }
 
+/** The far land asks for the same samples of the line at every point, and each search reads every surveyed line. */
+const LOCATED = 4096
+const located = { of: null as LegScape[] | null, s: new Float64Array(LOCATED), past: new Float64Array(LOCATED), share: new Float64Array(LOCATED), farShare: new Float64Array(LOCATED), scape: new Array<LegScape | null>(LOCATED) }
+
 /** The scape at a route distance with its share there, or a hit without a scape. The result is reused. */
 function locate(s: number): typeof hit {
+  const all = allScapes(), k = (Math.imul(Math.floor(s * 64) | 0, 0x9e3779b1) >>> 20) % LOCATED
+  if (located.of !== all) {
+    located.of = all
+    located.s.fill(NaN)
+  }
+  if (located.s[k] === s) {
+    hit.scape = located.scape[k]
+    hit.past = located.past[k]
+    hit.share = located.share[k]
+    hit.farShare = located.farShare[k]
+    return hit
+  }
+  search(s)
+  located.s[k] = s
+  located.scape[k] = hit.scape
+  located.past[k] = hit.past
+  located.share[k] = hit.share
+  located.farShare[k] = hit.farShare
+  return hit
+}
+
+function search(s: number): void {
   hit.scape = null
   hit.share = -1
   hit.farShare = 0
@@ -188,7 +214,6 @@ function locate(s: number): typeof hit {
     }
   }
   if (!hit.scape) hit.share = 0
-  return hit
 }
 
 /** Share of the measured land at a route distance, 0 on every other line. */
