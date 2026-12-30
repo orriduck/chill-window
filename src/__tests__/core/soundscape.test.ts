@@ -540,9 +540,9 @@ describe('station calls', () => {
     expect(signals.bellBus.gain.value).toBeCloseTo(BELL_LEVEL.exterior, 6)
   })
 
-  it('applies the tuned motor (-30%), bell (-30%), rail-joint (+20%), and wind (-30%) gains', () => {
-    expect(MOTOR_LEVEL.window).toBeCloseTo(0.032 * 0.7, 6)
-    expect(MOTOR_LEVEL.exterior).toBeCloseTo(0.038 * 0.7, 6)
+  it('applies the tuned motor (-30% r2, -51% total), bell (-30%), rail-joint (+20%), and wind (-30%) gains', () => {
+    expect(MOTOR_LEVEL.window).toBeCloseTo(0.0224 * 0.7, 6)
+    expect(MOTOR_LEVEL.exterior).toBeCloseTo(0.0266 * 0.7, 6)
     expect(BELL_LEVEL.window).toBeCloseTo(0.095 * 0.7, 6)
     expect(BELL_LEVEL.exterior).toBeCloseTo(0.1 * 0.7, 6)
     expect(RAIL_JOINT_LEVEL.window).toBeCloseTo(0.145 * 1.2, 6)
