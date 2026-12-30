@@ -111,7 +111,7 @@ function bushGeometry(): THREE.BufferGeometry {
       pos.push(c[0] + (tip.x * u + side.x * w) * long, Math.max(0, c[1] + (tip.y * u + side.y * w) * long), c[2] + (tip.z * u + side.z * w) * long)
       uv.push(w + 0.5, u + 0.5)
       normal.push(out.x + side.x * 0.5, out.y * 0.8 + 0.35 + side.y * 0.5, out.z + side.z * 0.5)
-      shade.push((0.35 + 0.65 * up) * (0.45 + 0.55 * deep) * (0.6 + 0.7 * roll(i, 6.1)))
+      shade.push((0.48 + 0.52 * up) * (0.58 + 0.42 * deep) * (0.72 + 0.48 * roll(i, 6.1)))
     }
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
   }
@@ -125,13 +125,17 @@ function bushGeometry(): THREE.BufferGeometry {
 }
 
 function plantMaterial(reeds: boolean): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.84, metalness: 0 })
+  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.88, metalness: 0 })
   const up = positionGeometry.y.div(reeds ? REED_HIGH_M : 0.9).clamp(0, 1), p = worldXZ()
   const sway = sin(WATER_ENV.uClock.mul(1.65).add(p.x.mul(0.22)).add(p.y.mul(0.18))).mul(up).mul(up)
   mat.name = reeds ? 'ShoreReeds' : 'ShoreBushes'
   mat.positionNode = positionLocal.add(vec3(sway.mul(0.1), 0, sway.mul(0.05)))
   const shade = attribute('shade', 'float')
-  const green = reeds ? mix(mix(color('#1d2a14'), color('#74803d'), up), color('#4a2d17'), shade) : mix(color('#141f10'), color('#4f6c31'), shade)
+  // Instance colors (REED_TINTS / BUSH_TINTS) multiply colorNode in Three.js, so keep these bases
+  // luminance-preserving AO gradients instead of double-multiplying dark hues into coal black.
+  const green = reeds
+    ? mix(mix(color('#6f7a5a'), color('#d6dfb8'), up), color('#8a684a'), shade)
+    : mix(color('#58684d'), color('#e4efd2'), shade.clamp(0.18, 1))
   let leaf: any = float(1)
   if (!reeds) {
     const twigUrl = withAssetVersion('/textures/foliage/foliage_birch_albedo.ktx2')
@@ -152,9 +156,10 @@ function plantMaterial(reeds: boolean): THREE.MeshStandardNodeMaterial {
     }
     mat.opacityNode = twig.a
     mat.alphaTest = 0.35
-    leaf = smoothstep(0.42, 0.76, twig.g).mul(0.95).add(0.3)
+    // `foliage_birch_albedo.ktx2` is sRGB-decoded into linear space (~0.15-0.38 green).
+    leaf = smoothstep(0.08, 0.42, twig.g).mul(0.36).add(0.76)
   }
-  mat.colorNode = leaf.mul(mix(green, mix(color('#4d3f28'), color('#8a7448'), up), SEASON_UNIFORMS.uDormant.mul(0.8)))
+  mat.colorNode = leaf.mul(mix(green, mix(color('#8f7a5a'), color('#c7b184'), up), SEASON_UNIFORMS.uDormant.mul(0.8)))
   return mat
 }
 

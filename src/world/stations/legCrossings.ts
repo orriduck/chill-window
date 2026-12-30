@@ -208,7 +208,7 @@ function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
   return out
 }
 
-const surfaceLift = (c: Crossing) => (c.cls >= PATH_CLS ? ROAD_LIFT_M - 0.06 : roadLiftM(c.cls))
+const surfaceLift = (c: Crossing) => (c.cls >= PATH_CLS ? (c.kind === 'level' ? ROAD_LIFT_M : ROAD_LIFT_M - 0.06) : roadLiftM(c.cls))
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
@@ -663,9 +663,24 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
         }
       }
       for (let i = 0; i < rows.length; i++) {
-        if (rows[i] && bump[i] > 0) {
-          rows[i]!.left += bump[i]
-          rows[i]!.right += bump[i]
+        const r = rows[i]
+        if (!r) continue
+        if (bump[i] > 0) {
+          r.left += bump[i]
+          r.right += bump[i]
+        }
+        // Keep sloping rural/farm level-crossing approaches clearly above both cross-slope terrain edges
+        // so coarser terrain triangle diagonals cannot slice or pinch the ribbon from overhead/window angles.
+        const t2 = at.track2(r.s.past)
+        if (c.cls >= PATH_CLS && (r.s.lat < -PANEL_SIDE_M - 1.5 || r.s.lat > t2 + PANEL_SIDE_M + 1.5)) {
+          const px = r.s.uz * c.halfM, pz = -r.s.ux * c.halfM
+          const wx = r.s.x + anchor.x, wz = r.s.z + anchor.z
+          const gMid = at.ground(wx, wz), gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz)
+          if (Number.isFinite(gMid) && Number.isFinite(gL) && Number.isFinite(gR)) {
+            const minEdgeY = Math.max(gMid, gL, gR) + lift + 0.06 - anchor.y
+            r.left = Math.max(r.left, minEdgeY)
+            r.right = Math.max(r.right, minEdgeY)
+          }
         }
       }
     }
