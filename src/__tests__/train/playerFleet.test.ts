@@ -8,6 +8,8 @@ import { stripAssetQuery } from '../../core/assetVersion'
 import { cabinLayout, stationTrain, PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { getTrainModelSpec, trainModelKeys } from '../../rolling-stock/TrainModelRegistry'
 import { getCarInteriorSpec } from '../../train-interior/CarInteriorSpec'
+import { seatAtHit } from '../../train/seatSurfaces'
+import { seatMenuIndices } from '../../train-interior/loungeSeats'
 import { TrainConsist } from '../../train/TrainConsist'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
@@ -62,6 +64,29 @@ describe('boarding the compressed fleet in sequence', () => {
       const doors = train.carriages[index + 1].slidingDoors
       expect(doors.filter(door => door.pane).map(door => door.side).sort(), id + ' ' + car).toEqual([-1, 1])
       expect(train.getCutawayDiagnostics(car).minLightFloorClearanceM).toBeGreaterThan(0)
+    }
+    // Exercise the real Meshopt batches, including both TGV decks and cloned reading rooms.
+    const night = id === 'jr285-sunrise' || id === 'crh2e-longitudinal'
+    const roles = night ? ['sleeper'] as const
+      : ['sbb-giruno-rabe501', 'sncf-tgv-m', 'cr220j-fuxing'].includes(id)
+        ? ['sleeper', 'couchette', 'deluxe', 'second', 'bistro'] as const : []
+    for (const role of roles) {
+      const car = train.carriages[train.getCarriageIndex(role)]
+      const seats = car.seatPoses
+      if (night) expect(seats).toHaveLength(id === 'jr285-sunrise' ? 22 : 30)
+      if (id === 'sncf-tgv-m' && role === 'second') {
+        expect(seats).toHaveLength(40 + 52)
+        expect(seatMenuIndices(seats)).toEqual([0, 1, 2, 3, 40, 41, 42, 43])
+      }
+      car.root.updateMatrixWorld(true)
+      for (const [index, seat] of seats.entries()) {
+        if (!seat.aim) continue
+        const origin = car.root.localToWorld(seat.aim.clone().add(new Vector3(0, .3, 0)))
+        const ray = new Raycaster(origin, new Vector3(0, -1, 0), 0, 1.5)
+        const first = ray.intersectObject(car.interiorGroup!).find(({ object }) =>
+          object instanceof Mesh && object.visible && object.material.visible && !object.material.transparent)
+        expect(first && seatAtHit(first), id + ' ' + role + ' ' + seat.label).toBe(index)
+      }
     }
     // In second class the aisle is wide enough to walk in, and it ends at the door.
     const { interiorGroup } = train.carriages[train.getCarriageIndex('second')]

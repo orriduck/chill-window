@@ -11,3 +11,12 @@ export function seatLabel(seat: { label: string; facingZ?: 1 | -1 }, reversed: b
   const forward = (seat.facingZ === 1) !== reversed
   return `${seat.label} · ${forward ? 'Forward' : 'Backward'}`
 }
+
+export function seatMenuIndices(
+  seats: readonly { directOnly?: boolean; forwardShortcut?: boolean; facingZ?: 1 | -1 }[],
+  reversed = false
+): number[] {
+  const forward = reversed ? -1 : 1
+  return seats.flatMap((seat, index) =>
+    seat.directOnly || (seat.forwardShortcut && seat.facingZ !== forward) ? [] : [index])
+}

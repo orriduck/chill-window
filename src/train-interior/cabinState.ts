@@ -12,7 +12,7 @@ const defaults = {
 }
 
 type Cabin = typeof defaults
-type Cabins = Record<CarriageId, Cabin>
+type Cabins = Record<CarriageId, Cabin & { layoutSize?: number }>
 const key = 'chill-window:car-interiors:v1'
 
 // The in-memory copy also works with storage disabled. Never import a legacy object's visibility mask.
@@ -24,10 +24,14 @@ export function cabinMemory(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
   const cabins = {} as Cabins
   for (const id of Object.keys(CAR_INTERIOR_REGISTRY) as CarriageId[]) {
     const record = saved?.[id]
-    const cabin = { ...defaults }
+    const cabin: Cabins[CarriageId] = { ...defaults }
     if (record) {
       const index = record.activeSeatIndex
-      if (Number.isInteger(index) && index >= 0 && index < CAR_INTERIOR_REGISTRY[id].seatCount) {
+      // Earlier saves only knew about the shortcuts. The built layout validates
+      // the selected index again on boarding or switching trains.
+      const size = record.layoutSize ?? CAR_INTERIOR_REGISTRY[id].seatCount
+      if (Number.isSafeInteger(index) && index >= 0 && Number.isSafeInteger(size) && index < size) {
+        cabin.layoutSize = size
         cabin.activeSeatIndex = index
       }
       for (const field of Object.keys(defaults) as (keyof Cabin)[]) {
@@ -38,8 +42,9 @@ export function cabinMemory(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
   }
   return {
     read: (id: CarriageId) => cabins[id],
-    write(id: CarriageId, patch: Partial<Cabin>) {
+    write(id: CarriageId, patch: Partial<Cabin>, layoutSize?: number) {
       const next = { ...cabins[id], ...patch }
+      if (layoutSize !== undefined) next.layoutSize = layoutSize
       cabins[id] = next
       try {
         (storage ?? rideStorage())?.setItem(key, JSON.stringify(cabins))

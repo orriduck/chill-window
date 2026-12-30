@@ -35,7 +35,7 @@ Every carriage registers its exact capability flags in [`src/train-interior/CarI
 | 6 | **Berth Privacy Curtains (包厢拉帘)** | `berthCurtain` | Animated pleated sliding privacy curtains (`berthCurtain`) on `sleeper` & `deluxe` + soft fabric swoosh foley |
 | 7 | **Compartment Sliding Doors (包厢推拉门)** | `compartmentDoor` | Animated track-guided sliding compartment doors (`compartmentDoor`) on `sleeper` & `deluxe` + pneumatic track glide foley |
 
-The 1st class coach offers a window and an aisle seat in each direction. Tap the actual chair, choose a labeled row in Viewpoint, or use `[` and `]`. The labels track the direction of travel when the consist reverses. The physical chair stays in place. The camera turns across the table in the lounge and settles at the destination in partitioned compartments.
+Viewpoint keeps the central seats and room shortcuts. Tap any visible chair or bunk, or use `[` and `]` to cycle every position. Aisle and sleeper corridor shortcuts show the direction of travel when the consist reverses. The physical chair stays in place. The first visible surface decides the click, including occupied seats and closed doors. The camera turns across the table in the lounge and settles at the destination in partitioned compartments.
 
 Tap the upper wall rocker for cabin lamps and the lower panel for the cove. In Window view, `L`, `C`, `B`, `T`, and `J` operate the lights, cove, blinds, tea service, and journal. Props stay on their Blender sockets. The selected chair, lighting, shades, privacy curtain, and door are saved separately for each car when local storage is available.
 
@@ -57,7 +57,7 @@ node scripts/verify-interior-pipeline.mjs --out-dir /path/to/captures
 The harness boots at `1280x800` (`dpr = 1.5`), asserts:
 - **2 camera modes** (`Window`, `Exterior`) with zero cutaway button
 - Click both facing window chairs and the wall switch from each resting position, checking camera direction and light state.
-- Full **4-carriage × all-seat × `0° / 180°` yaw matrix sweep** (`26` viewpoints) with center-frustum near-occlusion raycasting (`dist < 0.55 m` against opaque meshes = FAIL)
+- Full **4-carriage × all-seat × `0° / 180°` yaw matrix sweep** (all registered positions) with center-frustum near-occlusion raycasting (`dist < 0.55 m` against opaque meshes = FAIL)
 - `100%` of props resolved from Blender GLB sockets, `0` duplicate interactable IDs, `100%` of `/models/*` and `/textures/*` requests carrying valid `?h=<8-char-sha256>` hashes
 - `0` console errors, `0` page errors, `floatingTreeCount === 0`, `outOfTerrainBoundsTrees === 0`
 - All 7 interactive states (including writing, stamping, and persisting a `Travel Journal` note)
