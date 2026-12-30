@@ -368,7 +368,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
 
   /** For each bit of each segment: does this edge need a parapet? Short changes are noise of two edges that touch. */
   function openEdge(r: Road, f: number): boolean[][] {
-    const all: { open: boolean; junction: boolean; len: number }[] = [], rows: number[][] = [[]]
+    const all: { open: boolean; junction: boolean; inside: boolean; len: number }[] = [], rows: number[][] = [[]]
     for (let i = 1; i < r.pts.length; i++) {
       const n = bits(r, i)
       rows.push(Array.from({ length: n }, (_, k) => {
@@ -377,14 +377,19 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         // Interpolate the segment side normal so curved ramps probe the actual deck edge (B02/B10/B11).
         const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
         const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
-        const beside = over(a + sa * r.half * f, l + sl * r.half * f, -0.35).filter((c) => c.road !== r && Math.abs(c.y - y) < SAME_SURFACE_M)
-        return all.push({ open: !beside.length, junction: beside.some((c) => Math.abs(c.ua * sa + c.ul * sl) > JUNCTION_SIN), len: (r.run[i] - r.run[i - 1]) / n }) - 1
+        const beside = over(a + sa * r.half * f, l + sl * r.half * f, 0.45).filter((c) => c.road !== r && Math.abs(c.y - y) < SAME_SURFACE_M)
+        return all.push({
+          open: !beside.length,
+          junction: beside.some((c) => Math.abs(c.ua * sa + c.ul * sl) > JUNCTION_SIN),
+          inside: beside.some((c) => c.off < -0.2),
+          len: (r.run[i] - r.run[i - 1]) / n
+        }) - 1
       }))
     }
     for (const want of [false, true]) for (let k = 0; k < all.length;) {
       let e = k, len = 0
       while (e < all.length && all[e].open === all[k].open) len += all[e++].len
-      if (all[k].open === want && len < SHORT_EDGE_M && k > 0 && e < all.length && !all.slice(k, e).some((bit) => bit.junction)) for (let m = k; m < e; m++) all[m].open = !want
+      if (all[k].open === want && len < SHORT_EDGE_M && k > 0 && e < all.length && !all.slice(k, e).some((bit) => bit.junction || (want === false && bit.inside))) for (let m = k; m < e; m++) all[m].open = !want
       k = e
     }
     return rows.map((row) => row.map((k) => all[k].open))
@@ -485,7 +490,25 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       if (road !== null) return
       quad([at(p, WALL_HALF_M, p[3] - 0.2), at(q, WALL_HALF_M, q[3] - 0.2), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], normal(n[0], n[1]), CONCRETE)
       quad([at(p, -WALL_HALF_M, pt), at(q, -WALL_HALF_M, qt), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], [0, 1, 0], CONCRETE)
-      quad([at(p, WALL_HALF_M, p[3] - 0.03), at(q, WALL_HALF_M, q[3] - 0.03), at(q, VERGE_M, q[3] - 0.03), at(p, VERGE_M, p[3] - 0.03)], [0, 1, 0], LAND[0])
+      const vergeClear = (e: number[]): number => {
+        const top = e[3]
+        for (let off = WALL_HALF_M; off <= VERGE_M + 1e-6; off += 0.1) {
+          const o = Math.min(off, VERGE_M)
+          const [a, l] = at(e, o, top)
+          if (over(a, l, 0.05).some((c) => Math.abs(c.y - top) < 0.85)) return o - 0.1
+        }
+        return VERGE_M
+      }
+      const segLen = Math.hypot(q[0] - p[0], q[1] - p[1])
+      const vSteps = Math.max(1, Math.ceil(segLen))
+      for (let s = 0; s < vSteps; s++) {
+        const sp = p.map((v, c) => v + (q[c] - v) * (s / vSteps))
+        const sq = p.map((v, c) => v + (q[c] - v) * ((s + 1) / vSteps))
+        const sm = p.map((v, c) => v + (q[c] - v) * ((s + 0.5) / vSteps))
+        const maxW = Math.min(VERGE_M, vergeClear(sp), vergeClear(sm), vergeClear(sq))
+        if (maxW < WALL_HALF_M + 0.1) continue
+        quad([at(sp, WALL_HALF_M, sp[3] - 0.03), at(sq, WALL_HALF_M, sq[3] - 0.03), at(sq, maxW, sq[3] - 0.03), at(sp, maxW, sp[3] - 0.03)], [0, 1, 0], LAND[0])
+      }
       for (const [e, t, f] of [[p, pt, -1], [q, qt, 1]] as const) {
         if (boston && (f === -1 ? i > 6 || f0 > 0 : i + 12 < w.length || f1 < 1)) continue
         quad([at(e, -WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, t), at(e, -WALL_HALF_M, t)], normal(((to[0] - from[0]) / len) * f, ((to[1] - from[1]) / len) * f), CONCRETE)
