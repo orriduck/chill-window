@@ -27,6 +27,7 @@ import {
   sampleBorderCrossingAtS,
   type BorderCrossingPhase
 } from '../world/borderCrossing'
+import { inPhaseBreak } from '../world/phaseBreaks'
 
 export const DEFAULT_CRUISE_KMH = 192
 export const MIN_CRUISE_KMH = 60
@@ -66,7 +67,7 @@ export interface StationMotionSnapshot {
   gradePct: number
   /** Track-aware target speed envelope (km/h) accounting for curves, viaducts & tunnels */
   effectiveTargetKmh: number
-  /** True while coasting through a border neutral section (VCB open: tractionEffort === 0) */
+  /** True in a neutral section of the overhead line, at a border or at a phase break (VCB open: tractionEffort === 0) */
   inNeutralSection: boolean
   /** Border crossing power factor (`1` normal, `0` inside neutral section) */
   borderPowerFactor: number
@@ -275,6 +276,7 @@ export class StationMotion {
     borderPhase: BorderCrossingPhase
     neutralEntryM: number
     inNeutralSection: boolean
+    inPhaseBreak: boolean
     borderPowerFactor: number
     borderTargetKmh: number
   } {
@@ -284,6 +286,7 @@ export class StationMotion {
       borderPhase: 'none',
       neutralEntryM: Infinity,
       inNeutralSection: false,
+      inPhaseBreak: false,
       borderPowerFactor: 1,
       borderTargetKmh: DEFAULT_BORDER_TARGET_KMH
     }
@@ -346,6 +349,8 @@ export class StationMotion {
       cappedTargetKmh = border.speedCapKmh
     }
 
+    const phaseBreak = inPhaseBreak(atS)
+
     return {
       grade,
       tunnelFactor,
@@ -353,8 +358,9 @@ export class StationMotion {
       localTargetKmh: cappedTargetKmh,
       borderPhase: border.phase,
       neutralEntryM: border.distanceToBorderM - (border.crossing?.neutralHalfSpanM ?? 0),
-      inNeutralSection: border.inNeutralSection,
-      borderPowerFactor: border.powerFactor,
+      inNeutralSection: border.inNeutralSection || phaseBreak,
+      inPhaseBreak: phaseBreak,
+      borderPowerFactor: phaseBreak ? 0 : border.powerFactor,
       borderTargetKmh: border.crossing?.targetSpeedKmh ?? DEFAULT_BORDER_TARGET_KMH
     }
   }
@@ -610,6 +616,16 @@ export class StationMotion {
           events.departedFromStation = nextSt
         }
       }
+      return events
+    }
+
+    // A phase break is passed at line speed: the train only rolls. The brake to a platform still works on air.
+    if (ctx.inPhaseBreak && dist > BRAKING_TRIGGER_M) {
+      this.isCoasting = true
+      this.tractionEffort = 0
+      this.speedMs = Math.max(4, this.speedMs - (dragMps2 + gradeMps2) * dt)
+      this.advance(this.speedMs * dt)
+      this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
       return events
     }
 

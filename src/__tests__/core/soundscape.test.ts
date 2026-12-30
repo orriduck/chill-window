@@ -532,10 +532,10 @@ describe('station calls', () => {
 
   it.each([
     ['amtrak-acela', [311, 370, 415, 494, 622]],
-    ['amtrak-avelia-liberty', [370, 660, 370]],
-    ['cr220j-fuxing', [294, 370]],
+    ['amtrak-avelia-liberty', [460, 620, 460]],
+    ['cr220j-fuxing', [401, 503.5]],
     ['crh2e-longitudinal', [440, 554]],
-    ['jr285-sunrise', [523.25, 659.25, 783.99]]
+    ['jr285-sunrise', [264, 334, 396, 534]]
   ] as const)('sounds the %s hardware horn call in Boston without K5LA override', (train, frequencies) => {
     const ctx = new FakeAudioContext()
     const audio = ctx as unknown as BaseAudioContext

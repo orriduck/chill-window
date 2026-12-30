@@ -72,6 +72,7 @@ import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { bridgeUnderLine, crossingsOf, PATH_CLS, type Crossing } from '../world/crossings'
 import { surveyedLines, surveyPast } from '../world/surveyedRail'
+import { inPhaseBreak } from '../world/phaseBreaks'
 import { trackBed } from '../audio/railAcoustics'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { legScapeShare, loadScapes } from '../world/legScape'
@@ -3422,7 +3423,9 @@ export class Engine {
     const riderS = this.consist.carArcS(snap.s, this.consist.getCarriageIndex(store.activeCarriage))
     audioMotion.passing = this.passingTrain.encounterFor(riderS, renderedCameraMode === 'window' ? 0 : this.cameraRig.camera.position.distanceTo(activeCarPose.cabinCenter))
     audioMotion.switchHit = this.consist.switchHit
-    audioMotion.neutralSection = snap.inNeutralSection
+    // The borders of the USA and Canada have no overhead line. The game slows the train there, but nothing loses power.
+    audioMotion.neutralSection = snap.inNeutralSection &&
+      (inPhaseBreak(snap.s) || (audioMotion.country !== 'USA' && audioMotion.country !== 'Canada'))
     this.soundscape.update(audioMotion)
 
     // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry

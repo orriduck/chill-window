@@ -1,6 +1,6 @@
 # Locomotive bell, electric traction, auxiliaries and train signals
 
-Checked 2026-12-27. Audio references informed the synthesis only. The train graph uses native Web Audio throughout. No recordings ship with these effects.
+Checked 2026-12-29. Audio references informed the synthesis only. The train graph uses native Web Audio throughout. No recordings ship with these effects.
 
 ## How the bell was tuned
 
@@ -46,7 +46,7 @@ The normalized frequencies agree with the bench modes. The game matches the earl
 
 ## What the train recordings establish
 
-These are frequency readings against **clip time**. None supplied a synchronized speed trace with an identifiable inverter line. Pass-by recordings combine rolling sound, auxiliaries, propulsion, reflections and Doppler. The Hz versus km/h table below describes the **model**, with estimated changeovers for every train.
+These are frequency readings against **clip time**. None supplied a synchronized speed trace with an identifiable inverter line. Pass-by recordings combine rolling sound, auxiliaries, propulsion, reflections and Doppler. They cover the earlier readings. The recordings behind the current model are in the next section.
 
 | Stock and audio source | Window starts in seconds and measured peaks in Hz | Interpretation |
 |---|---|---|
@@ -76,34 +76,82 @@ At BWI, 200 ms Hann windows beginning 40 ms before the envelope peaks yield the 
 
 The last two columns pair time windows only. Horn, rolling and other sources overlap these bands. No isolated traction line was identified.
 
-## How the pitch and cabin balance change
+## How each effect is layered
 
-Multiply speed by the electrical slope and apply an estimated ±1% induction slip for the stator frequency fs. In asynchronous operation a fixed or swept carrier fc produces fc ± 3fs lines. Liberty leads with the lower line. Giruno and CR220J reinforce 2fc. Synchronous operation locks fc to a pulse count times fs. Single pulse uses 6fs and 12fs. A low-passed stator pole body component (`52 + 2fs` Hz, clamped to 340 Hz) supplies motor core hum beneath the PWM lines, and helical gear mesh rises linearly with axle speed.
+Each effect is a set of layers or a short sequence, never one tone. The recordings were read offline (spectrum and envelope), and each layer has its own synthesis.
 
-Distributed EMUs (`Giruno`, `CRH2E`, `JR 285`) carry traction inverters and gearboxes under the passenger coaches, so underfloor inverter and gear mesh transmit more clearly into the cabin (`cabinLevel` 0.22–0.25, `gearShare` 0.15). Power-concentrated trainsets (`Avelia Liberty`, `Acela 2000`, `TGV M`, `TGV Lyria`, `CR220J`) isolate propulsion in end power cars: passenger trailers remain calm inside (`cabinLevel` 0.125–0.165, `gearShare` 0.032, lower pre-cabin cutoff), while the exterior camera reveals bold inverter lines and forced-air traction cooling blowers (`335–430 Hz`). Each transition has a pull and a regeneration speed in the [drive table](../src/audio/railAcoustics.ts).
+| Effect | Layers |
+|---|---|
+| Traction | Up to 8 inverter lines that sound together, motor core hum, gear mesh. The band changes give the jumps. Wheel noise is the separate track bed |
+| Air conditioning | Duct air, diffuser air, fan tones that glide with the fan speed, compressor hum, contactor clicks |
+| Bell | Clapper noise, 14 modes that ring |
+| Horn | For each pipe: body, reed, second partial. The pipes sound together (chord) or in sequence |
+| Chime | For each note: the note and a short, higher strike partial |
+
+## Traction lines
+
+The stator frequency is `fs = km/h x electrical slope`, +1% on power and -1% on braking. A line is `hz + order x fs`. A fixed `hz` with side lines is the asynchronous mode. `hz = 0` is the synchronous mode. A negative `hz` with a high order is a carrier that slides with speed. The [drive table](../src/audio/railAcoustics.ts) holds the lines, their levels and the speed of each band. All bands of a train have the same total power, so a band change moves the pitch and not the level.
+
+Speeds in the recordings come from the lines themselves (the slope of the synchronous lines), not from a speed trace. Band speeds on braking are estimates, about 10% lower than on power. Bands of the 285 above 44 km/h and of the TGV M above 60 km/h take their speeds from the family.
 
 | Train | Power layout | 10 km/h | 30 | 60 | 100 | 160 | Mesh Hz per km/h | Electrical Hz per km/h |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Giruno | Distributed EMU | 535/534 | 584/582 | 589/577 | 655/642 | 786/770 | 7.600 | 0.8101 |
-| Liberty | Power-concentrated | 834/834 | 951/952 | 902/904 | 837/840 | 1042/1021 | 6.179 | 0.5373 |
-| Acela 2000 | Power-concentrated | 316/316 | 293/287 | 391/383 | 434/426 | 521/511 | 6.179 | 0.5373 |
-| TGV M | Power-concentrated | 649/649 | 748/747 | 895/893 | 1077/1056 | 1149/1127 | 6.400 | 0.5927 |
-| Lyria | Power-concentrated | 518/518 | 554/553 | 646/634 | 718/704 | 766/751 | 7.400 | 0.5927 |
-| CR220J | Power-concentrated | 369/369 | 407/406 | 456/447 | 506/372 | 608/596 | 8.748 | 0.6267 |
-| CRH2E | Distributed EMU | 419/419 | 571/608 | 454/445 | 504/494 | 605/593 | 8.739 | 0.6242 |
-| JR 285 Sunrise | Distributed EMU | 365/364 | 732/785 | 985/690 | 704/690 | 1126/1104 | 9.870 | 1.1612 |
+| Giruno | Distributed EMU | 1000/1000 | 1000/1000 | 1000/1000 | 409/401 | 655/642 | 7.600 | 0.8101 |
+| Liberty | Power-concentrated | 995/995 | 984/984 | 1433/1432 | 1031/1011 | 1476/426 | 6.179 | 0.5373 |
+| Acela 2000 | Power-concentrated | 1205/1205 | 1216/1216 | 524/350 | 643/629 | 462/452 | 6.179 | 0.5373 |
+| TGV M | Power-concentrated | 1343/88 | 269/264 | 323/317 | 539/528 | 670/657 | 6.400 | 0.5927 |
+| Lyria | Power-concentrated | 1012/1012 | 269/264 | 323/317 | 539/528 | 479/469 | 7.400 | 0.5927 |
+| CR220J | Power-concentrated | 1398/1397 | 1410/1410 | 1429/1428 | 1455/1453 | 1493/1491 | 8.748 | 0.6267 |
+| CRH2E | Distributed EMU | 1006/1006 | 1019/1019 | 607/577 | 1126/1124 | 1110/1088 | 8.739 | 0.6242 |
+| JR 285 Sunrise | Distributed EMU | 1463/1446 | 950/931 | 598/586 | 997/977 | 1595/1563 | 9.870 | 1.1612 |
 
-Each pair is the main pull/regen target in Hz before smoothing. For example, Acela's 300 Hz carrier changes to 15/9/7/5/1 pulses at 28/43/70/92/128 km/h on power and crosses the same boundaries at 23/38/62/81/115 on braking. The gear tone continues through each jump.
+Each pair is the loudest pull/regen line in Hz before smoothing.
 
-## HVAC, auxiliaries and hardware-bound signals
+Distributed EMUs (`Giruno`, `CRH2E`, `JR 285`) carry inverters and gearboxes under the coaches, so they are clearer in the cabin. Power-concentrated trains are calm inside, and their lines and cooling blowers are clear outside.
 
-- **Cabin HVAC & roof auxiliaries**: Each train tunes its supply-duct (`195–268 Hz`) and slot-diffuser (`610–910 Hz`) bandpass pair plus its exterior auxiliary converter / HEP fundamental (`50 Hz` on SNCF/CR stock, `60 Hz` on Amtrak HEP and JR West 60 Hz SIV, `66.8 Hz` on 16.7 Hz Swiss Giruno auxiliaries, [Hardy et al., ICSV14](https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf)). Night sleepers (`JR 285 Sunrise`, `CRH2E`) run softer cabin diffusers than older express stock (`Acela 2000`, `CR220J`). Border neutral sections open the VCB and drop traction, HVAC, auxiliary hum and cooling blowers to zero until re-close.
-- **Train-owned horns, PA chimes and door warnings**: Each trainset carries its own horn pipes ([Nathan K5LA](https://www.vibrationdata.com/Newsletters/June2003_NL.pdf#page=7) 5-chime chord on Acela 2000, 370/660/370 Hz on Liberty, [EN 15153-2](https://preview.sist.si/sist-preview/60709/5c9b4872fa8b453ba8a76e30561c4610/SIST-EN-15153-2-2020.pdf#page=9) two-tone calls on Giruno/TGV M/Lyria, locomotive D4+F#4 chord on CR220J, EMU A4+C#5 chord on CRH2E, JR West C5-E5-G5 music horn on JR 285), full onboard PA chime motif and vestibule plug-door warning cue (`stationSignals.ts`), synthesized through band-limited reed formants regardless of corridor country. Only operational Graham-White 373 bell triggers follow North American (`USA`/`Canada`) platform and grade-crossing rules on equipped Amtrak stock.
+## Air conditioning and the loss of line power
+
+Duct, diffuser and tone values are fitted to a cabin recording of each train or of its family. The start and stop times are estimates: no cabin recording of these trains holds a full start and stop.
+
+At a neutral section the train opens its breaker, rolls without power, and closes the breaker after it:
+
+1. The traction lines stop in 0.08 s. The fans run down and their tones fall. The roof units stop.
+2. Only rolling sound is left.
+3. The breaker closes. After 0.55 s a contactor clicks and the fans run up. At 3.6 s a second contactor clicks. At 8 s the compressor starts.
+4. Traction returns when the driver takes power.
+
+The 0.55 s is from a [neutral zone on the MTR East Rail line](https://www.youtube.com/watch?v=mkWzuIE7OiA). The 3.6 s is from an [E233 cabin that lost and regained its power](https://www.youtube.com/watch?v=gcwVc0Z-hEQ). There the compressor waited 107 s. The game waits 8 s, so that a rider hears it. No recording had a clear release of air, so the game has none.
+
+| Place | Line | Location | Dead length |
+|---|---|---|---|
+| Gate | New York - New Haven | Real | Real: poles C-66 to C-70, about 320 m |
+| Mill River, Branford, Westbrook, New London, Richmond, Warwick | New Haven - Providence | Real | Estimated: 320 m |
+| Norton, Sharon | Providence - Boston | Real | Estimated: 320 m |
+| Buchs border | Sargans - Innsbruck | Estimated | Estimated: 240 m |
+
+The Northeast Corridor places are from the [60 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_60_Hz_traction_power_system) and [25 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_25_Hz_traction_power_system) system pages and OpenStreetMap, projected on the mapped track ([`phaseBreaks.ts`](../src/world/phaseBreaks.ts)). The breaks on Metro-North track are left out: no source gives their places. Denver - New York via Albany and Boston - Quebec have no AC wire, so nothing loses power there, also not at the border. The Swiss and Austrian 16.7 Hz network normally has no phase breaks.
+
+At 190 km/h the rolling sound covers most of the change: the cabin level falls by 0.2 to 0.6 dB. At a stand it falls by about 3 dB.
+
+## Horns, chimes and door warnings
+
+| Train | Horn (Hz) | Chime (Hz) |
+|---|---|---|
+| Giruno | 756, 756, second partial loudest | 554, 659, 831 (kept) |
+| Liberty | 460, 620, 460, joined | 247, 311, 370, 494 |
+| Acela 2000 | [K5LA](https://www.vibrationdata.com/Newsletters/June2003_NL.pdf#page=7) chord 311, 370, 415, 494, 622 | 343, 513.5 |
+| TGV M | 388, 679 | 392, 523, 587, 784, **original melody** |
+| Lyria | 726, 411, 726 | 587, 740, 880 (own melody, kept) |
+| CR220J | 401 + 503.5 | 452, 565, 677, 905 |
+| CRH2E | 440 + 554, **estimated** | 377, 458, 534 |
+| JR 285 | Music horn 264, 334, 396, 534 | 440, 587, 659, 880 (own melody, kept) |
+
+The SNCF jingle is a protected work. The TGV M and Lyria chimes do not use it. The 285 also has an air whistle (343 and 547 Hz); the game has no event for it, so it is not built. The auxiliary hum stays at 50 Hz (SNCF, CR), 60 Hz (Amtrak, JR West) and 66.8 Hz (Giruno, [Hardy et al., ICSV14](https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf)). The bell rings only on Amtrak stock in the USA and Canada.
 
 ### Evidence behind the estimates
 
 - [Boucher & Stegemann, DAGA, figs. 1 and 3](https://pub.dega-akustik.de/DAGA_1999-2008/data/articles/003063.pdf) separate speed-related lines from switching bands in railway noise. [Electromagnetic force spectrum, fig. 5](https://patents.google.com/patent/WO2026018373A1/en) gives fc ± 3fs. [Synchronous modulation study](https://trid.trb.org/View/2659210) discusses 21/15/9 and 9/7/5 pulse families.
-- [Induction drive experiment, fig. 21b](https://www.mdpi.com/1996-1073/13/3/700) uses 850 Hz below 0.12 per unit and 1000 Hz to 0.94 before selective harmonic elimination. Liberty borrows the two frequencies. [390 kW bench, table 2 and figs. 12–14](https://www.mdpi.com/1996-1073/19/4/900) gives a 600 Hz asynchronous example with traction and regeneration. [SiC trial, fig. 12](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/els2.12004) compares 1 and 6 kHz on a Stockholm C20. No fleet-specific SiC assignment follows from that trial.
+- [Induction drive experiment, fig. 21b](https://www.mdpi.com/1996-1073/13/3/700) uses 850 Hz below 0.12 per unit and 1000 Hz to 0.94 before selective harmonic elimination. [390 kW bench, table 2 and figs. 12–14](https://www.mdpi.com/1996-1073/19/4/900) gives a 600 Hz asynchronous example with traction and regeneration. [SiC trial, fig. 12](https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/els2.12004) compares 1 and 6 kHz on a Stockholm C20. No fleet-specific SiC assignment follows from that trial.
 - [Giruno motor](https://tsa.at/tsa-referenzen/stadler-rail-e250-giruno-for-sbb/) at 95 Hz and 2830 rpm implies two pole pairs. Pairing its 6076 rpm limit with [250 km/h](https://www.stadlerrail.com/api/docs/x/a56791c29b/smile_sbb_en.pdf) is an approximation. Mesh slope is estimated.
 - [Acela](https://www.trainweb.us/tgvpages/acela.html) has 40-inch powered wheels. The [reported ratio](https://craigtouchton.com/trains/amtrak/amtrak-trainsets-metroliner-turboliner-talgo-acela.html) is 71:23. Assume two pole pairs and reuse these dimensions as a proxy for [Liberty](https://www.alstom.com/solutions/rolling-stock/avelia-liberty-combining-the-best-high-speed).
 - [2N2 technical manual, §4.3.3](https://www.gdl.de/fileadmin/user_upload/www_gdl_de/pdf/service/technikbroschueren/rgv_doppelstock.pdf) describes six-pole induction motors at 3793 rpm at 320 km/h with IGBT control. [TGV M, §7](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.5802/crmeca.256.pdf) changes motor mounting. Use 2N2 speed as a proxy for M and estimate both mesh slopes.

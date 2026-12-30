@@ -15,6 +15,10 @@ The rider sits in a closed, quiet cabin. Sound must tell where the train is and 
 | `src/audio/audioEntryControl.ts` | The entry click, `?mute=1`, sliders that try again after a refused start |
 | `src/audio/radioChannels.ts` | On-demand background music track list (`Glass and Iron`) |
 | `src/audio/acousticSpaces.ts`, `bodyCreaks.ts`, `rainOnGlass.ts`, `stationAmbience.ts`, `passingTrain.ts`, `switchKnock.ts` | One sound source each |
+| `src/audio/railAcoustics.ts` | The drive table: inverter lines, gear, air conditioning of each train |
+| `src/audio/driveVoice.ts`, `cabinAir.ts` | The layers of the traction and of the air conditioning |
+| `src/audio/stationSignals.ts` | Bell, horns, chimes, door warnings |
+| `src/world/phaseBreaks.ts` | Neutral sections of the overhead line on the Northeast Corridor |
 | `src/world/lineSwitches.ts` | The switches under the train, by route metre |
 | `src/core/Engine.ts` | Fills one reused `TrainAudioMotion` per frame. The only place that reads the world for sound |
 | `src/stations/StationMotion.ts` | Speed, acceleration, phase, distance to the stop |
@@ -79,7 +83,16 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 - Pan against the view, like rain. Sealed windows take about half; a rider who looks to the other side hears less.
 - The level needs a new frame every 0.3 s. Without one (a hidden tab) it fades, so a train never hangs beside the rider.
 
-## 8. Never break
+## 8. Train voices and line power
+
+- Values and sources: [`docs/TRACTION_AUDIO.md`](../../../docs/TRACTION_AUDIO.md). Tune a voice against a recording of the real train, by spectrum and timing.
+- **One effect is several layers or a sequence.** Look for each of them in the recording before you write one: inverter lines with gear and hum, fan with compressor and contactor, strike with ring.
+- A band in the drive table is a list of lines `[hz, order, dB]`, the loudest first. Change the lines, not the node graph.
+- A neutral section cuts traction, air conditioning and roof units together, and they return one after the other. `PHASE_BREAKS` holds real places only. Add one with a source, on a line with AC wire.
+- The USA-Canada borders slow the train but have no wire. `Engine.ts` keeps the power on there.
+- **Never copy the SNCF jingle** (C, G, A flat, E flat) or another protected station melody. Write an own melody of a similar character.
+
+## 9. Never break
 
 - **Silent before the entry click.** No sound, and no unlocked context, before it. `src/__tests__/core/mutedPreview.test.ts` guards it.
 - `?mute=1` never makes an `AudioContext`.
@@ -90,7 +103,8 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 ## Exact commands
 
 ```sh
-npx vitest run src/__tests__/core/soundscape.test.ts src/__tests__/core/mutedPreview.test.ts
+npx vitest run src/__tests__/audio/ src/__tests__/core/soundscape.test.ts src/__tests__/core/mutedPreview.test.ts
+node scripts/verify-audio.mjs   # muted, offline: peaks, balance, event times of every train
 npm run typecheck && npm run build && npm run check:budgets
 ```
 
@@ -101,12 +115,17 @@ npm run typecheck && npm run build && npm run check:budgets
 ## Gotchas
 
 - `setTargetAtTime` never reaches its target. Read targets from the mix, not from `param.value` just after a call.
+- A strong second partial makes a horn louder. `stationSignals.ts` divides it out: keep that when you change `octave`.
+- `TONE_LEVEL` in `cabinAir.ts` sets fan tones against air noise. The two have different spectra, so check a render, not the numbers.
+- At 190 km/h rolling sound hides the air conditioning. Judge a power loss at a stand or per band, not on the total level.
 - A `ConvolverNode` scales its response by itself (`normalize`). Set levels on the sends, not in the response.
 - Boston to Portland reports `curvature` 0 and `viaductFactor` 0 (`WorldSpline.sampleLocal`). Curve creaks and the viaduct space stay silent there.
 - A test with a fake `AudioContext` proves the wiring. It says nothing about the sound.
 
 ## Open gaps
 
+- Events without a sound: the air whistle of the JR 285, brake air at a stop, the compressor that cycles during a long stand.
+- Neutral sections on Metro-North track.
 - Switches inside Penn and Boston South, and on open line outside the station kits.
 - A wind signal in the weather.
 - Curvature and bridges on the line to Portland.

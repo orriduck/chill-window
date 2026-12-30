@@ -1,5 +1,7 @@
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
-import { DRIVES, driveTones, rollingProfile, type TrackBed } from './railAcoustics'
+import { DRIVES, driveTones, emptyLines, rollingProfile, type DriveLines, type TrackBed } from './railAcoustics'
+import { CabinAir } from './cabinAir'
+import { DriveVoice } from './driveVoice'
 import { StationSignals } from './stationSignals'
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
@@ -109,10 +111,10 @@ export interface TrainSoundMix {
   /** Subtle deeply damped underfloor electric traction purr (subdued << railBodyGain inside cabins) */
   tractionGain: number
   brakeGain: number
+  pullLines: DriveLines
+  brakeLines: DriveLines
   tractionHz: number
-  tractionSideHz: number
   tractionMotorHz: number
-  brakeSideHz: number
   brakeMotorHz: number
   gearHz: number
   gearShare: number
@@ -131,9 +133,6 @@ export interface TrainSoundMix {
   windCutoffHz: number
   /** Pressurized-cabin HVAC airflow shimmer gain (present even at 0 km/h inside window/cabin) */
   hvacGain: number
-  hvacDuctHz: number
-  hvacAirHz: number
-  hvacAirTrim: number
   auxFundamentalHz: number
   compressorHumGain: number
   coolingBlowerGain: number
@@ -239,15 +238,15 @@ export function createEmptyMix(): TrainSoundMix {
     railSingQ: 1.4,
     tractionGain: 0,
     brakeGain: 0,
-    tractionHz: 510,
-    tractionSideHz: 1020,
+    pullLines: emptyLines(),
+    brakeLines: emptyLines(),
+    tractionHz: 1000,
     tractionMotorHz: 52,
-    brakeSideHz: 1020,
     brakeMotorHz: 52,
     gearHz: 0,
     gearShare: 0.14,
     tractionFilterHz: 980,
-    brakeHz: 510,
+    brakeHz: 1000,
     brakeInverterGain: 0,
     railInterval: 1.2,
     railGain: 0,
@@ -259,9 +258,6 @@ export function createEmptyMix(): TrainSoundMix {
     windGain: 0,
     windCutoffHz: 540,
     hvacGain: 0,
-    hvacDuctHz: 235,
-    hvacAirHz: 790,
-    hvacAirTrim: 0.13,
     auxFundamentalHz: 66.8,
     compressorHumGain: 0,
     coolingBlowerGain: 0,
@@ -386,7 +382,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.tractionGain = tractionGain
   out.brakeGain = brakingDrive * regenZeroFade * (0.022 + speed200 * 0.12)
   out.gearShare = gearShare
-  out.tractionFilterHz = isInterior ? drive.cabinCutoffHz : 1650
+  out.tractionFilterHz = isInterior ? drive.cabinCutoffHz : 3600
   out.brakeInverterGain = brakeInverterGain
   out.railInterval = railInterval
   out.railGain = railGain
@@ -398,9 +394,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.windGain = windGain
   out.windCutoffHz = windCutoffHz
   out.hvacGain = hvacGain
-  out.hvacDuctHz = hvac.ductHz
-  out.hvacAirHz = hvac.airHz
-  out.hvacAirTrim = hvac.airTrim
   out.auxFundamentalHz = hvac.auxHz
   out.compressorHumGain = compressorHumGain
   out.coolingBlowerGain = coolingBlowerGain
@@ -459,6 +452,9 @@ export class Soundscape {
   private hvacBus: GainNode | null = null
   private foleyBus: GainNode | null = null
   private signals: StationSignals | null = null
+  private cabinAir: CabinAir | null = null
+  private pull: DriveVoice | null = null
+  private regen: DriveVoice | null = null
   private jointBus: GainNode | null = null
   private compressorHum: GainNode | null = null
   private compressorOscA: OscillatorNode | null = null
@@ -471,33 +467,16 @@ export class Soundscape {
   private rollingGain: GainNode | null = null
   private railSingBp: BiquadFilterNode | null = null
   private railSingGain: GainNode | null = null
-  private tractionFilter: BiquadFilterNode | null = null
-  private tractionGain: GainNode | null = null
-  private tractionGearGain: GainNode | null = null
   private brakeGain: GainNode | null = null
-  private brakeInverterGain: GainNode | null = null
-  private brakeGearGain: GainNode | null = null
   private windBp: BiquadFilterNode | null = null
   private windGain: GainNode | null = null
   private rainPatterGain: GainNode | null = null
   private rainBrightLp: BiquadFilterNode | null = null
   private rainPan: StereoPannerNode | null = null
-  private hvacGain: GainNode | null = null
-  private hvacBodyBp: BiquadFilterNode | null = null
-  private hvacAirBp: BiquadFilterNode | null = null
-  private hvacAirTrim: GainNode | null = null
   private spaces: AcousticSpaces | null = null
   private stationAmbience: StationAmbience | null = null
   private passingTrain: PassingTrainSound | null = null
 
-  private tractionOsc: OscillatorNode | null = null
-  private tractionSideOsc: OscillatorNode | null = null
-  private tractionMotorOsc: OscillatorNode | null = null
-  private tractionHarm: OscillatorNode | null = null
-  private brakeOsc: OscillatorNode | null = null
-  private brakeSideOsc: OscillatorNode | null = null
-  private brakeMotorOsc: OscillatorNode | null = null
-  private brakeHarm: OscillatorNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private steadySources: AudioScheduledSourceNode[] = []
 
@@ -1121,14 +1100,12 @@ export class Soundscape {
     // --- Hero Track, Air-Suspension Rolling Body, Rail Sing & Weather Bus ---
     const rollingGain = ctx.createGain()
     const railSingGain = ctx.createGain()
-    const tractionGain = ctx.createGain()
     const brakeGain = ctx.createGain()
     const windGain = ctx.createGain()
     const rainPatterGain = ctx.createGain()
     const coolingBlowerGain = ctx.createGain()
     rollingGain.gain.value = 0
     railSingGain.gain.value = 0
-    tractionGain.gain.value = 0
     brakeGain.gain.value = 0
     windGain.gain.value = 0
     rainPatterGain.gain.value = 0
@@ -1136,7 +1113,6 @@ export class Soundscape {
 
     rollingGain.connect(railsBus)
     railSingGain.connect(railsBus)
-    tractionGain.connect(railsBus)
     brakeGain.connect(railsBus)
     windGain.connect(railsBus)
     coolingBlowerGain.connect(railsBus)
@@ -1149,7 +1125,6 @@ export class Soundscape {
 
     this.rollingGain = rollingGain
     this.railSingGain = railSingGain
-    this.tractionGain = tractionGain
     this.brakeGain = brakeGain
     this.windGain = windGain
     this.rainPatterGain = rainPatterGain
@@ -1217,30 +1192,8 @@ export class Soundscape {
     this.passingTrain = new PassingTrainSound(ctx, this.noiseBuffer!, railsBus)
     this.steadySources.push(...this.passingTrain.sources)
 
-    // Per-train pressurized-cabin HVAC airflow shimmer (present inside window/cabin even at 0 km/h)
-    const hvacGain = ctx.createGain()
-    hvacGain.gain.value = 0
-    hvacGain.connect(hvacBus)
-    this.hvacGain = hvacGain
-
-    const hvacBodyBp = ctx.createBiquadFilter()
-    hvacBodyBp.type = 'bandpass'
-    hvacBodyBp.frequency.value = 235
-    hvacBodyBp.Q.value = 0.85
-    this.hvacBodyBp = hvacBodyBp
-
-    const hvacAirBp = ctx.createBiquadFilter()
-    hvacAirBp.type = 'bandpass'
-    hvacAirBp.frequency.value = 790
-    hvacAirBp.Q.value = 0.9
-    this.hvacAirBp = hvacAirBp
-
-    const hvacAirTrim = ctx.createGain()
-    hvacAirTrim.gain.value = 0.13
-    this.hvacAirTrim = hvacAirTrim
-
-    noise.connect(hvacBodyBp).connect(hvacGain)
-    noise.connect(hvacAirBp).connect(hvacAirTrim).connect(hvacGain)
+    this.cabinAir = new CabinAir(ctx, noise, this.noiseBuffer!, hvacBus)
+    this.steadySources.push(...this.cabinAir.sources)
 
     // Per-train outside roof compressor / SIV auxiliary / 60 Hz HEP supply harmonics:
     // reflects off tunnels, parapets and station canopies without adding cabin sub-bass.
@@ -1270,108 +1223,9 @@ export class Soundscape {
     noise.start()
     this.steadySources.push(noise)
 
-    // --- Electric Traction Inverter (PWM Sidebands + Warm Stator Pole Body + Helical Gear Mesh) ---
-    const tractionFilter = ctx.createBiquadFilter()
-    tractionFilter.type = 'lowpass'
-    tractionFilter.frequency.value = this.cachedMix.tractionFilterHz
-    tractionFilter.Q.value = 0.58
-    tractionFilter.connect(tractionGain)
-    this.tractionFilter = tractionFilter
-
-    const tractionOsc = ctx.createOscillator()
-    tractionOsc.type = 'triangle'
-    tractionOsc.frequency.value = this.cachedMix.tractionHz
-    const mainDriveGain = ctx.createGain()
-    mainDriveGain.gain.value = 0.86
-    tractionOsc.connect(mainDriveGain).connect(tractionFilter)
-    tractionOsc.start()
-
-    const tractionSideOsc = ctx.createOscillator()
-    tractionSideOsc.type = 'sine'
-    tractionSideOsc.frequency.value = this.cachedMix.tractionSideHz
-    const sideGain = ctx.createGain()
-    sideGain.gain.value = 0.36
-    tractionSideOsc.connect(sideGain).connect(tractionFilter)
-    tractionSideOsc.start()
-
-    const tractionMotorOsc = ctx.createOscillator()
-    tractionMotorOsc.type = 'triangle'
-    tractionMotorOsc.frequency.value = this.cachedMix.tractionMotorHz
-    const motorBodyLp = ctx.createBiquadFilter()
-    motorBodyLp.type = 'lowpass'
-    motorBodyLp.frequency.value = 320
-    const motorBodyGain = ctx.createGain()
-    motorBodyGain.gain.value = 0.28
-    tractionMotorOsc.connect(motorBodyLp).connect(motorBodyGain).connect(tractionFilter)
-    tractionMotorOsc.start()
-
-    const tractionHarm = ctx.createOscillator()
-    tractionHarm.type = 'sine'
-    tractionHarm.frequency.value = this.cachedMix.gearHz
-    const harmGain = ctx.createGain()
-    harmGain.gain.value = this.cachedMix.gearShare
-    tractionHarm.connect(harmGain).connect(tractionFilter)
-    tractionHarm.start()
-    this.tractionGearGain = harmGain
-
-    this.tractionOsc = tractionOsc
-    this.tractionSideOsc = tractionSideOsc
-    this.tractionMotorOsc = tractionMotorOsc
-    this.tractionHarm = tractionHarm
-    this.steadySources.push(tractionOsc, tractionSideOsc, tractionMotorOsc, tractionHarm)
-
-    // --- Regenerative Braking Electric Inverter (warm descending glide -> silence at 0 km/h) ---
-    const brakeInvGain = ctx.createGain()
-    brakeInvGain.gain.value = 0
-    brakeInvGain.connect(railsBus)
-    const brakeInvFilter = ctx.createBiquadFilter()
-    brakeInvFilter.type = 'lowpass'
-    brakeInvFilter.frequency.value = 1050
-    brakeInvFilter.Q.value = 0.58
-    brakeInvFilter.connect(brakeInvGain)
-
-    const brakeOsc = ctx.createOscillator()
-    brakeOsc.type = 'triangle'
-    brakeOsc.frequency.value = this.cachedMix.brakeHz
-    const brakeMainGain = ctx.createGain()
-    brakeMainGain.gain.value = 0.86
-    brakeOsc.connect(brakeMainGain).connect(brakeInvFilter)
-    brakeOsc.start()
-
-    const brakeSideOsc = ctx.createOscillator()
-    brakeSideOsc.type = 'sine'
-    brakeSideOsc.frequency.value = this.cachedMix.brakeSideHz
-    const brakeSideGain = ctx.createGain()
-    brakeSideGain.gain.value = 0.52
-    brakeSideOsc.connect(brakeSideGain).connect(brakeInvFilter)
-    brakeSideOsc.start()
-
-    const brakeMotorOsc = ctx.createOscillator()
-    brakeMotorOsc.type = 'triangle'
-    brakeMotorOsc.frequency.value = this.cachedMix.brakeMotorHz
-    const brakeMotorLp = ctx.createBiquadFilter()
-    brakeMotorLp.type = 'lowpass'
-    brakeMotorLp.frequency.value = 320
-    const brakeMotorGain = ctx.createGain()
-    brakeMotorGain.gain.value = 0.26
-    brakeMotorOsc.connect(brakeMotorLp).connect(brakeMotorGain).connect(brakeInvFilter)
-    brakeMotorOsc.start()
-
-    const brakeHarm = ctx.createOscillator()
-    brakeHarm.type = 'sine'
-    brakeHarm.frequency.value = this.cachedMix.gearHz
-    const brakeHarmGain = ctx.createGain()
-    brakeHarmGain.gain.value = this.cachedMix.gearShare
-    brakeHarm.connect(brakeHarmGain).connect(brakeInvFilter)
-    brakeHarm.start()
-    this.brakeGearGain = brakeHarmGain
-
-    this.brakeInverterGain = brakeInvGain
-    this.brakeOsc = brakeOsc
-    this.brakeSideOsc = brakeSideOsc
-    this.brakeMotorOsc = brakeMotorOsc
-    this.brakeHarm = brakeHarm
-    this.steadySources.push(brakeOsc, brakeSideOsc, brakeMotorOsc, brakeHarm)
+    this.pull = new DriveVoice(ctx, railsBus)
+    this.regen = new DriveVoice(ctx, railsBus)
+    this.steadySources.push(...this.pull.sources, ...this.regen.sources)
 
     this.running = true
     const now = ctx.currentTime
@@ -1453,12 +1307,9 @@ export class Soundscape {
     this.railSingBp?.Q.setTargetAtTime(mix.railSingQ, now, 0.24)
     this.railSingGain?.gain.setTargetAtTime(mix.railSingGain, now, 0.24)
 
-    this.tractionFilter?.frequency.setTargetAtTime(mix.tractionFilterHz, now, 0.18)
-    this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, neutralSection ? 0.08 : 0.18)
-    this.tractionGearGain?.gain.setTargetAtTime(mix.gearShare, now, 0.18)
+    this.pull?.update(mix.pullLines, mix.tractionMotorHz, mix.gearHz, mix.gearShare, mix.tractionFilterHz, mix.tractionGain, neutralSection ? 0.08 : 0.18, now)
+    this.regen?.update(mix.brakeLines, mix.brakeMotorHz, mix.gearHz, mix.gearShare, mix.tractionFilterHz, mix.brakeInverterGain, neutralSection ? 0.08 : 0.14, now)
     this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.14)
-    this.brakeInverterGain?.gain.setTargetAtTime(mix.brakeInverterGain, now, neutralSection ? 0.08 : 0.14)
-    this.brakeGearGain?.gain.setTargetAtTime(mix.gearShare, now, 0.16)
 
     this.windBp?.frequency.setTargetAtTime(mix.windCutoffHz, now, 0.28)
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.32)
@@ -1478,24 +1329,13 @@ export class Soundscape {
       this.hvacSpoolUntil = now + 2.5
     }
     const hvacTc = neutralSection ? 0.45 : now < this.hvacSpoolUntil ? 0.75 : 0.28
-    this.hvacBodyBp?.frequency.setTargetAtTime(mix.hvacDuctHz, now, 0.25)
-    this.hvacAirBp?.frequency.setTargetAtTime(mix.hvacAirHz, now, 0.25)
-    this.hvacAirTrim?.gain.setTargetAtTime(mix.hvacAirTrim, now, 0.25)
-    this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, hvacTc)
+    this.cabinAir?.update(DRIVES[motion.train ?? 'sbb-giruno-rabe501'].hvac, mix.hvacGain, !neutralSection, now)
     this.compressorOscA?.frequency.setTargetAtTime(mix.auxFundamentalHz, now, 0.2)
     this.compressorOscB?.frequency.setTargetAtTime(mix.auxFundamentalHz * 2, now, 0.2)
     this.compressorHum?.gain.setTargetAtTime(mix.compressorHumGain, now, hvacTc)
     this.coolingBlowerBp?.frequency.setTargetAtTime(mix.coolingBlowerHz, now, 0.25)
     this.coolingBlowerGain?.gain.setTargetAtTime(mix.coolingBlowerGain, now, hvacTc)
 
-    this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.045)
-    this.tractionSideOsc?.frequency.setTargetAtTime(mix.tractionSideHz, now, 0.045)
-    this.tractionMotorOsc?.frequency.setTargetAtTime(mix.tractionMotorHz, now, 0.09)
-    this.tractionHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.14)
-    this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.045)
-    this.brakeSideOsc?.frequency.setTargetAtTime(mix.brakeSideHz, now, 0.045)
-    this.brakeMotorOsc?.frequency.setTargetAtTime(mix.brakeMotorHz, now, 0.09)
-    this.brakeHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.14)
 
     this.emitCreak(this.creaks.step(motion, now), now + 0.02)
 
@@ -2088,6 +1928,9 @@ export class Soundscape {
     this.hvacBus = null
     this.foleyBus = null
     this.signals = null
+    this.cabinAir = null
+    this.pull = null
+    this.regen = null
     this.jointBus = null
     this.compressorHum = null
     this.compressorOscA = null
@@ -2098,32 +1941,15 @@ export class Soundscape {
     this.rollingGain = null
     this.railSingBp = null
     this.railSingGain = null
-    this.tractionFilter = null
-    this.tractionGain = null
-    this.tractionGearGain = null
     this.brakeGain = null
-    this.brakeInverterGain = null
-    this.brakeGearGain = null
     this.windBp = null
     this.windGain = null
     this.rainPatterGain = null
     this.rainBrightLp = null
     this.rainPan = null
-    this.hvacGain = null
-    this.hvacBodyBp = null
-    this.hvacAirBp = null
-    this.hvacAirTrim = null
     this.spaces = null
     this.stationAmbience = null
     this.passingTrain = null
-    this.tractionOsc = null
-    this.tractionSideOsc = null
-    this.tractionMotorOsc = null
-    this.tractionHarm = null
-    this.brakeOsc = null
-    this.brakeSideOsc = null
-    this.brakeMotorOsc = null
-    this.brakeHarm = null
     this.noiseBuffer = null
     this.lastDoorState = null
     this.lastDoorProgress = null
