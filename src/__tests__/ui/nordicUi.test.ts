@@ -64,15 +64,24 @@ describe('entry and player controls', () => {
     const render = () => renderToStaticMarkup(createElement(App))
     useTrainStore.setState({ ready: true, streamingStatus: null })
     const hidden = render()
+    expect(hidden).toContain('class="hud-dock-row"')
     expect(hidden).toContain('class="streaming-loader"')
     expect(hidden).toContain('aria-hidden="true"')
     expect(hidden).not.toContain('streaming-loader is-visible')
 
     useTrainStore.setState({ ready: true, streamingStatus: { active: true, label: 'Loading station' } })
     const visible = render()
+    expect(visible).toContain('class="hud-dock-row is-expanded"')
     expect(visible).toContain('class="streaming-loader is-visible"')
     expect(visible).toContain('aria-hidden="false"')
     expect(visible).toContain('Loading station')
+
+    useTrainStore.setState({ ready: true, streamingStatus: null, toastMessage: 'Developer mode enabled' })
+    const toast = render()
+    expect(toast).toContain('class="hud-dock-row is-expanded"')
+    expect(toast).toContain('class="streaming-loader is-suppressed"')
+    expect(toast).toContain('data-testid="toast-banner"')
+    expect(toast).toContain('Developer mode enabled')
   })
 
   it('hides Hold and Depart and shows the top-left loader while loading during dwell', () => {
