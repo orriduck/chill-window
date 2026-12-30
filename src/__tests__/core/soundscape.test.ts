@@ -3,7 +3,12 @@ import {
   BACKGROUND_FADE_IN_SEC,
   BACKGROUND_FADE_OUT_SEC,
   FOCUS_SCHEDULER_INTERVAL_MS,
+  MOTOR_LEVEL,
+  RAIL_JOINT_LEVEL,
   Soundscape,
+  WIND_LEVEL,
+  computeTrainSoundMixInto,
+  createEmptyMix,
   type TrainAudioMotion
 } from '../../audio/Soundscape'
 import { resolveSpaceWeights } from '../../audio/acousticSpaces'
@@ -12,7 +17,7 @@ import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { PLUG_DOOR_SEC } from '../../audio/plugDoor'
-import { StationSignals, VOICES, bellForRoad, bellReach } from '../../audio/stationSignals'
+import { BELL_LEVEL, StationSignals, VOICES, bellForRoad, bellReach } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
@@ -529,7 +534,41 @@ describe('station calls', () => {
     const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
     signals.update({ ...cruise, train, country: 'USA', cameraMode: 'window', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
     expect(signals.bells).toBe(1)
+    expect(signals.bellBus.gain.value).toBeCloseTo(BELL_LEVEL.window, 6)
     expect(signals.bellBus.gain.value).toBeGreaterThan(0.03)
+    signals.update({ ...cruise, train, country: 'USA', cameraMode: 'exterior', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1.5)
+    expect(signals.bellBus.gain.value).toBeCloseTo(BELL_LEVEL.exterior, 6)
+  })
+
+  it('applies the tuned motor (-30%), bell (-30%), rail-joint (+20%), and wind (-30%) gains', () => {
+    expect(MOTOR_LEVEL.window).toBeCloseTo(0.032 * 0.7, 6)
+    expect(MOTOR_LEVEL.exterior).toBeCloseTo(0.038 * 0.7, 6)
+    expect(BELL_LEVEL.window).toBeCloseTo(0.095 * 0.7, 6)
+    expect(BELL_LEVEL.exterior).toBeCloseTo(0.1 * 0.7, 6)
+    expect(RAIL_JOINT_LEVEL.window).toBeCloseTo(0.145 * 1.2, 6)
+    expect(RAIL_JOINT_LEVEL.exterior).toBeCloseTo(0.215 * 1.2, 6)
+    expect(WIND_LEVEL).toBeCloseTo(0.7, 6)
+
+    // Sanity-check the runtime mix output scales cleanly for both window and exterior views
+    const base: TrainAudioMotion = {
+      ...cruise,
+      country: 'USA',
+      trackBed: 'ballasted',
+      speedKmh: 100,
+      speedRatio: 0.5,
+      tractionEffort: 1.0,
+      distanceToNextStationM: 9000,
+      viaductFactor: 0,
+      tunnelFactor: 0
+    }
+    const winMix = computeTrainSoundMixInto({ ...base, cameraMode: 'window' }, createEmptyMix())
+    const extMix = computeTrainSoundMixInto({ ...base, cameraMode: 'exterior' }, createEmptyMix())
+    expect(winMix.tractionGain).toBeCloseTo(MOTOR_LEVEL.window, 6)
+    expect(extMix.tractionGain).toBeCloseTo(MOTOR_LEVEL.exterior, 6)
+    expect(winMix.railGain).toBeGreaterThan(0)
+    expect(extMix.railGain / winMix.railGain).toBeCloseTo(RAIL_JOINT_LEVEL.exterior / RAIL_JOINT_LEVEL.window, 6)
+    const expectedWind = 0.7 * (0.036 + Math.pow(0.5, 1.18) * 0.088 * 0.6)
+    expect(winMix.windGain).toBeCloseTo(expectedWind, 6)
   })
 
   it('rings for a road from six seconds before the train until the rider is past it', () => {
