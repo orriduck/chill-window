@@ -285,14 +285,15 @@ for (const file of files) {
         Math.max(500, left.t - pull),
         Math.max(500, right.t - pull),
       ]
-      // Hold trunk at a gentle <= 7.9% grade across the T-junction mouth so
-      // BOTH branch and trunk stay <= 8.0% grade and meet flush with zero step!
+      // Hold trunk at a level landing plateau across the entire T-junction
+      // mouth so BOTH branch and trunk stay <= 8.0% grade and meet flush with
+      // 0 mm wedge step across every station of the opening (B24/B25).
       const openLo = Math.max(0, Math.min(left.along, right.along))
       const openHi = Math.min(trunk.len, Math.max(left.along, right.along))
       const yMeet = Math.max(Y_BOT + 500, Math.round(trunk.y0 - 0.079 * branch.len))
       branch.y1 = yMeet
       const tailLen = Math.max(1000, Math.ceil((yMeet - Y_BOT) / 0.079))
-      trunk.plateau = { endAlong: openHi, y: yMeet }
+      trunk.plateau = { startAlong: openLo, endAlong: openHi, y: yMeet }
       trunk.len = openHi + tailLen
       if (openHi > openLo) {
         trunk.curbOpenings.push({ sign: sideSign, from: openLo, to: openHi })
@@ -304,7 +305,11 @@ for (const file of files) {
   let addedRamps = 0
   for (const r of rampSpecs) {
     const segs = r.plateau
-      ? [[0, r.plateau.endAlong, r.y0, r.plateau.y], [r.plateau.endAlong, r.len, r.plateau.y, r.y1]]
+      ? [
+          [0, r.plateau.startAlong, r.y0, r.plateau.y],
+          [r.plateau.startAlong, r.plateau.endAlong, r.plateau.y, r.plateau.y],
+          [r.plateau.endAlong, r.len, r.plateau.y, r.y1],
+        ]
       : [[0, r.len, r.y0, r.y1]]
     const deckYAt = (t) => {
       for (const [s0, s1, ya, yb] of segs) {

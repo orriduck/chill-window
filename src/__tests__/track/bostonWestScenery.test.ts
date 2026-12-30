@@ -464,17 +464,43 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
   }
 })
 
-it('excludes B26 non-bridge duplicate westRoads slabs 623 and 688 under B25', () => {
+it('excludes B26 non-bridge duplicate westRoads slabs 618, 623, and 688 under B25', () => {
   const place = portlandTowns('west')(SOUTH_S)
   const decoded = decodeRoads(WEST_ROADS, place.toGame)
   expect(decoded.roads.length).toBe(2368)
   const filtered = place.line.filterRoads!(decoded)
-  // Exact two offending segments removed (indices 623 and 688).
+  // Exact three offending segments removed (indices 618, 623, and 688).
   const remaining = filtered.roads.filter(r => {
     if (r.cls !== 2 || r.bridge || !r.oneway) return false
     const fromD = 8000 - r.to, toD = 8000 - r.from
-    return fromD >= 5060 && toD <= 5215 && r.points.every(([, lat]) => lat >= 18 && lat <= 90)
+    return fromD >= 5060 && toD <= 5235 && r.points.every(([, lat]) => lat >= 14 && lat <= 90)
   })
   expect(remaining).toHaveLength(0)
-  expect(decoded.roads.length - filtered.roads.length).toBe(22)
+  // Verify neighboring roads 559, 600, 619 beyond d=5210.5 remain untouched.
+  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5232) < 0.5)).toBe(true)
+  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5231) < 0.5)).toBe(true)
+  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5210.5) < 0.5)).toBe(true)
+  expect(decoded.roads.length - filtered.roads.length).toBe(23)
+})
+
+it('matches B24/B25 T-junction branch end edge to trunk landing plateau within <= 10 mm at all 5 stations', () => {
+  const plan = JSON.parse(readFileSync('src/world/boston/portland/stationPlans/r2-pike-4820.json', 'utf8')) as {
+    beams: number[][]
+  }
+  const plateau = plan.beams.find(b => b[0] === 0 && b[7] > 30000 && b[5] === 7000 && b[6] === 7000)
+  const branch = plan.beams.find(b => b[0] === 0 && b[7] === 16000 && b[6] === 7000)
+  expect(plateau, 'missing level landing plateau on B25 trunk').toBeDefined()
+  expect(branch, 'missing B24 branch ramp ending at yMeet=7000').toBeDefined()
+  const bEndL = [2 * branch![3] - branch![11], 2 * branch![4] - branch![12]]
+  const bEndR = [branch![11], branch![12]]
+  const pLen = Math.hypot(plateau![3] - plateau![1], plateau![4] - plateau![2])
+  const pOx = (plateau![3] - plateau![1]) / pLen, pOz = (plateau![4] - plateau![2]) / pLen
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const px = bEndL[0] + (bEndR[0] - bEndL[0]) * t
+    const pz = bEndL[1] + (bEndR[1] - bEndL[1]) * t
+    const u = Math.max(0, Math.min(1, ((px - plateau![1]) * pOx + (pz - plateau![2]) * pOz) / pLen))
+    const yTrunkTop = plateau![5] + (plateau![6] - plateau![5]) * u + plateau![8] / 2
+    const yBranchTop = branch![6] + branch![8] / 2
+    expect(Math.abs(yTrunkTop - yBranchTop), `station t=${t} step > 10 mm`).toBeLessThanOrEqual(10)
+  }
 })

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import type { RoadLevels } from '../../world/stations/roadLevels'
 import northFeatures from '../../world/boston/portland/northFeatures.json'
+import { CHARLES_BASIN_OUTER_RING } from '../../world/boston/portland/StationScenes'
+import { HouseFootprints } from '../../world/stations/houseFootprints'
 
 function loadBostonSouthLevels(): RoadLevels {
   const gz = readFileSync('tools/station-refs/levels/boston-south.out.json.gz')
@@ -99,7 +101,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(src).toContain('const dStart = vDepths![i - 1], dEnd = vDepths![i]')
   })
 
-  it('B27/B28: northFeatures Charles River basin water sheets use laid bed + stagger and register into ForestLodSystem inRiver()', () => {
+  it('B27/B28: Charles River basin sheets blend without laid seam and outer basin excludes river trees east of north-161', () => {
     const charles = (northFeatures as { at: number; water?: number[][]; level?: number }[]).filter(
       (f) => f.water && f.at < 900
     )
@@ -109,9 +111,23 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
       expect(f.water!.length).toBeGreaterThanOrEqual(20)
     }
     const lineSrc = readFileSync('src/world/boston/portland/lineStructures.ts', 'utf8')
-    expect(lineSrc).toContain("charlesBasin ? 'laid' : undefined")
+    expect(lineSrc).not.toContain("charlesBasin ? 'laid' : undefined")
+    expect(lineSrc).toContain('const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0')
     const sceneSrc = readFileSync('src/world/boston/portland/StationScenes.ts', 'utf8')
     expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)')
+    expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, true)')
+
+    const mask = new HouseFootprints()
+    mask.add([...CHARLES_BASIN_OUTER_RING])
+    // Astra R5 river tree coordinates east of north-161 (toe x=4679.5 m) must be excluded.
+    expect(mask.near(4714.3, -1354.3, 0.01)).toBe(true)
+    expect(mask.near(4708, -1320, 0.01)).toBe(true)
+    expect(mask.near(4715, -1240, 0.01)).toBe(true)
+    // Overlap north-161 eastern edge so no unmasked gap remains.
+    expect(mask.near(4679.5, -1350, 0.01)).toBe(true)
+    // Grassy frontage bank south of the shoreline must stay outside.
+    expect(mask.near(4668.2, -1405, 0.01)).toBe(false)
+    expect(mask.near(4750, -1385, 0.01)).toBe(false)
   })
 
   it('B41/B42/B43/N09/N10: legCrossings keeps continuous flat level-crossing approaches and grounded approach curbs', () => {
