@@ -1,5 +1,5 @@
 import { sampleShoreGridTriangle, shoreLeafCache } from './stations/shoreTerrainGrid'
-import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
+import { hasStationKitTerrainSourceWater, insideLegWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
@@ -358,7 +358,14 @@ export class UnifiedWorldSurface {
         const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, at.z, at.x)
         land += (ground - y) * blend
       }
-      return route.stationSurface(s, lateralM, trackElev, land)
+      const surface = route.stationSurface(s, lateralM, trackElev, land)
+      // Depress corridor terrain bed cleanly beneath the unified Charles River Basin water plane
+      // (north-161..163 & StationKit_boston-south_roads_water at y=5.142 m) so neither corridor mesh
+      // pokes above or tints the basin into a bright cyan rectangular seam (B27).
+      if (!route.coast && d >= 10_250 && d <= 11_450 && insideLegWater(wx, wz)) {
+        return Math.min(surface, 3.642)
+      }
+      return surface
     }
     // Distances on the Portland branch overlap the measured line from Providence.
     if (this.spline.bostonDeparture) return applyStationKitFlatten(y, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))

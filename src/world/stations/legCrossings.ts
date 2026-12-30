@@ -924,7 +924,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     }
   }
   // Extend the shorter corner of skewed level crossings along the road edge all the way
-  // to the track-panel seam so white edge lines never stop short in grass/ballast (R10 / #838).
+  // to the track-panel seam so white edge lines never stop short in grass/ballast (R10 / #838, R12).
   const extendSkewCorner = (
     r: PavedRow,
     other: PavedRow,
@@ -936,7 +936,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     const dr = isEntering ? r.s.run - other.s.run : other.s.run - r.s.run
     if (Math.abs(dr) < 1e-4) return false
     const dlatDrun = isEntering ? (r.s.lat - other.s.lat) / dr : (other.s.lat - r.s.lat) / dr
-    if (Math.abs(dlatDrun) < 0.05) return false
+    if (Math.abs(dlatDrun) < 0.02) return false
     const { s } = r
     const t2 = at.track2(s.past)
     const edgeLat = s.lat < t2 * 0.5 ? -PANEL_SIDE_M + 0.15 : t2 + PANEL_SIDE_M - 0.15
@@ -958,6 +958,10 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       const erun = s.run + delta
       const tint: Vec3 = [c.halfM / 16, c.oneway ? 1 : 0, 0]
       const extIdx = pushVert(acc, ex, apronY, ez, 0, 1, 0, tint, code, sign * c.halfM, erun)
+      // Ensure white edge lines at span.x = ±(halfM - 0.45) stay painted right up to the panel seam
+      // instead of fading across the skew triangle via interpolated tint.b from the opposite corner.
+      acc.tint[pair[0] * 4 + 2] = 0
+      acc.tint[pair[1] * 4 + 2] = 0
       upTri(acc, pair[0], pair[1], extIdx)
       const gCur = Number.isFinite(curG[k]) ? curG[k] : Math.min(curY[k], s.rail) - 1.2
       const gExt = Math.min(apronY, s.rail) - 1.2
