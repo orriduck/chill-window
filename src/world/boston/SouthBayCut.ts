@@ -168,7 +168,79 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     const a0 = r[3], l0 = r[4], a1 = r[r.length - 3], l1 = r[r.length - 2]
     const isOverlap340 = Math.abs(a0 + 419.68) < 1 && Math.abs(l0 - 74.01) < 1 && Math.abs(a1 + 342.97) < 1 && Math.abs(l1 - 70.13) < 1
     return !isOverlap340
-  })
+  }).map((r) => [...r])
+  // Round 10: ground dangling elevated ramps (#91E, #150S, #192S) & sync mismatched shared nodes.
+  const isEnd = (r: number[], idx: 's' | 'e', a: number, l: number) =>
+    idx === 's' ? Math.hypot(r[3] - a, r[4] - l) < 1 : Math.hypot(r[r.length - 3] - a, r[r.length - 2] - l) < 1
+  const rampToEndY = (r: number[], fromEnd: 's' | 'e', targetY: number) => {
+    const n = (r.length - 3) / 3
+    if (n < 2) return
+    const run = [0]
+    for (let i = 1; i < n; i++) {
+      run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
+    }
+    const total = run[n - 1] || 1
+    if (fromEnd === 'e') {
+      const y0 = r[5]
+      for (let i = 1; i < n; i++) r[5 + i * 3] = y0 + (targetY - y0) * (run[i] / total)
+    } else {
+      const y1 = r[5 + (n - 1) * 3]
+      for (let i = 0; i < n - 1; i++) r[5 + i * 3] = targetY + (y1 - targetY) * (run[i] / total)
+    }
+  }
+  const extendRampToGround = (r: number[], fromEnd: 's' | 'e', targetA: number, targetY: number) => {
+    const n = (r.length - 3) / 3
+    if (n < 2) return
+    const i0 = fromEnd === 'e' ? n - 2 : 1
+    const i1 = fromEnd === 'e' ? n - 1 : 0
+    const a0 = r[3 + i0 * 3], l0 = r[4 + i0 * 3]
+    const a1 = r[3 + i1 * 3], l1 = r[4 + i1 * 3]
+    const da = a1 - a0 || 1, dl = l1 - l0
+    const extL = l1 + (dl / da) * (targetA - a1)
+    if (fromEnd === 'e') {
+      r.push(targetA, extL, targetY)
+    } else {
+      r.splice(3, 0, targetA, extL, targetY)
+    }
+    // Smooth the lower ramp portion (~19% grade or gentler) so it lands flush on the gravel apron.
+    const m = (r.length - 3) / 3
+    const startIdx = fromEnd === 'e' ? Math.max(0, m - 6) : 0
+    const endIdx = fromEnd === 'e' ? m - 1 : Math.min(m - 1, 5)
+    const run: number[] = [0]
+    for (let i = startIdx + 1; i <= endIdx; i++) {
+      run.push(run[run.length - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
+    }
+    const span = run[run.length - 1] || 1
+    const yStart = fromEnd === 'e' ? r[5 + startIdx * 3] : targetY
+    const yEnd = fromEnd === 'e' ? targetY : r[5 + endIdx * 3]
+    for (let i = startIdx; i <= endIdx; i++) {
+      r[5 + i * 3] = yStart + (yEnd - yStart) * (run[i - startIdx] / span)
+    }
+  }
+  for (const r of roads) {
+    // Red-box #91E, #150S, #192S: South Station Bus Terminal ramps clipped at a≈-132 while hovering
+    // over the open flat gravel apron (ground ≈ -0.38..-0.63 m). Extend cleanly to a=-121, y=-0.38.
+    if (r[0] === 9 && r[2] === 2.6) {
+      if (isEnd(r, 'e', -132.64, 14.14)) extendRampToGround(r, 'e', -121.0, -0.38)
+      else if (isEnd(r, 's', -131.86, 20.39)) extendRampToGround(r, 's', -121.0, -0.38)
+      else if (isEnd(r, 's', -133.18, 28.53)) extendRampToGround(r, 's', -121.0, -0.38)
+    }
+    // #131E (-251.89, 58.95, -4.22) -> #132S (-251.89, 58.95, -6.81): 2.60 m blocking slab before mouth[10].
+    if (r[0] === 0 && r[2] === 7.6 && isEnd(r, 'e', -251.89, 58.95) && isEnd(r, 's', -312.42, 65.47)) {
+      rampToEndY(r, 'e', -6.81)
+    }
+    // #142E & #241E (-381.37, 184.89, 4.61 / 4.55) -> #143S (-381.37, 184.89, 1.64).
+    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 'e', -381.37, 184.89)) {
+      rampToEndY(r, 'e', 1.64)
+    }
+    // #23E & #144E (-586.07, 119.08, 5.39) cross over the Providence/Portland mainlines near s=758..766 m;
+    // ramping them down to #140S (-0.06 m) puts the deck inside the train clearance envelope (4.3..5.6 m).
+    // Leave their elevation above the rail corridor intact.
+    // #243S (-818.66, 193.59, 3.20) -> #242E (-818.66, 193.59, 1.28).
+    if (r[0] === 2 && r[2] === 6.2 && isEnd(r, 's', -818.66, 193.59) && isEnd(r, 'e', -816.89, 161.65)) {
+      rampToEndY(r, 's', 1.28)
+    }
+  }
   for (const r of roads) {
     const isChinatownMain = r[0] === 0 && r[2] >= 7
     const isChinatownRamp = (r[0] === 0 || r[0] === 2) && r[2] >= 3

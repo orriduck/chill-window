@@ -110,7 +110,11 @@ export function clampBridgeElevations(roads: Road[]): void {
       }
     }
   }
-  const isPinned = (r: Road, i: number) => (i === 0 || i === r.pts.length - 1) && pinnedKeys.has(endKey(r.pts[i]))
+  const isPinned = (r: Road, i: number) => {
+    if (i !== 0 && i !== r.pts.length - 1) return false
+    const k = endKey(r.pts[i])
+    return pinnedKeys.has(k) || (endpointGroups.get(k)?.length ?? 0) <= 1
+  }
   const isBridgeOrApproach = (r: Road) =>
     r.bridge || (r.pts.length >= 2 && (bridgeEndKeys.has(endKey(r.pts[0])) || bridgeEndKeys.has(endKey(r.pts[r.pts.length - 1]))))
   const maxGradeOf = (r: Road) => (r.cls <= 1 ? 0.08 : r.cls <= 7 ? 0.10 : 0.14)
@@ -164,7 +168,7 @@ export function clampBridgeElevations(roads: Road[]): void {
         if (y < lo) lo = y
         if (y > hi) hi = y
       }
-      if (hi - lo > 0.01 && hi - lo < 3.5) {
+      if (hi - lo > 0.01) {
         for (const e of list) e.road.pts[e.idx][2] = hi
       }
     }
@@ -218,6 +222,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   clampBridgeElevations(roads)
   const over = roadIndex(roads)
   const rails = trackIndex(tracks)
+  const meshGround = groundMeshIndex(data.ground)
   yield* land(data, world, acc)
 
   /** Depth of a bridge deck at `[a, l, y]`: thinned over rails, lower roads, or close ground to keep clearances. */
@@ -289,6 +294,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     if (!barrier) continue
     const vDepths = bridgeDepths.get(r)
     const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
+    const slits: Record<number, number[][]> = { [1]: slitEdge(r, 1), [-1]: slitEdge(r, -1) }
     for (let i = 1; i < r.pts.length; i++) {
       const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1], n = bits(r, i)
       const at = (k: number, off: number, up: number): P3 => {
@@ -316,6 +322,20 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
           // Seal exposed parapet ends at width transitions and ramp openings (B02/B10).
           quad([at(k, inner, 0), at(k, w, 0), at(k, w, PARAPET_M), at(k, inner, PARAPET_M)], normal(-along[0], -along[1]), CONCRETE)
           quad([at(e, w, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(e, w, PARAPET_M)], normal(along[0], along[1]), CONCRETE)
+          k = e
+        }
+        // Seal narrow parapetless slits between parallel same-level elevated road edges so sky/grass never shows through.
+        for (let k = 0; k < n;) {
+          const gap = slits[f][i][k]
+          if (gap <= 0) { k++; continue }
+          let e = k + 1, maxGap = gap
+          while (e < n && slits[f][i][e] > 0) {
+            maxGap = Math.max(maxGap, slits[f][i][e])
+            e++
+          }
+          const w0 = r.half * f, w1 = (r.half + maxGap + 0.05) * f
+          quad([at(k, w0, -0.02), at(e, w0, -0.02), at(e, w1, -0.02), at(k, w1, -0.02)], [0, 1, 0], CONCRETE)
+          quad([at(k, w1, -SLAB_M), at(e, w1, -SLAB_M), at(e, w0, -SLAB_M), at(k, w0, -SLAB_M)], [0, -1, 0], SOFFIT)
           k = e
         }
       }
@@ -395,6 +415,32 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     return rows.map((row) => row.map((k) => all[k].open))
   }
 
+  /** Gap width to fill with a flush concrete median slab where two parallel elevated edges sit slightly apart without parapets. */
+  function slitEdge(r: Road, f: number): number[][] {
+    const myIdx = roads.indexOf(r)
+    const rows: number[][] = [[]]
+    for (let i = 1; i < r.pts.length; i++) {
+      const n = bits(r, i)
+      rows.push(Array.from({ length: n }, (_, k) => {
+        const u = (k + 0.5) / n
+        const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + (r.pts[i][c] - r.pts[i - 1][c]) * u)
+        const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
+        const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
+        const beside = over(a + sa * r.half * f, l + sl * r.half * f, 0.55).filter((c) =>
+          c.road !== r &&
+          (c.road.bridge || c.road.cls === 0) &&
+          Math.abs(c.y - y) < SAME_SURFACE_M &&
+          Math.abs(c.ua * sa + c.ul * sl) <= JUNCTION_SIN
+        )
+        if (!beside.length || beside.some((c) => c.off < 0.02)) return 0
+        const closest = beside.reduce((best, c) => (c.off < best.off ? c : best))
+        // Emit once from the lower-indexed road to avoid z-fighting; allow upper-indexed if the other isn't emitting.
+        return myIdx < roads.indexOf(closest.road) ? Math.min(0.55, closest.off) : 0
+      }))
+    }
+    return rows
+  }
+
   function spot(r: Road, run: number): { a: number; l: number; y: number; ua: number; ul: number } {
     let i = 1
     while (i + 1 < r.pts.length && r.run[i] < run) i++
@@ -425,7 +471,18 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       const [tx, tz] = world(c.ua, c.ul)
       for (const [a, l] of feet) {
         const [x, z] = world(a, l)
-        const footY = (levelAt(levels, a, l) ?? ground) - 1.4
+        // Sample both the actual post-SouthBayCut ground mesh (including footing corners) and the
+        // raw survey grid, taking the lowest so no pier footing ever hovers over lowered terrain or roads.
+        const footSamples = [
+          levelAt(levels, a, l),
+          meshGround(a, l),
+          meshGround(a - 0.6, l - 0.6),
+          meshGround(a + 0.6, l - 0.6),
+          meshGround(a - 0.6, l + 0.6),
+          meshGround(a + 0.6, l + 0.6)
+        ].filter((v): v is number => v !== null)
+        const baseG = footSamples.length ? Math.min(...footSamples) : ground
+        const footY = baseG - 1.4
         const colTop = top - capH + 0.1
         const footH = Math.min(1.05, Math.max(0, (colTop - footY) * 0.28))
         const hAcross = offsets.length > 1 ? 0.85 : 1.2
@@ -565,6 +622,46 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     quad([soffitPt(-1.6, 1), soffitPt(-1.6, -1), soffitPt(0.95, -1), soffitPt(0.95, 1)], [0, -1, 0], SOFFIT)
     const face = (f: number, up: number): P3 => [a + ua * 0.9 - ul * (half + 0.05) * f, l + ul * 0.9 + ua * (half + 0.05) * f, y + up]
     quad([face(1, -0.4), face(-1, -0.4), face(-1, MOUTH_CLEAR_M + 0.1), face(1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
+  }
+}
+
+/** Lowest rendered ground-mesh height at `(a, l)` from the post-`SouthBayCut` triangles, else null. */
+function groundMeshIndex({ v, t }: RoadLevels['ground']): (a: number, l: number) => number | null {
+  const cellM = 16
+  const cells = new Map<string, number[]>()
+  const key = (i: number, j: number) => `${i},${j}`
+  for (let i = 0; i < t.length; i += 3) {
+    const a0 = v[t[i] * 3], l0 = v[t[i] * 3 + 1]
+    const a1 = v[t[i + 1] * 3], l1 = v[t[i + 1] * 3 + 1]
+    const a2 = v[t[i + 2] * 3], l2 = v[t[i + 2] * 3 + 1]
+    const x0 = Math.floor(Math.min(a0, a1, a2) / cellM), x1 = Math.floor(Math.max(a0, a1, a2) / cellM)
+    const z0 = Math.floor(Math.min(l0, l1, l2) / cellM), z1 = Math.floor(Math.max(l0, l1, l2) / cellM)
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const k = key(x, z)
+      let list = cells.get(k)
+      if (!list) cells.set(k, (list = []))
+      list.push(i)
+    }
+  }
+  return (a, l) => {
+    const list = cells.get(key(Math.floor(a / cellM), Math.floor(l / cellM)))
+    if (!list) return null
+    let low = Infinity
+    for (const i of list) {
+      const a0 = v[t[i] * 3], l0 = v[t[i] * 3 + 1], y0 = v[t[i] * 3 + 2]
+      const a1 = v[t[i + 1] * 3], l1 = v[t[i + 1] * 3 + 1], y1 = v[t[i + 1] * 3 + 2]
+      const a2 = v[t[i + 2] * 3], l2 = v[t[i + 2] * 3 + 1], y2 = v[t[i + 2] * 3 + 2]
+      const det = (l1 - l2) * (a0 - a2) + (a2 - a1) * (l0 - l2)
+      if (Math.abs(det) < 1e-6) continue
+      const u = ((l1 - l2) * (a - a2) + (a2 - a1) * (l - l2)) / det
+      const w = ((l2 - l0) * (a - a2) + (a0 - a2) * (l - l2)) / det
+      const s = 1 - u - w
+      if (u >= -1e-4 && w >= -1e-4 && s >= -1e-4) {
+        const y = u * y0 + w * y1 + s * y2
+        if (y < low) low = y
+      }
+    }
+    return low < Infinity ? low : null
   }
 }
 
