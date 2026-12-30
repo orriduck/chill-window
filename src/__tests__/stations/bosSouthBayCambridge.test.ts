@@ -101,7 +101,35 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(src).toContain('const dStart = vDepths![i - 1], dEnd = vDepths![i]')
   })
 
-  it('B27/B28: Charles River basin sheets blend without laid seam and outer basin excludes river trees east of north-161', () => {
+  it('B24/B25: r2-pike-4820 T-junction branch ramp meets trunk plateau flush (<= 5 mm horizontal gap, 0 mm vertical step)', () => {
+    const plan = JSON.parse(readFileSync('src/world/boston/portland/stationPlans/r2-pike-4820.json', 'utf8')) as {
+      colours: string[]
+      beams: number[][]
+    }
+    const asphalt = plan.colours.indexOf('#47494a')
+    const plateau = plan.beams.find((r) => r[0] === asphalt && r[7] > 10000 && r[5] === r[6] && r[5] === 6996)
+    expect(plateau).toBeDefined()
+    const branch = plan.beams.find(
+      (r) => r[0] === asphalt && r[7] > 10000 && r[7] < 20000 && r[6] === 6996 && Math.abs(r[5] - r[6]) > 100
+    )
+    expect(branch).toBeDefined()
+    // Vertical top elevation step must be 0 mm
+    expect(branch![6] + branch![8] / 2).toBe(plateau![5] + plateau![8] / 2)
+    // Horizontal distance from branch end corners to trunk +edge opening line must be <= 5 mm
+    const [, , , , , , , , , ex0, ez0, ex1, ez1] = plateau!
+    const [, , , bx1, bz1, , , , , , , bex1, bez1] = branch!
+    const bRight = [bex1, bez1]
+    const bLeft = [2 * bx1 - bex1, 2 * bz1 - bez1]
+    const dx = ex1 - ex0, dz = ez1 - ez0, len = Math.hypot(dx, dz)
+    const dist = (px: number, pz: number) => Math.abs((px - ex0) * dz - (pz - ez0) * dx) / len
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const px = bLeft[0] + (bRight[0] - bLeft[0]) * t
+      const pz = bLeft[1] + (bRight[1] - bLeft[1]) * t
+      expect(dist(px, pz), `T-junction horizontal gap at t=${t}`).toBeLessThanOrEqual(5)
+    }
+  })
+
+  it('B27/B28: Charles River basin sheets match FjordWaterPlane look and outer basin excludes (4660, -1293) cluster', () => {
     const charles = (northFeatures as { at: number; water?: number[][]; level?: number }[]).filter(
       (f) => f.water && f.at < 900
     )
@@ -112,6 +140,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     }
     const lineSrc = readFileSync('src/world/boston/portland/lineStructures.ts', 'utf8')
     expect(lineSrc).not.toContain("charlesBasin ? 'laid' : undefined")
+    expect(lineSrc).toContain("const kind = level < TIDAL_BELOW_M ? 'sea' : 'still'")
     expect(lineSrc).toContain('const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0')
     const sceneSrc = readFileSync('src/world/boston/portland/StationScenes.ts', 'utf8')
     expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)')
@@ -123,6 +152,10 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(mask.near(4714.3, -1354.3, 0.01)).toBe(true)
     expect(mask.near(4708, -1320, 0.01)).toBe(true)
     expect(mask.near(4715, -1240, 0.01)).toBe(true)
+    // Astra R7 remaining river tree cluster west of x=4665 must be excluded (B28).
+    expect(mask.near(4660, -1293, 0.01)).toBe(true)
+    expect(mask.near(4658, -1293, 0.01)).toBe(true)
+    expect(mask.near(4662, -1293, 0.01)).toBe(true)
     // Overlap north-161 eastern edge so no unmasked gap remains.
     expect(mask.near(4679.5, -1350, 0.01)).toBe(true)
     // Grassy frontage bank south of the shoreline must stay outside.

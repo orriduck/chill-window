@@ -53,7 +53,8 @@ export const CHARLES_BASIN_OUTER_RING: readonly number[] = [
   4885, -1318,
   4960, -1290,
   4960, -1080,
-  4665, -1080,
+  4652, -1080,
+  4652, -1320,
 ]
 const CHARLES_BASIN_OUTER_WATER = new HouseFootprints()
 CHARLES_BASIN_OUTER_WATER.add([...CHARLES_BASIN_OUTER_RING])

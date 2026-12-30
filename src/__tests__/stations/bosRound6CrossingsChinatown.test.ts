@@ -10,7 +10,7 @@ import { portlandTowns } from '../../world/boston/portland/towns'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { roadGround, streetWall } from '../../world/stations/legRoads'
 import { buildCrossing, crossingHeights } from '../../world/stations/legCrossings'
-import { newAcc } from '../../world/stations/StationKitGeometry'
+import { ROAD_MARK_CODE, newAcc, rgb } from '../../world/stations/StationKitGeometry'
 
 const NORTH_DATA_OFFSET_M = 11229.58856864531
 
@@ -165,6 +165,60 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
         const ry = line.sampleLocal(pr.s).worldPos.y
         expect(r.y - ry, `B42 lat=${pr.lateralM.toFixed(2)}`).toBeGreaterThanOrEqual(-0.2)
       }
+    }
+
+    // B42: Gate boom bottom must clear the final paved asphalt surface by >= +0.60 m on C#6, C#7 and C#9
+    const RED = rgb(0xb5261e)
+    for (const idx of [6, 7, 9]) {
+      const c = crossings[idx]
+      const acc = newAcc()
+      buildCrossing(acc, c, crossings, at)
+      const roadTris: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; x2: number; y2: number; z2: number }[] = []
+      const boomBottomPts: { x: number; y: number; z: number }[] = []
+      const railAtAnchor = (x: number, z: number) => {
+        const pr = surface.projectWorldXZToSpline(x + anchor.x, z + anchor.z)
+        return line.sampleLocal(pr.s).worldPos.y - anchor.y
+      }
+      for (let i = 0; i + 2 < acc.idx.length; i += 3) {
+        const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
+        const surf = Math.round(acc.tint[i0 * 4 + 3] * 255)
+        const ny = (acc.nrm[i0 * 3 + 1] + acc.nrm[i1 * 3 + 1] + acc.nrm[i2 * 3 + 1]) / 3
+        const x0 = acc.pos[i0 * 3], y0 = acc.pos[i0 * 3 + 1], z0 = acc.pos[i0 * 3 + 2]
+        const x1 = acc.pos[i1 * 3], y1 = acc.pos[i1 * 3 + 1], z1 = acc.pos[i1 * 3 + 2]
+        const x2 = acc.pos[i2 * 3], y2 = acc.pos[i2 * 3 + 1], z2 = acc.pos[i2 * 3 + 2]
+        if (surf >= ROAD_MARK_CODE && ny > 0.5) {
+          roadTris.push({ x0, y0, z0, x1, y1, z1, x2, y2, z2 })
+          continue
+        }
+        const isRed =
+          Math.abs(acc.tint[i0 * 4] - RED[0]) < 0.01 &&
+          Math.abs(acc.tint[i0 * 4 + 1] - RED[1]) < 0.01 &&
+          Math.abs(acc.tint[i0 * 4 + 2] - RED[2]) < 0.01
+        // Upward-facing red triangles within 1.8 m of rail Y belong to the gate boom top (0.12 m thick; excludes signal heads > 2.0 m).
+        if (isRed && ny > 0.5) {
+          const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3
+          if (cy - railAtAnchor(cx, cz) < 1.8) boomBottomPts.push({ x: cx, y: cy - 0.12, z: cz })
+        }
+      }
+      let checked = 0
+      let minClearance = Infinity
+      for (const p of boomBottomPts) {
+        for (const t of roadTris) {
+          if (p.x < Math.min(t.x0, t.x1, t.x2) || p.x > Math.max(t.x0, t.x1, t.x2) || p.z < Math.min(t.z0, t.z1, t.z2) || p.z > Math.max(t.z0, t.z1, t.z2)) continue
+          const d = (t.z1 - t.z2) * (t.x0 - t.x2) + (t.x2 - t.x1) * (t.z0 - t.z2)
+          if (Math.abs(d) < 1e-8) continue
+          const u = ((t.z1 - t.z2) * (p.x - t.x2) + (t.x2 - t.x1) * (p.z - t.z2)) / d
+          const v = ((t.z2 - t.z0) * (p.x - t.x2) + (t.x0 - t.x2) * (p.z - t.z2)) / d
+          const w = 1 - u - v
+          if (u >= -1e-6 && v >= -1e-6 && w >= -1e-6) {
+            const roadY = u * t.y0 + v * t.y1 + w * t.y2
+            minClearance = Math.min(minClearance, p.y - roadY)
+            checked++
+          }
+        }
+      }
+      expect(checked, `crossing #${idx} boom bottom points over asphalt`).toBeGreaterThan(0)
+      expect(minClearance, `crossing #${idx} boom bottom clearance >= 0.60 m (got ${minClearance.toFixed(3)} m)`).toBeGreaterThanOrEqual(0.60)
     }
   }, 60_000)
 

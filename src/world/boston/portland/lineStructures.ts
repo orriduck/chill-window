@@ -18,9 +18,10 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
   const land = coast ? coastLand : northLand, start = coast ? rail.junction : rail.toe
   if (feature.water) {
     const ring = feature.water.map(([x, z]): Point => [x, z]), root = m.build(id), level = feature.level!
-    // The Charles River basin (Grand Junction, first ~900 m of north) sits near sea level but is calm river water, not open ocean.
+    // Match FjordWaterPlane's water look on the Charles River basin ('sea' on this coastal leg)
+    // so north-161..163 share identical body colour, murk, ripple, swell and flow uniforms with zero seam (B27).
     const charlesBasin = !coast && feature.at < 900 && level < TIDAL_BELOW_M
-    const kind = charlesBasin ? 'river' : level < TIDAL_BELOW_M ? 'sea' : 'still'
+    const kind = level < TIDAL_BELOW_M ? 'sea' : 'still'
     // Stagger overlapping Charles River basin polygons by sub-cm offsets to prevent coplanar
     // z-fighting against sibling tiles, without setting 'laid' (which forces opaque = 1.0 and
     // creates a razor-sharp light-cyan rectangular seam against FjordWaterPlane at x=4679.5 m, B27).
