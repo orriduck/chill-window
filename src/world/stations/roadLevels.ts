@@ -1,4 +1,4 @@
-import { box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
+import { box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, ROAD_ZEBRA_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
 import { buildPikeEdge, pikeEdge, southBayCut, southBayFacing } from '../boston/SouthBayCut'
 import { levelAt, type LevelGround } from './levelGround'
 
@@ -364,6 +364,8 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   }
 
   // Both ribbons of a joint must use the same position grid as its infill.
+  const is117SJunction = (a: number, l: number, y: number) =>
+    boston && y < 1.2 && a >= -826 && a <= -803 && l >= 114 && l <= 144
   for (const r of roads) {
     const lift = roadLift(r)
     const surface = joined.has(r) ? decks : acc
@@ -371,7 +373,9 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     let last: [number, number] | null = null, base = 0
     r.pts.forEach(([a, l, y], i) => {
       const markHalf = Math.min(16, r.half)
-      const [sa, sl] = r.side[i], tint: [number, number, number] = [markHalf / 16, r.oneway ? 1 : 0, 0]
+      const [sa, sl] = r.side[i]
+      const junc = is117SJunction(a, l, y) ? 1 : 0
+      const tint: [number, number, number] = [markHalf / 16, r.oneway ? 1 : 0, junc]
       const row = () => [1, -1].map((f) => { const [x, z] = world(a + sa * r.half * f, l + sl * r.half * f); return pushVert(surface, x, y + lift, z, 0, 1, 0, tint, ROAD_MARK_CODE + r.cls, markHalf * f, r.run[i] - base) }) as [number, number]
       const v = row()
       if (last) {
@@ -382,11 +386,45 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       if (r.run[i] - base >= PAINT_RESET_M) { base += PAINT_RESET_M; last = row() }
     })
   }
+  // Clean plain-asphalt intersection box & neat perimeter crosswalks at #117S (no overlapping yellow/white lines).
+  if (boston) {
+    const jy = -0.08 + 2 * 0.003 + 0.002
+    const jTint: [number, number, number] = [0.5 / 16, 0, 1]
+    const jPts: [number, number][] = [[-825, 118], [-805, 118], [-805, 141], [-825, 141]]
+    const jv = jPts.map(([a, l]) => {
+      const [x, z] = world(a, l)
+      return pushVert(acc, x, jy, z, 0, 1, 0, jTint, ROAD_MARK_CODE + 2, 0, 0)
+    })
+    orientTri(acc, jv[0], jv[1], jv[2], [0, 1, 0])
+    orientTri(acc, jv[0], jv[2], jv[3], [0, 1, 0])
+    // Perimeter crosswalks across north/south throats of the #117S box (clean white zebra bars, rAlong in [0, 3.2]).
+    for (const [lStart, lEnd, yStart, yEnd] of [[117.8, 114.6, -0.075, -0.075], [140.5, 137.3, 0.42, 0.28]] as const) {
+      const zTint: [number, number, number] = [8.0 / 16, 0, 0]
+      const xA = -815.1, zPts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] = [
+        [xA - 8.0, lStart, yStart], [xA + 8.0, lStart, yStart],
+        [xA + 8.0, lEnd, yEnd], [xA - 8.0, lEnd, yEnd]
+      ]
+      const zv = zPts.map(([a, l, y], k) => {
+        const [x, z] = world(a, l)
+        const across = k === 0 || k === 3 ? -8.0 : 8.0
+        const along = k < 2 ? 0 : 3.2
+        return pushVert(acc, x, y + 0.032, z, 0, 1, 0, zTint, ROAD_ZEBRA_CODE, across, along)
+      })
+      orientTri(acc, zv[0], zv[1], zv[2], [0, 1, 0])
+      orientTri(acc, zv[0], zv[2], zv[3], [0, 1, 0])
+    }
+  }
 
   /** For each bit of each segment: does this edge need a parapet? Short changes are noise of two edges that touch. */
   function openEdge(r: Road, f: number): boolean[][] {
     const all: { open: boolean; junction: boolean; inside: boolean; len: number }[] = [], rows: number[][] = [[]]
     const reach = r.cls <= 1 ? PARALLEL_SLIT_MAX_M : 0.45
+    const isBusApproach = boston && r.cls === 9 && r.half === 2.6
+    // Bus floor diagonal west edge 3->4: [-66.13, -57.94] -> [-129.65, 23.95].
+    const insideBusFloorEdge = (a: number, l: number) => {
+      const aEdge = -129.65 + (l - 23.95) * (-66.13 - -129.65) / (-57.94 - 23.95)
+      return l >= 10 && l <= 31 && a >= aEdge - 0.5
+    }
     for (let i = 1; i < r.pts.length; i++) {
       const n = bits(r, i)
       rows.push(Array.from({ length: n }, (_, k) => {
@@ -395,9 +433,14 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         // Interpolate the segment side normal so curved ramps probe the actual deck edge (B02/B10/B11).
         const sa = r.side[i - 1][0] * (1 - u) + r.side[i][0] * u
         const sl = r.side[i - 1][1] * (1 - u) + r.side[i][1] * u
-        const beside = over(a + sa * r.half * f, l + sl * r.half * f, reach).filter((c) =>
+        const ea = a + sa * r.half * f, el = l + sl * r.half * f
+        // Suppress dangling ramp parapet stubs where bus approaches enter the elevated bus floor slab.
+        if (isBusApproach && insideBusFloorEdge(ea, el)) {
+          return all.push({ open: false, junction: true, inside: true, len: (r.run[i] - r.run[i - 1]) / n }) - 1
+        }
+        const beside = over(ea, el, reach).filter((c) =>
           c.road !== r &&
-          Math.abs(c.y - y) < SAME_SURFACE_M &&
+          (Math.abs(c.y - y) < SAME_SURFACE_M || (r.cls <= 1 && c.road.cls <= 1 && c.off < 0.65 && Math.abs(c.y - y) < SAME_SURFACE_M + 0.45)) &&
           (c.off < 0.45 || (r.cls <= 1 && c.road.cls <= 1 && (c.road.bridge || c.road.cls === 0) && Math.abs(c.ua * sa + c.ul * sl) <= JUNCTION_SIN))
         )
         return all.push({
@@ -474,10 +517,17 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         }
         // Narrow tapers change crossfall rapidly even along a straight edge.
         const parts = Math.max(1, Math.ceil(Math.abs(gap(end) - gap(start)) / (0.08 * width)))
+        const slitTarget = highwayDecks ? decks : acc
+        const slitTint: [number, number, number] = [0.5 / 16, 0, 1]
         for (let h = 0; h < parts; h++) {
           const u = start + (end - start) * h / parts, b = start + (end - start) * (h + 1) / parts
           const row = [at(u), at(b), across(b), across(u)]
-          quad(row, [0, 1, 0], CONCRETE, highwayDecks ? decks : acc)
+          const sv = row.map(([a, l, y]) => {
+            const [x, z] = world(a, l)
+            return pushVert(slitTarget, x, y, z, 0, 1, 0, slitTint, ROAD_MARK_CODE + r.cls, 0, 0)
+          })
+          orientTri(slitTarget, sv[0], sv[1], sv[2], [0, 1, 0])
+          orientTri(slitTarget, sv[0], sv[2], sv[3], [0, 1, 0])
           quad(row.map(([a, l, y]) => [a, l, y - SLAB_M]), [0, -1, 0], SOFFIT)
         }
       }
