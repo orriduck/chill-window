@@ -116,6 +116,7 @@ import { LOADING_SLICE_MS } from '../../core/slicedWork'
 import { stationSourceMapping } from './kitSourceMapping'
 import { setStationTerrainSourceMapping } from './kitSourceCoordinates'
 import { yardGrassOf } from './yardGrass'
+import { OVERPASS_RAY_LENGTH_Y, OVERPASS_RAY_START_OFFSET_Y, getOverpassSpatialGrid, type OverpassSpatialGrid } from './overpassGrid'
 
 type Node = any
 
@@ -1883,53 +1884,23 @@ export class StationSurroundingsSystem {
     const prevPos = kit.group.position.clone()
     kit.group.position.set(0, 0, 0)
     kit.group.updateMatrixWorld(true)
-    const roadMeshes: { mesh: THREE.Mesh; box: THREE.Box3; inv: THREE.Matrix4 }[] = []
+    const grids: OverpassSpatialGrid[] = []
     for (const m of kit.ringMeshes.roads) {
       if (m instanceof THREE.InstancedMesh || m.material !== this.mats.road) continue
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
-      const bb = m.geometry.boundingBox
-      if (!bb) continue
-      roadMeshes.push({ mesh: m, box: bb.clone().applyMatrix4(m.matrixWorld), inv: m.matrixWorld.clone().invert() })
+      const grid = getOverpassSpatialGrid(m)
+      if (grid.triangleCount > 0) grids.push(grid)
     }
     kit.group.position.copy(prevPos)
     kit.group.updateMatrixWorld(true)
-    if (roadMeshes.length === 0) return null
+    if (grids.length === 0) return null
     const anchorX = kit.anchor.x, anchorY = kit.anchor.y, anchorZ = kit.anchor.z
-    const raycaster = new THREE.Raycaster()
-    const rayOrigin = new THREE.Vector3()
-    const rayDir = new THREE.Vector3(0, 1, 0)
-    const localOrigin = new THREE.Vector3()
-    const localDir = new THREE.Vector3()
-    const origSide = new WeakMap<THREE.Material, THREE.Side>()
     const hitFn = (wx: number, wz: number, railY: number): boolean => {
-      const lx = wx - anchorX, ly = railY - anchorY + 2.5, lz = wz - anchorZ
-      let hits: { mesh: THREE.Mesh; box: THREE.Box3; inv: THREE.Matrix4 }[] | null = null
-      for (let i = 0; i < roadMeshes.length; i++) {
-        const e = roadMeshes[i], b = e.box
-        if (lx < b.min.x || lx > b.max.x || lz < b.min.z || lz > b.max.z || b.max.y < ly) continue
-        ;(hits ??= []).push(e)
-      }
-      if (!hits) return false
-      rayOrigin.set(lx, ly, lz)
-      rayDir.set(0, 1, 0)
-      for (let i = 0; i < hits.length; i++) {
-        const e = hits[i]
-        localOrigin.copy(rayOrigin).applyMatrix4(e.inv)
-        localDir.copy(rayDir).transformDirection(e.inv)
-        const dirScale = localDir.length()
-        const invY = Math.hypot(e.inv.elements[4], e.inv.elements[5], e.inv.elements[6])
-        raycaster.near = 0
-        raycaster.far = 11.5 * Math.max(1e-6, invY)
-        localDir.divideScalar(Math.max(1e-6, dirScale))
-        raycaster.set(localOrigin, localDir)
-        const mat = e.mesh.material as THREE.Material
-        const prevSide = origSide.get(mat) ?? mat.side
-        origSide.set(mat, prevSide)
-        const tmpMesh = new THREE.Mesh(e.mesh.geometry, mat)
-        mat.side = THREE.DoubleSide
-        const res = raycaster.intersectObject(tmpMesh, false)
-        mat.side = prevSide
-        if (res.length > 0) return true
+      const lx = wx - anchorX
+      const minY = railY - anchorY + OVERPASS_RAY_START_OFFSET_Y
+      const maxY = minY + OVERPASS_RAY_LENGTH_Y
+      const lz = wz - anchorZ
+      for (let i = 0; i < grids.length; i++) {
+        if (grids[i].hitVertical(lx, lz, minY, maxY)) return true
       }
       return false
     }
