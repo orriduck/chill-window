@@ -80,12 +80,13 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     filterRoads(town) {
       const roads = town.roads.filter(road => {
         if (!road.bridge) {
-          // B26: westRoads.ts decoded 623 ([-5210.5,88.5]..[-5084.5,28.5]) and
-          // 688 ([-5084.5,28.5]..[-5064.5,19]) are non-bridge one-way duplicate
-          // slabs terminating into the B25 Commonwealth Ave stone abutment.
+          // B26: westRoads.ts decoded 618 ([-5106,16]..[-5232,74]),
+          // 623 ([-5210.5,88.5]..[-5084.5,28.5]), and 688 ([-5084.5,28.5]..[-5064.5,19])
+          // are non-bridge one-way duplicate slabs terminating into the B25
+          // Commonwealth Ave stone abutment.
           if (road.cls === 2 && road.oneway) {
             const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
-            if (fromD >= 5060 && toD <= 5215 && road.points.every(([, lat]) => lat >= 18 && lat <= 90)) {
+            if (fromD >= 5060 && toD <= 5235 && road.points.every(([, lat]) => lat >= 14 && lat <= 90)) {
               return false
             }
           }
