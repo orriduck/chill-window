@@ -552,41 +552,23 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     const own = c.kind === 'over' ? Math.max(ownL, ownR) : Math.min(ownL, ownR)
     const wx = s.x + anchor.x, wz = s.z + anchor.z
     if (own < 1 || (c.kind === 'level' && !inPanel(s))) {
-      const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
-      if (own < 1 && (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity)) return null
-      if (Number.isFinite(lRaw) && Number.isFinite(rRaw) && Number.isFinite(mid)) {
-        lg = lRaw - anchor.y
-        rg = rRaw - anchor.y
-        if (c.kind === 'over') {
-          // Ignore rail-bed drop-offs under skewed highway shoulders, cap crown spikes, and keep carriageway flat
-          // laterally (no 7.6 m twin-carriageway embankment twist!) — retaining walls hold up the lower outer slope.
-          const latL = s.lat + s.sideLat * c.halfM
-          const latR = s.lat - s.sideLat * c.halfM
-          const lInBed = latL > -BED_LEFT_M && latL < BED_RIGHT_M
-          const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
-          const l = lInBed ? mid : lRaw
-          const r = rInBed ? mid : rRaw
-          const topG = Math.max(l, mid, r) + lift - anchor.y
-          // The common Memorial Drive slab straddles the crown of the
-          // approach embankment. Keep both edges above the crown.
-          const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0
-          const maxCross = (1 - flat) * Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
-          const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
-          const targetL = l >= r ? topG : lowG
-          const targetR = r >= l ? topG : lowG
-          left = deckY * own + targetL * (1 - own)
-          right = deckY * own + targetR * (1 - own)
-          // Never allow an overbridge approach to sink underneath a rising hillside embankment (e.g. Kennedy I-80).
-          if (Math.abs(s.lat) > BED_RIGHT_M) {
-            left = Math.max(left, targetL)
-            right = Math.max(right, targetR)
-          }
-        } else if (c.kind === 'level') {
-          const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
-          const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
-          const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
-          const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
-          const midLift = mid + lift - anchor.y
+      const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), midRaw = at.ground(wx, wz)
+      if (c.kind === 'level') {
+        // On skewed level crossings, one road edge can clip inside BED_HALF_M (where roadGround returns -Infinity)
+        // right beneath the crossing gate. Never drop the asphalt row — that leaves a raw grass strip cutting the road (B41/N09).
+        if (Number.isFinite(midRaw) && midRaw < at.dryM) return null
+        const fallback = Number.isFinite(midRaw) ? midRaw : Number.isFinite(lRaw) ? lRaw : Number.isFinite(rRaw) ? rRaw : NaN
+        const lUse = Number.isFinite(lRaw) ? lRaw : fallback
+        const rUse = Number.isFinite(rRaw) ? rRaw : fallback
+        const midUse = Number.isFinite(midRaw) ? midRaw : fallback
+        if (Number.isFinite(lUse) && Number.isFinite(rUse) && Number.isFinite(midUse)) {
+          lg = Number.isFinite(lRaw) ? lRaw - anchor.y : -Infinity
+          rg = Number.isFinite(rRaw) ? rRaw - anchor.y : -Infinity
+          const crown = Math.max(0, midUse - (lUse + rUse) / 2)
+          const maxCap = Math.max(lUse, midUse, rUse) + 0.15
+          const baseL = Math.min(maxCap, lUse + crown) + lift - anchor.y
+          const baseR = Math.min(maxCap, rUse + crown) + lift - anchor.y
+          const midLift = midUse + lift - anchor.y
           if (own < 1) {
             left = left * ownL + baseL * (1 - ownL)
             right = right * ownR + baseR * (1 - ownR)
@@ -601,12 +583,48 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
             right = baseR >= baseL ? topEdge : lowEdge
           }
         } else {
-          const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
-          const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
-          const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
-          const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
-          left = left * ownL + baseL * (1 - ownL)
-          right = right * ownR + baseR * (1 - ownR)
+          // Completely inside the ballast bed just outside the panel edge: stay flush with rail level instead of plunging (B42).
+          left = s.rail + lift
+          right = s.rail + lift
+        }
+      } else {
+        const mid = midRaw
+        if (own < 1 && (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity)) return null
+        if (Number.isFinite(lRaw) && Number.isFinite(rRaw) && Number.isFinite(mid)) {
+          lg = lRaw - anchor.y
+          rg = rRaw - anchor.y
+          if (c.kind === 'over') {
+            // Ignore rail-bed drop-offs under skewed highway shoulders, cap crown spikes, and keep carriageway flat
+            // laterally (no 7.6 m twin-carriageway embankment twist!) — retaining walls hold up the lower outer slope.
+            const latL = s.lat + s.sideLat * c.halfM
+            const latR = s.lat - s.sideLat * c.halfM
+            const lInBed = latL > -BED_LEFT_M && latL < BED_RIGHT_M
+            const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
+            const l = lInBed ? mid : lRaw
+            const r = rInBed ? mid : rRaw
+            const topG = Math.max(l, mid, r) + lift - anchor.y
+            // The common Memorial Drive slab straddles the crown of the
+            // approach embankment. Keep both edges above the crown.
+            const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0
+            const maxCross = (1 - flat) * Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
+            const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
+            const targetL = l >= r ? topG : lowG
+            const targetR = r >= l ? topG : lowG
+            left = deckY * own + targetL * (1 - own)
+            right = deckY * own + targetR * (1 - own)
+            // Never allow an overbridge approach to sink underneath a rising hillside embankment (e.g. Kennedy I-80).
+            if (Math.abs(s.lat) > BED_RIGHT_M) {
+              left = Math.max(left, targetL)
+              right = Math.max(right, targetR)
+            }
+          } else {
+            const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
+            const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
+            const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
+            const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
+            left = left * ownL + baseL * (1 - ownL)
+            right = right * ownR + baseR * (1 - ownR)
+          }
         }
       }
     } else if (c.kind === 'over' && Math.abs(s.lat) > BED_RIGHT_M) {
@@ -618,6 +636,17 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
           left = Math.max(left, topG)
           right = Math.max(right, topG)
         }
+      }
+    }
+    // Clamp steep embankment drops directly outside level-crossing panels (e.g. Cambridge B42 where pt[5].h = -2.5 m
+    // dives to -1.25 m right beside the rail panel) so the apron meets the flangeway panel without a cliff.
+    if (c.kind === 'level') {
+      const t2 = at.track2(s.past)
+      if (s.lat >= -BED_LEFT_M - 4 && s.lat <= t2 + BED_RIGHT_M && left < s.rail + lift - 0.12) {
+        left = s.rail + lift - 0.12
+      }
+      if (s.lat >= -BED_LEFT_M - 4 && s.lat <= t2 + BED_RIGHT_M && right < s.rail + lift - 0.12) {
+        right = s.rail + lift - 0.12
       }
     }
     return { s, along: s.run, halfL: c.halfM, halfR: c.halfM, left, right, crown: 0, deck: null, own, lg, rg }
@@ -898,7 +927,17 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       streetWall(acc, [prevEdge.lx, prevEdge.ly, prevEdge.lz], [s.x + px, left, s.z + pz], back, bottom, prevEdge.run, s.run, s.uz, -s.ux)
       streetWall(acc, [prevEdge.rx, prevEdge.ry, prevEdge.rz], [s.x - px, right, s.z - pz], back, bottom, prevEdge.run, s.run, -s.uz, s.ux)
     } else if (before && prevEdge && c.kind !== 'over' && !isPath && (c.kind === 'level' || (own < 1 && prevEdge.ownL < 1))) for (const k of [0, 1] as const) {
-      const [y0, y1, g0, g1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
+      const [y0, y1, rawG0, rawG1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
+      let g0 = rawG0, g1 = rawG1
+      if (!Number.isFinite(g0) && Number.isFinite(g1)) g0 = g1
+      else if (!Number.isFinite(g1) && Number.isFinite(g0)) g1 = g0
+      if (!Number.isFinite(g0) || !Number.isFinite(g1)) {
+        if (c.kind !== 'level') continue
+        // Ground missing beside the rails (N10/N12): extend a finite stone wingwall skirt down from the apron
+        // rather than emitting -Infinity vertices or leaving a floating slab with an open hole underneath.
+        g0 = Math.min(y0, s.rail) - 1.2
+        g1 = Math.min(y1, s.rail) - 1.2
+      }
       const wallFrom = c.kind === 'level' ? 0.08 : STREET_WALL_FROM_M
       if (Math.max(y0 - g0, y1 - g1) - lift < wallFrom) continue
       const p = k ? [prevEdge.rx, y0, prevEdge.rz] : [prevEdge.lx, y0, prevEdge.lz], q = k ? [s.x - px, y1, s.z - pz] : [s.x + px, y1, s.z + pz]
