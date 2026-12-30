@@ -863,6 +863,44 @@ export function crossingRoadFaces(c: Crossing, at: CrossingPlace): [number, numb
   return faces
 }
 
+function levelRoadEdges(
+  c: Crossing,
+  r: { s: Sample; left: number; right: number },
+  at: CrossingPlace,
+  lift: number
+): { left: number; right: number } {
+  const { s } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
+  let { left, right } = r
+  const t2 = at.track2(s.past)
+  const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)
+    : s.lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - s.lat
+    : -1
+  const apronY = s.rail - PANEL_LOW_M - 0.01
+  const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
+  const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
+  const floorL = Number.isFinite(gL) ? Math.max(gL, Number.isFinite(gM) ? gM : gL) + lift - at.anchor.y : -Infinity
+  const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
+  const floorTop = Math.max(floorL, floorR)
+  const maxCross = Math.min(0.25, c.halfM * 0.03)
+  const flatFloorL = Number.isFinite(floorTop) ? Math.max(floorL, floorTop - maxCross) : -Infinity
+  const flatFloorR = Number.isFinite(floorTop) ? Math.max(floorR, floorTop - maxCross) : -Infinity
+  if (distOut <= 0.15) {
+    // Keep the panel seam flush with the flangeway panel without diving under rising grass directly beneath the gate (B41/N09).
+    left = Math.max(flatFloorL, Math.min(left, apronY))
+    right = Math.max(flatFloorR, Math.min(right, apronY))
+  } else if (distOut < 3.0) {
+    const w = smoothstep((distOut - 0.15) / 2.85)
+    const targetL = apronY + (left - apronY) * w
+    const targetR = apronY + (right - apronY) * w
+    left = Math.max(flatFloorL, Math.min(left, targetL))
+    right = Math.max(flatFloorR, Math.min(right, targetR))
+  } else {
+    left = Math.max(flatFloorL, left)
+    right = Math.max(flatFloorR, right)
+  }
+  return { left, right }
+}
+
 function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const lift = surfaceLift(c), { rows, ends } = layCrossing(c, line, at)
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
@@ -876,33 +914,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     const { s, own, lg, rg } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
     let { left, right } = r
     if (c.kind === 'level') {
-      const t2 = at.track2(s.past)
-      const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)
-        : s.lat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - s.lat
-        : -1
-      const apronY = s.rail - PANEL_LOW_M - 0.01
-      const wx = s.x + at.anchor.x, wz = s.z + at.anchor.z
-      const gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz), gM = at.ground(wx, wz)
-      const floorL = Number.isFinite(gL) ? Math.max(gL, Number.isFinite(gM) ? gM : gL) + lift - at.anchor.y : -Infinity
-      const floorR = Number.isFinite(gR) ? Math.max(gR, Number.isFinite(gM) ? gM : gR) + lift - at.anchor.y : -Infinity
-      const floorTop = Math.max(floorL, floorR)
-      const maxCross = Math.min(0.25, c.halfM * 0.03)
-      const flatFloorL = Number.isFinite(floorTop) ? Math.max(floorL, floorTop - maxCross) : -Infinity
-      const flatFloorR = Number.isFinite(floorTop) ? Math.max(floorR, floorTop - maxCross) : -Infinity
-      if (distOut <= 0.15) {
-        // Keep the panel seam flush with the flangeway panel without diving under rising grass directly beneath the gate (B41/N09).
-        left = Math.max(flatFloorL, Math.min(left, apronY))
-        right = Math.max(flatFloorR, Math.min(right, apronY))
-      } else if (distOut < 3.0) {
-        const w = smoothstep((distOut - 0.15) / 2.85)
-        const targetL = apronY + (left - apronY) * w
-        const targetR = apronY + (right - apronY) * w
-        left = Math.max(flatFloorL, Math.min(left, targetL))
-        right = Math.max(flatFloorR, Math.min(right, targetR))
-      } else {
-        left = Math.max(flatFloorL, left)
-        right = Math.max(flatFloorR, right)
-      }
+      ({ left, right } = levelRoadEdges(c, r, at, lift))
     }
     const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
     const pair: [number, number] = [
@@ -1478,6 +1490,8 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   }
   const up = line[line.length - 1].lat > line[0].lat
   const mid = c.points[c.mid].run, reach = c.halfM + 0.9
+  const lift = surfaceLift(c)
+  const laidRows = layCrossing(c, line, at).rows
   for (const near of [-1, 1]) {
     // Across a street at an angle to the line, a barrier reaches toward the tracks: it stands farther out.
     const clear = (q: Sample) => [-reach, reach].every((off) => { const lat = q.lat + q.sideLat * off; return near < 0 ? lat < -BARRIER_LAT_M + 1 : lat > t2 + BARRIER_LAT_M - 1 }) && (near < 0 ? q.lat < -BARRIER_LAT_M : q.lat > t2 + BARRIER_LAT_M)
@@ -1487,9 +1501,17 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     // Traffic keeps right: seen by a driver who comes to the line, the post stands on the right.
     const comes = (near < 0) === up ? 1 : -1, side = -comes, off = side * (c.halfM + 0.9), long = c.halfM + 0.9 + (c.halfM < 2.4 || c.oneway ? c.halfM : -0.2)
     const post = { ...s, x: s.x + s.uz * off, z: s.z - s.ux * off }
-    // Seat gate cabinet and signal pole base at or above local ground so embankments never bury them (B43).
+    // Seat gate cabinet and signal pole base at or above local ground AND final paved road surface
+    // so embankments never bury them (B43) and raised asphalt never swallows the boom arm (B42).
     const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)
-    const y = Math.max(s.rail + Math.min(0.1, s.h) - 0.2, Number.isFinite(postGround) ? postGround - anchor.y : -Infinity)
+    let roadMaxY = -Infinity
+    for (const r of laidRows) {
+      if (!r || Math.abs(r.s.run - s.run) > STEP_M + 0.5) continue
+      const { left, right } = levelRoadEdges(c, r, at, lift)
+      roadMaxY = Math.max(roadMaxY, left, right)
+    }
+    const boomBaseY = Number.isFinite(roadMaxY) ? roadMaxY + 0.72 - 0.98 : -Infinity
+    const y = Math.max(s.rail + Math.min(0.1, s.h) - 0.2, Number.isFinite(postGround) ? postGround - anchor.y : -Infinity, boomBaseY)
     const hasGate = !us || c.cls < PATH_CLS
     if (hasGate) {
       boxOn(acc, post, 0.26, 0.22, 0, y - 0.6, y + 1.2, POST, SURF_PLAIN)

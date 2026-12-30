@@ -274,8 +274,8 @@ for (const file of files) {
       const mid = hitAt(0)
       const right = hitAt(branch.hw)
       if (mid.t <= 0 || mid.t >= branch.len) continue
-      // Pull back 60 mm along branch direction so zero float/epsilon overlap exists.
-      const pull = 60
+      // Meet trunk plateau edge flush (0 mm pullback) so zero hairline seam appears across the T-junction mouth (B24/B25).
+      const pull = 0
       branch.len = Math.max(1000, mid.t - pull)
       branch.endEdge = [
         (right.hx - left.hx) / 2,
