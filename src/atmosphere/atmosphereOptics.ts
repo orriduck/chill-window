@@ -146,14 +146,15 @@ export function computeAtmosphereLightingProfile(params: {
     lerp(0.18, 0.54, goldenFactor) * daylightFactor + twilightFactor * 0.16 * (1 - nightFactor * 0.55)
   let rayleighCoolStrength = lerp(0.74, 0.66, goldenFactor)
 
-  // Sculptural sunlit contrast with crisp sky fill and clean AgX luminance
+  // Sculptural sunlit contrast with crisp sky fill and clean AgX luminance.
+  // Night keeps restrained directional moonlight (no curved-roof specular hotspot) with readable diffuse sky ambient.
   let sunIntensity =
-    lerp(0.44, 4.55, daylightFactor) + goldenFactor * 0.55 * daylightFactor
+    lerp(0.26, 4.55, daylightFactor) + goldenFactor * 0.55 * daylightFactor
   let hemiIntensity = Math.max(
-    0.38,
-    lerp(0.42, 0.72, daylightFactor) - goldenFactor * 0.10 + twilightFactor * 0.08
+    0.56,
+    lerp(0.62, 0.72, daylightFactor) - goldenFactor * 0.10 + twilightFactor * 0.08
   )
-  let envIntensity = lerp(0.40, 0.62, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor)
+  let envIntensity = lerp(0.56, 0.62, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor)
   // Calibrated for AgX: crisp sunlit midday without grey desaturation, warm luminous golden hour, readable night floor
   let recommendedExposure =
     lerp(1.12, 0.97, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor * 0.5)

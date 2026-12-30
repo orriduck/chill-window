@@ -145,14 +145,25 @@ export function applyCutawayOpacityState(
  * - Smooth cutaway opacity gating
  */
 /**
+ * Daylight-aware emissive scale for tabletop lantern glass / filament so it reads sculpted & warm
+ * at bright noon without clipping peach-white, and cozy glowing amber at dusk/night.
+ */
+export function computeLanternEmissiveScale(daylightFactor: number): number {
+  const d = Math.max(0, Math.min(1, daylightFactor))
+  return 0.92 + (0.18 - 0.92) * d
+}
+
+/**
  * Light bounced around the carriage (window daylight by day, the cabin lamps by night), added to cabin surfaces as
  * emission scaled by their own diffuse albedo. Scene hemisphere and sky environment light ignore the roof, so without
  * this the cabin reads cold and dim; the roof also occludes half of that sky light (`aoNode`).
  */
 export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms): void {
+  const day = shared.uDaylight.clamp(0.0, 1.0)
   const facingCeiling = mix(float(0.45), float(1.0), normalWorld.y.mul(0.5).add(0.5))
-  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.85), shared.uDaylight.clamp(0.0, 1.0))
-  mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
+  const bounceTint = mix(color('#ffcf96'), color('#fff0dc'), day)
+  const strength = mix(shared.uInteriorGlow.mul(0.14), float(0.85), day)
+  mat.emissiveNode = diffuseColor.rgb.mul(bounceTint).mul(facingCeiling).mul(strength)
   mat.aoNode = float(0.65)
 }
 
@@ -910,21 +921,24 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
 
-    // Warm frosted opal-glass table lamp shade & inner LED diffuser core
+    // Warm frosted opal-glass table lamp shade & inner LED diffuser core (dimmed by day to prevent peach-white clipping!)
+    const lampDayDim = mix(float(0.92), float(0.18), this.shared.uDaylight.clamp(0.0, 1.0))
     this.lampShadeWarm = new THREE.MeshStandardNodeMaterial({
-      color: '#faf4ea',
+      color: '#f2e4cc',
       roughness: 0.36,
       metalness: 0.0,
       side: THREE.DoubleSide
     })
-    this.lampShadeWarm.emissiveNode = color('#ffca78').mul(this.shared.uInteriorGlow.mul(2.3))
+    this.lampShadeWarm.emissiveNode = color('#ffb85c').mul(this.shared.uInteriorGlow.mul(lampDayDim))
 
     this.lampFilament = new THREE.MeshStandardNodeMaterial({
-      color: '#fff6e4',
+      color: '#ffe8c2',
       roughness: 0.15,
       metalness: 0.0
     })
-    this.lampFilament.emissiveNode = color('#ffdfa0').mul(this.shared.uInteriorGlow.mul(3.8))
+    this.lampFilament.emissiveNode = color('#ffd288').mul(
+      this.shared.uInteriorGlow.mul(mix(float(1.40), float(0.28), this.shared.uDaylight.clamp(0.0, 1.0)))
+    )
 
     // Recessed 2700K–3000K indirect linear architectural cove LED strips (modulated by Lamps + Ambient Glow!)
     this.coveLedWarm = new THREE.MeshStandardNodeMaterial({
@@ -932,9 +946,9 @@ export class TrainMaterialPalette {
       roughness: 0.24,
       metalness: 0.0
     })
-    const coveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
+    const coveBoost = float(0.62).add(this.shared.uStoveGlow.mul(0.32))
     this.coveLedWarm.emissiveNode = this.uCoveGlow.mul(
-      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
+      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(1.12), float(0.42), this.shared.uDaylight))
     )
 
     // Subtle floor-level aisle pathway guidance LED dots
@@ -944,7 +958,7 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
     this.floorLedDot.emissiveNode = this.uCoveGlow.mul(
-      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(1.9), float(0.72), this.shared.uDaylight))
+      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(0.85), float(0.32), this.shared.uDaylight))
     )
 
     // Subtle Swiss illuminated door-ready status strip
@@ -1000,7 +1014,11 @@ export class TrainMaterialPalette {
       .mul(0.14)
       .add(sin(this.shared.uTime.mul(7.2).add(positionLocal.z.mul(10.0))).mul(0.08))
       .add(0.90)
-    this.stoveEmber.emissiveNode = color('#ff8a36').mul(emberPulse.mul(this.shared.uStoveGlow).mul(4.0))
+    this.stoveEmber.emissiveNode = color('#ff8a36').mul(
+      emberPulse
+        .mul(this.shared.uStoveGlow)
+        .mul(mix(float(0.92), float(0.18), this.shared.uDaylight.clamp(0.0, 1.0)))
+    )
 
     // Delicate rising coffee/tea steam wisps (weather + cabin warmth responsive, zero textures)
     this.steamMat = buildBeverageSteamMaterial(this.shared)
@@ -1504,13 +1522,13 @@ export class TrainMaterialPalette {
         else if (!lacquer) cutMat.color.set('#0a0e12')
         applyPaintFinish(cutMat, this.shared, { glass: !lacquer, flake: key === 'ext_slate' ? this.spec.exteriorLivery.bodyMetalness : 0 })
       } else if (key === 'cove_led_warm') {
-        const cutCoveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
+        const cutCoveBoost = float(0.62).add(this.shared.uStoveGlow.mul(0.32))
         cutMat.emissiveNode = this.uCoveGlow.mul(
-          this.shared.uInteriorGlow.mul(cutCoveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
+          this.shared.uInteriorGlow.mul(cutCoveBoost).mul(mix(float(1.12), float(0.42), this.shared.uDaylight))
         )
       } else if (key === 'nightjet_alcove_led') {
         cutMat.emissiveNode = color('#8eb4ff').mul(
-          this.shared.uInteriorGlow.mul(mix(float(2.4), float(1.15), this.shared.uDaylight))
+          this.shared.uInteriorGlow.mul(mix(float(1.25), float(0.55), this.shared.uDaylight))
         )
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
