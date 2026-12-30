@@ -111,22 +111,66 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
 }
 
 const TWICE_M = 1.5
+const BRIDGE_TWICE_M = 2.0
 const TWICE_MIN_M = 4
 const PIECE_MIN_M = 0.5
+const ORPHAN_BRIDGE_MAX_LEN_M = 32
+
+/** True when two road classes can legally transition across a crossing deck or bridge abutment (e.g. motorway<->ramp, primary<->secondary, residential<->primary). */
+export function compatibleRoadClass(a: number, b: number): boolean {
+  if (a === b || Math.abs(a - b) <= 1) return true
+  if (a === 5 || b === 5) return Math.min(a, b) <= 4
+  const lo = Math.min(a, b), hi = Math.max(a, b)
+  return (lo === 2 && hi === 6) || (lo === 3 && hi === 6)
+}
+
+/** Removes degenerate isolated bridge stubs (`len <= 32 m`) that have no continuing road or `over` crossing endpoint within `DECK_JOIN_M` at either end. */
+export function pruneOrphanBridgeStubs(roads: readonly TownRoad[], crossings: readonly Crossing[] = []): TownRoad[] {
+  const overEnds: [number, number][] = []
+  for (const c of crossings) {
+    if (c.kind !== 'over' || c.points.length < 2) continue
+    overEnds.push([c.points[0].past, c.points[0].lat], [c.points[c.points.length - 1].past, c.points[c.points.length - 1].lat])
+  }
+  const roadLen = (r: TownRoad): number => {
+    let l = 0
+    for (let i = 1; i < r.points.length; i++) l += Math.hypot(r.points[i][0] - r.points[i - 1][0], r.points[i][1] - r.points[i - 1][1])
+    return l
+  }
+  const nearAny = (self: TownRoad, pt: [number, number]): boolean => {
+    const [px, py] = pt
+    for (const e of overEnds) {
+      if (Math.hypot(e[0] - px, e[1] - py) <= DECK_JOIN_M) return true
+    }
+    for (const o of roads) {
+      if (o === self) continue
+      if (o.from > px + DECK_JOIN_M || o.to < px - DECK_JOIN_M) continue
+      const o0 = o.points[0], o1 = o.points[o.points.length - 1]
+      if (Math.hypot(o0[0] - px, o0[1] - py) <= DECK_JOIN_M || Math.hypot(o1[0] - px, o1[1] - py) <= DECK_JOIN_M) return true
+    }
+    return false
+  }
+  return roads.filter((r) => {
+    if (!r.bridge || r.points.length < 2) return true
+    if (roadLen(r) > ORPHAN_BRIDGE_MAX_LEN_M) return true
+    return nearAny(r, r.points[0]) || nearAny(r, r.points[r.points.length - 1])
+  })
+}
 
 /** A crossing of the line lays its own part of the street. The street gives way there, else it lies in the crossing at another height. */
 export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing[]): TownRoads {
   const own = crossings.filter((c) => c.kind !== 'water')
-  const roads = town.roads.flatMap((road) => {
-    const near = own.filter((c) => c.cls === road.cls && c.from < road.to + TWICE_M && c.to > road.from - TWICE_M)
-    if (!near.length || road.bridge) return [road]
+  const rawRoads = town.roads.flatMap((road) => {
+    const near = road.bridge
+      ? own.filter((c) => c.kind === 'over' && compatibleRoadClass(c.cls, road.cls) && c.from < road.to + BRIDGE_TWICE_M && c.to > road.from - BRIDGE_TWICE_M)
+      : own.filter((c) => c.cls === road.cls && c.from < road.to + TWICE_M && c.to > road.from - TWICE_M)
+    if (!near.length) return [road]
     const run = [0]
     for (let i = 1; i < road.points.length; i++) run.push(run[i - 1] + Math.hypot(road.points[i][0] - road.points[i - 1][0], road.points[i][1] - road.points[i - 1][1]))
     const total = run[run.length - 1]
     // A sub-4 m mouth buffer is still owned by the crossing. Requiring its
     // exact shared boundary and full collinear containment preserves genuine
     // short source edges and nearby roads on a separate layer.
-    if (total <= TWICE_MIN_M && near.some(c => c.kind === 'over' && c.boundedApproach &&
+    if (!road.bridge && total <= TWICE_MIN_M && near.some(c => c.kind === 'over' && c.boundedApproach &&
       [c.points[0], c.points.at(-1)!].some(e => road.points.some(p => Math.hypot(p[0] - e.past, p[1] - e.lat) < 1e-5)) &&
       road.points.every(([past, lat]) => c.points.some((b, i) => {
         const a = c.points[i - 1]
@@ -140,6 +184,7 @@ export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / n, (b[1] - a[1]) / n]
     }
     const parts: { from: number; to: number; start?: [number, number]; end?: [number, number] }[] = [{ from: 0, to: total }]
+    const tol = road.bridge ? BRIDGE_TWICE_M : TWICE_M
     for (const c of near) {
       const on = (d: number) => {
         const [x, y, ux, uy] = at(d)
@@ -149,7 +194,7 @@ export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing
           const dx = q.past - p.past, dy = q.lat - p.lat, len = Math.hypot(dx, dy)
           if (len < 0.01 || Math.abs(dx * ux + dy * uy) < 0.9 * len) return false
           const t = ((x - p.past) * dx + (y - p.lat) * dy) / (len * len)
-          return t >= 0 && t <= 1 && Math.abs((x - p.past) * dy - (y - p.lat) * dx) / len < TWICE_M
+          return t >= 0 && t <= 1 && Math.abs((x - p.past) * dy - (y - p.lat) * dx) / len < tol
         })
       }
       for (let d = 0; d <= total; d++) {
@@ -158,7 +203,7 @@ export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing
         while (d + 1 <= total && on(d + 1)) d++
         if (d - a < TWICE_MIN_M) continue
         const tip = (from: number): [number, number] | undefined => {
-          const [x, y] = at(from), p = [c.points[0], c.points[c.points.length - 1]].find((e) => Math.hypot(e.past - x, e.lat - y) < 2 * TWICE_M)
+          const [x, y] = at(from), p = [c.points[0], c.points[c.points.length - 1]].find((e) => Math.hypot(e.past - x, e.lat - y) < 2 * tol)
           return p && [p.past, p.lat]
         }
         const start = tip(a), end = tip(d), part = parts.find((r) => r.from <= a && r.to >= d)
@@ -166,12 +211,14 @@ export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing
       }
     }
     if (parts.length === 1) return [road]
-    return parts.filter((r) => r.to - r.from > PIECE_MIN_M).map((r): TownRoad => {
+    const minPiece = road.bridge ? TWICE_MIN_M : PIECE_MIN_M
+    return parts.filter((r) => r.to - r.from > minPiece).map((r): TownRoad => {
       const [a, b] = [at(r.from), at(r.to)], points: TownRoad['points'] = [r.start ?? [a[0], a[1]], ...road.points.filter((_, i) => run[i] > r.from + PIECE_MIN_M && run[i] < r.to - PIECE_MIN_M), r.end ?? [b[0], b[1]]]
       const pasts = points.map((p) => p[0])
       return { ...road, points, from: Math.min(...pasts), to: Math.max(...pasts) }
     })
   })
+  const roads = pruneOrphanBridgeStubs(rawRoads, own)
   return { ...town, roads: roads.sort((a, b) => a.from - b.from) }
 }
 
@@ -594,7 +641,7 @@ export function prepareRoadTileLayout(
       if (overBridgeSegs.length === 0 || minCls > 5) return null
       let bestD = DECK_JOIN_M, bestY: number | null = null
       for (const cs of overBridgeSegs) {
-        if (Math.abs(cs.cls - minCls) > 1 && !(minCls <= 5 && cs.cls <= 1)) continue
+        if (!compatibleRoadClass(cs.cls, minCls)) continue
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
         const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
         const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))

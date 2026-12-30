@@ -349,7 +349,7 @@ class ProceduralRing {
       const o4 = ridgedOctave(p.mul(8.61).add(vec2(41.3, 9.7)), 2.0).mul(w4)
       return o1.mul(0.48).add(o2.mul(0.28)).add(o3.mul(0.15)).add(o4.mul(0.09))
     }
-    const alpineFactor = smoothstep(float(120), float(340), this.uRelief)
+    const alpineFactor = smoothstep(float(180), float(340), this.uRelief)
     const lowlandFactor = float(1).sub(alpineFactor)
     const sampleNearProfile = (a: Node): Node => {
       const c = vec2(cos(a), sin(a))
