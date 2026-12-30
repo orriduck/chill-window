@@ -17,6 +17,10 @@ import tiles from '../../world/boston/portland/westCorridor.json'
 import { WorldSpline } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { decodeStationKitTerrain, sampleStationKitTerrain, setStationKitTerrain, stationKitTerrain } from '../../world/stations/stationKits'
+import { decodeRoads } from '../../world/stations/legRoads'
+import { ROADS as WEST_ROADS } from '../../world/boston/portland/towns/westRoads'
+import { portlandTowns } from '../../world/boston/portland/towns'
+import westGround from '../../world/boston/portland/westGround.json'
 
 const district = async () => {
   const data = Uint8Array.from(readFileSync('src/world/boston/boston-district.glb'))
@@ -405,5 +409,72 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
       expect(grade, `${pack} ramp grade exceeds 8%`).toBeLessThanOrEqual(0.081)
       expect(first![5]).toBe(7980)
     }
+
+    // 5. N02: Every ramp embankment fill is a continuous sloped trapezoidal prism
+    // (row.length === 14, h === 0, baseY === -440) with fillTop === deckBottom at both ends.
+    for (let i = 0; i < beams.length; i++) {
+      const b = beams[i]
+      if (b[0] !== asphalt || b[8] !== 460 || b[7] < 10000 || Math.abs(b[5] - b[6]) <= 200) continue
+      const segLen = Math.hypot(b[3] - b[1], b[4] - b[2])
+      expect(Math.abs(b[6] - b[5]) / segLen, `${pack} ramp seg at ${i} exceeds 8%`).toBeLessThanOrEqual(0.081)
+      let j = i + 1
+      while (j < beams.length && beams[j][0] === cement && beams[j][7] === 1200 && beams[j][8] === 880) j++
+      const fill = beams[j]
+      expect(fill, `${pack} ramp at ${i} missing trapezoidal fill`).toBeDefined()
+      expect(fill.length, `${pack} ramp fill at ${j} must be trapezoidal (14 cols)`).toBe(14)
+      expect(fill[8], `${pack} ramp fill at ${j} must have h=0`).toBe(0)
+      expect(fill[13], `${pack} ramp fill at ${j} baseY`).toBe(-440)
+      expect(fill[5], `${pack} ramp fill start top <= deck bottom`).toBe(b[5] - 230)
+      expect(fill[6], `${pack} ramp fill end top <= deck bottom`).toBe(b[6] - 230)
+    }
+
+    // 6. B24/B25: Zero pairwise transverse XY ramp-to-ramp intersections inside the same tile.
+    const tileRamps = beams.filter(b => b[0] === asphalt && b[8] === 460 && b[7] >= 10000 && Math.abs(b[5] - b[6]) > 200)
+    const cross2 = (ax: number, az: number, bx: number, bz: number) => ax * bz - az * bx
+    for (let a = 0; a < tileRamps.length; a++) {
+      for (let b = a + 1; b < tileRamps.length; b++) {
+        const A = tileRamps[a], B = tileRamps[b]
+        const ax = A[3] - A[1], az = A[4] - A[2], bx = B[3] - B[1], bz = B[4] - B[2]
+        const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz)
+        if (Math.abs((ax * bx + az * bz) / (la * lb)) > 0.85) continue
+        const denom = cross2(ax, az, bx, bz)
+        if (Math.abs(denom) < 1e-6) continue
+        const t = cross2(B[1] - A[1], B[2] - A[2], bx, bz) / denom
+        const u = cross2(B[1] - A[1], B[2] - A[2], ax, az) / denom
+        expect(t > 0 && t < 1 && u > 0 && u < 1, `${pack} transverse ramp collision between ${a} and ${b}`).toBe(false)
+      }
+    }
+
+    // 7. B17/B25: Every ramp deck midpoint is covered by a westGround.json tree exclusion ring.
+    const rings = (westGround as Record<string, number[][]>)[pack] ?? []
+    const inRing = (px: number, pz: number, ring: number[]) => {
+      let inside = false
+      const n = ring.length / 2
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const xi = ring[2 * i], zi = ring[2 * i + 1]
+        const xj = ring[2 * j], zj = ring[2 * j + 1]
+        if (((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi) + xi)) inside = !inside
+      }
+      return inside
+    }
+    for (const r of tileRamps) {
+      const mx = (r[1] + r[3]) / 2000, mz = (r[2] + r[4]) / 2000
+      expect(rings.some(ring => inRing(mx, mz, ring)), `${pack} ramp midpoint (${mx.toFixed(1)},${mz.toFixed(1)}) missing westGround tree exclusion`).toBe(true)
+    }
   }
+})
+
+it('excludes B26 non-bridge duplicate westRoads slabs 623 and 688 under B25', () => {
+  const place = portlandTowns('west')(SOUTH_S)
+  const decoded = decodeRoads(WEST_ROADS, place.toGame)
+  expect(decoded.roads.length).toBe(2368)
+  const filtered = place.line.filterRoads!(decoded)
+  // Exact two offending segments removed (indices 623 and 688).
+  const remaining = filtered.roads.filter(r => {
+    if (r.cls !== 2 || r.bridge || !r.oneway) return false
+    const fromD = 8000 - r.to, toD = 8000 - r.from
+    return fromD >= 5060 && toD <= 5215 && r.points.every(([, lat]) => lat >= 18 && lat <= 90)
+  })
+  expect(remaining).toHaveLength(0)
+  expect(decoded.roads.length - filtered.roads.length).toBe(22)
 })

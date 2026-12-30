@@ -169,13 +169,45 @@ for (const file of files) {
     }
   }
 
-  // 5. Add smooth graded retained approach ramps at every overpass/skew-bridge abutment (B15, B17, B19, B20, B22, B24, B25).
+  // 5. Replace stepped midpoint-fill approach ramps with single continuous
+  // sloped decks + curbs + exact trapezoidal fills (row[13] = baseY = -440),
+  // resolve the B24/B25 ramp collision as a clean mitered T-junction, and
+  // register every ramp footprint into westGround.json to clear trees (N02, B17, B24, B25).
   const RAMP_LEN_MM = 104000
-  const RAMP_STEPS = 8
   const Y_TOP = 7980, Y_BOT = -190, BASE_Y = -440
+  const RAMP_TREE_PAD_M = 2.5
+
+  // Strip old PR #831 stepped ramp beams (4-beam groups: sloped asphalt h=460,
+  // 2 curbs w=1200 h=880, flat midpoint fill w=deckW-160) AND any previous R4
+  // continuous trapezoidal ramp beams (row.length === 14).
+  let strippedRampBeams = 0
+  const isCurb = (b) => b && b[0] === cement && b[7] === 1200 && b[8] === 880
+  const isSlopedRampDeck = (b) => b && b[0] === asphalt && b[8] === 460 && b[7] >= 10000 && Math.abs(b[5] - b[6]) > 200
+  const cleaned = []
+  for (let i = 0; i < beams.length; i++) {
+    const b = beams[i]
+    if (isSlopedRampDeck(b)) {
+      const fillW = Math.round(b[7] - 160)
+      let j = i + 1
+      while (j < beams.length && isCurb(beams[j])) j++
+      if (j < beams.length && beams[j][0] === cement && Math.abs(beams[j][7] - fillW) <= 10 && (beams[j].length === 14 || beams[j][5] === beams[j][6])) {
+        j++
+      }
+      strippedRampBeams += j - i
+      i = j - 1
+      continue
+    }
+    cleaned.push(b)
+  }
+  if (strippedRampBeams) {
+    beams.length = 0
+    beams.push(...cleaned)
+  }
+
   const abutments = beams.filter(b => b[0] === cement && b[7] === 1800 && b[8] === 8270)
   const bridgeDecks = beams.filter(b => b[0] === asphalt && Math.abs(b[5] - 7980) < 50 && Math.abs(b[6] - 7980) < 50 && b[7] >= 10000)
-  let addedRamps = 0
+
+  const rampSpecs = []
   for (const ab of abutments) {
     const cx = (ab[1] + ab[3]) / 2, cz = (ab[2] + ab[4]) / 2
     const adx = ab[3] - ab[1], adz = ab[4] - ab[2]
@@ -193,44 +225,166 @@ for (const file of files) {
     const ez = d1 < 1000 ? deck[4] : deck[2]
     const dl = Math.hypot(cx - ex, cz - ez)
     const ox = (cx - ex) / dl, oz = (cz - ez) / dl
-    // Skip if a sloped ramp deck already starts at this abutment.
-    const hasRamp = beams.some(b =>
-      b[0] === asphalt && Math.abs(b[5] - b[6]) > 200 && Math.abs(b[7] - width) < 500 &&
-      Math.hypot(b[1] - cx, b[2] - cz) < 1000
-    )
-    if (hasRamp) continue
-    for (let i = 0; i < RAMP_STEPS; i++) {
-      const t0 = i / RAMP_STEPS, t1 = (i + 1) / RAMP_STEPS
-      const p0x = Math.round(cx + ox * RAMP_LEN_MM * t0), p0z = Math.round(cz + oz * RAMP_LEN_MM * t0)
-      const p1x = Math.round(cx + ox * RAMP_LEN_MM * t1), p1z = Math.round(cz + oz * RAMP_LEN_MM * t1)
-      const y0 = Math.round(Y_TOP + (Y_BOT - Y_TOP) * t0)
-      const y1 = Math.round(Y_TOP + (Y_BOT - Y_TOP) * t1)
-      const wInt = Math.round(width)
-      // Deck slab
-      beams.push([asphalt, p0x, p0z, p1x, p1z, y0, y1, wInt, 460])
-      // Side curbs / parapets
-      for (const sign of [-1, 1]) {
-        const off = sign * (width / 2 - 600)
-        beams.push([
-          cement,
-          Math.round(p0x + ux * off), Math.round(p0z + uz * off),
-          Math.round(p1x + ux * off), Math.round(p1z + uz * off),
-          y0 + 570, y1 + 570, 1200, 880,
-        ])
+    // Ensure u = (-oz, ox) consistently points right of outward direction o.
+    const uSign = (ux * (-oz) + uz * ox) >= 0 ? 1 : -1
+    rampSpecs.push({
+      cx, cz, ox, oz, ux: ux * uSign, uz: uz * uSign,
+      width, hw: width / 2, len: RAMP_LEN_MM,
+      y0: Y_TOP, y1: Y_BOT,
+      plateau: null, // optional { endAlong, y } for a smooth 2-slope T-junction trunk
+      endEdge: null, // optional mitered end [ex, ez] half-vector from p1
+      curbLens: [-1, 1].map(() => null), // optional [leftLen, rightLen] for mitered T-junction branch
+      curbOpenings: [], // [{ sign, from, to }] in mm along ramp
+    })
+  }
+
+  // Detect any transverse ramp-to-ramp intersection within the same tile (e.g.
+  // B24 r16 meeting B25 r14 in r2-pike-4820.json) and terminate the narrower
+  // ramp cleanly as a mitered T-junction flush against the wider ramp's edge.
+  for (let a = 0; a < rampSpecs.length; a++) {
+    for (let b = a + 1; b < rampSpecs.length; b++) {
+      const A = rampSpecs[a], B = rampSpecs[b]
+      // Skip near-parallel side-by-side ramps (like B15 dual viaducts).
+      const dot = Math.abs(A.ox * B.ox + A.oz * B.oz)
+      if (dot > 0.85) continue
+      const denom = A.ox * B.oz - A.oz * B.ox
+      if (Math.abs(denom) < 1e-6) continue
+      const dx = B.cx - A.cx, dz = B.cz - A.cz
+      const tA = (dx * B.oz - dz * B.ox) / denom
+      const tB = (dx * A.oz - dz * A.ox) / denom
+      if (tA < 0 || tA > A.len || tB < 0 || tB > B.len) continue
+      // Wider ramp is the trunk; narrower ramp joins it as a T-junction.
+      const trunk = A.width >= B.width ? A : B
+      const branch = trunk === A ? B : A
+      // Find which side edge of trunk faces branch's abutment.
+      const sideSign = ((branch.cx - trunk.cx) * trunk.ux + (branch.cz - trunk.cz) * trunk.uz) >= 0 ? 1 : -1
+      const target = sideSign * trunk.hw
+      const rate = branch.ox * trunk.ux + branch.oz * trunk.uz
+      if (Math.abs(rate) < 1e-4) continue
+      const hitAt = (latOff) => {
+        const bx = branch.cx + branch.ux * latOff
+        const bz = branch.cz + branch.uz * latOff
+        const d0 = (bx - trunk.cx) * trunk.ux + (bz - trunk.cz) * trunk.uz
+        const t = (target - d0) / rate
+        const hx = bx + t * branch.ox, hz = bz + t * branch.oz
+        const along = (hx - trunk.cx) * trunk.ox + (hz - trunk.cz) * trunk.oz
+        return { t, hx, hz, along }
       }
-      // Solid concrete retained embankment down to BASE_Y
-      const topMid = (y0 + y1) / 2 - 230
-      const fillH = Math.round(topMid - BASE_Y)
-      if (fillH > 50) {
-        const fillMid = Math.round(BASE_Y + fillH / 2)
-        beams.push([cement, p0x, p0z, p1x, p1z, fillMid, fillMid, Math.round(width - 160), fillH])
+      const left = hitAt(-branch.hw)
+      const mid = hitAt(0)
+      const right = hitAt(branch.hw)
+      if (mid.t <= 0 || mid.t >= branch.len) continue
+      // Pull back 60 mm along branch direction so zero float/epsilon overlap exists.
+      const pull = 60
+      branch.len = Math.max(1000, mid.t - pull)
+      branch.endEdge = [
+        (right.hx - left.hx) / 2,
+        (right.hz - left.hz) / 2,
+      ]
+      branch.curbLens = [
+        Math.max(500, left.t - pull),
+        Math.max(500, right.t - pull),
+      ]
+      // Hold trunk at a gentle <= 7.9% grade across the T-junction mouth so
+      // BOTH branch and trunk stay <= 8.0% grade and meet flush with zero step!
+      const openLo = Math.max(0, Math.min(left.along, right.along))
+      const openHi = Math.min(trunk.len, Math.max(left.along, right.along))
+      const yMeet = Math.max(Y_BOT + 500, Math.round(trunk.y0 - 0.079 * branch.len))
+      branch.y1 = yMeet
+      const tailLen = Math.max(1000, Math.ceil((yMeet - Y_BOT) / 0.079))
+      trunk.plateau = { endAlong: openHi, y: yMeet }
+      trunk.len = openHi + tailLen
+      if (openHi > openLo) {
+        trunk.curbOpenings.push({ sign: sideSign, from: openLo, to: openHi })
       }
     }
+  }
+
+  const groundRings = []
+  let addedRamps = 0
+  for (const r of rampSpecs) {
+    const segs = r.plateau
+      ? [[0, r.plateau.endAlong, r.y0, r.plateau.y], [r.plateau.endAlong, r.len, r.plateau.y, r.y1]]
+      : [[0, r.len, r.y0, r.y1]]
+    const deckYAt = (t) => {
+      for (const [s0, s1, ya, yb] of segs) {
+        if (t <= s1 || s1 === r.len) return ya + (yb - ya) * ((t - s0) / Math.max(1, s1 - s0))
+      }
+      return r.y1
+    }
+    const pushSeg = (colour, latOff, t0, t1, y0, y1, w, h, baseY, isBranchEnd) => {
+      const p0x = Math.round(r.cx + r.ox * t0 + r.ux * latOff)
+      const p0z = Math.round(r.cz + r.oz * t0 + r.uz * latOff)
+      const p1x = Math.round(r.cx + r.ox * t1 + r.ux * latOff)
+      const p1z = Math.round(r.cz + r.oz * t1 + r.uz * latOff)
+      const hw = w / 2
+      const ex0 = Math.round(p0x + r.ux * hw)
+      const ez0 = Math.round(p0z + r.uz * hw)
+      const miterScale = isBranchEnd ? (w / r.width) : 0
+      const ex1 = miterScale ? Math.round(p1x + r.endEdge[0] * miterScale) : Math.round(p1x + r.ux * hw)
+      const ez1 = miterScale ? Math.round(p1z + r.endEdge[1] * miterScale) : Math.round(p1z + r.uz * hw)
+      const row = [colour, p0x, p0z, p1x, p1z, Math.round(y0), Math.round(y1), Math.round(w), Math.round(h), ex0, ez0, ex1, ez1]
+      if (baseY !== undefined) row.push(baseY)
+      beams.push(row)
+    }
+    for (const [s0, s1, ya, yb] of segs) {
+      const isEnd = Boolean(r.endEdge && Math.abs(s1 - r.len) < 10)
+      // 1. Continuous sloped asphalt deck
+      pushSeg(asphalt, 0, s0, s1, ya, yb, r.width, 460, undefined, isEnd)
+      // 2. Side curbs / parapets (with opening where a branch ramp joins & trimmed length on mitered branches)
+      for (const [idx, sign] of [-1, 1].entries()) {
+        const off = sign * (r.hw - 600)
+        const maxT = r.curbLens[idx] ?? s1
+        const cEnd = Math.min(s1, maxT)
+        if (cEnd <= s0 + 50) continue
+        let curbSegs = [[s0, cEnd]]
+        for (const op of r.curbOpenings) {
+          if (op.sign !== sign) continue
+          curbSegs = curbSegs.flatMap(([lo, hi]) => {
+            const out = []
+            if (op.from > lo + 50) out.push([lo, Math.min(hi, op.from)])
+            if (op.to < hi - 50) out.push([Math.max(lo, op.to), hi])
+            return out
+          })
+        }
+        for (const [lo, hi] of curbSegs) {
+          pushSeg(cement, off, lo, hi, deckYAt(lo) + 570, deckYAt(hi) + 570, 1200, 880, undefined, false)
+        }
+      }
+      // 3. Continuous exact trapezoidal concrete fill (fillTop === deckBottom at every vertex)
+      pushSeg(cement, 0, s0, s1, ya - 230, yb - 230, r.width - 160, 0, BASE_Y, isEnd)
+    }
+    // 4. Buffered footprint quad (metres) for westGround.json tree exclusion
+    const pad = RAMP_TREE_PAD_M * 1000
+    const hwP = r.hw + pad
+    const p0x = r.cx, p0z = r.cz
+    const p1x = r.cx + r.ox * r.len, p1z = r.cz + r.oz * r.len
+    const e1x = r.endEdge ? r.endEdge[0] * ((r.width + 2 * pad) / r.width) : r.ux * hwP
+    const e1z = r.endEdge ? r.endEdge[1] * ((r.width + 2 * pad) / r.width) : r.uz * hwP
+    const m = (v) => Math.round(v) / 1000
+    groundRings.push([
+      m(p0x - r.ux * hwP), m(p0z - r.uz * hwP),
+      m(p0x + r.ux * hwP), m(p0z + r.uz * hwP),
+      m(p1x + e1x), m(p1z + e1z),
+      m(p1x - e1x), m(p1z - e1z),
+    ])
     addedRamps++
   }
 
-  if (miterCount || removedFence || addedPosts || raisedPosts || addedRamps) {
+  if (miterCount || removedFence || addedPosts || raisedPosts || strippedRampBeams || addedRamps) {
     writeFileSync(full, JSON.stringify(plan) + '\n')
   }
-  console.log(`${file}: mitered=${miterCount} (maxBefore=${Math.round(maxGapBefore)}mm) removedFence=${removedFence} addedPosts=${addedPosts} raisedPosts=${raisedPosts} addedRamps=${addedRamps}`)
+  if (groundRings.length) {
+    const wgPath = 'src/world/boston/portland/westGround.json'
+    const wg = JSON.parse(readFileSync(wgPath, 'utf8'))
+    const key = file.replace(/\.json$/, '')
+    const base = (wg[key] ?? []).filter(ring => {
+      if (ring.length !== 8) return true
+      // Remove any previously injected exact matching ramp quad (idempotent).
+      return !groundRings.some(g => g.every((v, idx) => Math.abs(v - ring[idx]) < 0.05))
+    })
+    wg[key] = [...base, ...groundRings]
+    writeFileSync(wgPath, JSON.stringify(wg) + '\n')
+  }
+  console.log(`${file}: mitered=${miterCount} (maxBefore=${Math.round(maxGapBefore)}mm) removedFence=${removedFence} addedPosts=${addedPosts} raisedPosts=${raisedPosts} strippedRamps=${strippedRampBeams} addedRamps=${addedRamps} groundRings=${groundRings.length}`)
 }
