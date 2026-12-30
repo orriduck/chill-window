@@ -21,7 +21,11 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
     // The Charles River basin (Grand Junction, first ~900 m of north) sits near sea level but is calm river water, not open ocean.
     const charlesBasin = !coast && feature.at < 900 && level < TIDAL_BELOW_M
     const kind = charlesBasin ? 'river' : level < TIDAL_BELOW_M ? 'sea' : 'still'
-    root.add(waterMesh(pondGeometry(ring, level - land.altitude(start - d)), kind, `${id}_water`))
+    // Stagger overlapping Charles River basin polygons by sub-cm offsets and mark 'laid' so ShoreMap writes
+    // full opacity and prevents coplanar z-fighting against sibling tiles or FjordWaterPlane (B27).
+    const slotNum = Number(id.split('-').pop() ?? 0) || 0
+    const yOff = charlesBasin ? 0.02 + (slotNum % 3) * 0.004 : 0
+    root.add(waterMesh(pondGeometry(ring, level - land.altitude(start - d) + yOff), kind, `${id}_water`, charlesBasin ? 'laid' : undefined))
     return root
   }
   if (feature.span) {

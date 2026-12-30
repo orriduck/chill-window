@@ -237,6 +237,37 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   }
   const normal = (a: number, l: number, up = 0): [number, number, number] => { const [x, z] = world(a, l); return [x, up, z] }
 
+  // Precompute unified per-road bridge deck depths across the entire polyline and synchronize shared
+  // bridge-only junction endpoints so adjacent segments never create soffit spikes or sky gaps (B02/B10).
+  const roadEndKey = (p: P3) => `${Math.round(p[0] * 5)},${Math.round(p[1] * 5)}`
+  const bridgeDepths = new Map<Road, number[]>()
+  const junctionDepths = new Map<string, number>()
+  for (const r of roads) {
+    if (!r.bridge) continue
+    const ds = r.pts.map((p) => deckDepth(r, p))
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 1; i < ds.length; i++) {
+        const maxStep = Math.max(0.28, (r.run[i] - r.run[i - 1]) * 0.14)
+        ds[i] = Math.max(ds[i - 1] - maxStep, Math.min(ds[i - 1] + maxStep, ds[i]))
+      }
+      for (let i = ds.length - 2; i >= 0; i--) {
+        const maxStep = Math.max(0.28, (r.run[i + 1] - r.run[i]) * 0.14)
+        ds[i] = Math.max(ds[i + 1] - maxStep, Math.min(ds[i + 1] + maxStep, ds[i]))
+      }
+    }
+    bridgeDepths.set(r, ds)
+    for (const idx of [0, r.pts.length - 1]) {
+      const k = roadEndKey(r.pts[idx])
+      junctionDepths.set(k, Math.min(junctionDepths.get(k) ?? Infinity, ds[idx]))
+    }
+  }
+  for (const [r, ds] of bridgeDepths) {
+    for (const idx of [0, r.pts.length - 1]) {
+      const synced = junctionDepths.get(roadEndKey(r.pts[idx]))
+      if (synced !== undefined && synced < ds[idx]) ds[idx] = synced
+    }
+  }
+
   for (const r of roads) {
     yield
     const lift = r.cls * 0.003 + (r.bridge ? 0.012 : 0)
@@ -256,7 +287,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     })
     const barrier = r.bridge || r.cls === 0
     if (!barrier) continue
-    const depth = (p: P3): number => deckDepth(r, p)
+    const vDepths = bridgeDepths.get(r)
     const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
     for (let i = 1; i < r.pts.length; i++) {
       const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1], n = bits(r, i)
@@ -290,23 +321,20 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       const isSteelGirder = r.cls <= 1
       const girderCol = isSteelGirder ? GIRDER_STEEL : GIRDER_CONCRETE
       const soffitCol = isSteelGirder ? SOFFIT_STEEL : SOFFIT
-      // Sample deck depths at every part boundary and limit sharp step jumps that create soffit spikes (B02/B10).
-      const depths = Array.from({ length: parts + 1 }, (_, k) => depth(at((k * n) / parts, 0, 0)))
-      const partStepM = len / parts
-      const maxDepthStep = Math.max(0.35, partStepM * 0.18)
-      for (let k = 1; k < depths.length; k++) {
-        depths[k] = Math.max(depths[k - 1] - maxDepthStep, Math.min(depths[k - 1] + maxDepthStep, depths[k]))
-      }
-      for (let k = depths.length - 2; k >= 0; k--) {
-        depths[k] = Math.max(depths[k + 1] - maxDepthStep, Math.min(depths[k + 1] + maxDepthStep, depths[k]))
-      }
+      // Pin segment-boundary depths to the road-wide smoothed & junction-synced vertex depths (B02/B10).
+      const dStart = vDepths![i - 1], dEnd = vDepths![i]
+      const depths = Array.from({ length: parts + 1 }, (_, k) => {
+        if (k === 0) return dStart
+        if (k === parts) return dEnd
+        return Math.min(dStart + (dEnd - dStart) * (k / parts), deckDepth(r, at((k * n) / parts, 0, 0)))
+      })
       for (let k = 0; k < parts; k++) {
         const a = (k * n) / parts, b = ((k + 1) * n) / parts
         const da = depths[k], db = depths[k + 1]
         quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], soffitCol)
         if (Math.max(da, db) <= SLAB_M + 0.05) continue
         quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], girderCol)
-        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.3), at(a, g * f, -0.3)], normal(out[0] * f, out[1] * f), girderCol)
+        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.08), at(a, g * f, -0.08)], normal(out[0] * f, out[1] * f), girderCol)
       }
     }
     if (r.bridge) {

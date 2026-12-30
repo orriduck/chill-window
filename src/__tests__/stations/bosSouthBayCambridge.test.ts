@@ -57,21 +57,49 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(vergeSpikes).toBe(0)
   })
 
-  it('B12: flattens the Bridge 381 rail-side gravel ski-jump pocket below soffit', () => {
+  it('B11: drops phantom floating Wall 34 over the sunken Pike', () => {
+    const raw = loadBostonSouthLevels()
+    expect(raw.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(true)
+    const cut = southBayCut(raw)
+    expect(cut.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(false)
+  })
+
+  it('B12: flattens the Bridge 381 pocket, Astra raycasted (893.39, -630.90) gravel ski-jump, and Wall 111 spike', () => {
     const raw = loadBostonSouthLevels()
     const cut = southBayCut(raw)
     const v = cut.ground.v
     let maxPocketY = -Infinity
+    let maxRampY = -Infinity
     for (let i = 0; i < v.length; i += 3) {
       const a = v[i], l = v[i + 1]
       if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705) {
         if (v[i + 2] > maxPocketY) maxPocketY = v[i + 2]
       }
+      if (l >= 885 && l <= 901 && a >= -633 && a <= -627) {
+        if (v[i + 2] > maxRampY) maxRampY = v[i + 2]
+      }
     }
     expect(maxPocketY).toBeLessThanOrEqual(0.2)
+    expect(maxRampY).toBeLessThanOrEqual(0.92)
+
+    // Verify Wall 111 spike near l = 884..899 is flattened
+    const w111 = cut.walls.find((w) => Math.hypot(w[0] + 635.33, w[1] - 908.71) < 1)!
+    expect(w111).toBeDefined()
+    for (let i = 0; i + 5 < w111.length; i += 6) {
+      if (w111[i + 1] >= 884 && w111[i + 1] <= 899) {
+        expect(w111[i + 3]).toBeLessThanOrEqual(0.92)
+      }
+    }
   })
 
-  it('B27: northFeatures contains all three Charles River basin water polygons at consistent elevation', () => {
+  it('B02/B10: roadLevels synchronizes bridge deck depths across full polylines and shared junctions', () => {
+    const src = readFileSync('src/world/stations/roadLevels.ts', 'utf8')
+    expect(src).toContain('const bridgeDepths = new Map<Road, number[]>()')
+    expect(src).toContain('const junctionDepths = new Map<string, number>()')
+    expect(src).toContain('const dStart = vDepths![i - 1], dEnd = vDepths![i]')
+  })
+
+  it('B27/B28: northFeatures Charles River basin water sheets use laid bed + stagger and register into ForestLodSystem inRiver()', () => {
     const charles = (northFeatures as { at: number; water?: number[][]; level?: number }[]).filter(
       (f) => f.water && f.at < 900
     )
@@ -80,14 +108,18 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
       expect(f.level).toBeCloseTo(0.04, 2)
       expect(f.water!.length).toBeGreaterThanOrEqual(20)
     }
+    const lineSrc = readFileSync('src/world/boston/portland/lineStructures.ts', 'utf8')
+    expect(lineSrc).toContain("charlesBasin ? 'laid' : undefined")
+    const sceneSrc = readFileSync('src/world/boston/portland/StationScenes.ts', 'utf8')
+    expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)')
   })
 
-  it('B41/B42/B43: legCrossings uses centerline panel-seam distance and grounds signal pole bases', () => {
+  it('B41/B42/B43/N09/N10: legCrossings keeps continuous flat level-crossing approaches and grounded approach curbs', () => {
     const src = readFileSync('src/world/stations/legCrossings.ts', 'utf8')
-    // Must use centerline s.lat (not skewed minLat/maxLat) for level-crossing apron tuck
     expect(src).toContain('const distOut = s.lat >= t2 + PANEL_SIDE_M ? s.lat - (t2 + PANEL_SIDE_M)')
     expect(src).toContain('if (distOut <= 0.15)')
-    // Must seat crossing gate cabinet / signal pole base at or above local ground
+    expect(src).toContain('left = Math.max(flatFloorL, Math.min(left, apronY))')
+    expect(src).toContain("const wallFrom = c.kind === 'level' ? 0.08 : STREET_WALL_FROM_M")
     expect(src).toContain('const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)')
   })
 })
