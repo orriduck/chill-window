@@ -154,6 +154,22 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
       for (let i = 1; i < rows.length - 1; i++) {
         expect(rows[i] === null && rows[i - 1] !== null && rows[i + 1] !== null, `north crossing #${idx} isolated null at row ${i}`).toBe(false)
       }
+
+      // N09 apron grounding & marking continuity across skewed level crossings (#4..#9)
+      const t2 = track2(c.points[c.mid].past)
+      for (let i = 0; i < acc.pos.length / 3; i++) {
+        const surf = Math.round(acc.tint[i * 4 + 3] * 255)
+        if (surf < ROAD_MARK_CODE) continue
+        const x = acc.pos[i * 3], y = acc.pos[i * 3 + 1], z = acc.pos[i * 3 + 2]
+        const pr = surface.projectWorldXZToSpline(x + anchor.x, z + anchor.z)
+        const ry = line.sampleLocal(pr.s).worldPos.y - anchor.y
+        if (pr.lateralM > -2.20 && pr.lateralM < t2 + 2.20) {
+          expect(y - ry, `crossing #${idx} apron corner over panel at lat=${pr.lateralM.toFixed(2)}`).toBeLessThanOrEqual(0.02)
+        }
+        if (pr.lateralM < -2.35 || pr.lateralM > t2 + 2.35) {
+          expect(acc.tint[i * 4 + 2], `crossing #${idx} markings cut off outside panel at lat=${pr.lateralM.toFixed(2)}`).toBeLessThan(0.5)
+        }
+      }
     }
 
     // B42 (crossing #7) right apron must not plunge below rail - 0.20 m right outside the panel
