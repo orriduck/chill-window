@@ -56,6 +56,7 @@ import {
   buildTrackside,
   buildWater,
   collectStreetTrees,
+  extractKitRoadClearanceSegments,
   kitWater,
   newAcc,
   ROAD_LIFT_M,
@@ -69,6 +70,7 @@ import terminalTrackPoints from '../boston/terminalTracks.json'
 import { buildTrackMeshes } from '../trackMeshes'
 import { LineJoins, setLineJoins } from '../lineJoins'
 import { setTrackClearance } from '../trackClearance'
+import { setRoadClearance } from '../roadClearance'
 import { SLEEPER_PATTERN_COLOUR, createSleeperField, disposeTracks, trackMaterials, type TrackPathPoint } from '../trackGeometry'
 import { signalFamilyForCountry } from '../trackside/signalStyles'
 import { sleeperKindForFamily, type SleeperKind } from '../trackside/sleepers'
@@ -1574,6 +1576,7 @@ export class StationSurroundingsSystem {
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
     setStationKitTreesFor(kit.key, Float64Array.from(trees))
+    setRoadClearance(`kit:${kit.key}`, extractKitRoadClearanceSegments(data, placer, kit.anchor))
     yield
     yield* this.registerPanorama(kit, data)
     kit.progress = 0.2
@@ -2518,6 +2521,7 @@ export class StationSurroundingsSystem {
     setStationKitTracksFor(key, null)
     setStationKitOverpassesFor(key, null)
     setTrackClearance(key, null)
+    setRoadClearance(`kit:${key}`, null)
     setLineJoins(key, null)
     disposeTracks(k.group)
     k.trainCleanup?.()

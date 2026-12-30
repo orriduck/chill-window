@@ -2,6 +2,8 @@ const CELL_M = 16
 
 /** Default shoulder margin beyond road half-width so trackside fences stay clear of white edge lines. */
 export const ROAD_FENCE_MARGIN_M = 0.6
+/** Default curb clearance buffer beyond carriageway half-width so trees and shrubs never grow inside asphalt. */
+export const ROAD_GREENERY_MARGIN_M = 0.85
 
 export interface RoadClearanceSegment {
   ax: number
@@ -54,6 +56,27 @@ class RoadIndex {
     }
     return false
   }
+
+  blocksGreenery(wx: number, wz: number, groundY: number, marginM: number): boolean {
+    const list = this.cells.get(key(Math.floor(wx / CELL_M), Math.floor(wz / CELL_M)))
+    if (!list) return false
+    const checkY = Number.isFinite(groundY)
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i]
+      const dx = s.bx - s.ax
+      const dz = s.bz - s.az
+      const len2 = dx * dx + dz * dz
+      const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((wx - s.ax) * dx + (wz - s.az) * dz) / len2)) : 0
+      const dist = Math.hypot(wx - (s.ax + dx * t), wz - (s.az + dz * t))
+      if (dist > s.halfM + marginM) continue
+      if (!checkY) return true
+      const roadY = s.yA + (s.yB - s.yA) * t
+      if (!Number.isFinite(roadY)) return true
+      // Ignore elevated viaducts/overpasses well above terrain and deep tunnels below.
+      if (roadY >= groundY - 2.2 && roadY <= groundY + 2.5) return true
+    }
+    return false
+  }
 }
 
 const sets = new Map<string, RoadIndex>()
@@ -62,7 +85,7 @@ let version = 0
 /** Registers or removes drawn road segments for a tile so trackside fences never cut across pavement. */
 export function setRoadClearance(id: string, segments: readonly RoadClearanceSegment[] | null): void {
   if (segments && segments.length > 0) {
-    sets.set(id, new RoadIndex(segments, ROAD_FENCE_MARGIN_M))
+    sets.set(id, new RoadIndex(segments, Math.max(ROAD_FENCE_MARGIN_M, ROAD_GREENERY_MARGIN_M)))
     version++
   } else if (sets.delete(id)) {
     version++
@@ -96,6 +119,22 @@ export function roadBlocksFence(
 ): boolean {
   for (const idx of sets.values()) {
     if (idx.blocksFence(wx, wz, baseY, topY, marginM)) return true
+  }
+  return false
+}
+
+/**
+ * True when a tree or shrub trunk at `(wx, wz)` falls inside a surface road carriageway
+ * half-width plus curb clearance (`ROAD_GREENERY_MARGIN_M`).
+ */
+export function roadBlocksGreenery(
+  wx: number,
+  wz: number,
+  groundY = Number.NaN,
+  marginM = ROAD_GREENERY_MARGIN_M
+): boolean {
+  for (const idx of sets.values()) {
+    if (idx.blocksGreenery(wx, wz, groundY, marginM)) return true
   }
   return false
 }

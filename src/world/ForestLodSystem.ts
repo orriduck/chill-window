@@ -43,6 +43,7 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
 import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { roadBlocksGreenery } from './roadClearance'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1802,6 +1803,7 @@ export class ForestLodSystem {
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
+      if (roadBlocksGreenery(wx, wz, anchorY)) continue
       let effectiveSlope = Math.max(tri1.slope, tri2.slope)
       const isRing2Band = absProjLat >= 220.0
 
@@ -1923,6 +1925,7 @@ export class ForestLodSystem {
       let anchorY = Math.min(tri1.y, tri2.y)
       if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(nearestS, projLat).y)
       anchorY = stationKitLandAt(nearestS, wx, wz, this.surface.getStopWorldPos()) ?? anchorY
+      if (roadBlocksGreenery(wx, wz, anchorY)) return
       const mixH = hash2D(wx * 0.13 + 7.1, wz * 0.17 + 3.3)
       // Blend ~35% evergreens into urban parks/boulevards so cities retain crisp year-round greenery even in winter.
       const spIdx = mixH < 0.20 ? cityPineIdx : mixH < 0.36 ? citySpruceIdx : cityIdx

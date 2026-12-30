@@ -41,6 +41,7 @@ import { STATION_KIT_LOAD_M, insideStationKitCity, insideStationKitWater, neares
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
+import { roadBlocksGreenery } from './roadClearance'
 import { worldXZ } from '../core/worldAnchor'
 
 function seededRand(seed: number): () => number {
@@ -857,6 +858,7 @@ export class GroundCoverRing {
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (usesKit && (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos()))) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
+      if (isShrub && roadBlocksGreenery(wx, wz, y)) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()

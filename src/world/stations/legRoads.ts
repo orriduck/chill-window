@@ -3,7 +3,7 @@ import type { Leg } from '../boston/portland/track'
 import type { Crossing } from '../crossings'
 import type { RoadClearanceSegment } from '../roadClearance'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
-import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, smoothLockedVerticalProfile, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 import { gradeHighways, type GradeLand } from './highwayGrade'
 import { stationKitTerrainVersion } from './stationKits'
@@ -1849,6 +1849,61 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   }
   for (let i = 0; i < samples.length; i++) {
     if (samples[i] && samples[i]!.deck === null && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
+  }
+  // Smooth residual sawtooth oscillations introduced by raw DEM / midBumps spikes on non-bridge terrain roads,
+  // locking exact heights at endpoints, deck abutments, and road joints so zero gaps or floating ends appear.
+  {
+    const lockedIdx = new Set<number>()
+    if (layout) {
+      let d = 0
+      ends.forEach((p, i) => {
+        if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
+        if (layout.isJoint(road.points[i])) {
+          const hit = samples.findIndex((s) => s !== null && Math.abs(s.along - d) < 0.1)
+          if (hit >= 0) lockedIdx.add(hit)
+        }
+      })
+    }
+    let runStart = -1
+    for (let i = 0; i <= samples.length; i++) {
+      const s = i < samples.length ? samples[i] : null
+      const freeRun = s !== null && s.deck === null && !s.elevated
+      if (freeRun && runStart < 0) runStart = i
+      else if (!freeRun && runStart >= 0) {
+        const runLen = i - runStart
+        if (runLen >= 3) {
+          const rAlong = new Array<number>(runLen)
+          const rY = new Array<number>(runLen)
+          const rFloor = new Array<number>(runLen)
+          const rLocked = new Array<boolean>(runLen)
+          for (let k = 0; k < runLen; k++) {
+            const idx = runStart + k
+            const st = samples[idx]!
+            rAlong[k] = st.along
+            rY[k] = (st.left + st.right) * 0.5 + st.crown
+            rFloor[k] = st.groundY
+            rLocked[k] =
+              k === 0 ||
+              k === runLen - 1 ||
+              lockedIdx.has(idx) ||
+              Boolean(layout?.keepsLand(st.x, st.z)) ||
+              (idx > 0 && samples[idx - 1]?.deck != null) ||
+              (idx + 1 < samples.length && samples[idx + 1]?.deck != null)
+          }
+          const rOrig = rY.slice()
+          smoothLockedVerticalProfile(rAlong, rY, rLocked, STREET_GRADE, rFloor)
+          for (let k = 0; k < runLen; k++) {
+            if (rLocked[k]) continue
+            const dy = rY[k] - rOrig[k]
+            if (Math.abs(dy) < 1e-4) continue
+            const st = samples[runStart + k]!
+            st.left += dy
+            st.right += dy
+          }
+        }
+        runStart = -1
+      }
+    }
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   const laid = { samples, bored, totalLen }
