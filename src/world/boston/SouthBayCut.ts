@@ -188,7 +188,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       for (let i = 0; i < n - 1; i++) r[5 + i * 3] = targetY + (y1 - targetY) * (run[i] / total)
     }
   }
-  const extendRampToGround = (r: number[], fromEnd: 's' | 'e', targetA: number, targetY: number) => {
+  const extendRampToGround = (r: number[], fromEnd: 's' | 'e', targetA: number, targetY: number, targetL?: number) => {
     const n = (r.length - 3) / 3
     if (n < 2) return
     const i0 = fromEnd === 'e' ? n - 2 : 1
@@ -196,42 +196,83 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     const a0 = r[3 + i0 * 3], l0 = r[4 + i0 * 3]
     const a1 = r[3 + i1 * 3], l1 = r[4 + i1 * 3]
     const da = a1 - a0 || 1, dl = l1 - l0
-    const extL = l1 + (dl / da) * (targetA - a1)
+    const extL = targetL ?? (l1 + (dl / da) * (targetA - a1))
     if (fromEnd === 'e') {
       r.push(targetA, extL, targetY)
     } else {
       r.splice(3, 0, targetA, extL, targetY)
     }
-    // Smooth the lower ramp portion (~19% grade or gentler) so it lands flush on the gravel apron.
+    // Smooth the entire ramp from its high end down to ground so every span stays <= 8% grade.
     const m = (r.length - 3) / 3
-    const startIdx = fromEnd === 'e' ? Math.max(0, m - 6) : 0
-    const endIdx = fromEnd === 'e' ? m - 1 : Math.min(m - 1, 5)
     const run: number[] = [0]
-    for (let i = startIdx + 1; i <= endIdx; i++) {
-      run.push(run[run.length - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
+    for (let i = 1; i < m; i++) {
+      run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
     }
-    const span = run[run.length - 1] || 1
-    const yStart = fromEnd === 'e' ? r[5 + startIdx * 3] : targetY
-    const yEnd = fromEnd === 'e' ? targetY : r[5 + endIdx * 3]
-    for (let i = startIdx; i <= endIdx; i++) {
-      r[5 + i * 3] = yStart + (yEnd - yStart) * (run[i - startIdx] / span)
+    const span = run[m - 1] || 1
+    const yStart = fromEnd === 'e' ? r[5] : targetY
+    const yEnd = fromEnd === 'e' ? targetY : r[5 + (m - 1) * 3]
+    for (let i = 0; i < m; i++) {
+      r[5 + i * 3] = yStart + (yEnd - yStart) * (run[i] / span)
+    }
+  }
+  const extendApproachToCrest = (r: number[], fromEnd: 's' | 'e', targetA: number, targetL: number, targetY: number, crestIdx: number) => {
+    const n = (r.length - 3) / 3
+    if (n < 2) return
+    if (fromEnd === 's') {
+      r.splice(3, 0, targetA, targetL, targetY)
+      const cIdx = Math.min((r.length - 3) / 3 - 1, crestIdx + 1)
+      const run: number[] = [0]
+      for (let i = 1; i <= cIdx; i++) {
+        run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
+      }
+      const span = run[cIdx] || 1
+      const yCrest = r[5 + cIdx * 3]
+      for (let i = 0; i <= cIdx; i++) {
+        r[5 + i * 3] = targetY + (yCrest - targetY) * (run[i] / span)
+      }
     }
   }
   for (const r of roads) {
     // Red-box #91E, #150S, #192S: South Station Bus Terminal ramps clipped at a≈-132 while hovering
-    // over the open flat gravel apron (ground ≈ -0.38..-0.63 m). Extend cleanly to a=-121, y=-0.38.
+    // over the open flat gravel apron (ground ≈ -0.38 m). Extend along their tangents to a=-66.0 (~129 m
+    // total run) so every span grades linearly at ~7.85–7.89% (<= 8.0%) down to y=-0.38.
     if (r[0] === 9 && r[2] === 2.6) {
-      if (isEnd(r, 'e', -132.64, 14.14)) extendRampToGround(r, 'e', -121.0, -0.38)
-      else if (isEnd(r, 's', -131.86, 20.39)) extendRampToGround(r, 's', -121.0, -0.38)
-      else if (isEnd(r, 's', -133.18, 28.53)) extendRampToGround(r, 's', -121.0, -0.38)
+      if (isEnd(r, 'e', -132.64, 14.14)) extendRampToGround(r, 'e', -66.0, -0.38)
+      else if (isEnd(r, 's', -131.86, 20.39)) extendRampToGround(r, 's', -66.0, -0.38)
+      else if (isEnd(r, 's', -133.18, 28.53)) extendRampToGround(r, 's', -66.0, -0.38)
+    }
+    // #117S (-805.36, 69.44, 0.55): extend ~60 m along tangent to meet #263/#280 at (-815.1, 129.0, -0.08)
+    // and grade linearly to crest [10] (y=8.42) over ~120.3 m -> ~7.06% (<= 8.0%), 0.00 m step.
+    if (r[0] === 2 && r[2] === 8 && isEnd(r, 's', -805.36, 69.44)) {
+      extendApproachToCrest(r, 's', -815.1, 129.0, -0.08, 10)
+    }
+    // #124S (-1556.73, 139.22, 2.63): extend 35 m straight along tangent to meet kit road #35/#955 at
+    // (-1591.73, 139.72, -0.27) and grade linearly to crest [11] (y=10.26) over ~160.0 m -> ~6.58% (<= 8.0%).
+    if (r[0] === 0 && r[2] === 5.2 && isEnd(r, 's', -1556.73, 139.22)) {
+      extendApproachToCrest(r, 's', -1591.73, 139.72, -0.27, 11)
     }
     // #131E (-251.89, 58.95, -4.22) -> #132S (-251.89, 58.95, -6.81): 2.60 m blocking slab before mouth[10].
     if (r[0] === 0 && r[2] === 7.6 && isEnd(r, 'e', -251.89, 58.95) && isEnd(r, 's', -312.42, 65.47)) {
       rampToEndY(r, 'e', -6.81)
     }
-    // #142E & #241E (-381.37, 184.89, 4.61 / 4.55) -> #143S (-381.37, 184.89, 1.64).
+    // #142E & #241E (-381.37, 184.89, 4.61 / 4.55) -> #143S (-381.37, 184.89, 2.35, just above ground 2.24 m).
+    // Resulting slopes: #142 = -7.14%, #241 = -7.94% (both <= 8.0%).
     if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 'e', -381.37, 184.89)) {
-      rampToEndY(r, 'e', 1.64)
+      rampToEndY(r, 'e', 2.35)
+    }
+    // Smooth the first 30 m of #143 (indices 0..4, from y=2.35 down to y=0.03) -> -7.73% (<= 8.0%).
+    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 's', -381.37, 184.89) && r.length > 18) {
+      const n = (r.length - 3) / 3
+      const endIdx = Math.min(4, n - 1)
+      const run: number[] = [0]
+      for (let i = 1; i <= endIdx; i++) {
+        run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
+      }
+      const span = run[endIdx] || 1
+      const yEnd = r[5 + endIdx * 3]
+      for (let i = 0; i <= endIdx; i++) {
+        r[5 + i * 3] = 2.35 + (yEnd - 2.35) * (run[i] / span)
+      }
     }
     // #23E & #144E (-586.07, 119.08, 5.39) cross over the Providence/Portland mainlines near s=758..766 m;
     // ramping them down to #140S (-0.06 m) puts the deck inside the train clearance envelope (4.3..5.6 m).
