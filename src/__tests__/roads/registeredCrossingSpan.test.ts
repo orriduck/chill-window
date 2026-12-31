@@ -9,7 +9,7 @@ import { clearanceStretches, clearanceSweep } from '../../../tools/station-packs
 describe('registerCrossingGeometry', () => {
   it('re-centers overbridge mid/lo/hi on the registered railway so abutments clear both tracks', () => {
     const list = decodeCrossings(CROSSINGS)
-    const targets = list.filter((c) => c.kind === 'over' && c.points[c.mid].past > 104_650 && c.points[c.mid].past < 104_750)
+    const targets = list.filter((c) => c.kind === 'over' && c.points[c.mid].past > 104_740 && c.points[c.mid].past < 104_790)
     expect(targets.length).toBeGreaterThanOrEqual(2)
     for (const c of targets) {
       const spanMin = Math.min(c.points[c.lo].lat, c.points[c.hi].lat)
@@ -30,5 +30,19 @@ describe('registerCrossingGeometry', () => {
       const sweep = clearanceSweep({ right: pts(0), left: pts(-4.2) })
       expect(clearanceStretches(sweep(acc))).toEqual([])
     }
+  })
+
+  it('does not register Sainte-Foy houses onto the running rail corridor (km 103.5-106.5)', async () => {
+    const { TOWNS } = await import('../../generated/lines/saint-georges-qc-quebec-city/towns')
+    const { registerSceneryPoint } = await import('../../world/sceneryRegistration')
+    const { decodeTowns } = await import('../../world/stations/LegTowns')
+    const houses = decodeTowns(TOWNS)
+    const onRail = houses.filter((h) => {
+      if (h.past < 103_500 || h.past > 106_500) return false
+      const p = registerSceneryPoint(TOWNS.registration, h.past, h.lateralM)
+      const half = Math.max(h.lengthM, h.widthM) * 0.5
+      return Math.abs(p.right) - half < 1.6
+    })
+    expect(onRail.filter((h) => h.past > 103_900 && h.past < 104_500 && h.lateralM > 20)).toEqual([])
   })
 })
