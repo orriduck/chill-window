@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Document } from '@gltf-transform/core'
 // @ts-expect-error -- untyped ESM station-pack helper
-import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/streetClearance.mjs'
+import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, MEQC_CLEAR_STATIONS, streetClearanceStations, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/streetClearance.mjs'
 
 const ROAD_CODE = 16
 
@@ -55,7 +55,7 @@ function makeMockScene() {
 }
 
 describe('California Zephyr street/water pack clearing', () => {
-  it('covers all 9 California Zephyr stations', () => {
+  it('covers all 9 California Zephyr stations and the 4 open Maine/Québec pack stations', () => {
     for (const id of [
       'chicago-union',
       'galesburg',
@@ -68,6 +68,10 @@ describe('California Zephyr street/water pack clearing', () => {
       'denver-union'
     ]) {
       expect(ZEPHYR_CLEAR_STATIONS.has(id)).toBe(true)
+    }
+    for (const id of ['waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city']) {
+      expect(MEQC_CLEAR_STATIONS.has(id)).toBe(true)
+      expect(streetClearanceStations.has(id)).toBe(true)
     }
   })
 

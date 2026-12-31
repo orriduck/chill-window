@@ -2844,9 +2844,9 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
   const kept: Candidate[] = []
   for (const cand of candidates) {
     if (kept.some(e => {
-      // A short Boston link can put a second zebra directly behind the
+      // A short link can put a second zebra directly behind the
       // first, or a few isolated bars beside the wider crossing.
-      if (kit.id === 'boston-south') {
+      if (kit.id === 'boston-south' || kit.id === 'quebec-city' || kit.id === 'waterville-me' || kit.id === 'saint-georges-qc' || kit.id === 'jackman-me') {
         const dx = cand.mx - e.mx, dy = cand.my - e.my
         const parallel = Math.abs(e.ux * cand.ux + e.uy * cand.uy) > 0.96
         const sameArm = Math.abs(dx * e.uy - dy * e.ux) < Math.min(cand.halfW, e.halfW)
@@ -5982,14 +5982,14 @@ function* placeSignals(
   const placedGrid = new Map<string, [number, number][]>()
   const totalPlaced = () => (out.signals.length + (out.signalMasts?.length ?? 0)) / 4
 
-  const isPoleClear = (pa: number, pl: number): boolean => {
+  const isPoleClear = (pa: number, pl: number, minSpacing = SIGNAL_MIN_SPACING_M): boolean => {
     const ca = Math.floor(pa / SIGNAL_CELL_M), cl = Math.floor(pl / SIGNAL_CELL_M)
     for (let da = -1; da <= 1; da++) {
       for (let dl = -1; dl <= 1; dl++) {
         const ck = `${ca + da},${cl + dl}`
         // 1. Minimum spacing from already-placed signal poles
         for (const [qa, ql] of placedGrid.get(ck) ?? []) {
-          if (Math.hypot(pa - qa, pl - ql) < SIGNAL_MIN_SPACING_M) return false
+          if (Math.hypot(pa - qa, pl - ql) < minSpacing) return false
         }
         // 2. Strictly outside every surface road edge's asphalt footprint
         for (const seg of cells.get(ck) ?? []) {
@@ -6019,8 +6019,8 @@ function* placeSignals(
     return clear(x, z, 1)
   }
 
-  const emitPole = (pa: number, pl: number, ta: number, tl: number, half: number): boolean => {
-    if (totalPlaced() >= MAX_SIGNALS || !isPoleClear(pa, pl)) return false
+  const emitPole = (pa: number, pl: number, ta: number, tl: number, half: number, minSpacing = SIGNAL_MIN_SPACING_M): boolean => {
+    if (totalPlaced() >= MAX_SIGNALS || !isPoleClear(pa, pl, minSpacing)) return false
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
@@ -6150,7 +6150,7 @@ function* placeSignals(
       const bl = bestProjL - tl * back
       for (const latExtra of LAT_EXTRAS) {
         const off = best.half + latExtra
-        if (emitPole(ba + tl * off, bl - ta * off, ta, tl, best.half)) {
+        if (emitPole(ba + tl * off, bl - ta * off, ta, tl, best.half, kit.id === 'quebec-city' ? 12.0 : SIGNAL_MIN_SPACING_M)) {
           placed = true
           break
         }

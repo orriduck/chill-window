@@ -413,7 +413,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     park(ring, eastLot)
   }
   function park(lot: Point[], eastLot: boolean): void {
-    const aisles = eastLot ? plan.roads.map(r => ({ row: points(r.p), half: r.w / 2 })) : []
+    const clearAisles = eastLot || name === 'r2-freeport' || name === 'r2-brunswick'
+    const aisles = clearAisles ? plan.roads.map(r => ({ row: points(r.p), half: r.w / 2 })) : []
     // Bound a 2.7 x 5 m stall with its circumcircle, including the stripe.
     const onAisle = (x: number, z: number) => aisles.some(({ row, half }) => row.some(([a, b], i) => {
       if (!i) return false
@@ -429,7 +430,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       for (let l = Math.min(...us) + 2; l < Math.max(...us) - 1.4; l += 2.7) {
         const at = (a: number, b: number): Point => [u[0] * a + v[0] * b, u[1] * a + v[1] * b], [x, z] = at(l, row)
         if (!contains(lot, ...at(l - 1.4, row - 2.5)) || !contains(lot, ...at(l + 1.4, row + 2.5)) || inBuilding(x, z)) continue
-        if (eastLot && (onAisle(x, z) || !contains(lot, ...at(l + 1.4, row - 2.5)) || !contains(lot, ...at(l - 1.4, row + 2.5)))) continue
+        if (clearAisles && (onAisle(x, z) || !contains(lot, ...at(l + 1.4, row - 2.5)) || !contains(lot, ...at(l - 1.4, row + 2.5)))) continue
         const [sx, sz] = at(l - 1.35, row)
         m.cap('paint', [[-0.05, -2.4], [0.05, -2.4], [0.05, 2.4], [-0.05, 2.4]].map(([a, b]): Point => [sx + u[0] * a + v[0] * b, sz + u[1] * a + v[1] * b]), GROUND + 0.07, '#d8d8d2')
         const seed = hash(x, z)

@@ -18,7 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
-import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
+import { blockedTrees, clearProvidenceStreets, clearStationStreets, MEQC_CLEAR_STATIONS, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
@@ -753,7 +753,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   let excludedTreeIndices = []
   if (blocked) excludedTreeIndices = blockedTrees(kit.trees ?? [], placer, blocked)
   else if (id === 'providence') excludedTreeIndices = clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
-  else if (ZEPHYR_CLEAR_STATIONS.has(id)) {
+  else if (ZEPHYR_CLEAR_STATIONS.has(id) || MEQC_CLEAR_STATIONS.has(id)) {
     excludedTreeIndices = clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
   }
   kitsMod.setStationKitTerrain(id, null)

@@ -1230,9 +1230,15 @@ export class StationSurroundingsSystem {
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = unpackKitRows(JSON.parse(text) as NonNullable<ActiveKit['data']>)
-        if(data.id==='quebec-city'&&data.railGuide) for(const _ of prepareKitSourceFrame(data,makePlacer(this.spline,this.surface,kit.stopS,kit.anchor))) {
+        if(data.id==='quebec-city'&&data.railGuide) {
+          // Wait for Engine's next frame to rebase WorldSpline onto the just-loaded track.bin
+          // before caching stationSourceMapping (otherwise an un-rebased spline folds near -1800 m).
+          if(typeof requestAnimationFrame==='function') await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
           if(kit.aborted) return
-          await new Promise<void>(resolve=>setTimeout(resolve,0))
+          for(const _ of prepareKitSourceFrame(data,makePlacer(this.spline,this.surface,kit.stopS,kit.anchor))) {
+            if(kit.aborted) return
+            await new Promise<void>(resolve=>setTimeout(resolve,0))
+          }
         }
         if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
