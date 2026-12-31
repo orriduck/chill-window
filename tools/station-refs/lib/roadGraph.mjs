@@ -1120,14 +1120,16 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
     })
     arms.sort((a, b) => a.angle - b.angle)
 
+    const allService = arms.every((a) => a.clsCode === 9)
+    const jSetbackMarginM = allService ? 0.25 : setbackMarginM
     const maxHalfAll = Math.max(...arms.map((a) => a.halfWidthM))
-    const maxAllowed = Math.max((maxHalfAll + setbackMarginM) * 1.6, 16)
+    const maxAllowed = allService ? Math.min(maxHalfAll + 2.0, 6.0) : Math.max((maxHalfAll + jSetbackMarginM) * 1.6, 16)
 
-    // Base setback = maxOtherHalfWidth + 1.5 m, refined by exact adjacent edge-line intersection
+    // Base setback = maxOtherHalfWidth + margin, refined by exact adjacent edge-line intersection
     for (let i = 0; i < arms.length; i++) {
       let otherMax = 0
       for (let j = 0; j < arms.length; j++) if (j !== i) otherMax = Math.max(otherMax, arms[j].halfWidthM)
-      arms[i].desiredSetbackM = Math.max(0.5, otherMax + setbackMarginM)
+      arms[i].desiredSetbackM = Math.max(allService ? 0.25 : 0.5, otherMax + jSetbackMarginM)
     }
 
     const corners = []
@@ -1142,7 +1144,7 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
       )
       if (hit && hit.t >= 0 && hit.s >= 0 && hit.t <= maxAllowed && hit.s <= maxAllowed) {
         corners.push({ x: hit.x, y: hit.y, tA: hit.t, sB: hit.s })
-        const margin = surveyedForks ? setbackMarginM : 0
+        const margin = surveyedForks ? jSetbackMarginM : 0
         a.desiredSetbackM = Math.min(maxAllowed, Math.max(a.desiredSetbackM, hit.t + margin))
         b.desiredSetbackM = Math.min(maxAllowed, Math.max(b.desiredSetbackM, hit.s + margin))
       } else {
@@ -1168,7 +1170,7 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
       }
       edgeSetbacks[a.edgeIdx][a.end] = Math.max(edgeSetbacks[a.edgeIdx][a.end], a.desiredSetbackM)
     }
-    rawJunctions.push({ key: k, x: jx, y: jy, degree: arms.length, arms, corners })
+    rawJunctions.push({ key: k, x: jx, y: jy, degree: arms.length, arms, corners, allService })
   }
 
   // Pass 2: Enforce non-negative remaining edge lengths so two adjacent junctions never overlap or invert a road
@@ -1221,13 +1223,15 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
     })
 
     // Build boundary loop walking CCW around sorted arms: R_i -> L_i -> (fillet midpoint) -> R_{i+1}
+    // For pure cls=9 parking-lot aisles (`rj.allService`), skip the outward Bezier fillet midpoint so
+    // narrow aisle intersections meet cleanly as crisp straight/right-angle pavement instead of bulbous blobs.
     const loop = []
     for (let i = 0; i < armInfos.length; i++) {
       const cur = armInfos[i]
       const next = armInfos[(i + 1) % armInfos.length]
       loop.push(cur.rightCorner, cur.leftCorner)
       const c = corners[i]
-      if (c) {
+      if (c && !rj.allService) {
         const dCorner = Math.hypot(c.x - jx, c.y - jy)
         const dL = Math.hypot(cur.leftCorner[0] - jx, cur.leftCorner[1] - jy)
         const dR = Math.hypot(next.rightCorner[0] - jx, next.rightCorner[1] - jy)

@@ -3617,6 +3617,153 @@ function flatPortalConnectorPaths(roadGraph: SerializedRoadGraph, placer: KitPla
   return out
 }
 
+/** Emits concrete grade-crossing deck panels, edge curbs, and white stop lines where a flat-grade portal connector crosses rail ballast/tracks (main line or `kit.rails`). */
+function emitFlatPortalCrossings(connectors: readonly RibbonPath[], kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc): void {
+  const panelCol = rgb(0x74777b)
+  const curbCol = rgb(0x9a9da2)
+  const stripeCol = rgb(0xe6e8ec)
+  const yellowCol = rgb(0xd9b343)
+
+  // Collect all aligned `kit.rails` segments (siding/branch/parallel lines outside `ex.rails`).
+  const kitRailSegs: [number, number, number, number][] = []
+  for (const rPts of alignedKitRailPaths(kit, placer)) {
+    for (let i = 0; i + 1 < rPts.length; i++) {
+      kitRailSegs.push([rPts[i][0], rPts[i][1], rPts[i + 1][0], rPts[i + 1][1]])
+    }
+  }
+
+  const hitsTrack = (ca: number, cl: number): { hit: boolean; railY: number } => {
+    const wx = placer.fx * ca + placer.lx * cl
+    const wz = placer.fz * ca + placer.lz * cl
+    const [ga, gl] = placer.track(wx, wz)
+    const onBallast = ex.ballast.some((b) => ga > b.along0 - 0.5 && ga < b.along1 + 0.5 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)
+    const onMainRail = ex.rails.some((r) => ga > r.along0 - 0.5 && ga < r.along1 + 0.5 && Math.abs(gl - r.left) < 3.0)
+    const onKitRail = kitRailSegs.some(([a0, l0, a1, l1]) => pointToSegDist2D(ca, cl, a0, l0, a1, l1) < 2.8)
+    if (!onBallast && !onMainRail && !onKitRail) return { hit: false, railY: NaN }
+    const ry = onBallast || onMainRail ? placer.railY?.(wx, wz, ga) : NaN
+    return { hit: true, railY: Number.isFinite(ry) ? (ry as number) : NaN }
+  }
+
+  const emitFlatQuad = (
+    p0: [number, number],
+    p1: [number, number],
+    halfW: number,
+    ta: number,
+    tl: number,
+    colour: [number, number, number],
+    yAt: (a: number, l: number) => number
+  ): void => {
+    const pa = -tl, pl = ta
+    const corners: [number, number][] = [
+      [p0[0] + pa * halfW, p0[1] + pl * halfW],
+      [p0[0] - pa * halfW, p0[1] - pl * halfW],
+      [p1[0] - pa * halfW, p1[1] - pl * halfW],
+      [p1[0] + pa * halfW, p1[1] + pl * halfW]
+    ]
+    const ids = corners.map(([ca, cl]) => {
+      const wx = placer.fx * ca + placer.lx * cl
+      const wz = placer.fz * ca + placer.lz * cl
+      return pushSkirtVert(acc, wx, yAt(ca, cl), wz, 0, 1, 0, colour)
+    })
+    upTri(acc, ids[0], ids[1], ids[2])
+    upTri(acc, ids[0], ids[2], ids[3])
+  }
+
+  for (const conn of connectors) {
+    const pts = conn.pts
+    if (pts.length < 2) continue
+    const half = conn.bands[0]?.half ?? 4.0
+    const lift = conn.bands[0]?.lift ?? 0.03
+    const start = pts[0], end = pts[pts.length - 1]
+    const dx = end[0] - start[0], dy = end[1] - start[1]
+    const len = Math.hypot(dx, dy)
+    if (len < 6) continue
+    const ta = dx / len, tl = dy / len
+    const pa = -tl, pl = ta
+
+    const ptAt = (s: number): [number, number] => [start[0] + ta * s, start[1] + tl * s]
+    const groundYAt = (ca: number, cl: number): number => {
+      const wx = placer.fx * ca + placer.lx * cl
+      const wz = placer.fz * ca + placer.lz * cl
+      const [, gl] = placer.track(wx, wz)
+      return kitFlatY(placer.ground(wx, wz), gl)
+    }
+
+    // Collect contiguous rail/ballast crossing spans along the connector centerline.
+    const step = 0.75
+    const spans: { s0: number; s1: number; railY: number }[] = []
+    let curStart = -1, curEnd = -1, curRailY = -Infinity
+    for (let s = 0; s <= len; s += step) {
+      const [ca, cl] = ptAt(s)
+      const { hit, railY } = hitsTrack(ca, cl)
+      if (hit) {
+        if (curStart < 0) curStart = s
+        curEnd = s
+        if (Number.isFinite(railY)) curRailY = Math.max(curRailY, railY)
+      } else if (curStart >= 0) {
+        spans.push({ s0: Math.max(0, curStart - 1.6), s1: Math.min(len, curEnd + 1.6), railY: curRailY })
+        curStart = -1; curEnd = -1; curRailY = -Infinity
+      }
+    }
+    if (curStart >= 0) spans.push({ s0: Math.max(0, curStart - 1.6), s1: Math.min(len, curEnd + 1.6), railY: curRailY })
+
+    // Merge spans separated by a narrow gap (< 4 m) into one clean crossing apron.
+    const merged: { s0: number; s1: number; railY: number }[] = []
+    for (const sp of spans) {
+      const prev = merged[merged.length - 1]
+      if (prev && sp.s0 - prev.s1 < 4.0) {
+        prev.s1 = sp.s1
+        prev.railY = Math.max(prev.railY, sp.railY)
+      } else {
+        merged.push({ ...sp })
+      }
+    }
+    if (!merged.length) continue
+
+    for (const sp of merged) {
+      // Concrete crossing deck sits cleanly above the asphalt ribbon / gravel transition but below the steel rail head.
+      const deckY = (ca: number, cl: number): number => {
+        const gY = groundYAt(ca, cl) + lift + 0.025
+        if (!Number.isFinite(sp.railY)) return gY
+        return Math.min(sp.railY - 0.04, Math.max(gY, sp.railY - 0.12))
+      }
+      // Subdivide crossing panel every ~3 m to follow subtle ground slope cleanly.
+      const segs = Math.max(1, Math.ceil((sp.s1 - sp.s0) / 3))
+      for (let k = 0; k < segs; k++) {
+        const a = sp.s0 + ((sp.s1 - sp.s0) * k) / segs
+        const b = sp.s0 + ((sp.s1 - sp.s0) * (k + 1)) / segs
+        emitFlatQuad(ptAt(a), ptAt(b), half + 0.3, ta, tl, panelCol, deckY)
+        // Outer concrete curb trims framing the crossing panel.
+        for (const side of [-1, 1] as const) {
+          const off = side * (half + 0.28)
+          const p0: [number, number] = [ptAt(a)[0] + pa * off, ptAt(a)[1] + pl * off]
+          const p1: [number, number] = [ptAt(b)[0] + pa * off, ptAt(b)[1] + pl * off]
+          emitFlatQuad(p0, p1, 0.18, ta, tl, curbCol, (ca, cl) => deckY(ca, cl) + 0.015)
+        }
+      }
+
+      // White transverse stop lines and yellow center-line continuity approaching both sides of the crossing.
+      const markingY = (ca: number, cl: number): number => groundYAt(ca, cl) + lift + 0.032
+      for (const side of [-1, 1] as const) {
+        const stopS = side < 0 ? sp.s0 - 4.0 : sp.s1 + 4.0
+        if (stopS > 1.5 && stopS < len - 1.5) {
+          emitFlatQuad(ptAt(stopS - 0.28), ptAt(stopS + 0.28), Math.max(1.2, half - 0.4), ta, tl, stripeCol, markingY)
+        }
+        const warnS = side < 0 ? sp.s0 - 1.3 : sp.s1 + 1.3
+        if (warnS > 1.0 && warnS < len - 1.0) {
+          emitFlatQuad(ptAt(warnS - 0.14), ptAt(warnS + 0.14), Math.max(1.2, half - 0.35), ta, tl, stripeCol, markingY)
+        }
+        // Subtle dashed centerline leading up to the crossing deck.
+        const dashFrom = side < 0 ? 1.5 : sp.s1 + 4.8
+        const dashTo = side < 0 ? sp.s0 - 4.8 : len - 1.5
+        for (let ds = dashFrom; ds + 3.0 < dashTo; ds += 7.0) {
+          emitFlatQuad(ptAt(ds), ptAt(ds + 3.2), 0.12, ta, tl, yellowCol, markingY)
+        }
+      }
+    }
+  }
+}
+
 /** Subtle concrete tunnel portal headwall + recessed dark mouth where drivable surface roads enter tunnels. */
 function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): void {
   const wallCol = rgb(PORTAL_HEADWALL_COLOUR)
@@ -4997,7 +5144,9 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
 
   // 5. Subtle tunnel portal headwalls / recessed mouths, plus continuous connectors across flat-grade portal pairs.
-  yield* ribbons(placer, ex, acc, flatPortalConnectorPaths(rg, placer, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
+  const flatConnectors = flatPortalConnectorPaths(rg, placer, maxDistM)
+  yield* ribbons(placer, ex, acc, flatConnectors, maxDistM, ROAD_STEP_NEAR_M, { inYard })
+  emitFlatPortalCrossings(flatConnectors, kit, placer, ex, acc)
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
@@ -6283,6 +6432,10 @@ const VERGE_TREE_ROAD_CLEAR_M = 1.8
 const VERGE_TREE_BUILDING_CLEAR_M = 3.5
 const VERGE_TREE_RAIL_CLEAR_M = 9.0
 const VERGE_TREE_STOP_SIGHTLINE_M = 24
+const PARK_TREE_STEP_M = 10.5
+const PARK_TREE_MIN_SPACING_M = 7.5
+const PARK_TREE_MAX_COUNT = 260
+const PARK_TREE_EDGE_MARGIN_M = 1.5
 
 function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number): number {
   let best = Infinity
@@ -6301,12 +6454,12 @@ function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number
  * parking lots, and water.
  */
 export function synthesizeVergeStreetTrees(
-  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails'>>,
+  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails' | 'green' | 'greenClasses'>>,
   placer: KitPlacer,
   ex: KitExclusion
 ): number[] {
   const osmTreeCount = Math.floor((kit.trees?.length ?? 0) / 2)
-  if (osmTreeCount >= STREET_TREE_SYNTH_MAX_OSM || !kit.roads?.length) return []
+  if (osmTreeCount >= STREET_TREE_SYNTH_MAX_OSM || (!kit.roads?.length && !kit.green?.length)) return []
 
   const cellM = 20
   const roadGrid = new Map<string, [number, number, number, number, number][]>()
@@ -6326,24 +6479,26 @@ export function synthesizeVergeStreetTrees(
     }
   }
 
-  for (let ri = 0; ri < kit.roads.length; ri++) {
-    const row = kit.roads[ri]
-    const dec = decodeKitRoad(row)
-    if (dec.bridge || dec.layer !== 0) continue
-    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
-    if (pts.length < 2) continue
-    let anyNear = false
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 40) continue
-      anyNear = true
-      addSegToGrid(roadGrid, a0, l0, a1, l1, dec.halfWidthM, dec.halfWidthM + VERGE_TREE_ROAD_CLEAR_M + 1)
-    }
-    if (anyNear && dec.cls >= 4 && dec.cls <= 6) {
-      eligibleRoads.push({ idx: ri, halfWidthM: dec.halfWidthM, pts })
+  const addRoadSegs = () => {
+    for (let ri = 0; ri < (kit.roads?.length ?? 0); ri++) {
+      const row = kit.roads![ri]
+      const dec = decodeKitRoad(row)
+      if (dec.bridge || dec.layer !== 0) continue
+      const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+      if (pts.length < 2) continue
+      let anyNear = false
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+        if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 40) continue
+        anyNear = true
+        addSegToGrid(roadGrid, a0, l0, a1, l1, dec.halfWidthM, dec.halfWidthM + VERGE_TREE_ROAD_CLEAR_M + 1)
+      }
+      if (anyNear && dec.cls >= 4 && dec.cls <= 6) {
+        eligibleRoads.push({ idx: ri, halfWidthM: dec.halfWidthM, pts })
+      }
     }
   }
-  if (!eligibleRoads.length) return []
+  addRoadSegs()
 
   const footGrid = new Map<string, [number, number, number, number, number][]>()
   for (const flat of kit.footways ?? []) {
@@ -6432,21 +6587,21 @@ export function synthesizeVergeStreetTrees(
     return false
   }
 
-  const tooCloseToTree = (a: number, l: number): boolean => {
+  const tooCloseToTree = (a: number, l: number, minSpacing = VERGE_TREE_MIN_SPACING_M): boolean => {
     const ca = Math.floor(a / treeCellM), cl = Math.floor(l / treeCellM)
     for (let da = -1; da <= 1; da++) {
       for (let dl = -1; dl <= 1; dl++) {
         const list = treeGrid.get(`${ca + da},${cl + dl}`)
         if (!list) continue
         for (let i = 0; i < list.length; i++) {
-          if (Math.hypot(a - list[i][0], l - list[i][1]) < VERGE_TREE_MIN_SPACING_M) return true
+          if (Math.hypot(a - list[i][0], l - list[i][1]) < minSpacing) return true
         }
       }
     }
     return false
   }
 
-  const canPlace = (a: number, l: number): boolean => {
+  const canPlace = (a: number, l: number, minSpacing = VERGE_TREE_MIN_SPACING_M): boolean => {
     const dist = Math.hypot(a, l)
     if (dist < VERGE_TREE_STOP_SIGHTLINE_M || dist > VERGE_TREE_MAX_RADIUS_M) return false
     if (water.contains(a, l) || water.contains(a + 2, l) || water.contains(a - 2, l) || water.contains(a, l + 2) || water.contains(a, l - 2)) return false
@@ -6460,7 +6615,7 @@ export function synthesizeVergeStreetTrees(
     if (hitsGridSeg(roadGrid, a, l, VERGE_TREE_ROAD_CLEAR_M)) return false
     if (hitsGridSeg(footGrid, a, l, 0.9)) return false
     if (hitsPoly(a, l)) return false
-    if (tooCloseToTree(a, l)) return false
+    if (tooCloseToTree(a, l, minSpacing)) return false
     return true
   }
 
@@ -6501,6 +6656,50 @@ export function synthesizeVergeStreetTrees(
       }
       accum = segLen - (s - VERGE_TREE_STEP_M)
       if (accum < 0 || accum > VERGE_TREE_STEP_M) accum = 0
+    }
+  }
+
+  // Deterministic park tree clusters inside OSM `green` polygons (class 0 = park/forest/cemetery only,
+  // excluding sports pitches and playgrounds), keeping strictly clear of roads/paths, water, buildings, and rails.
+  const green = kit.green ?? []
+  const greenClasses = kit.greenClasses ?? []
+  if (green.length) {
+    const parks: { idx: number; ring: [number, number][]; a0: number; a1: number; l0: number; l1: number; dist: number }[] = []
+    for (let gi = 0; gi < green.length; gi++) {
+      if ((greenClasses[gi] ?? 0) !== 0) continue
+      const ring = outlineFromFlat(green[gi], 0, 0.1)
+      if (ring.length < 3) continue
+      let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+      for (const [a, l] of ring) {
+        if (a < a0) a0 = a; if (a > a1) a1 = a
+        if (l < l0) l0 = l; if (l > l1) l1 = l
+      }
+      if (a1 - a0 < 6 || l1 - l0 < 6) continue
+      const dist = Math.hypot((a0 + a1) * 0.5, (l0 + l1) * 0.5)
+      if (dist > VERGE_TREE_MAX_RADIUS_M + 120) continue
+      parks.push({ idx: gi, ring, a0, a1, l0, l1, dist })
+    }
+    parks.sort((u, v) => u.dist - v.dist || u.idx - v.idx)
+    let parkPlaced = 0
+    for (const park of parks) {
+      if (parkPlaced >= PARK_TREE_MAX_COUNT) break
+      const ga0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.a0 + PARK_TREE_EDGE_MARGIN_M)
+      const ga1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.a1 - PARK_TREE_EDGE_MARGIN_M)
+      const gl0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.l0 + PARK_TREE_EDGE_MARGIN_M)
+      const gl1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.l1 - PARK_TREE_EDGE_MARGIN_M)
+      for (let a = ga0; a <= ga1 && parkPlaced < PARK_TREE_MAX_COUNT; a += PARK_TREE_STEP_M) {
+        for (let l = gl0; l <= gl1 && parkPlaced < PARK_TREE_MAX_COUNT; l += PARK_TREE_STEP_M) {
+          const seed = park.idx * 131.7 + Math.round(a) * 11.3 + Math.round(l) * 7.9
+          if (hash(seed) > 0.82) continue
+          const ca = a + (hash(seed + 2.1) - 0.5) * PARK_TREE_STEP_M * 0.76
+          const cl = l + (hash(seed + 5.7) - 0.5) * PARK_TREE_STEP_M * 0.76
+          if (!ringContains(park.ring, ca, cl) || ringMinEdgeDist(park.ring, ca, cl) < PARK_TREE_EDGE_MARGIN_M) continue
+          if (!canPlace(ca, cl, PARK_TREE_MIN_SPACING_M)) continue
+          registerTree(ca, cl)
+          out.push(Math.round(ca * 10), Math.round(cl * 10))
+          parkPlaced++
+        }
+      }
     }
   }
   return out
