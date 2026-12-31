@@ -1,3 +1,4 @@
+import { isHedgeOnlyEdgeBatch } from './hedgeBatch'
 import { southOrigin } from '../boston/ProvidenceApproach'
 import { appendAll } from '../../core/stackSafe'
 import * as THREE from 'three/webgpu'
@@ -1421,7 +1422,7 @@ export class StationSurroundingsSystem {
           ? this.mats.signalProps
           : this.mats.props
         : ring === 'roads'
-          ? this.mats.road
+          ? isHedgeOnlyEdgeBatch(mesh.name, geom) ? this.mats.hedge : this.mats.road
           : ring === 'B'
             ? this.mats.facadeNear
             : ring === 'Bfar'
