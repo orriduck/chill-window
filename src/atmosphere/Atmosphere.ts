@@ -8,6 +8,7 @@ import {
   cross,
   exp,
   float,
+  Fn,
   fog,
   fract,
   mix,
@@ -161,7 +162,6 @@ export class Atmosphere {
   private readonly uSnowLineWeight = uniform(0.9)
   /** 1 where the far terrain ring holds measured mountains, which must not fade in front of the horizon band. */
   readonly uFarRelief = uniform(0.0)
-  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private skyMesh: THREE.Mesh
   private rainMesh: THREE.InstancedMesh
@@ -220,10 +220,9 @@ export class Atmosphere {
   private readonly cTmpHemiGround = new THREE.Color()
   private readonly vMoonDir = new THREE.Vector3(-0.35, 0.65, -0.45).normalize()
 
-  constructor(scene: THREE.Scene, renderUniforms?: RenderFoundationUniforms) {
+  constructor(scene: THREE.Scene, _renderUniforms?: RenderFoundationUniforms) {
     this.scene = scene
     this.group.name = 'Atmosphere'
-    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
 
     // 1. TSL SkyDome: Zenith/Horizon gradient + Mie sun + Cumulus clouds + Stars + Nordic Aurora (7,400m radius for 5.2km Ring 2!)
     const skyGeom = new THREE.SphereGeometry(7400, 36, 22)
@@ -394,24 +393,17 @@ export class Atmosphere {
     const targetY = positionWorld.y.max(float(-2.0))
     const distanceOpticalDepth = nearDist.mul(this.uFogDensity)
 
-    const camStartAtten = exp(
-      camY.max(float(0.0)).mul(this.uFogHeightFalloff).clamp(0.0, 12.0).negate()
-    )
-    const bDeltaY = targetY.sub(camY).mul(this.uFogHeightFalloff).clamp(-8.0, 8.0)
-    const absB = abs(bDeltaY)
-    const safeDenom = select(
-      bDeltaY.greaterThanEqual(float(0.0)),
-      absB.max(float(0.002)),
-      absB.max(float(0.002)).negate()
-    )
-    const exactLineIntegral = float(1.0).sub(exp(bDeltaY.negate())).div(safeDenom)
-    const taylorLineIntegral = float(1.0).sub(bDeltaY.mul(0.5))
-    const smoothLineIntegral = mix(
-      taylorLineIntegral,
-      exactLineIntegral,
-      smoothstep(float(0.0015), float(0.008), absB)
-    )
-    const heightPathIntegral = camStartAtten.mul(smoothLineIntegral).clamp(0.0, 1.35)
+    // Integrate exp(-height * falloff) along the actual ray. Starting from its lower
+    // endpoint keeps both upward and downward aerial rays stable across many
+    // scale heights, without clipping or overflowing signed-height exponentials.
+    const heightPathIntegral = Fn(() => {
+      const lowerY = camY.min(targetY).max(0).toVar()
+      const delta = abs(targetY.sub(camY)).mul(this.uFogHeightFalloff).toVar()
+      const lowerDensity = exp(lowerY.mul(this.uFogHeightFalloff).negate()).toVar()
+      const exact = float(1).sub(exp(delta.negate())).div(delta.max(0.001))
+      const nearLevel = float(1).sub(delta.mul(0.5)).add(delta.mul(delta).div(6))
+      return lowerDensity.mul(select(delta.lessThan(0.01), nearLevel, exact))
+    })()
     const heightOpticalDepth = nearDist.mul(this.uHeightFogDensity).mul(heightPathIntegral)
 
     const expVolumetricFog = float(1.0).sub(
@@ -420,16 +412,8 @@ export class Atmosphere {
     const lowTargetWeight = exp(
       targetY.max(float(0.0)).mul(this.uFogHeightFalloff).clamp(0.0, 10.0).negate()
     )
-    // Subtle distance- & height-gated aerial perspective in all views (>280 m so foreground stays razor-sharp)
-    // combined with zoom-adaptive Rayleigh mountain ridge layering at 190-340 m camera zoom.
-    const baselineAerial = smoothstep(float(280.0), float(2100.0), viewDist)
-      .mul(lowTargetWeight.mul(0.60).add(0.40))
-      .mul(mix(float(0.032), float(0.115), this.uDaylightFactor))
-    const ridgeDepthHaze = smoothstep(float(260.0), float(1950.0), viewDist)
-      .mul(this.uAerialHazeBoost)
-      .mul(mix(float(0.11), float(0.26), this.uDaylightFactor))
-      .add(baselineAerial)
-      .clamp(0.0, 0.36)
+    // Beer-Lambert extinction already supplies aerial perspective. A second
+    // zoom-dependent veil washed out nearby roofs and shadows when orbiting.
     // Smoothly dissolve Ring 2's outer mountain horizon (3,200–5,050m) into atmospheric sky perspective
     const horizonMerge = smoothstep(float(2600.0), float(5050.0), viewDist).mul(0.95)
       .mul(float(1.0).sub(smoothstep(float(60.0), float(300.0), targetY.sub(camY)).mul(this.uFarRelief).mul(0.8)))
@@ -439,7 +423,6 @@ export class Atmosphere {
       smoothstep(float(4150.0), float(5150.0), viewDist)
     )
     const fogFactor = expVolumetricFog
-      .add(ridgeDepthHaze.mul(float(1.0).sub(expVolumetricFog)))
       .max(horizonMerge)
       .clamp(0.0, 1.0)
       .min(farFogCeiling)
@@ -460,7 +443,7 @@ export class Atmosphere {
     const sunScatter = miePhase.mul(this.uSunScatterStrength).mul(1.08).clamp(0.0, 0.78)
     const aerialCoolWeight = lowTargetWeight
       .mul(this.uValleyCoolStrength)
-      .add(smoothstep(float(220.0), float(1500.0), viewDist).mul(float(0.45).add(this.uAerialHazeBoost.mul(0.18))))
+      .add(smoothstep(float(220.0), float(1500.0), viewDist).mul(0.45))
       .clamp(0.0, 0.90)
     const valleyBaseColor = mix(this.uFogHorizonColor, this.uFogValleyColor, aerialCoolWeight)
     const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))

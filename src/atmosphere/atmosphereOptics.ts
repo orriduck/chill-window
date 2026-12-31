@@ -133,9 +133,11 @@ export function computeAtmosphereLightingProfile(params: {
   const { daylightFactor, goldenFactor, twilightFactor, nightFactor } = solar
   const marshBoost = clamp01(params.marshHumidity ?? 0)
 
-  let fogDensity = lerp(0.00016, 0.00010, daylightFactor) + goldenFactor * 0.000024 + marshBoost * 0.00011
+  // Clear-air extinction is an estimate, separate from the shallow humid layer.
+  // Keep city-scale paths transparent; distant ridges accumulate depth naturally.
+  let fogDensity = lerp(0.000060, 0.000040, daylightFactor) + goldenFactor * 0.000024 + marshBoost * 0.00011
   let heightFogDensity =
-    lerp(0.00058, 0.00034, daylightFactor) + goldenFactor * 0.00020 + marshBoost * 0.00115
+    lerp(0.00028, 0.00014, daylightFactor) + goldenFactor * 0.00020 + marshBoost * 0.00115
   let fogHeightFalloff = lerp(0.036, 0.044, daylightFactor) - marshBoost * 0.004
   let weatherMistFactor = marshBoost * 0.20
   let maxFogOpacity = 0.86

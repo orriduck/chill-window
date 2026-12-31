@@ -248,9 +248,11 @@ class Band {
     const skirtFade = smoothstep(float(-BAND_SKIRT_DEPTH_M), float(-BAND_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
     let opacity: Node = this.albedoNode.a.mul(this.uWeight).mul(skirtFade)
     if (spec.kind === 'skyline') {
-      const arcEdge = smoothstep(float(0), float(0.04), t).mul(float(1).sub(smoothstep(float(0.96), float(1), t)))
-      const belowHorizon = float(1).sub(smoothstep(float(-8), float(8), above))
-      opacity = opacity.mul(mix(float(1), arcEdge, belowHorizon))
+      // The image boundary exists above the horizon too: feather the whole arc,
+      // including tower silhouettes, rather than only the buried ground skirt.
+      const arcEdge = smoothstep(float(0), float(0.25), t).mul(float(1).sub(smoothstep(float(0.75), float(1), t)))
+      const topEdge = smoothstep(float(0), float(0.08), vTex)
+      opacity = opacity.mul(arcEdge).mul(topEdge)
     }
     mat.opacityNode = opacity
     this.mat = mat
