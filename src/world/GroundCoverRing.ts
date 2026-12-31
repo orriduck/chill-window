@@ -37,7 +37,7 @@ import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
 import { riverSpot } from './rivers'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry, extractMergedReedGeometry } from './ReedLod'
-import { STATION_KIT_LOAD_M, insideLegWater, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpVersion } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideLegWater, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpVersion, stationKitTerrainVersion } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
@@ -301,6 +301,9 @@ export class GroundCoverRing {
   private lastRingStep = Number.NaN
   private lastFarRingStep = Number.NaN
   private activeCount = 0
+  private workFrame = ''
+  private nearWork: { key: number; steps: Steps<CachedCoverStep> } | null = null
+  private farWork: { key: number; steps: Steps<CachedCoverStep> } | null = null
   private needsRepack = true
   private readonly frustum = new THREE.Frustum()
   private readonly projScreen = new THREE.Matrix4()
@@ -506,6 +509,8 @@ export class GroundCoverRing {
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
+    this.nearWork = this.farWork = null
+    this.lastRingStep = this.lastFarRingStep = Number.NaN
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
     this.lastPackCamPos.sub(delta)
@@ -547,7 +552,7 @@ export class GroundCoverRing {
   }
 
   public get pending(): boolean {
-    return this.pendingSteps.length > 0 || this.pendingFarSteps.length > 0
+    return this.nearWork !== null || this.farWork !== null || this.pendingSteps.length > 0 || this.pendingFarSteps.length > 0
   }
 
   public *rebuildSteps(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): Steps {
@@ -558,6 +563,7 @@ export class GroundCoverRing {
     this.groundVersion = legHousesVersion() + trackClearanceVersion()
     this.builtUpVersion = stationKitBuiltUpVersion()
     this.routeLeg = this.spline.portland?.leg ?? null
+    this.nearWork = this.farWork = null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.pendingSteps.length = 0
@@ -623,6 +629,13 @@ export class GroundCoverRing {
       }
     }
 
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${stationKitTerrainVersion()}`
+    if (frame !== this.workFrame) {
+      this.workFrame = frame
+      if (this.nearWork) this.pendingSteps.unshift(this.nearWork.key)
+      if (this.farWork) this.pendingFarSteps.unshift(this.farWork.key)
+      this.nearWork = this.farWork = null
+    }
     const centerStep = Math.floor(centerS / RING_STEP_M)
     if (centerStep !== this.lastRingStep) {
       this.lastRingStep = centerStep
@@ -643,16 +656,6 @@ export class GroundCoverRing {
       }
       if (this.pendingSteps.length > 1) {
         this.pendingSteps.sort((a, b) => Math.abs(a - centerStep) - Math.abs(b - centerStep))
-      }
-    }
-
-    // Time-budgeted incremental near-step builds (max 2/frame) to prevent cruise/station-load hitches
-    for (let built = 0; built < 2 && this.pendingSteps.length > 0; ) {
-      const nextSt = this.pendingSteps.shift()!
-      if (!this.stepCache.has(nextSt) || this.dirtySteps.delete(nextSt)) {
-        this.stepCache.set(nextSt, this.buildStep(nextSt))
-        this.needsRepack = true
-        built++
       }
     }
 
@@ -680,14 +683,33 @@ export class GroundCoverRing {
       }
     }
 
-    // Time-budgeted incremental far-step builds (max 2/frame) to prevent cruise/station-load hitches
-    for (let built = 0; built < 2 && this.pendingFarSteps.length > 0; ) {
-      const nextFst = this.pendingFarSteps.shift()!
-      if (!this.farStepCache.has(nextFst) || this.dirtyFarSteps.delete(nextFst)) {
-        this.farStepCache.set(nextFst, this.buildFarStep(nextFst))
-        this.needsRepack = true
-        built++
+    // Publish only completed steps. Existing cover stays mounted while its replacement builds.
+    const end = performance.now() + 3
+    for (let band = 0; band < 2; band++) {
+      const far = band === 1
+      const queue = far ? this.pendingFarSteps : this.pendingSteps
+      const cache = far ? this.farStepCache : this.stepCache
+      const dirty = far ? this.dirtyFarSteps : this.dirtySteps
+      let work = far ? this.farWork : this.nearWork
+      const center = far ? farCenterStep : centerStep
+      if (work && (work.key < center - (far ? 6 : 5) || work.key > center + 7)) work = null
+      while (performance.now() < end) {
+        if (!work) {
+          const key = queue.shift()
+          if (key === undefined) break
+          if (cache.has(key) && !dirty.has(key)) continue
+          work = { key, steps: far ? this.buildFarStepSteps(key) : this.buildStepSteps(key) }
+        }
+        const next = work.steps.next()
+        if (next.done) {
+          cache.set(work.key, next.value)
+          dirty.delete(work.key)
+          this.needsRepack = true
+          work = null
+        }
       }
+      if (far) this.farWork = work
+      else this.nearWork = work
     }
 
     if (!this.needsRepack && camera) {
@@ -707,6 +729,7 @@ export class GroundCoverRing {
 
   /** Marks existing cached steps dirty for budgeted in-place replacement so ground cover never vanishes for a frame. */
   private markStepsDirty(centerS: number): void {
+    this.nearWork = this.farWork = null
     const centerStep = Math.floor(centerS / RING_STEP_M)
     const minSt = centerStep - 5
     const maxSt = centerStep + 7
@@ -733,6 +756,7 @@ export class GroundCoverRing {
     this.groundVersion = legHousesVersion() + trackClearanceVersion()
     this.builtUpVersion = stationKitBuiltUpVersion()
     this.routeLeg = this.spline.portland?.leg ?? null
+    this.nearWork = this.farWork = null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.pendingSteps.length = 0
@@ -744,6 +768,10 @@ export class GroundCoverRing {
   }
 
   private buildStep(st: number): CachedCoverStep {
+    return finishSteps(this.buildStepSteps(st))
+  }
+
+  private *buildStepSteps(st: number): Steps<CachedCoverStep> {
     const s0 = st * RING_STEP_M, seed = sceneryIndex(st, RING_STEP_M)
     const ground = legGroundNear(s0, s0 + RING_STEP_M)
     // Reuse exact Ring 0 vertex heights only within this step. Later builds may see new terrain.
@@ -794,6 +822,7 @@ export class GroundCoverRing {
     const mat4 = new THREE.Matrix4()
 
     for (let i = 0; i < grassPerStep + shrubPerStep + nearPerStep; i++) {
+      if (i % 8 === 7) yield
       const isShrub = i >= grassPerStep && i < grassPerStep + shrubPerStep
       const isNear = i >= grassPerStep + shrubPerStep
       const salt = isShrub ? 1 : isNear ? 2 : 0
@@ -940,6 +969,10 @@ export class GroundCoverRing {
    * zero visible 68–96 m bald cutoff ring while keeping total triangle count dramatically lower.
    */
   private buildFarStep(fst: number): CachedCoverStep {
+    return finishSteps(this.buildFarStepSteps(fst))
+  }
+
+  private *buildFarStepSteps(fst: number): Steps<CachedCoverStep> {
     const s0 = fst * FAR_STEP_M, seed = sceneryIndex(fst, FAR_STEP_M)
     const ground = legGroundNear(s0, s0 + FAR_STEP_M)
     const heights = new Map<number, number>()
@@ -986,6 +1019,7 @@ export class GroundCoverRing {
     const mat4 = new THREE.Matrix4()
 
     for (let i = 0; i < farCount; i++) {
+      if (i % 8 === 7) yield
       const r1 = hash2D(seed * 5.71 + i * 0.89, 137.3)
       const r2 = hash2D(seed * 8.13 + i * 1.31, 151.7)
       const r3 = hash2D(seed * 3.47 + i * 1.93, 173.9)
@@ -1301,6 +1335,7 @@ export class GroundCoverRing {
   }
 
   public dispose(): void {
+    this.nearWork = this.farWork = null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.grassGeom.dispose()
