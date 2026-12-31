@@ -441,10 +441,10 @@ function readJsonIfExists(p) {
   return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null
 }
 
-function tracedEndBearings(pts) {
+function tracedEndBearings(pts, departureReachM = 200) {
   if (!pts || pts.length < 2) return null
   let i = 1
-  while (i < pts.length - 1 && haversineM(pts[0][0], pts[0][1], pts[i][0], pts[i][1]) < 200) i++
+  while (i < pts.length - 1 && haversineM(pts[0][0], pts[0][1], pts[i][0], pts[i][1]) < departureReachM) i++
   const depB = bearingDeg(pts[0][0], pts[0][1], pts[i][0], pts[i][1])
 
   let j = pts.length - 2
@@ -487,7 +487,9 @@ export function checkStationBearings({
   const stations = []
 
   const pts = legId ? rw[legId] : null
-  const traced = tracedEndBearings(pts)
+  // At Sargans the trace doubles back onto the Buchs branch after the
+  // platform. The first 148 m follow the kit, the 200 m chord crosses the turn.
+  const traced = tracedEndBearings(pts, legId === 'sargans-innsbruck' ? 100 : 200)
   if (legId && !traced) {
     warnings.push(`rideWays.json has no traced polyline for "${legId}" (run rideways.py to verify heading)`)
   }

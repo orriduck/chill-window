@@ -1309,7 +1309,9 @@ export class LegTowns {
           return [lm.past - half, lm.past + half] as const
         })
         .filter(([s0, s1]) => s1 > cStart && s0 < cEnd)
-      this.builder?.buildCrossing(streets, c, this.crossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridgeRanges, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      // Project only the local crossing context. Sampling the opposite end of a
+      // long leg can rebase the spline while this tile still uses its old anchor.
+      this.builder?.buildCrossing(streets, c, tileCrossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridgeRanges, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
