@@ -758,7 +758,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (blocked) excludedTreeIndices = blockedTrees(kit.trees ?? [], placer, blocked)
   else if (id === 'providence') excludedTreeIndices = clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
   else if (ZEPHYR_CLEAR_STATIONS.has(id) || MEQC_CLEAR_STATIONS.has(id)) {
-    excludedTreeIndices = clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
+    excludedTreeIndices = clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, {
+      propMargin: 0,
+      lampMargin: ZEPHYR_CLEAR_STATIONS.has(id) ? 0.85 : 0,
+      id
+    })
   }
   kitsMod.setStationKitTerrain(id, null)
   kitsMod.setBakePreviewKitId?.(null)
