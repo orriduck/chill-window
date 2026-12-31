@@ -71,6 +71,8 @@ flowchart LR
 - Hidden means `inert` and no focus, not only `opacity: 0`. An error, a message that needs an answer, and the keyboard focus bring it back.
 - Add the key to `SHORTCUT_ROWS`, then run `npm run docs:sync`: the README table comes from there.
 - Hiding the HUD is the only new control. No switch for weather, time of day or region, also not behind the key.
+- **One small type in the bar.** The place label has the size of the other cells and commas between its parts. Do not add an offset to a cell to match its text: all cells centre on one line.
+- **A short message slides, its text fades.** The row above the bar (`Doors closing`, `Departing …`) comes up from behind the bar and goes back down on an ease-out curve. Only the text changes opacity. Keep the last text mounted until the row is closed: when it leaves with the store value, an empty row slides away.
 
 ## Exact commands
 

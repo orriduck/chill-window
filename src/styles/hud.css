@@ -70,22 +70,23 @@
   width: 0;
   min-width: 100%;
   pointer-events: none;
-  opacity: 0;
   visibility: hidden;
   transition:
-    grid-template-rows 200ms var(--sign-easing),
-    opacity 180ms var(--sign-easing),
-    visibility 0s linear 200ms;
+    grid-template-rows var(--move-time) var(--sign-easing),
+    visibility 0s linear var(--move-time);
 }
 
 .hud-dock-row.is-expanded {
   grid-template-rows: 1fr;
-  opacity: 1;
   visibility: visible;
-  transition:
-    grid-template-rows 200ms var(--sign-easing),
-    opacity 180ms var(--sign-easing),
-    visibility 0s linear 0s;
+  transition-delay: 0s;
+}
+
+/* The solid row slides out from behind the bar and back. Only its text fades. */
+.hud-dock-strip > * { opacity: 0; transition: opacity var(--fade-time) ease-out; }
+.hud-dock-row.is-expanded .hud-dock-strip > .is-visible { opacity: 1; transition-duration: var(--move-time); }
+@starting-style {
+  .hud-dock-row.is-expanded .hud-dock-strip > .is-visible { opacity: 0; }
 }
 
 .hud-dock-inner {
@@ -140,7 +141,7 @@
   animation-play-state: paused;
 }
 
-.streaming-loader.is-visible .streaming-loader-ring {
+.hud-dock-row.is-expanded .streaming-loader.is-visible .streaming-loader-ring {
   animation-play-state: running;
 }
 
@@ -318,7 +319,8 @@
 
 .journey-carousel .journey-carousel-name { flex: 1; min-width: 0; align-self: stretch; }
 .journey-carousel .solari-text-track { height: 100%; display: grid; align-items: center; }
-.journey-carousel .solari-text-face.is-leaving { inset: auto 0; grid-area: 1 / 1; opacity: 0; }
+/* Two readings that fade lie on each other. */
+:is(.journey-carousel, .toast-banner) .solari-text-face.is-leaving { inset: auto 0; grid-area: 1 / 1; opacity: 0; }
 .journey-carousel .solari-text-face, .journey-sizer {
   font: 400 12px/1.25 var(--font-sans);
   letter-spacing: 0;
@@ -447,7 +449,7 @@
   display: flex;
   flex-direction: column;
   z-index: 28;
-  transition: bottom 200ms var(--sign-easing);
+  transition: bottom var(--move-time) var(--sign-easing);
 }
 
 .solari-popover-view, .solari-popover-audio, .solari-popover-options { right: 0; }
@@ -700,6 +702,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+.toast-text { flex: 1; }
+.toast-text .solari-text-track { display: grid; }
+.toast-text .solari-text-face { overflow: hidden; text-overflow: ellipsis; }
 .streaming-loader.is-visible + .toast-banner {
   border-left: 1px solid var(--dock-seam);
 }
@@ -1002,7 +1007,7 @@
   display: flex; flex-direction: column;
   max-height: calc(100dvh - 150px - var(--hud-dock-offset, 0px)); overflow-y: auto; scrollbar-width: none;
   background: var(--housing-bg); border: var(--frame); border-radius: var(--radius-sheet); box-shadow: var(--backlight-panel-shadow);
-  transition: bottom 200ms var(--sign-easing);
+  transition: bottom var(--move-time) var(--sign-easing);
 }
 .wayfind-options-stack .solari-popover-options { position: relative; inset: auto; width: 100%; max-height: none; transform: none; flex-shrink: 0; border: 0; box-shadow: none; }
 
@@ -1124,10 +1129,6 @@
 .swap-in { display: inline-flex; align-items: center; gap: inherit; animation: swapIn var(--fade-time) ease-out; }
 @keyframes swapIn { from { opacity: 0; transform: scale(.7); filter: blur(2px); } }
 
-/* Match the bottom of the station capitals. Details occupy the space below. */
-@media (min-width: 861px) {
-  .solari-block .wayfind-slot-core { padding-top: 4px; }
-}
 
 /* Responsive Breakpoints */
 /* Compact instrument bar for narrow viewports. */
@@ -1198,7 +1199,6 @@
   .compact-row-icon svg { width: 16px; height: 16px; }
   .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn) { padding-left: 16px; gap: 24px; }
   .compact-slider-row { padding-inline: 16px; gap: 10px; }
-  .solari-block-next-station .wayfind-slot-core { padding-top: 4px; }
   .journey-carousel { flex: 1 1 0; width: auto; height: 48px; padding-inline: var(--rail-inset); }
   .solari-block { min-height: 44px; padding: 0; -webkit-tap-highlight-color: transparent; }
   .solari-block-next-station { width: calc(3 * var(--action-size)); padding-inline: 3px; }
@@ -1305,7 +1305,7 @@
 
   .journey-carousel, .solari-block, .solari-block.solari-block-time, .selected-shape, .fold, .fold > div,
   .drawer-stage > *, .compact-drawer, .compact-drawer button, .wayfind-options-stack,
-  .hud-dock-row, .hud-dock-row.is-expanded, .streaming-loader { transition: none; }
+  .hud-dock-row, .hud-dock-strip > * { transition: none; }
 }
 
 @media (pointer: coarse) {
