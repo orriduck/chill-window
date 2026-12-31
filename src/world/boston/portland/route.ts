@@ -286,11 +286,14 @@ export class PortlandRoute {
       // beyond Soldiers Field Road on its measured grade.
       const yard = Math.max(0, Math.min(1, (d - 5700) / 95, (7010 - d) / 350))
       const width = lateralM > 0 ? (d < 1870 ? 30 : 19) : 54 + 64 * yard
-      const mix = Math.min(1, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
+      const join = this.westArm(d) ? 1 : 1 - from / YARD_FADE_M
+      const mix = Math.min(1, join, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
       if (mix > 0) original += (trackElev - .22 - original) * mix
       if (mix === 1 && !measured) return original
     }
     if (measured) return original + (trackElev + westLand(d, lateralM) - original) * measured
+    // The survey of the west arm ends the north arm too: one bank runs through the switch.
+    if (this.alignment === 'north' && !this.atPortlandFork && d < rail.toe && from < YARD_FADE_M) original += (trackElev + westLand(d, lateralM) - original) * westLandShare(d, lateralM)
     const works = this.works(d), crossing = works.crossing(d), bridge = works.bridge(d)
     if (land && Math.abs(lateralM) < land.reach) {
       const weight = Math.min(1, from / YARD_FADE_M, (land.reach - Math.abs(lateralM)) / (land.reach * 0.32))
