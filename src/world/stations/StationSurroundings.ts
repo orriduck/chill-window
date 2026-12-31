@@ -193,7 +193,7 @@ const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 export interface StationSplineLike {
   readonly bostonDeparture?: boolean
   readonly portland?: PortlandRoute | null
-  sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3; stationFactor?: number }
+  sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3; stationFactor?: number; tunnelFactor?: number }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
   getRebaseVersion?(): number

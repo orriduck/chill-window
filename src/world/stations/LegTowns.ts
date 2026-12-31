@@ -1051,7 +1051,7 @@ export class LegTowns {
       top = fit.top
       floors = fit.floors
     }
-    if (Math.abs(h.lateralM) - (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2 < BED_CLEAR_M) {
+    if (Math.abs(h.lateralM) - (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2 < BED_CLEAR_M && (this.spline.sampleLocal(own.nearestS).tunnelFactor ?? 0) > 0.45) {
       return { x, z, ux, uz, base: top, top, floors, foot: 0.2, overRail: true }
     }
     return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
