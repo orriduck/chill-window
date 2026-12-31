@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Document } from '@gltf-transform/core'
 // @ts-expect-error -- untyped ESM station-pack helper
-import { clearProvidenceStreets, clearStationStreets, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/providence.mjs'
+import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/providence.mjs'
 
 const ROAD_CODE = 16
 
@@ -95,5 +95,16 @@ describe('California Zephyr street/water pack clearing', () => {
     const props = { lamps: [], signals: [10.3, 0, 5, 0], signalMasts: [] }
     clearProvidenceStreets(scene, { trees: [] }, placer, props, ROAD_CODE)
     expect(props.signals.length).toBe(0)
+  })
+
+  it('drops Omaha orphaned cross-yard cls=4 oneway slabs while preserving adjacent city streets', () => {
+    const roads = [
+      [4, 2, 33, 2465, 1582, 3005, -708],
+      [4, 2, 43, 3005, -708, 2564, 1341, 2465, 1582],
+      [4, 0, 33, 4056, -482, 3005, -708],
+      [6, 0, 30, 3005, -708, 3269, -1850]
+    ]
+    const kept = dropOmahaYardCrossSlabs(roads)
+    expect(kept).toEqual([roads[2], roads[3]])
   })
 })

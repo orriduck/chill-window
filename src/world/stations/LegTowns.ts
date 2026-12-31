@@ -1295,6 +1295,10 @@ export class LegTowns {
     for (const c of this.crossings) {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
+      // Omaha station kit already owns the parallel Abbott/10th St underpass near past=316/323 m;
+      // skipping the duplicate open-line under-crossing eliminates the dark cutout under the train
+      // and the two stranded inter-track gray slabs across the parallel yard tracks.
+      if (this.line?.id === 'omaha-osceola' && c.kind === 'under' && past >= 305 && past <= 335) continue
       yield
       const [cOff0, cOff1] = openingOf(c)
       const cStart = past + cOff0 - LINE_BRIDGE_ABUTMENT_M, cEnd = past + cOff1 + LINE_BRIDGE_ABUTMENT_M

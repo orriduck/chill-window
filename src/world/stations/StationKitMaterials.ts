@@ -806,7 +806,8 @@ export function createStationKitMaterials(
   const gravel = mix(color('#8f8778'), color('#6b5a43'), isOneway).mul(float(0.72).add(grit.mul(0.5)))
   const vergeBase = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
   const verge = grassScan ? vergeBase.mul(grassScan.detail.clamp(0.52, 1.65)) : vergeBase
-  const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8)
+  // Dutch/EU red cycle-track paint (#6e3a33) does not apply to North American paved concrete/asphalt trails (`uDoubleCentre === 1`).
+  const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(float(1).sub(uDoubleCentre)).mul(0.8)
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
   const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
   // Two-way centerlines use uCentreColour; US/CA one-way left edge lines (rAcross > 0) also use yellow uCentreColour per MUTCD.

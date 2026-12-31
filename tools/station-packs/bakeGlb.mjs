@@ -739,7 +739,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const excludedTreeIndices = id === 'providence'
     ? clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
     : ZEPHYR_CLEAR_STATIONS.has(id)
-      ? clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0 })
+      ? clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
       : []
   await MeshoptEncoder.ready
   await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
