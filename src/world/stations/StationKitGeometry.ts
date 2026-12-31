@@ -194,7 +194,7 @@ export interface KitPlacer {
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
   /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
   /** True when a far Ring D tower lands in an open-line lake/estuary or on a distant open-line bend curled back across this station's disk. */
-  farBlocked?(x: number, z: number, radiusM: number): boolean
+  farBlocked?(x: number, z: number, radiusM: number, corridor?: boolean): boolean
   rows?(first: number, pitchM: number): KitLineRow[]
   /** The kit is a committed file (Boston): house feet and ground pieces stay as they are in it. */
   readonly committed?: boolean
@@ -1352,7 +1352,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
-    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl))) continue
+    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl), indexBase >= kit.b.length)) continue
     const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
@@ -1540,7 +1540,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
-    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl))) continue
+    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(ca, cl), indexBase >= (kit.bf?.length ?? 0))) continue
     const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
@@ -1869,7 +1869,7 @@ const SERVICE_ROAD_CLS = 9
 const CUTTING_WALL_COLOUR = 0x85827b
 const BRIDGE_PIER_HALF_M = 0.62
 const BRIDGE_CONCRETE_COLOUR = 0xa8a49c
-const BRIDGE_SOFFIT_COLOUR = 0x676561
+export const BRIDGE_SOFFIT_COLOUR = 0x676561
 const PORTAL_HEADWALL_COLOUR = 0x8d8982
 const RAIL_BORE_COLOUR = 0x3b3a37
 const PORTAL_MOUTH_COLOUR = 0x141517

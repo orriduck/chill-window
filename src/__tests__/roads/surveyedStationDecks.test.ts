@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildRoads, newAcc, ROAD_MARK_CODE, type KitExclusion, type KitPlacer, type SerializedRoadGraph, type StationKitData } from '../../world/stations/StationKitGeometry'
+import { BRIDGE_SOFFIT_COLOUR, buildRoads, newAcc, rgb, ROAD_MARK_CODE, type KitExclusion, type KitPlacer, type SerializedRoadGraph, type StationKitData } from '../../world/stations/StationKitGeometry'
 
 it('keeps both edges and the underside of a continuous bridge above a valley on one surveyed surface', () => {
   const placer: KitPlacer = {
@@ -22,10 +22,10 @@ it('keeps both edges and the underside of a continuous bridge above a valley on 
   }
   const acc = newAcc(), run = buildRoads(kit, placer, ex, acc, 1000, { roadGraph: graph })
   while (!run.next().done) { /* Build the surfaces a rider sees. */ }
-  const asphalt: number[] = [], soffit: number[] = []
+  const asphalt: number[] = [], soffit: number[] = [], soffitRgb = rgb(BRIDGE_SOFFIT_COLOUR)
   for (let i = 0; i < acc.pos.length / 3; i++) {
     if (Math.abs(acc.tint[i * 4 + 3] * 255 - ROAD_MARK_CODE) < 0.01 && acc.nrm[i * 3 + 1] > 0.9) asphalt.push(acc.pos[i * 3 + 1])
-    if (acc.nrm[i * 3 + 1] < -0.9) soffit.push(acc.pos[i * 3 + 1])
+    if (acc.nrm[i * 3 + 1] < -0.9 && Math.hypot(acc.tint[i * 4] - soffitRgb[0], acc.tint[i * 4 + 1] - soffitRgb[1], acc.tint[i * 4 + 2] - soffitRgb[2]) < 0.02) soffit.push(acc.pos[i * 3 + 1])
   }
   expect(asphalt.length).toBeGreaterThanOrEqual(4)
   expect(soffit.length).toBeGreaterThanOrEqual(4)
