@@ -662,43 +662,57 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
       if ((i === 0 || i === rows.length - 1) && r.own < 0.05) return false
       return true
     }
-    // Per-run minimum feasible grade between pinned endpoints so approaches whose pinned deck end
-    // and pinned ground endpoint exceed overMaxGrade ease evenly instead of dumping into a 1-row cliff.
-    const runGrade: number[] = rows.map(() => overMaxGrade)
-    let rStart = 0
-    while (rStart < rows.length) {
-      if (!canAdjust(rStart)) { rStart++; continue }
-      let rEnd = rStart
-      while (rEnd + 1 < rows.length && canAdjust(rEnd + 1)) rEnd++
-      const pinL = rStart > 0 && rows[rStart - 1] ? rStart - 1 : -1
-      const pinR = rEnd + 1 < rows.length && rows[rEnd + 1] ? rEnd + 1 : -1
-      let req = overMaxGrade
-      const need = (yHi: number, yLo: number, dAlong: number) => {
-        if (dAlong > 1e-4 && yHi > yLo) req = Math.max(req, (yHi - yLo) / dAlong)
-      }
-      if (pinL >= 0 && pinR >= 0) {
-        const a = rows[pinL]!, b = rows[pinR]!
-        const span = Math.abs(b.along - a.along)
-        need(Math.max(a.left, b.left), Math.min(a.left, b.left), span)
-        need(Math.max(a.right, b.right), Math.min(a.right, b.right), span)
-      }
-      // Also account for elevated bridge-deck points (own >= 0.5) inside the run that exceed the
-      // outer pinned ground endpoint (e.g. Cambridge St crossing 15 cresting past the rail bed before descending).
-      for (let i = rStart; i <= rEnd; i++) {
-        const r = rows[i]!
-        if (r.own < 0.5) continue
-        if (pinL >= 0 && rows[pinL]!.own < 0.05) {
-          const a = rows[pinL]!, d = Math.abs(r.along - a.along)
-          need(r.left, a.left, d); need(r.right, a.right, d)
+      // Apply each needed grade only between the elevated deck point and the outer pinned endpoint it descends to,
+      // so a steep shore drop on one side of a continuous deck never un-clamps the opposite abutment.
+      const runGrade: number[] = rows.map(() => overMaxGrade)
+      let rStart = 0
+      while (rStart < rows.length) {
+        if (!canAdjust(rStart)) { rStart++; continue }
+        let rEnd = rStart
+        while (rEnd + 1 < rows.length && canAdjust(rEnd + 1)) rEnd++
+        const pinL = rStart > 0 && rows[rStart - 1] ? rStart - 1 : -1
+        const pinR = rEnd + 1 < rows.length && rows[rEnd + 1] ? rEnd + 1 : -1
+        const reqRange = (from: number, to: number, yHi: number, yLo: number, dAlong: number) => {
+          if (dAlong <= 1e-4 || yHi <= yLo) return
+          const g = (yHi - yLo) / dAlong
+          if (g <= overMaxGrade) return
+          for (let i = from; i <= to; i++) runGrade[i] = Math.max(runGrade[i], g)
         }
-        if (pinR >= 0 && rows[pinR]!.own < 0.05) {
-          const b = rows[pinR]!, d = Math.abs(b.along - r.along)
-          need(r.left, b.left, d); need(r.right, b.right, d)
+        if (pinL >= 0 && pinR >= 0) {
+          const a = rows[pinL]!, b = rows[pinR]!
+          const span = Math.abs(b.along - a.along)
+          reqRange(rStart, rEnd, Math.max(a.left, b.left), Math.min(a.left, b.left), span)
+          reqRange(rStart, rEnd, Math.max(a.right, b.right), Math.min(a.right, b.right), span)
         }
+        // Also account for elevated bridge-deck points (own >= 0.5) inside the run that exceed the
+        // outer pinned ground endpoint (e.g. Cambridge St crossing 15 cresting past the rail bed before descending).
+        // On a continuousDeck where both approaches share one run, bound each side to its own bridge abutment
+        // (`firstFullDeck` / `lastFullDeck`) so a steep shore drop on one side never un-clamps the opposite abutment.
+        let firstFullDeck = rEnd, lastFullDeck = rStart
+        if (c.continuousDeck) {
+          firstFullDeck = -1
+          lastFullDeck = -1
+          for (let i = rStart; i <= rEnd; i++) {
+            if (rows[i]!.own < 0.99) continue
+            if (firstFullDeck < 0) firstFullDeck = i
+            lastFullDeck = i
+          }
+          if (firstFullDeck < 0) { firstFullDeck = rEnd; lastFullDeck = rStart }
+        }
+        for (let i = rStart; i <= rEnd; i++) {
+          const r = rows[i]!
+          if (r.own < 0.5) continue
+          if (i <= firstFullDeck && pinL >= 0 && rows[pinL]!.own < 0.05) {
+            const a = rows[pinL]!, d = Math.abs(r.along - a.along)
+            reqRange(rStart, i, r.left, a.left, d); reqRange(rStart, i, r.right, a.right, d)
+          }
+          if (i >= lastFullDeck && pinR >= 0 && rows[pinR]!.own < 0.05) {
+            const b = rows[pinR]!, d = Math.abs(b.along - r.along)
+            reqRange(i, rEnd, r.left, b.left, d); reqRange(i, rEnd, r.right, b.right, d)
+          }
+        }
+        rStart = rEnd + 1
       }
-      for (let i = rStart; i <= rEnd; i++) runGrade[i] = req
-      rStart = rEnd + 1
-    }
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 1; i < rows.length; i++) {
         const prev = rows[i - 1], cur = rows[i]
@@ -1208,7 +1222,8 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
   const steelDeck = Boolean(at.steelBridges && !isPath && c.cls <= 1)
   const abutCol = at.steelBridges ? GRANITE : CONCRETE
   const abutCode = at.steelBridges ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
-  const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
+  const t2 = at.track2(line[Math.floor(line.length / 2)].past), minT = Math.min(0, t2), maxT = Math.max(0, t2)
+  const overWires = c.piers ? line : line.filter((s) => s.lat > minT - 4.5 && s.lat < maxT + 4.5)
   const openViaductEnd = (endIdx: 0 | 1): boolean => {
     const atBoundary = endIdx === 0 ? c.lo === 0 : c.hi === c.points.length - 1
     if (!atBoundary) return false
@@ -1271,13 +1286,13 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
   }
   const shift = (edge[0].out - edge[1].out) / 2, wide = (edge[0].out + edge[1].out) / 2
   const supports: number[] = [r0]
-  for (const lat of [-6.4, t2 + 6.4]) {
+  for (const lat of [minT - 6.4, maxT + 6.4]) {
     const r = runTo(line, lat)
     if (Math.min(r - r0, r1 - r) > 6) supports.push(r)
   }
   supports.push(r1)
   supports.sort((a, b) => a - b)
-  const own = c.piers ?? c.legs, piers = own ? own.map((lat) => runTo(line, lat)) : supports.slice(1, -1), inside = (lat: number) => lat > -5.2 && lat < t2 + 5.2
+  const own = c.piers ?? c.legs, piers = own ? own.map((lat) => runTo(line, lat)) : supports.slice(1, -1), inside = (lat: number) => lat > minT - 5.2 && lat < maxT + 5.2
   if (!own) for (let i = 1; i < supports.length; i++) {
     const n = Math.ceil((supports[i] - supports[i - 1]) / PIER_PITCH_M)
     for (let k = 1; k < n; k++) piers.push(supports[i - 1] + ((supports[i] - supports[i - 1]) * k) / n)
@@ -1377,7 +1392,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     }
     if (!c.stairs[end]) {
       if (waterEnd[end]) continue
-      if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
+      if (s.lat > minT - ABUTMENT_CLEAR_M && s.lat < maxT + ABUTMENT_CLEAR_M) continue
       if (!endsOverBed(c, s)) {
         boxOn(acc, s, 0.95, c.continuousDeck ? c.halfM - 0.15 : wide - 0.02, c.continuousDeck ? 0 : shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
         continue

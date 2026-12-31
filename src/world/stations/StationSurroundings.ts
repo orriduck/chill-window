@@ -108,7 +108,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitOverpassesFor, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { MEASURED_KIT_RELEASE_M, STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitOverpassesFor, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
@@ -604,7 +604,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       corners[slot] = { x, z, y }
       return y
     },
-    farBlocked(x: number, z: number, radiusM: number): boolean {
+    farBlocked(x: number, z: number, radiusM: number, corridor?: boolean): boolean {
       const wx = x + anchor.x, wz = z + anchor.z
       const w = path(x, z)
       return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, () => {
@@ -615,9 +615,9 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
         if (waterY != null && typeof ev.height === 'number' && ev.height < waterY + 0.5) return true
         if (legScapeShare(ev.nearestS) > 0.5) {
           const along = Math.abs(alongFromStop(ev.nearestS, stopS))
-          if (along > radiusM + 2_000) return true
-          // Beyond the station's 2 km inner kit, yield the near-track corridor (±200 m) to the open leg's own roads, overbridges and towns.
-          if (along > 2_000 && Math.abs(ev.lateralM) < 200) return true
+          if (along > (corridor ? MEASURED_KIT_RELEASE_M : radiusM + 2_000)) return true
+          // Beyond the station's 2 km inner kit, yield Ring B/C/D fillers in the near-track corridor (±200 m) to the open leg's own roads, overbridges and towns, while keeping measured corridor buildings (`kit.e`/`kit.ef`).
+          if (!corridor && along > 2_000 && Math.abs(ev.lateralM) < 200) return true
         }
         return false
       })
