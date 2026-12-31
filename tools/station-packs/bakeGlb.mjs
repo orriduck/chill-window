@@ -22,6 +22,7 @@ import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_ST
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
+import { addProvidenceCourt, removeProvidenceRepeatBars } from './providenceCourt.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -69,7 +70,9 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const survey = existsSync(surveyPath) ? JSON.parse(readFileSync(surveyPath, 'utf8')) : null
   const sourcePath=join(rootDir,'docs/landscape/stations/road-registration',`${id}-road-shapes.json`)
   const sourceGeometry=existsSync(sourcePath)?JSON.parse(readFileSync(sourcePath,'utf8')):undefined
-  return serializeRoadGraph(compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) }), survey)
+  const graph = serializeRoadGraph(compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) }), survey)
+  if (id === 'providence') removeProvidenceRepeatBars(graph)
+  return graph
 }
 
 /** Whether a point (track-local metres) lies in the strip beside an open line whose streets are models (tools/station-refs/legroads.py). */
@@ -567,6 +570,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   )
 
   addDistrictDetails(kit, placements, placer, geomMod, ringA)
+  if (id === 'providence') addProvidenceCourt(placer, geomMod, ringA)
   record('ring A', ringA)
   const modelled = modelledStreets(id, placer, stopS)
   const streets = geomMod.newAcc(), decks = geomMod.newAcc()

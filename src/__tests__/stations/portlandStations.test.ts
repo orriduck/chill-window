@@ -117,6 +117,30 @@ describe('Boston–Portland stations', () => {
     expect(measuredLegM('boston-south', 'portland-me')).toBe(Math.round(2 * portlandGeometry.stop - portlandGeometry.end))
   })
 
+  it('keeps each stored I-295 approach at or below 8% through the deck connection', () => {
+    const plan = JSON.parse(readFileSync(new URL('r2-portland-transportation-center.json', plans), 'utf8')) as StationPlan
+    const ramps = plan.roads.filter(({ h }) => h?.some(y => y === 6.8) && h.includes(0))
+    expect(ramps.length).toBeGreaterThanOrEqual(5)
+    for (const { p, h } of ramps) {
+      for (let i = 1; i < h!.length; i++) {
+        const run = Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1])
+        expect(Math.abs(h![i] - h![i - 1])).toBeLessThanOrEqual(0.08 * run + 1e-8)
+      }
+    }
+  })
+
+  it('paves the commuter lot and bus loop beside the Portland depot', () => {
+    const site = portlandStationSites.find(s => s.pack === 'r2-portland-transportation-center')!
+    const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan
+    const { rows, first } = stationRail(site)
+    const group = buildStation(site.pack!, plan, rows, first)
+    const pavement = group.getObjectByName(site.pack + '_asphalt_platform')!
+    for (const [x, z] of [[-80, 30], [-10, 36]]) {
+      const ray = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0))
+      expect(ray.intersectObject(pavement).length).toBeGreaterThan(0)
+    }
+  })
+
   it('keeps the Portland covered walk separate from the open path and clear of the platform', () => {
     const site = portlandStationSites.find(s => s.pack === 'r2-portland-transportation-center')!
     const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan

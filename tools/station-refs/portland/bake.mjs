@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { limitApproachGrades } from './approachGrades.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
 const CACHE = join(ROOT, '.cache/portland-stations', process.argv.includes('--local') ? process.argv[process.argv.indexOf('--only') + 1] + '.json' : 'osm.json')
@@ -147,6 +148,7 @@ function bake(site, elements) {
     const h = r.p.map(q => Math.round((up.get(key(q)) ?? 0) * 10) / 10)
     plan.roads.push({ p: flat(r.p), w: r.w, ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}), ...(r.span ? { span: r.span } : {}) })
   }
+  if (site.pack === 'r2-portland-transportation-center') limitApproachGrades(plan.roads)
   return plan
 }
 

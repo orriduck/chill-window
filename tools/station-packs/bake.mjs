@@ -243,6 +243,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
             readFileSync(join(__dirname, '../station-refs/lib/roadGraph.mjs'))
           ] : []),
           ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs')), readFileSync(join(__dirname, 'farley.mjs'))] : []),
+          ...(id === 'providence' ? [readFileSync(join(__dirname, 'providenceCourt.mjs'))] : []),
           ...(streetClearanceStations.has(id) ? [readFileSync(join(__dirname, 'streetClearance.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           ...(['shanghai-hongqiao', 'suzhou-north'].includes(id) ? [readFileSync(join(__dirname, 'jinghuHall.mjs'))] : []),
