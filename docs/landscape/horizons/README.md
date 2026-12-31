@@ -74,3 +74,10 @@ York waits.
 
 Rule: ship a band only where a normal render shows it. Never draw a band in front of 3D content to make it
 show.
+
+
+## Elevated city views
+
+The generated city panorama retains the terrain canvas before painting buildings. At the source station eye height its original city layer remains available. As vertical parallax grows from 1 to 3 degrees at the nearest measured ridge distance, the shader cross-fades to the terrain-only layer; the existing 3D station/city geometry supplies buildings. The terrain uses measured per-column distance and source-eye height for vertical reprojection. Both canvases share the panorama lifetime through a weak cache, and their GPU textures are released together.
+
+The Zurich photographic skyline is a separate layer. Its authoring matte removes the photographed sky and hill background, retains the existing church/spire contours, shares alpha with the night image and bleeds surface RGB into transparent texels for filtering. The recipe is `tools/asset-studio/clean-zurich-skyline.py`; its original source pair is preserved in Git at `87408ad1:public/textures/horizons/`. No new source imagery was fetched.

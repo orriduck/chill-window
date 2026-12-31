@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cos, exp, float, max, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, Fn, If, cos, exp, float, max, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../../atmosphere/seasonalSnow'
 import { tslFbm3Pair, tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
@@ -18,6 +18,7 @@ import {
 import { regionWeightOf, sampleRegionWeights } from '../RegionSampler'
 import { RING2_GRID_STEP_M, RING2_HALF_EXTENT_M } from '../../UnifiedWorldSurface'
 import type { RegionId } from '../RegionSpec'
+import { PANORAMA_EYE_M, stationPanoramaTerrainLayer } from '../../stations/StationPanorama'
 
 type Node = any
 
@@ -112,6 +113,11 @@ const CITY_RING_HAZE_DIST_M = 3500
 const CITY_RING_HAZE_CAP = 0.4
 const CITY_RING_MAX_RIDGE_DIST_M = 12_000
 
+/** Move the virtual ring along the source-to-camera ray, preserving a measured ridge's angle. */
+export function cityRingEyeParallaxM(eyeY: number, sourceEyeY: number, ridgeDistM: number): number {
+  return (eyeY - sourceEyeY) * (1 - CITY_RING_RADIUS_M / Math.max(1500, ridgeDistM))
+}
+
 /** Optional live seasonal snow parameters passed from WorldStreamer to align CityRing and ProceduralRing with 3D terrain. */
 export interface HorizonSnowState {
   snowLineM?: number
@@ -157,6 +163,8 @@ export interface HorizonBandStat {
   bearingDeg: number
   /** Skylines: real camera-to-city distance; 0 for regional rings. */
   distM: number
+  /** City ring only: eye-level atlas buildings; measured terrain stays present at every height. */
+  atlasBuildingsWeight?: number
 }
 
 /**
@@ -238,7 +246,9 @@ class Band {
       const far = float(1).sub(float(1).sub(atRef).pow(this.uTrueDist.div(SKYLINE_HAZE_REF_M)))
       silhouetteHaze = far.min(mix(float(SKYLINE_FAR_HAZE_MAX), float(WEATHER_HAZE_CAP), weather))
     }
-    const haze = mix(silhouetteHaze, silhouetteHaze.add(0.28).min(atm.fogFactor), ground)
+    const haze = spec.kind === 'skyline'
+      ? atm.fogFactor.max(silhouetteHaze)
+      : mix(silhouetteHaze, silhouetteHaze.add(0.28).min(atm.fogFactor), ground)
     let rgb: Node = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze)
     if (this.emissiveNode) {
       const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
@@ -566,22 +576,29 @@ class ProceduralRing {
 class CityRing {
   readonly mesh: THREE.Mesh
   readonly uWeight = uniform(0)
-  readonly uGroundY = uniform(0)
   readonly uHeight = uniform(1)
   readonly uGroundV = uniform(0.875)
+  readonly uTopFadeV = uniform(2 / 128)
+  readonly uTerrainOnly = uniform(0)
   readonly uSnowLineM = uniform(4000)
   readonly uFreshSnow = uniform(0)
   readonly uStopElevM = uniform(0)
   private readonly albedoNode: Node
   private readonly emissiveNode: Node
+  private readonly terrainNode: Node
   private readonly ridgeDistNode: Node
   private readonly mat: THREE.MeshBasicNodeMaterial
   // Separate placeholder textures so Three.js WebGPU never merges albedoNode and emissiveNode into one binding.
   private readonly placeholderAlbedo = new THREE.Texture()
   private readonly placeholderEmissive = new THREE.Texture()
+  private readonly placeholderTerrain = new THREE.Texture()
   private readonly ridgePlaceholder: THREE.DataTexture
+  private readonly parallaxAttr: THREE.BufferAttribute
+  private parallaxEyeDelta = Number.NaN
   private albedoTex: THREE.CanvasTexture | null = null
   private emissiveTex: THREE.CanvasTexture | null = null
+  private terrainTex: THREE.CanvasTexture | null = null
+  private nearestRidgeM = CITY_RING_RADIUS_M
   private ridgeDistTex: THREE.DataTexture | null = null
   panorama: StationKitPanorama | null = null
   weight = 0
@@ -605,20 +622,29 @@ class CityRing {
     const uvN = vec2(t, vTex)
     this.albedoNode = texture(this.placeholderAlbedo, uvN)
     this.emissiveNode = texture(this.placeholderEmissive, uvN)
+    this.terrainNode = texture(this.placeholderTerrain, uvN)
+    const surface = Fn(() => {
+      const sampled = vec4(0).toVar()
+      If(this.uTerrainOnly.lessThan(0.001), () => { sampled.assign(this.albedoNode) })
+        .ElseIf(this.uTerrainOnly.greaterThan(0.999), () => { sampled.assign(this.terrainNode) })
+        .Else(() => { sampled.assign(mix(this.albedoNode, this.terrainNode, this.uTerrainOnly)) })
+      return sampled
+    })()
     this.ridgeDistNode = texture(this.ridgePlaceholder, vec2(t, float(0.5)))
 
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide })
-    mat.positionNode = vec3(sin(ang).mul(CITY_RING_RADIUS_M), yLocal, cos(ang).mul(CITY_RING_RADIUS_M))
-    const above = positionWorld.y.sub(this.uGroundY)
+    mat.positionNode = vec3(sin(ang).mul(CITY_RING_RADIUS_M), yLocal.add(attribute('aEyeParallax', 'float')), cos(ang).mul(CITY_RING_RADIUS_M))
+    const above = yLocal
     const ground = float(1).sub(smoothstep(float(-60), float(GROUND_HAZE_M), above))
     const weather = smoothstep(0.2, 0.8, atm.mist)
     const atRef = mix(float(CITY_RING_HAZE_CAP), float(WEATHER_HAZE_CAP), weather)
     const silhouetteHaze = float(1).sub(float(1).sub(atRef).pow(CITY_RING_HAZE_DIST_M / SKYLINE_HAZE_REF_M))
-    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
 
     // Terrain pixels clear emissive alpha to 0 in StationPanorama; buildings and sky stay at 1.
     // Keep smoothstep edges strictly ascending (low < high) for WGSL conformance.
-    const isTerrain = float(1).sub(smoothstep(float(0.25), float(0.65), this.emissiveNode.a))
+    const isTerrain = float(1).sub(smoothstep(float(0.25), float(0.65), this.emissiveNode.a)).max(this.uTerrainOnly)
+    // The measured terrain and its continuation share the same aerial perspective at every height.
+    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground.max(isTerrain))
     const ridgeDistM = this.ridgeDistNode.r.mul(CITY_RING_MAX_RIDGE_DIST_M)
     const distRatio = max(float(0.25), ridgeDistM.div(CITY_RING_RADIUS_M))
     const relElevM = above.max(0).mul(distRatio)
@@ -639,23 +665,27 @@ class CityRing {
     const snowMask = smoothstep(float(0.28), float(0.60), effectiveSnow).mul(isTerrain)
 
     const rockShade = mix(float(0.86), float(1.10), strataNoise.mul(0.6).add(detailNoise.mul(0.4)))
-    const baseAlbedo = mix(this.albedoNode.rgb, this.albedoNode.rgb.mul(rockShade), isTerrain)
+    const baseAlbedo = mix(surface.rgb, surface.rgb.mul(rockShade), isTerrain)
     const snowAlbedo = mix(vec3(0.66, 0.74, 0.84), vec3(0.92, 0.95, 0.99), ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2))
     const finalAlbedo = mix(baseAlbedo, snowAlbedo, snowMask)
 
-    const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
+    const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN).mul(float(1).sub(this.uTerrainOnly))
     mat.colorNode = mix(finalAlbedo.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
     const skirtFade = smoothstep(float(-CITY_RING_SKIRT_DEPTH_M), float(-CITY_RING_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
+    const topFade = smoothstep(float(0), this.uTopFadeV, vTex)
     // Gentle periodic treeline / coastal bluff silhouette breakup on low-elevation terrain crests (never clips buildings)
     const crestCircle = vec2(cos(ang), sin(ang))
     const crestNoise = tslNoise2D(crestCircle.mul(44.0).add(vec2(9.3, 21.7))).mul(0.58)
       .add(tslNoise2D(crestCircle.mul(112.0).add(vec2(37.1, 6.4))).mul(0.42))
     const lowCoastal = float(1).sub(smoothstep(float(90.0), float(260.0), relElevM))
-    const crestEdge = smoothstep(float(0.15), float(0.95), this.albedoNode.a).mul(float(1).sub(smoothstep(float(0.96), float(1.0), this.albedoNode.a)))
-    const crestBreak = mix(float(1.0), smoothstep(float(0.24), float(0.76), crestNoise.add(this.albedoNode.a.sub(0.5).mul(0.75))), isTerrain.mul(lowCoastal).mul(crestEdge))
-    mat.opacityNode = this.albedoNode.a.mul(crestBreak).mul(this.uWeight).mul(skirtFade)
+    const crestEdge = smoothstep(float(0.15), float(0.95), surface.a).mul(float(1).sub(smoothstep(float(0.96), float(1.0), surface.a)))
+    const crestBreak = mix(float(1.0), smoothstep(float(0.24), float(0.76), crestNoise.add(surface.a.sub(0.5).mul(0.75))), isTerrain.mul(lowCoastal).mul(crestEdge))
+    mat.opacityNode = surface.a.mul(crestBreak).mul(this.uWeight).mul(skirtFade).mul(topFade)
     this.mat = mat
-    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS, true), mat)
+    const geom = stripGeometry(PROCEDURAL_RING_SEGMENTS, true)
+    this.parallaxAttr = new THREE.Float32BufferAttribute(new Float32Array((PROCEDURAL_RING_SEGMENTS + 1) * 2), 1)
+    geom.setAttribute('aEyeParallax', this.parallaxAttr)
+    this.mesh = new THREE.Mesh(geom, mat)
     this.mesh.name = `HorizonBand_${CITY_RING_ID}`
     this.mesh.frustumCulled = false
     this.mesh.castShadow = false
@@ -668,13 +698,17 @@ class CityRing {
     if (p === this.panorama) return
     this.albedoTex?.dispose()
     this.emissiveTex?.dispose()
+    this.terrainTex?.dispose()
     this.ridgeDistTex?.dispose()
-    this.albedoTex = this.emissiveTex = null
+    this.albedoTex = this.emissiveTex = this.terrainTex = null
     this.ridgeDistTex = null
     this.panorama = p
+    this.parallaxEyeDelta = Number.NaN
     if (!p) {
       this.albedoNode.value = this.placeholderAlbedo
       this.emissiveNode.value = this.placeholderEmissive
+      this.terrainNode.value = this.placeholderTerrain
+      this.uTerrainOnly.value = 0
       this.ridgeDistNode.value = this.ridgePlaceholder
       this.uStopElevM.value = 0
       return
@@ -685,11 +719,19 @@ class CityRing {
       tex.wrapS = THREE.RepeatWrapping
       tex.wrapT = THREE.ClampToEdgeWrapping
       tex.colorSpace = THREE.SRGBColorSpace
+      // A horizon silhouette has transparent padding, not a clamped opaque mip border.
+      tex.minFilter = THREE.LinearFilter
+      tex.generateMipmaps = false
       tex.needsUpdate = true
       return tex
     }
     this.albedoTex = make(p.albedo)
     this.emissiveTex = make(p.emissive)
+    const terrain = stationPanoramaTerrainLayer(p.albedo)
+    this.terrainTex = terrain ? make(terrain) : null
+    this.terrainNode.value = this.terrainTex ?? this.albedoTex
+    this.nearestRidgeM = CITY_RING_RADIUS_M
+    for (const d of p.ridgeDistM ?? []) if (d > 0) this.nearestRidgeM = Math.min(this.nearestRidgeM, d)
     this.albedoNode.value = this.albedoTex
     this.emissiveNode.value = this.emissiveTex
     if (p.ridgeDistM && p.ridgeDistM.length > 0) {
@@ -718,7 +760,30 @@ class CityRing {
     const h = p.albedo.height
     this.uHeight.value = CITY_RING_RADIUS_M * Math.PI * 2 * (h / w)
     this.uGroundV.value = p.groundV
+    this.uTopFadeV.value = 2 / h
     this.warmFrames = WARM_FRAMES
+  }
+
+  updatePerspective(eyeY: number, sourceEyeY: number): void {
+    const delta = eyeY - sourceEyeY
+    // A single eye-level city image cannot reveal buildings hidden by other buildings.
+    // Hand those pixels to the real 3D city as parallax grows; retain the measured hills.
+    const angle = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(delta), Math.max(1500, this.nearestRidgeM)))
+    this.uTerrainOnly.value = this.terrainTex ? THREE.MathUtils.smoothstep(angle, 1, 3) : 0
+    if (Math.abs(delta - this.parallaxEyeDelta) < 0.01) return
+    this.parallaxEyeDelta = delta
+    const distances = this.panorama?.ridgeDistM
+    const values = this.parallaxAttr.array as Float32Array
+    for (let i = 0; i <= PROCEDURAL_RING_SEGMENTS; i++) {
+      const x = (i / PROCEDURAL_RING_SEGMENTS) * (distances?.length ?? 1)
+      const i0 = Math.floor(x)
+      const d0 = distances?.[i0 % distances.length] ?? CITY_RING_RADIUS_M
+      const d1 = distances?.[(i0 + 1) % distances.length] ?? CITY_RING_RADIUS_M
+      const d = d0 + (d1 - d0) * (x - i0)
+      const offset = cityRingEyeParallaxM(eyeY, sourceEyeY, d)
+      values[i * 2] = values[i * 2 + 1] = offset
+    }
+    this.parallaxAttr.needsUpdate = true
   }
 
   releaseIfMatching(evicted: StationKitPanorama): void {
@@ -739,6 +804,7 @@ class CityRing {
     this.mat.dispose()
     this.placeholderAlbedo.dispose()
     this.placeholderEmissive.dispose()
+    this.placeholderTerrain.dispose()
     this.ridgePlaceholder.dispose()
   }
 }
@@ -831,8 +897,12 @@ export class HorizonBandSystem {
       if (!band.albedo) continue
       const w = band.spec.kind === 'regional' ? regionWeightOf(weights, band.spec.region) : this.placeSkyline(band, band.spec, trainS, cameraPos)
       band.uWeight.value = w
-      band.uGroundY.value = this.baseY
-      band.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
+      // A city card belongs at its mapped anchor's ground, not the surrounding mountain mean.
+      const bandBaseY = band.spec.kind === 'skyline' && w > 0
+        ? this.surface.sampleTerrainHeight(this.anchor.x + o.x, this.anchor.z + o.z) - o.y
+        : this.baseY
+      band.uGroundY.value = bandBaseY
+      band.mesh.position.set(cameraPos.x, bandBaseY, cameraPos.z)
       const warming = band.warmFrames > 0
       if (warming) band.warmFrames--
       band.mesh.visible = w > 0.002 || warming
@@ -862,8 +932,10 @@ export class HorizonBandSystem {
     }
     city.weight = !snap && dt > 0 ? city.weight + THREE.MathUtils.clamp(target - city.weight, -CITY_RING_FADE_PER_S * dt, CITY_RING_FADE_PER_S * dt) : target
     city.uWeight.value = city.weight
-    city.uGroundY.value = this.baseY
-    city.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
+    // The atlas was measured at this station's eye height, not the mean hills around the live camera.
+    const sourceEyeY = p ? this.spline.sampleLocal(p.stopS).pos.y + PANORAMA_EYE_M : this.baseY
+    city.mesh.position.set(cameraPos.x, sourceEyeY, cameraPos.z)
+    city.updatePerspective(cameraPos.y, sourceEyeY)
     const warming = city.warmFrames > 0
     if (warming) city.warmFrames--
     city.mesh.visible = Boolean(p) && (city.weight > 0.002 || warming)
@@ -881,7 +953,7 @@ export class HorizonBandSystem {
         distM: Math.round(b.trueDistM)
       })),
       { id: PROCEDURAL_RING_ID, bound: true, weight: r(this.procedural.uWeight.value), arcDeg: 360, bearingDeg: 0, distM: 0 },
-      { id: CITY_RING_ID, bound: Boolean(this.cityRing.panorama), weight: r(this.cityRing.weight), arcDeg: cityRingClosed(this.cityRing.panorama) ? 360 : 0, bearingDeg: 0, distM: 0 }
+      { id: CITY_RING_ID, bound: Boolean(this.cityRing.panorama), weight: r(this.cityRing.weight), arcDeg: cityRingClosed(this.cityRing.panorama) ? 360 : 0, bearingDeg: 0, distM: 0, atlasBuildingsWeight: r(1 - this.cityRing.uTerrainOnly.value) }
     ]
   }
 

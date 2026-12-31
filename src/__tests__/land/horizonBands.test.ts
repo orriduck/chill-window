@@ -8,7 +8,9 @@ import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, getStationIndexById, getStationStopS
 import {
   HorizonBandSystem,
   cityRingClosed,
-  scanRidgeColumn
+  scanRidgeColumn,
+  cityRingEyeParallaxM,
+  CITY_RING_RADIUS_M
 } from '../../world/regions/horizons/HorizonBandSystem'
 import { REGION_IDS, type RegionId } from '../../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
@@ -244,5 +246,20 @@ describe('horizon cache invalidation across origin shifts, rebases, and jumps', 
     sys.update(0, cam, 1 / 60)
     expect(samples).toBe(afterFirst)
     sys.dispose()
+  })
+})
+
+
+describe('city horizon from an elevated camera', () => {
+  it('keeps each measured ridge at its true angle instead of lifting a flat wall into the aerial view', () => {
+    const sourceEyeY = 24
+    const ridgeY = 400
+    for (const distanceM of [1500, 4600, 11000]) {
+      const sourceRingY = (ridgeY - sourceEyeY) * CITY_RING_RADIUS_M / distanceM
+      for (const eyeY of [24, 205, 920]) {
+        const ringY = sourceEyeY + sourceRingY + cityRingEyeParallaxM(eyeY, sourceEyeY, distanceM)
+        expect(Math.atan2(ringY - eyeY, CITY_RING_RADIUS_M)).toBeCloseTo(Math.atan2(ridgeY - eyeY, distanceM), 10)
+      }
+    }
   })
 })
