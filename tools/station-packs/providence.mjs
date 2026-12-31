@@ -9,7 +9,23 @@ function distance(x, z, [a, b], [c, d]) {
   return Math.hypot(x - a - t * u, z - b - t * v)
 }
 
+export const ZEPHYR_CLEAR_STATIONS = new Set([
+  'chicago-union',
+  'galesburg',
+  'osceola',
+  'omaha',
+  'lincoln-ne',
+  'hastings-ne',
+  'mccook',
+  'fort-morgan',
+  'denver-union'
+])
+
 export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
+  return clearStationStreets(scene, kit, placer, props, roadCode, { propMargin: MARGIN })
+}
+
+export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0 } = {}) {
   const cells = new Map()
   for (const node of scene.listChildren()) {
     const water = node.getName().endsWith('_water')
@@ -43,7 +59,7 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
       node.setExtras({ ...node.getExtras(), triangles: unique.length / 3 })
     }
   }
-  function blocked(x, z, y) {
+  function blocked(x, z, y, margin = MARGIN) {
     for (const { tri, water } of cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) ?? []) {
       // Keep furniture on a bridge above the river and below an unrelated higher deck.
       if (water && y !== undefined && tri.every(p => p[2] + 1 < y)) continue
@@ -54,7 +70,7 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
         const side = (c - a) * (z - b) - (d - b) * (x - a)
         lo = Math.min(lo, side)
         hi = Math.max(hi, side)
-        if (!water && distance(x, z, tri[j], tri[(j + 1) % 3]) < MARGIN) return true
+        if (!water && margin > 0 && distance(x, z, tri[j], tri[(j + 1) % 3]) < margin) return true
       }
       if ((lo >= 0 || hi <= 0) && hi > lo) return true
     }
@@ -63,12 +79,12 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
   const excludedTreeIndices = []
   for (let i = 0; i < kit.trees.length; i += 2) {
     const a = kit.trees[i] / 10, l = kit.trees[i + 1] / 10
-    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)) excludedTreeIndices.push(i / 2)
+    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l, undefined, MARGIN)) excludedTreeIndices.push(i / 2)
   }
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
     for (let i = 0; i < all.length; i += 4) {
-      if (!blocked(all[i], all[i + 2], all[i + 1])) clear.push(...all.slice(i, i + 4))
+      if (!blocked(all[i], all[i + 2], all[i + 1], propMargin)) clear.push(...all.slice(i, i + 4))
     }
     props[kind] = clear
   }
