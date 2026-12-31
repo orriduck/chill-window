@@ -1012,21 +1012,44 @@ function* land({ ground: { v, t, k } }: RoadLevels, world: (a: number, l: number
     flat.push(n.map((c) => c / len) as [number, number, number])
     for (const id of [t[i], t[i + 1], t[i + 2]]) n.forEach((c, u) => { sum[id][u] += c })
   }
+  const kinds = landKinds(t, k), paint = at.map(() => [0, 0, 0, 0])
+  for (let i = 0; i < t.length; i += 3) {
+    for (const id of [t[i], t[i + 1], t[i + 2]]) {
+      LAND[kinds[i / 3]].forEach((c, u) => { paint[id][u] += c })
+      paint[id][3]++
+    }
+  }
   const known = new Map<number, number>()
   for (let i = 0; i < t.length; i += 3) {
     if (i % 6000 === 0) yield
-    const kind = Number(k[i / 3])
     const ids = [0, 1, 2].map((c) => {
-      const id = t[i + c], key = id * 8 + kind
-      if (known.has(key)) return known.get(key)!
+      const id = t[i + c]
+      if (known.has(id)) return known.get(id)!
       const s = sum[id], len = Math.hypot(...s) || 1, n = s.map((x) => x / len) as [number, number, number]
       const shade = STEEP_SHADE + (1 - STEEP_SHADE) * Math.min(1, Math.max(0, (n[1] - 0.6) / 0.35))
-      const made = pushSkirtVert(acc, at[id][0], at[id][1], at[id][2], n[0], n[1], n[2], LAND[kind].map((c) => c * shade) as [number, number, number])
-      known.set(key, made)
+      const made = pushSkirtVert(acc, at[id][0], at[id][1], at[id][2], n[0], n[1], n[2], paint[id].slice(0, 3).map((c) => c / paint[id][3] * shade) as [number, number, number])
+      known.set(id, made)
       return made
     })
     orientTri(acc, ids[0], ids[1], ids[2], flat[i / 3])
   }
+}
+
+/** The kind of each land triangle. One under a street takes the kind of the land beside it, or it shows as teeth along the kerb. */
+function landKinds(t: number[], k: string): number[] {
+  const UNDER_STREET = 2, kinds = Array.from(k, Number), at = new Map<number, number[]>()
+  t.forEach((id, i) => { const list = at.get(id); if (list) list.push(Math.floor(i / 3)); else at.set(id, [Math.floor(i / 3)]) })
+  let edge = kinds.flatMap((kind, i) => kind === UNDER_STREET ? [] : [i])
+  while (edge.length) {
+    const next: number[] = []
+    for (const i of edge) for (const id of t.slice(i * 3, i * 3 + 3)) for (const j of at.get(id)!) {
+      if (kinds[j] !== UNDER_STREET) continue
+      kinds[j] = kinds[i]
+      next.push(j)
+    }
+    edge = next
+  }
+  return kinds
 }
 
 /** Parts of the flat streets of a kit that lie outside the surveyed levels. */

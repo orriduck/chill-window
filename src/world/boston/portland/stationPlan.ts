@@ -28,7 +28,7 @@ type Part =
   | { part: 'backFence'; side: 1 | -1 }
   /** `ends` are the tower centres, in metres to the left of the track. */
   | Footbridge
-interface Footbridge { part: 'footbridge'; at: number; ends: [number, number]; style: 'solid' | 'mesh'; tower: string; frame: string; stairs?: boolean }
+interface Footbridge { part: 'footbridge'; at: number; ends: [number, number]; style: 'solid' | 'mesh'; tower: string; frame: string; stairs?: boolean; depths?: [number, number] }
 export interface StationPlan {
   source: string; high: boolean; singleTrack?: boolean; estimated?: boolean
   /** Depth of the walls below the rail where the ground is not level. */
@@ -188,7 +188,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean, clearRoad?: (x: number, z: number) => boolean): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean, clearRoad?: (x: number, z: number) => boolean, landAt?: (along: number, left: number) => number): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
@@ -309,8 +309,13 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       const { along, left } = toRail(x, z)
       return groundAt!(along, left)
     }
+    const drape = (x: number, h: number, z: number): [number, number, number] => {
+      if (!landAt) return [x, h, z]
+      const { along, left } = toRail(x, z)
+      return [x, Math.max(h, landAt(along, left) + h - GROUND), z]
+    }
     for (let i = 1; i < row.length; i++) {
-      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), parts = Math.max(1, Math.ceil(length / 6))
+      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), parts = Math.max(1, Math.ceil(length / (landAt ? 2 : 6)))
       if (length < 0.2) continue
       const u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length], w = width / 2
       const ok: boolean[] = Array.from({ length: parts }, (_, k) => {
@@ -332,9 +337,13 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         const ya = y(i - 1) + (y(i) - y(i - 1)) * k / parts, yb = y(i - 1) + (y(i) - y(i - 1)) * (k + 1) / parts
         const oa = k > 0 && ok[k - 1] ? 0.15 : 0
         const ob = k < parts - 1 && ok[k + 1] ? 0.15 : 0
-        m.quad(surface,
-          [a[0] - u[0] * oa - u[1] * w, ya, a[1] - u[1] * oa + u[0] * w], [b[0] + u[0] * ob - u[1] * w, yb, b[1] + u[1] * ob + u[0] * w],
-          [b[0] + u[0] * ob + u[1] * w, yb, b[1] + u[1] * ob - u[0] * w], [a[0] - u[0] * oa + u[1] * w, ya, a[1] - u[1] * oa - u[0] * w], hex)
+        const corners = [
+          drape(a[0] - u[0] * oa - u[1] * w, ya, a[1] - u[1] * oa + u[0] * w), drape(b[0] + u[0] * ob - u[1] * w, yb, b[1] + u[1] * ob + u[0] * w),
+          drape(b[0] + u[0] * ob + u[1] * w, yb, b[1] + u[1] * ob - u[0] * w), drape(a[0] - u[0] * oa + u[1] * w, ya, a[1] - u[1] * oa - u[0] * w)
+        ] as const
+        // No road lies on the face of the cut.
+        if (landAt && Math.max(...corners.map(c => c[1])) - Math.min(...corners.map(c => c[1])) > 1.2) continue
+        m.quad(surface, corners[0], corners[1], corners[2], corners[3], hex)
         if (skirt && groundAt) {
           const al: Point = [a[0] - u[1] * w, a[1] + u[0] * w]
           const bl: Point = [b[0] - u[1] * w, b[1] + u[0] * w]
@@ -728,7 +737,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   }
 
   function footbridge(c: Footbridge): void {
-    const u = direction(c.at), deck = 6.3, size = c.style === 'solid' ? 3 : 5.4
+    const u = direction(c.at), deck = 6.3, size = c.style === 'solid' ? 3 : 5.4, depthOf = (i: number) => c.depths?.[i] ?? size
     for (const [i, left] of c.ends.entries()) {
       const [x, z] = fromRail(c.at, left), s = i ? -1 : 1
       if (c.style === 'solid') {
@@ -738,22 +747,22 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         m.box('window_glow', x, top + 0.02, z, u, 1.5, 2.3, 3.08)
         m.box('paint', x, top, z, u, 0.08, 2.4, 3.12, IRON)
       } else {
-        const half = size / 2 - 0.15
-        m.box('paint', x, GROUND - 0.6, z, u, size + 0.2, 1.4, size + 0.2, '#a29d92')
-        for (const l of [-half, 0, half]) for (const w of [-half, half]) {
+        const depth = depthOf(i), half = size / 2 - 0.15, out = depth / 2 - 0.15
+        m.box('paint', x, GROUND - 0.6, z, u, size + 0.2, 1.4, depth + 0.2, '#a29d92')
+        for (const l of [-half, 0, half]) for (const w of [-out, out]) {
           const [px, pz] = fromRail(c.at + l, left + w)
           m.box('paint', px, GROUND, pz, u, 0.28, 10 - GROUND, 0.28, c.frame)
         }
         for (const h of [0.8, 3.5, deck, 9.6]) {
-          for (const w of [-half, half]) m.bar('paint', [x + u[0] * -half + u[1] * w, h, z + u[1] * -half - u[0] * w], [x + u[0] * half + u[1] * w, h, z + u[1] * half - u[0] * w], 0.22, c.frame)
-          for (const l of [-half, half]) m.bar('paint', [x + u[0] * l + u[1] * -half, h, z + u[1] * l + u[0] * half], [x + u[0] * l + u[1] * half, h, z + u[1] * l - u[0] * half], 0.22, c.frame)
+          for (const w of [-out, out]) m.bar('paint', [x + u[0] * -half + u[1] * w, h, z + u[1] * -half - u[0] * w], [x + u[0] * half + u[1] * w, h, z + u[1] * half - u[0] * w], 0.22, c.frame)
+          for (const l of [-half, half]) m.bar('paint', [x + u[0] * l + u[1] * -out, h, z + u[1] * l + u[0] * out], [x + u[0] * l + u[1] * out, h, z + u[1] * l - u[0] * out], 0.22, c.frame)
         }
-        m.box('paint', x, 0.8, z, u, size - 0.5, 8.2, size - 0.5, c.tower)
-        m.box('paint', x, 10, z, u, size + 1.6, 0.3, size + 1.6, '#4d5358')
+        m.box('paint', x, 0.8, z, u, size - 0.5, 8.2, depth - 0.5, c.tower)
+        m.box('paint', x, 10, z, u, size + 1.6, 0.3, depth + Math.min(1.6, depth * 0.2), '#4d5358')
       }
       if (c.stairs) flight(c, left, s, deck)
     }
-    const step = size / 2, L0 = Math.max(...c.ends) - step, L1 = Math.min(...c.ends) + step, bays = Math.max(2, Math.round((L0 - L1) / 2.4))
+    const [high, low] = c.ends[0] > c.ends[1] ? [0, 1] : [1, 0], L0 = c.ends[high] - depthOf(high) / 2, L1 = c.ends[low] + depthOf(low) / 2, bays = Math.max(2, Math.round((L0 - L1) / 2.4))
     for (const w of [-1.3, 1.3]) {
       const P = (t: number, y: number) => { const [x, z] = fromRail(c.at + w, L0 + (L1 - L0) * t); return [x, y, z] as const }
       for (const y of [deck, deck + 1.1, deck + 2.7]) m.bar('paint', P(0, y), P(1, y), 0.18, c.frame)

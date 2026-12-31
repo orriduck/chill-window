@@ -83,22 +83,10 @@ const LINES: Record<Leg | 'coast', TownLine> = {
       const kept: typeof town.roads = []
       for (const road of town.roads) {
         if (!road.bridge) {
-          // B26: westRoads.ts decoded 618 ([-5106,16]..[-5232,74]),
-          // 623 ([-5210.5,88.5]..[-5084.5,28.5]), and 688 ([-5084.5,28.5]..[-5064.5,19])
-          // are non-bridge one-way duplicate slabs terminating into the B25
-          // Commonwealth Ave stone abutment.
-          if (road.cls === 2 && road.oneway) {
-            const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
-            if (fromD >= 5060 && toD <= 5235 && road.points.every(([, lat]) => lat >= 14 && lat <= 90)) {
-              continue
-            }
-          }
           // Split/clip non-motorway local streets that cut across solid Pike approach ramp
           // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
           if (world && road.cls !== 0 && road.points.length >= 2) {
-            const worldPts = road.points.map(([p, lat]) => world(p, lat))
-            let run: [number, number][] = []
-            let clipped = false
+            const covered = (p: number, lat: number) => { const w = world(p, lat); return pointInPikeRamp(w.x, w.z, 0.25) }
             const flush = () => {
               if (run.length >= 2) {
                 const ps = run.map(([p]) => p)
@@ -106,14 +94,23 @@ const LINES: Record<Leg | 'coast', TownLine> = {
               }
               run = []
             }
+            let run: [number, number][] = []
+            let clipped = false
             for (let i = 1; i < road.points.length; i++) {
-              const a = worldPts[i - 1], b = worldPts[i]
-              if (segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25)) {
-                clipped = true
-                flush()
-              } else {
+              const [p0, l0] = road.points[i - 1], [p1, l1] = road.points[i]
+              const a = world(p0, l0), b = world(p1, l1)
+              if (!segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25)) {
                 if (run.length === 0) run.push(road.points[i - 1])
                 run.push(road.points[i])
+                continue
+              }
+              // Take out the part on the ramp only, or the street stops short of the foot of the ramp.
+              clipped = true
+              const n = Math.max(1, Math.ceil(Math.hypot(p1 - p0, l1 - l0)))
+              for (let k = 0; k <= n; k++) {
+                const at: [number, number] = [p0 + (p1 - p0) * k / n, l0 + (l1 - l0) * k / n]
+                if (covered(...at)) flush()
+                else if (!run.length || k === n || k > 0 && covered(p0 + (p1 - p0) * (k + 1) / n, l0 + (l1 - l0) * (k + 1) / n)) run.push(at)
               }
             }
             if (clipped) {

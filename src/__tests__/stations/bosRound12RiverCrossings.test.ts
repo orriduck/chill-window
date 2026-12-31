@@ -6,7 +6,7 @@ import { loadScapes } from '../../world/legScape'
 import { WorldSpline, evaluateTrack2LateralOffset } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { PortlandRoute } from '../../world/boston/portland/route'
-import { CHARLES_BASIN_OUTER_RING } from '../../world/boston/portland/StationScenes'
+import charlesRiver from '../../world/boston/portland/charlesRiver.json'
 import { portlandTowns } from '../../world/boston/portland/towns'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { roadGround } from '../../world/stations/legRoads'
@@ -228,7 +228,7 @@ describe('Boston R12: river, linden trees, skewed crossing white lines', () => {
   it('R14: B27 Charles River bed 17342 and Ring1 11303 are depressed below y=5.142 m water plane', async () => {
     await loadScapes()
     const outer = new HouseFootprints()
-    outer.add([...CHARLES_BASIN_OUTER_RING])
+    outer.add(charlesRiver.flat())
     setLegTreeWater(SOUTH_S - 5454.66, outer, true)
     try {
       const route = new PortlandRoute()

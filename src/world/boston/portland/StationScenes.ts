@@ -13,8 +13,10 @@ import { portlandStationSites } from './route'
 import type { Leg } from './track'
 import type { LineFeature } from './lineStructures'
 import { pointInPikeRamp } from './pikeRamps'
+import { westLand } from './westLand'
 import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
 import coastFeatures from './coastFeatures.json'
+import charlesRiver from './charlesRiver.json'
 import northFeatures from './northFeatures.json'
 import westCorridor from './westCorridor.json'
 
@@ -44,25 +46,17 @@ const FORK_SITE_M = 1_500
 const FORK_LOAD_M = 1_900
 const FORK_KEEP_M = 2_600
 // Fixed scenery only. These tiles must never become stops, speed controls or spline anchors.
-/** Outer Charles River Basin water footprint east of north-161 (toe x=4679.5 m)
- * visible beside Allston / I-90 (0846-m1171-a & 0896-m1227-a). Keeps river trees
- * out of open water outside the northFeatures.json 161-163 slice boundary (B28). */
-export const CHARLES_BASIN_OUTER_RING: readonly number[] = [
-  4665, -1388,
-  4735, -1366,
-  4810, -1342,
-  4885, -1318,
-  4960, -1290,
-  4960, -1080,
-  4652, -1080,
-  4652, -1320,
-]
-const CHARLES_BASIN_OUTER_WATER = new HouseFootprints()
-CHARLES_BASIN_OUTER_WATER.add([...CHARLES_BASIN_OUTER_RING])
+const RIVER_AZIMUTH = 20.321733 * Math.PI / 180
+/** The Charles west of north-163, as a piece of water of the north arm. Its land gets a bed and no trees. */
+const upperCharles = (at: number): LineFeature => {
+  const { x: x0, z: z0 } = portlandGeometry.position('north', portlandGeometry.toe - at), c = Math.cos(RIVER_AZIMUTH), s = Math.sin(RIVER_AZIMUTH)
+  return { at, level: northFeatures[163].level, water: charlesRiver.map(([x, z]) => [(x - x0) * c - (z - z0) * s, (x - x0) * s + (z - z0) * c]) }
+}
 
 const works = [
   ...coastFeatures.map((feature, i) => ({ leg: 'north', coast: true, pack: 'coast-' + i, d: portlandGeometry.junction - feature.at, feature })),
   ...northFeatures.map((feature, i) => ({ leg: 'north', coast: false, pack: 'north-' + i, d: portlandGeometry.toe - feature.at, feature })),
+  { leg: 'north', coast: false, pack: 'charles-2', d: portlandGeometry.toe - 0.5, feature: upperCharles(0.5) }
 ]
 /** `at` is the x and z of a model that keeps its surveyed place beside another track. */
 type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack' | 'coast'> & { feature?: LineFeature; at?: number[] }
@@ -260,7 +254,8 @@ async function prepare(site: Site): Promise<Prepared> {
             return (lx: number, lz: number) => pointInPikeRamp(origin.x + lx * c + lz * s, origin.z - lx * s + lz * c, 1.0)
           })()
         : undefined
-      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt, inUnderpass, clearRoad)
+      const landAt = site.leg === 'west' ? (along: number, left: number) => westLand(site.d - along, -left) ?? -Infinity : undefined
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt, inUnderpass, clearRoad, landAt)
     })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
@@ -422,10 +417,6 @@ export class PortlandStationScenes {
           setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
         }
       }
-      setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, false)
-      if (lines === 'north') {
-        setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, true)
-      }
       this.clear = works.flatMap(site => {
         const { width, angle, water } = site.feature as LineFeature
         if (!(width || water) || (site.coast && lines === 'north')) return []
@@ -448,7 +439,6 @@ export class PortlandStationScenes {
           setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
         }
       }
-      setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, false)
       this.clear = []
       this.clearTrees(route)
     }
@@ -547,7 +537,6 @@ export class PortlandStationScenes {
           setLegTreeWater(SOUTH_S - slot.site.d, slot.footprints, false)
         }
       }
-      setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, false)
       this.corridor = []
       this.clear = []
       this.clearTrees(null)

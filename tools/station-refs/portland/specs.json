@@ -33,7 +33,7 @@
     "parts": [
       { "part": "shelter", "side": -1, "from": -60, "to": -8, "width": 3.6, "roof": "flat", "color": "#3f5a55", "post": "#8d9398" },
       { "part": "shelter", "side": 1, "from": 30, "to": 75, "width": 3.6, "roof": "flat", "color": "#3f5a55", "post": "#8d9398" },
-      { "part": "footbridge", "at": 20, "ends": [ 7.6, -11.8 ], "style": "mesh", "tower": "#9aa1a6", "frame": "#70787e", "stairs": true }
+      { "part": "footbridge", "at": 20, "ends": [ 4.1, -11.8 ], "depths": [ 2.4, 5.4 ], "style": "mesh", "tower": "#9aa1a6", "frame": "#70787e", "stairs": true }
     ],
     "platforms": [
       {

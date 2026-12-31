@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import type { RoadLevels } from '../../world/stations/roadLevels'
 import northFeatures from '../../world/boston/portland/northFeatures.json'
-import { CHARLES_BASIN_OUTER_RING } from '../../world/boston/portland/StationScenes'
+import charlesRiver from '../../world/boston/portland/charlesRiver.json'
 import { HouseFootprints } from '../../world/stations/houseFootprints'
 
 function loadBostonSouthLevels(): RoadLevels {
@@ -144,10 +144,9 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(lineSrc).toContain('const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0')
     const sceneSrc = readFileSync('src/world/boston/portland/StationScenes.ts', 'utf8')
     expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)')
-    expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, true)')
 
     const mask = new HouseFootprints()
-    mask.add([...CHARLES_BASIN_OUTER_RING])
+    mask.add(charlesRiver.flat())
     // Astra R5 river tree coordinates east of north-161 (toe x=4679.5 m) must be excluded.
     expect(mask.near(4714.3, -1354.3, 0.01)).toBe(true)
     expect(mask.near(4708, -1320, 0.01)).toBe(true)

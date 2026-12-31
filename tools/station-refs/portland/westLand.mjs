@@ -24,8 +24,10 @@ const { westLand } = await import('../../../src/world/boston/portland/westLand')
 const { from, step, cut } = JSON.parse(readFileSync(join(ROOT, 'westLand.json')))
 
 const AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
+// A tile can have its own origin (`at`), away from the rail.
+const origins = new Map(JSON.parse(readFileSync(join(ROOT, 'westCorridor.json'))).map(t => [t.d, t.at]))
 const plans = readdirSync(PLANS).filter(f => f.startsWith('r2-pike-')).map(f => {
-  const plan = JSON.parse(readFileSync(join(PLANS, f))), d = Number(f.match(/\d+/g).at(-1)), { x, z } = rail.position('west', d)
+  const plan = JSON.parse(readFileSync(join(PLANS, f))), d = Number(f.match(/\d+/g).at(-1)), at = origins.get(d), { x, z } = at ? { x: at[0], z: at[1] } : rail.position('west', d)
   return { file: join(PLANS, f), d, x, z, plan, rows: [] }
 })
 const colour = (plan, hex) => plan.colours.includes(hex) ? plan.colours.indexOf(hex) : plan.colours.push(hex) - 1
@@ -123,6 +125,90 @@ for (const tile of plans) {
     keep()
     console.log(tile.d, 'ramp', length, 'm down to', end.toFixed(1), quads.length)
   }
+}
+
+const frameOf = tile => (x, z) => [tile.x + (x * COS + z * SIN) / 1000, tile.z + (-x * SIN + z * COS) / 1000]
+/** The parts of a bar where `inside(x, z, top)` is false, in world metres. */
+function open(tile, row, inside) {
+  const world = frameOf(tile), top = u => (row[5] + (row[6] - row[5]) * u + row[8] / 2) / 1000
+  const hit = u => inside(...world(row[1] + (row[3] - row[1]) * u, row[2] + (row[4] - row[2]) * u), top(u))
+  const steps = Math.max(8, Math.ceil(Math.hypot(row[3] - row[1], row[4] - row[2]) / 250)), kept = []
+  let start = null
+  for (let i = 0; i <= steps; i++) {
+    const out = !hit(i / steps)
+    if (out) start ??= i / steps
+    if (start !== null && (!out || i === steps)) { if (out || (i - 1) / steps > start) kept.push([start, out ? 1 : (i - 1) / steps]); start = null }
+  }
+  if (kept.length === 1 && kept[0][0] === 0 && kept[0][1] === 1) return [row]
+  return kept.map(([u, v]) => {
+    const at = (k, j, t) => Math.round(row[k] + (row[j] - row[k]) * t), part = [...row]
+    for (const k of [1, 2, 9, 10]) if (k < row.length) { part[k] = at(k, k + 2, u); part[k + 2] = at(k, k + 2, v) }
+    part[5] = at(5, 6, u); part[6] = at(5, 6, v)
+    return part
+  })
+}
+
+// A street that the map carries onto a baked deck: a slab from the deck down to the street, and a gap in the parapet for it.
+// `deck` lies inside the deck, `street` on the surface street, [journey, lateral]. `shift` moves the slab to its right.
+const JOINS = [{ name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25 }]
+const PARAPET = '#a09e97', RAIL_TOP = '#c4c0b6'
+for (const { name, deck, street, deckY, width, shift } of JOINS) {
+  const p = beside(...deck), q = beside(...street), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
+  const at = (along, across) => [p[0] + dir[0] * along - dir[1] * (across + shift), p[1] + dir[1] * along + dir[0] * (across + shift)]
+  const foot = westLand(...street) + .12, y = along => deckY + (foot - deckY) * along / n
+  const onSlab = (x, z, top) => {
+    const dx = x - p[0], dz = z - p[1], along = dx * dir[0] + dz * dir[1], across = dz * dir[0] - dx * dir[1] - shift
+    return along > -1 && along < n && Math.abs(across) < width / 2 && top > y(Math.max(0, along)) + .1
+  }
+  for (const tile of plans) if (Math.abs(tile.d - deck[0]) < 400) {
+    tile.plan.beams = tile.plan.beams.flatMap(row => open(tile, row, onSlab))
+    tile.rows = tile.rows.flatMap(row => open(tile, row, onSlab))
+  }
+  bar(deck[0], at(0, 0), at(n, 0), deckY, foot, width, .46, ASPHALT)
+  for (const side of [-1, 1]) {
+    const edge = side * (width / 2 - .2)
+    bar(deck[0], at(3, edge), at(n, edge), y(3) + .85, foot + .5, .4, 1.4, PARAPET)
+    bar(deck[0], at(3, edge), at(n, edge), y(3) + .95, foot + .6, .52, .12, RAIL_TOP)
+  }
+  bar(deck[0], at(12, 0), at(n, 0), y(12) - .4, foot - .4, width - .6, 0, WALL[1], 4)
+  console.log(name, 'joined over', n.toFixed(1), 'm,', deckY, 'to', foot.toFixed(2))
+}
+
+// The surveyed wall ends under a deck or a ramp: no part of it comes up through the road. Then the paint of the road.
+const WHITE = '#d8d6cd', YELLOW = '#c79a3a', LANE_M = 3.5
+let painted = 0
+const slabsOf = tile => [...tile.plan.beams, ...tile.rows].filter(b => b[0] === tile.plan.colours.indexOf(ASPHALT) && b[8] === 460)
+const roadway = plans.flatMap(tile => slabsOf(tile).map(([, ax, az, bx, bz, y, y2, w]) => {
+  const p = frameOf(tile)(ax, az), q = frameOf(tile)(bx, bz), n = Math.hypot(q[0] - p[0], q[1] - p[1])
+  return { p, dir: [(q[0] - p[0]) / n, (q[1] - p[1]) / n], n, half: w / 2000, y: y / 1000 + .23, y2: y2 / 1000 + .23 }
+}))
+const throughRoad = (x, z, top) => roadway.some(({ p, dir, n, half, y, y2 }) => {
+  const dx = x - p[0], dz = z - p[1], along = dx * dir[0] + dz * dir[1], across = dx * dir[1] - dz * dir[0]
+  const road = y + (y2 - y) * along / n
+  return along > 0 && along < n && Math.abs(across) < half - .7 && top > road - .1
+})
+for (const tile of plans) {
+  const world = frameOf(tile), slabs = slabsOf(tile), concrete = [...WALL, COPING, FENCE].map(hex => tile.plan.colours.indexOf(hex))
+  tile.rows = tile.rows.flatMap(row => concrete.includes(row[0]) && row[8] !== 460 ? open(tile, row, throughRoad) : [row])
+  for (const [, ax, az, bx, bz, y, y2, w, , ox, oz] of slabs) {
+    const width = w / 1000, n = Math.hypot(bx - ax, bz - az) / 1000
+    if (width < 11 || n < 4) continue
+    const skew = ox === undefined ? [(az - bz) / n / 1000, (bx - ax) / n / 1000] : [(ox - ax) / (w / 2), (oz - az) / (w / 2)]
+    const line = (across, u, v, wide, hex) => {
+      const at = t => world(ax + (bx - ax) * t + skew[0] * across * 1000, az + (bz - az) * t + skew[1] * across * 1000), top = t => (y + (y2 - y) * t) / 1000 + .245
+      bar(tile.d, at(u), at(v), top(u), top(v), wide, .01, hex); painted++
+    }
+    // Commonwealth Avenue has the trolley in the middle and a wide footway on each side.
+    const [middle, verge] = width > 30 ? [4.5, 4] : [.16, 1.1], dashes = Math.max(1, Math.round(n / 12))
+    for (const side of [-1, 1]) {
+      line(side * middle, 0, 1, .11, YELLOW)
+      line(side * (width / 2 - verge), 0, 1, .13, WHITE)
+      for (let l = Math.max(LANE_M, middle + LANE_M); l < width / 2 - verge - 2.4; l += LANE_M) for (let i = 0; i < dashes; i++) line(side * l, (i + .5) / dashes - 1.5 / n, (i + .5) / dashes + 1.5 / n, .12, WHITE)
+    }
+  }
+}
+console.log('paint', painted)
+for (const tile of plans) {
   tile.plan.cut = tile.rows
   writeFileSync(tile.file, JSON.stringify(tile.plan) + '\n')
 }
