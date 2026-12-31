@@ -21,6 +21,7 @@ import { addShenlanApproach } from './shenlanRoad.mjs'
 import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
+import { pennStreetLevel } from './pennWest.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -536,6 +537,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const ex = surrMod.stationExclusion(id, stopS, spline)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
+  // The Penn street terrace carries the buildings, roads and street furniture.
+  // The railway and underlying ground stay on the unmodified terrain.
+  const terrainPlacer = placer
+  if (id === 'new-york-penn') placer = pennStreetLevel(placer)
   const placements = []
   const ledger = [], drawn = new Map()
   const record = (name, acc) => {
@@ -589,11 +594,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       const row = placer.line(along)
       return along === below.trackEndAlong ? { ...row, lx: placer.lx, lz: placer.lz } : row
     }
-  } : placer
+  } : terrainPlacer
   drain(geomMod.buildTrackside(yard, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
   drain(
-    geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
+    geomMod.buildGround(terrainPlacer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       // Square paving with cut edges filled the gaps between painted streets. The modelled ones need none.
       keep: (al, lf) => !modelled?.(placer.fx * al + placer.lx * lf, placer.fz * al + placer.lz * lf) && cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))

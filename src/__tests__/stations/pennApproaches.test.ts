@@ -3,6 +3,8 @@ import { Mesh, Raycaster, Vector3 } from 'three/webgpu'
 import { beforeAll, expect, it } from 'vitest'
 // @ts-expect-error untyped station bake
 import { addPlatformBays } from '../../../tools/station-packs/districtPlatforms.mjs'
+// @ts-expect-error untyped station bake
+import { pennStreetLevel } from '../../../tools/station-packs/pennWest.mjs'
 import { getStationIndexById, getStationStopS, GLOBAL_LOOP_LENGTH_M } from '../../world/GlobalRailNetwork'
 import { loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
@@ -83,4 +85,26 @@ it('protects the open Manhattan West plaza edges while keeping the Ninth Avenue 
   for (let z = -437; z < -434.5; z++) edge.push(height(-45.8, z), height(45.8, z))
   expect(Math.min(...edge)).toBeGreaterThan(13.8)
   for (let x = -45; x <= 45; x++) expect(height(x, -436)).toBeCloseTo(13)
+})
+
+it('eases both Ninth Avenue approaches into the adjoining streets below 8% grade', () => {
+  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
+  const acc = geometry.newAcc()
+  const street = pennStreetLevel({ lx: 1, lz: 0, fx: 0, fz: 1, ground: () => ({ low: -0.4, mid: -0.4, high: -0.4 }) })
+  const pavement = (x: number, z: number) => street.ground(x, z).mid
+  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, ([x, z]: number[]) => pavement(x, z))
+  const mesh = new Mesh(geometry.accToGeometry(acc))
+  const [, , , a0, l0, a1, l1] = kit.districtDeck.ninth.map((n: number) => n / 10)
+  for (const end of [l0, l1]) {
+    const side = Math.sign(end)
+    let previous = 13.08
+    for (let d = 47; d <= 286; d++) {
+      const x = d * side, z = a0 + (a1 - a0) * (x - l0) / (l1 - l0)
+      const y = d > Math.abs(end) ? pavement(x, z) + geometry.roadLiftM(3)
+        : new Raycaster(new Vector3(x, 16, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0]?.point.y
+      expect(Math.abs(y - previous), `grade at ${x} m`).toBeLessThanOrEqual(0.08)
+      previous = y
+    }
+    expect(previous).toBeCloseTo(-0.4 + geometry.roadLiftM(3))
+  }
 })

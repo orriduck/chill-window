@@ -1,7 +1,29 @@
+// The DEM misses the vertical separation between the streets and the train.
+// Blend the whole junction and its side streets into the surrounding grid.
+// Two 20 m parabolic transitions flank a 200 m tangent (max ~6.1%).
+const top = 13, roadLift = 0.201, crown = top + 0.08
+const run = 240, curve = 20, effectiveRun = run - curve
+const distance = (l, a) => Math.hypot(Math.max(0, Math.abs(l) - 46), Math.max(0, Math.abs(a + 430) - 10))
+function blend(d) {
+  if (d >= run) return 0
+  if (d < curve) return 1 - d ** 2 / (2 * curve * effectiveRun)
+  if (d > run - curve) return (run - d) ** 2 / (2 * curve * effectiveRun)
+  return (run - curve / 2 - d) / effectiveRun
+}
+
+export function pennStreetLevel(placer) {
+  return { ...placer, ground(x, z) {
+    const g = placer.ground(x, z)
+    const w = blend(distance(placer.lx * x + placer.lz * z, placer.fx * x + placer.fz * z))
+    if (!w) return g
+    const rise = (crown - roadLift - g.mid) * w
+    return { low: g.low + rise, mid: g.mid + rise, high: g.high + rise }
+  } }
+}
+
 // A separate, load-bearing surface above the running railway. Use the same
 // facade generator as the surrounding district, with the plaza as its ground.
 export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
-  const top = 13
   const [fx, fz] = world([1, 0]), [lx, lz] = world([0, 1])
   const plaza = { fx, fz, lx, lz, ground: () => ({ low: top, mid: top }), track: (x, z) => [x * fx + z * fz, x * lx + z * lz] }
   const upper = { a: deck.buildings, canopies: [] }
@@ -81,16 +103,46 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
       box(x - 0.25, x + 0.25, a + 0.82, a + 6.18, 4.34, 4.5, 0xffefd2)
     }
   }
+  // Close the sides of the station box with the same sloping street level.
+  // Leave the running railway and the underside of the plaza untouched.
+  const vertex = (l, a) => {
+    const [x, z] = world([a, l])
+    return [x, ground([x, z]) - 0.04, z]
+  }
+  const face = (pts, inside) => geom.tri(acc, pts, geom.rgb(0x928e84), geom.SURF_PLAIN, inside)
+  for (const side of [-1, 1]) {
+    for (let l = 45; l < 46 + run; l += 10) for (let a = -440 - run; a < -420 + run; a += 10) {
+      if (distance(l, a + 5) > run + 5) continue
+      const p = vertex(side * l, a), q = vertex(side * l, a + 10)
+      const r = vertex(side * (l + 10), a + 10), s = vertex(side * (l + 10), a)
+      const inside = [p[0], -3, p[2]]
+      face([p, q, r], inside)
+      face([p, r, s], inside)
+      if (l === 45) {
+        const u = [p[0], -2, p[2]], v = [q[0], -2, q[2]]
+        face([p, q, v], s)
+        face([p, v, u], s)
+      }
+    }
+  }
   const [, , halfDm, a0, l0, a1, l1] = deck.ninth
-  // Compress the tie-ins outside the railway. The surrounding street grid
-  // still uses the original terrain surface at both ends of way 350726030.
-  const section = (l, h) => {
+  const section = (l) => {
     const a = (a0 + (a1 - a0) * (l * 10 - l0) / (l1 - l0)) / 10
-    const y = h ?? ground(world([a, l])) + 0.08
+    const y = Math.abs(l) <= 46 ? crown : ground(world([a, l])) + roadLift
     const half = halfDm / 10
     return [[l, y - 1.7, a - half], [l, y - 1.7, a + half], [l, y, a + half], [l, y, a - half]]
   }
-  const road = [section(l0 / 10), section(46, top + 0.08), section(-46, top + 0.08), section(l1 / 10)]
+  const ramp = end => {
+    const start = Math.sign(end) * 46, count = Math.ceil(Math.abs(end - start) / 6)
+    return Array.from({ length: count + 1 }, (_, i) => section(start + (end - start) * i / count))
+  }
+  // Carry the guards up to the cross streets. Leave the last few metres
+  // of pavement open at the flush W 33rd and W 31st Street intersections
+  // (1.6 m and 4.9 m half-widths, plus clearance at the kerb).
+  const north = ramp(l0 / 10 - 2.5), south = ramp(l1 / 10 + 5.8)
+  solid([...north.at(-1), ...section(l0 / 10)], 0x505254)
+  solid([...south.at(-1), ...section(l1 / 10)], 0x505254)
+  const road = [...north.slice().reverse(), ...south]
   for (let i = 1; i < road.length; i++) solid([...road[i - 1], ...road[i]], 0x505254)
   // Use the actual sloping edge sections, so both ramp barriers land on
   // the deck and meet the plaza returns without a gap or a step.
@@ -101,9 +153,9 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
   for (let i = 1; i < road.length; i++) {
     const from = road[i - 1], to = road[i]
     solid([...barrier(from[2], -1), ...barrier(to[2], -1)], 0x85847f)
-    if (i !== 2) solid([...barrier(from[3], 1), ...barrier(to[3], 1)], 0x85847f)
+    if (i !== north.length) solid([...barrier(from[3], 1), ...barrier(to[3], 1)], 0x85847f)
   }
-  for (const [l, , a] of [road[1][3], road[2][3]]) {
+  for (const [l, , a] of [north[0][3], south[0][3]]) {
     parapet(Math.min(l, l - Math.sign(l) * 0.4), Math.max(l, l - Math.sign(l) * 0.4), -437.4, a + 0.32)
   }
   for (const [aDm, lDm] of deck.trees) {

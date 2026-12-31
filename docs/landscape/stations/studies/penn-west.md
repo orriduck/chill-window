@@ -12,7 +12,16 @@ The [game sequence](../../../../src/world/GlobalRailNetwork.ts) is Poughkeepsie 
 
 [Turner](https://www.turnerconstruction.com/projects/brookfield-financial-properties-manhattan-west-platform) identifies 16 spans between Ninth and Dyer, bounded by West 31st and West 33rd. [Entuitive](https://www.entuitive.com/projects/manhattan-west-platform) describes the precast box girders. The map supplies the two Manhattan West tower footprints, five other buildings, 63 tree locations and the endpoints of [Ninth Avenue](https://www.openstreetmap.org/way/350726030). Those features sit on an upper surface. The corresponding three merged far hulls are removed. No photographs, third-party meshes or map tiles ship with this work.
 
-The 13 m plaza height, compressed street tie-ins, girder spacing, flared enclosure, low-detail crowns and gallery details are design estimates. The 150 m DEM cannot resolve the rail profile. No terrain or rail datum moved. The train follows different curves on successive laps, reaching +24.26 and −44.19 m left at a route offset of −600 m. A fixed wide shell clears both. The 24 bays on the left follow the actual spline from −594 to −306 m and reveal the existing platform end. Fittings use reflected colour. No light pool, track, catenary, stop, save, route or weather changes were made. Full west and east tunnels, surveyed heights, surrounding street grades, underground lighting and the full 21-track station remain open.
+The 13 m plaza height, street grades, girder spacing, flared enclosure, low-detail crowns and gallery details are design estimates. The 150 m DEM cannot resolve the rail profile. No terrain or rail datum moved. The train follows different curves on successive laps, reaching +24.26 and −44.19 m left at a route offset of −600 m. A fixed wide shell clears both. The 24 bays on the left follow the actual spline from −594 to −306 m and reveal the existing platform end. Fittings use reflected colour. No light pool, track, catenary, stop, save, route or weather changes were made. Full west and east tunnels, surveyed heights, surrounding street grades, underground lighting and the full 21-track station remain open.
+
+## Ninth Avenue approaches
+
+The street mesh rises with the Ninth Avenue deck on both sides of the railway. The
+level frontage reaches 46 m on either side of the station axis. From there a
+240 m transition, with 20 m vertical curves at both ends, carries the street back
+to the existing ground. The same surface supports the intersecting streets,
+pavement and street furniture. The source road centrelines, 13 m plaza, lower
+railway and terrain samples stay in place. This profile is a modelling estimate.
 
 ## Approach enclosures
 
