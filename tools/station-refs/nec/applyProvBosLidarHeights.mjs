@@ -221,6 +221,7 @@ const out = [
   `  aprons: ${JSON.stringify(CROSSINGS.aprons ?? [])},`,
   `  columnBents: ${JSON.stringify(CROSSINGS.columnBents ?? [])},`,
   `  continuousDecks: ${JSON.stringify(CROSSINGS.continuousDecks ?? [])},`,
+  `  vergeGrades: ${JSON.stringify(CROSSINGS.vergeGrades ?? [])},`,
   `  roadGrades: ${JSON.stringify(CROSSINGS.roadGrades ?? [])},`,
   `  data: '${enc.data}',`,
   `  wideSpans: ${JSON.stringify(CROSSINGS.wideSpans ?? [])},`,

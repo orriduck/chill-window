@@ -60,9 +60,20 @@ def merge_windows(before, after, windows):
 
 
 def merge_road_windows(before, after, windows):
-    service_only = windows == "service" or windows.startswith("service:")
-    windows = windows.removeprefix("service:")
-    ranges = [] if windows == "service" else [tuple(map(float, part.split(":"))) for part in windows.split(",")]
+    # A clipped motorway and its links can share a survey window with local
+    # streets that have separately reviewed alignment or approach work.
+    prefix, _, bounds = windows.partition(":")
+    filters = {
+        "service": lambda flags: flags & 15 == 9,
+        "motorway": lambda flags: flags & 15 == 0,
+        "oneway5": lambda flags: flags & 31 == 21,  # class 5 with the one-way bit
+    }
+    matches = filters.get(prefix)
+    if matches:
+        if not bounds and windows != "service":
+            raise ValueError("A road filter needs explicit survey windows")
+        windows = bounds
+    ranges = [tuple(map(float, part.split(":"))) for part in windows.split(",")] if windows else []
     selected = lambda a, b: any(a <= hi and b >= lo for lo, hi in ranges)
 
     def records(text):
@@ -86,7 +97,7 @@ def merge_road_windows(before, after, windows):
     new_unit, new = records(after)
     if unit != new_unit:
         raise ValueError("A window rebake cannot change the road encoding scale")
-    chosen = lambda r: (not service_only or r[4][0] & 15 == 9) and (not ranges or selected(r[1], r[2]))
+    chosen = lambda r: (not matches or matches(r[4][0])) and (not ranges or selected(r[1], r[2]))
     rows = sorted([r for r in old if not chosen(r)] + [r for r in new if chosen(r)], key=lambda r: r[0])
     first = last = rows[0][0]
     raw = bytearray()
@@ -99,14 +110,14 @@ def merge_road_windows(before, after, windows):
     result = re.sub(r"data: '[^']+'", f"data: '{base64.b64encode(raw).decode()}'", result)
     pattern = r"levelM: (\[[^\n]*\])"
     old_levels, new_levels = (json.loads(re.search(pattern, text)[1]) for text in (before, after))
-    levels = old_levels if service_only else sorted([m for m in old_levels if not selected(m, m)] + [m for m in new_levels if selected(m, m)])
+    levels = old_levels if matches else sorted([m for m in old_levels if not selected(m, m)] + [m for m in new_levels if selected(m, m)])
     if levels != old_levels:
         result = re.sub(pattern, lambda _: f"levelM: {json.dumps(levels)}", result)
     pattern = r"  direct: (\[[^\n]*\]),?\n"
     old_match, new_match = (re.search(pattern, text) for text in (before, after))
     old_direct, new_direct = (json.loads(m[1]) if m else [] for m in (old_match, new_match))
     def chosen_direct(row):
-        return (not service_only or row[0] & 15 == 9) and (not ranges or selected(min(row[2::2]), max(row[2::2])))
+        return (not matches or matches(row[0])) and (not ranges or selected(min(row[2::2]), max(row[2::2])))
     direct = [r for r in old_direct if not chosen_direct(r)] + [r for r in new_direct if chosen_direct(r)]
     if direct != old_direct:
         line = f"  direct: {json.dumps(direct, separators=(',', ':'))},\n"

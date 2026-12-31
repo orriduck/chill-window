@@ -18,6 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
+import { clearProvidenceStreets } from './providence.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
@@ -734,6 +735,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
+  // Keep the source tree coordinates intact so the pack can be checked against the survey.
+  const excludedTreeIndices = id === 'providence'
+    ? clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
+    : []
   await MeshoptEncoder.ready
   await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
 
@@ -856,11 +861,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.lc ? { lc: kit.lc } : {}),
     ...(kit.green ? { green: kit.green } : {}),
     ...(kit.trees ? { trees: kit.trees } : {}),
+    ...(excludedTreeIndices.length ? { excludedTreeIndices } : {}),
     ...(kit.rimTrees ? { rimTrees: kit.rimTrees } : {}),
     ...(vergeTrees.length ? { vergeTrees } : {}),
     c: kit.c ?? [],
     d: kit.d ?? [],
-    roads: [],
+    // Baked pavement is already drawn. The live greenery pass still needs the lane widths.
+    roads: id === 'providence' ? kit.roads.filter(row => geomMod.decodeKitRoad(row).cls <= 6) : [],
     ...(deckRoads.length ? { deckRoads } : {}),
     ...(yardCeilings.length ? { yardCeilings } : {}),
     ...(kit.rails ? { rails: kit.rails } : {}),

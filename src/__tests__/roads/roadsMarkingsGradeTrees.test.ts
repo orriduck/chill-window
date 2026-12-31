@@ -143,6 +143,21 @@ describe('terrain road vertical sawtooth smoothing with locked endpoints', () =>
 })
 
 describe('carriageway exclusion for trees and shrubs', () => {
+  it('keeps the surveyed neighbours and rim tree when pavement covers the middle tree', () => {
+    const kit: StationKitData = {
+      v: 1, id: 'test', name: 'test', attribution: '', license: '',
+      travelBearingDeg: 0, platformSideInGame: 'left', tileM: 100,
+      station: null, canopies: [], a: [], b: [], c: [], d: [], roads: [],
+      skyline: { far: [], outer: [], terrain: [] },
+      trees: [100, 200, 300, 400, 500, 600], excludedTreeIndices: [1], rimTrees: [700, 800]
+    }
+    const out: number[] = []
+    for (const _ of collectStreetTrees(kit, makePlacer(), emptyEx, { x: 0, z: 0 }, 0, out)) {
+      /* drain */
+    }
+    expect(out.filter((_, i) => i % 4 < 2)).toEqual([10, 20, 50, 60, 70, 80])
+  })
+
   it('blocks ground-level greenery inside carriageway + curb buffer while sparing elevated viaducts', () => {
     const prefix = 'test-mgt-greenery:'
     clearRoadClearancePrefix(prefix)

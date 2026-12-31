@@ -20,6 +20,20 @@ The rail profile records 23 bridge spans and 14 tagged covered intervals. A shor
 
 The Blackstone (km 8.002–8.119) and East Branch (km 45.234–45.460, Canton Viaduct) need both surveyed ends outside the signed byte range. Retain the full bridge opening. Four Ten Mile River crossings and one Neponset crossing fit the short records. The Blackstone and Neponset wetted widths are 63.8 and 20 m from OSM polygons. Other channel widths, individual supports and deck forms are generic estimates. The viaduct uses the shared railway bridge model. Its masonry arches are not surveyed here.
 
+### Street approaches and ramps
+
+The December 23, 2026 [OSM extracts](https://www.openstreetmap.org/copyright) carry a continuous [Exit 43 ramp](https://www.openstreetmap.org/#map=19/41.89211/-71.37892). Check both ends against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/97417/79095). The survey uses metres from Providence. Game distances differ on the approach to Boston.
+
+The aerial check on December 30, 2026 used zoom 18 (about 0.44 m per pixel, acquisition dates unknown). Louise Street, Community Way, Hooper Road, Durham Road, Leominster Road and Lancaster Road end beside the railway. Keep their mapped ends. The 6–8 m widths in `pavementWidths` estimate asphalt between the verges. They carry no survey precision. At George Street the bridge approach follows the two existing road arms to dry ground. The Branch Avenue bank and [Southwest Corridor](https://www.mass.gov/doc/southwest-corridor-park-action-plan-meeting-presentation-2024-2-28/download) shoulders interpolate between the game decks and surrounding terrain. Their heights are design estimates relative to rail. Keep the measured deck points and track profile intact.
+
+To reproduce the road changes on the December 23 extracts, use the following `legroads.py` windows in order. The motorway and one-way filters preserve separately fitted streets in the same strip.
+
+```text
+16970:16971,29108:29170,33695:33696,53276:53277,53427:53428,53542:53543,53705:53706
+motorway:5419:5863,49068:49459
+oneway5:5419:5863,8203:8272
+```
+
 ## D. South Bay and Back Bay
 
 Distances here run **out of South Station**. From 0.3 to 2.0 km the kit draws the roads, the ground, the walls and the covers at [surveyed levels](../../../tools/station-refs/boston-entry/README.md#south-bay-and-the-pike-cut-surveyed-levels). The order from the station is:
