@@ -3574,6 +3574,10 @@ function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex
     const half = Math.max(1.8, row[3] / 10)
     const g = placer.ground(wx, wz)
     const y0 = kitFlatY(g, gl) + roadLiftM(cls)
+    const g10 = placer.ground(wx + fx * 10, wz + fz * 10)
+    const g20 = placer.ground(wx + fx * 20, wz + fz * 20)
+    // Skip freestanding headwall billboards where terrain behind the portal stays flat (no hillside/embankment to enter).
+    if (Math.max(g10.high, g20.high) - y0 < 2.5) continue
     const yBot = g.low - 0.3
 
     const emitQuad = (
@@ -5150,10 +5154,11 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
           const both = half >= 5 && medianSide === 0
           if (medianSide !== 0) {
             const outerSign = -medianSide
-            place(d, outerSign * (half + 0.9), out.lamps, outerSign < 0, 0.4)
+            // Local +x is the luminaire arm (road side); +left kerb needs Math.PI rotation so +x faces back toward the road.
+            place(d, outerSign * (half + 0.9), out.lamps, outerSign > 0, 0.4)
           } else {
-            if (both || side > 0) place(d, half + 0.9, out.lamps, false, 0.4)
-            if (both || side < 0) place(d, -(half + 0.9), out.lamps, true, 0.4)
+            if (both || side > 0) place(d, half + 0.9, out.lamps, true, 0.4)
+            if (both || side < 0) place(d, -(half + 0.9), out.lamps, false, 0.4)
             side = -side
           }
         }
