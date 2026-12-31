@@ -278,14 +278,14 @@ def around(p, r):
     return np.sort(q[np.hypot(q[:, 0] - p[0], q[:, 1] - p[1]) < r, 2])
 
 
-def levels(p, bridge, bore=False):
+def levels(p, bridge, bore=False, covered=True):
     out = []
     x, y = int(round(p[0] - A0)), int(round(p[1] - L0))
     if 0 <= x < NA and 0 <= y < NL:
         box = raw[max(0, x - 1):x + 2, max(0, y - 1):y + 2]
         if np.isfinite(box).sum() > 3: out.append((float(np.nanmedian(box)), 1.5 if bridge else 0.0))
-    # A ramp into a bore often keeps no bridge tag on its first spans: with no ground in sight it lies on its deck.
-    aloft = 0.0 if bridge else 0.5 if bore and not out else 1.5
+    # Many ramps have no bridge tag on their first spans: with no ground in sight and no mapped deck over them they lie on their deck.
+    aloft = 0.0 if bridge else 0.5 if not out and (bore or not covered) else 1.5
     z = around(p, 2.2)
     if len(z) > 6:
         for part in np.split(z, np.where(np.diff(z) > 0.7)[0] + 1):
@@ -319,8 +319,21 @@ def solve(r, ends):
 
 
 solid = [r for r in roads if not r["tunnel"]]
+
+
+def under_deck(r):
+    """Points of a road that the plan of another mapped bridge covers."""
+    hit = np.zeros(len(r["p"]), bool)
+    for o in solid:
+        if o is r or not o["bridge"]: continue
+        for p, q in zip(o["p"], o["p"][1:]):
+            f = np.clip((r["p"] - p) @ (q - p) / max(1e-6, (q - p) @ (q - p)), 0, 1)
+            hit |= np.hypot(*(r["p"] - p - f[:, None] * (q - p)).T) < o["half"] + 2
+    return hit
+
+
 for r in solid:
-    r["cand"] = [levels(p, r["bridge"], r["bore"]) for p in r["p"]]
+    r["cand"] = [levels(p, r["bridge"], r["bore"], c) for p, c in zip(r["p"], under_deck(r))]
     r["fit"] = solve(r, {})
 pins = {}
 for turn in range(3):

@@ -969,6 +969,9 @@ function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean 
   )
 }
 
+/** A kiosk, a shaft or a vent. With storeys and a shop window drawn on it, it reads as a toy house. */
+const HOUSE_MIN_M2 = 10
+
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, ringAcc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
@@ -978,7 +981,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
-    if (isSliver(local)) continue
+    if (isSliver(local) || outlineArea(local) < HOUSE_MIN_M2) continue
     if (opts.skipLandmarksInBox && centroidInBoxes(local, opts.skipLandmarksInBox)) continue
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`

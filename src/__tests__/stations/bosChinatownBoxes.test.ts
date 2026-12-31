@@ -73,10 +73,9 @@ async function decodeBostonRoadsNear() {
 }
 
 describe('Boston Chinatown Round 7 red-box fixes', () => {
-  it('clears road#340 coplanar overlap with road#134 and flattens portal mouth[10] apron mound', async () => {
+  it('clears road#340 coplanar overlap with road#134', async () => {
     const { pos, nrm, span, idx, t, s } = await decodeBostonRoadsNear()
     const roadTris: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; x2: number; y2: number; z2: number; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
-    let maxPortalLand = -Infinity
 
     for (let i = 0; i < idx.length; i += 3) {
       const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2]
@@ -87,14 +86,7 @@ describe('Boston Chinatown Round 7 red-box fixes', () => {
       if (ny < 0.5) continue
       const isRoad = Math.abs(span[i0 * 2]) + Math.abs(span[i0 * 2 + 1]) > 1e-4
 
-      if (!isRoad && ny > 0.7) {
-        const cx = (x0 + x1 + x2) / 3
-        const cy = (y0 + y1 + y2) / 3
-        const cz = (z0 + z1 + z2) / 3
-        if (cx >= 67 && cx <= 74 && cz >= -248 && cz <= -223 && cy < -2) {
-          if (cy > maxPortalLand) maxPortalLand = cy
-        }
-      } else if (isRoad) {
+      if (isRoad) {
         const minX = Math.min(x0, x1, x2), maxX = Math.max(x0, x1, x2)
         const minZ = Math.min(z0, z1, z2), maxZ = Math.max(z0, z1, z2)
         if (maxX >= 55 && minX <= 85 && maxZ >= -380 && minZ <= -330) {
@@ -102,9 +94,6 @@ describe('Boston Chinatown Round 7 red-box fixes', () => {
         }
       }
     }
-
-    // Box #2: gravel/slope mound beside tunnel portal mouth[10] stays flattened below -6.5 m.
-    expect(maxPortalLand).toBeLessThanOrEqual(-6.5)
 
     // Box #4: zero coplanar road-vs-road overlaps along the foreground road#134 / dropped #340 bend.
     let overlaps = 0

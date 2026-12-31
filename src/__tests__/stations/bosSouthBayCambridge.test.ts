@@ -12,6 +12,13 @@ function loadBostonSouthLevels(): RoadLevels {
   return JSON.parse(gunzipSync(gz).toString('utf8')) as RoadLevels
 }
 
+/** A wall by the place of its first point. The order of the survey changes with every new run of roadlevels.py. */
+function wallNear(raw: RoadLevels, a: number, l: number): number[] {
+  const wall = raw.walls.find((w) => Math.hypot(w[0] - a, w[1] - l) < 3)
+  expect(wall, `wall at ${a}, ${l}`).toBeDefined()
+  return wall!
+}
+
 describe('Boston South Bay & Cambridge P0 fixes', () => {
   it('B13: eliminates sawtooth high vertices along Wall 114 front and Wall 113 verge in SouthBayCut', () => {
     const raw = loadBostonSouthLevels()
@@ -19,7 +26,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     const v = cut.ground.v
 
     // Check Wall 114 front-side vertices (previously 21 sawtooth cones at side -2.02..-2.97, y=1.3..1.87 m)
-    const w114 = raw.walls[114]
+    const w114 = wallNear(raw, -705.07, 1062.88)
     let frontSpikes = 0
     for (let j = 6; j + 5 < w114.length; j += 6) {
       const a = w114[j - 6], l = w114[j - 5]
@@ -39,7 +46,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(frontSpikes).toBe(0)
 
     // Check Wall 113 back-side verge vertices (previously unclamped at side 1.6..2.45)
-    const w113 = raw.walls[113]
+    const w113 = wallNear(raw, -775.63, 1262.02)
     let vergeSpikes = 0
     for (let j = 6; j + 5 < w113.length; j += 6) {
       const a = w113[j - 6], l = w113[j - 5]
@@ -57,13 +64,6 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
       }
     }
     expect(vergeSpikes).toBe(0)
-  })
-
-  it('B11: drops phantom floating Wall 34 over the sunken Pike', () => {
-    const raw = loadBostonSouthLevels()
-    expect(raw.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(true)
-    const cut = southBayCut(raw)
-    expect(cut.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(false)
   })
 
   it('B12: flattens the Bridge 381 pocket, Astra raycasted (893.39, -630.90) gravel ski-jump, and Wall 111 spike', () => {

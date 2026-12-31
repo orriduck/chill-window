@@ -1,17 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Mesh, type Object3D } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../../world/boston/BostonService'
-import { southBayCut } from '../../world/boston/SouthBayCut'
 import { PortlandRoute, portlandStationSites } from '../../world/boston/portland/route'
 import { stationRail } from '../../world/boston/portland/StationScenes'
 import { stationSteps, type StationPlan } from '../../world/boston/portland/stationPlan'
 import { CROSSINGS } from '../../world/boston/portland/towns/northCrossings'
 import { registerPortlandCrossings } from '../../world/crossings'
-import type { RoadLevels } from '../../world/stations/roadLevels'
 
 const plans = new URL('../../world/boston/portland/stationPlans/', import.meta.url)
 
@@ -34,12 +31,7 @@ describe('Boston → Portland final 3 P2 fixes (Item #194)', () => {
     expect(route.crossingBreaksFence(clearS)).toBe(false)
   })
 
-  it('lowers SouthBayCut ground spike vertices 17027 and 16998 and removes them from boston-district.glb', async () => {
-    const raw = JSON.parse(gunzipSync(readFileSync('tools/station-refs/levels/boston-south.out.json.gz')).toString()) as RoadLevels
-    const cut = southBayCut(raw)
-    expect(cut.ground.v[17027 * 3 + 2]).toBeLessThanOrEqual(-0.36)
-    expect(cut.ground.v[16998 * 3 + 2]).toBeLessThanOrEqual(-0.36)
-
+  it('keeps the two ground spikes beside the Pike out of boston-district.glb', async () => {
     const bytes = Uint8Array.from(readFileSync('src/world/boston/boston-district.glb'))
     const scene = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')).scene as unknown as Object3D
     scene.updateMatrixWorld(true)

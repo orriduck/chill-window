@@ -77,7 +77,7 @@ const ARCADE_BEAM_M = 1.5
 const ARCADE_PITCH_M = 4
 
 type P3 = [number, number, number]
-interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
+export interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
 interface Cover { road: Road; segment: number; y: number; off: number; ua: number; ul: number }
 
 /**
@@ -196,6 +196,27 @@ function decode(row: number[]): Road {
   return { cls: row[0], oneway: (row[1] & 1) > 0, bridge, half: row[2], pts, side, run }
 }
 
+/** The roads with their edges. Two pieces of one street share the edge line where they meet, so no wedge opens in a bend. */
+export function decodeRoads(rows: number[][]): Road[] {
+  const roads = rows.map(decode)
+  const ends = new Map<string, { road: Road; i: number; out: number }[]>()
+  for (const road of roads) for (const i of [0, road.pts.length - 1]) {
+    const [a, l] = road.pts[i], key = `${Math.round(a * 20)},${Math.round(l * 20)}`
+    if (!ends.has(key)) ends.set(key, [])
+    ends.get(key)!.push({ road, i, out: i ? 1 : -1 })
+  }
+  for (const pair of ends.values()) {
+    if (pair.length !== 2 || pair[0].road.half !== pair[1].road.half) continue
+    const [p, q] = pair, turn = p.out === q.out ? -1 : 1
+    const u = p.road.side[p.i], v = q.road.side[q.i]
+    const a = u[0] + v[0] * turn, l = u[1] + v[1] * turn, sq = a * a + l * l
+    if (sq < 3) continue
+    p.road.side[p.i] = [a * 2 / sq, l * 2 / sq]
+    q.road.side[q.i] = [a * 2 * turn / sq, l * 2 * turn / sq]
+  }
+  return roads
+}
+
 const bits = (r: Road, i: number) => Math.max(1, Math.ceil((r.run[i] - r.run[i - 1]) / BIT_M))
 
 /** Roads over and under a point, with their height there and the distance outside their edge. */
@@ -226,7 +247,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
   const boston = data.id === 'boston-south'
   if (boston) data = southBayCut(data, tracks)
-  const roads = data.roads.map(decode)
+  const roads = decodeRoads(data.roads)
   clampBridgeElevations(roads)
   const over = roadIndex(roads)
   const rails = trackIndex(tracks)

@@ -15,9 +15,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   const walls: Wall[] = []
   for (const w of data.walls) {
     if (walls.some(other => near(other, w[0], w[1]) && near(other.slice(-7), w[w.length - 7], w[w.length - 6]))) continue
-    // Drop phantom high wall 34 floating over the sunken Pike near (a=-629, l=892) (B11):
-    // its front face points away from the tracks so only its 0.9 m cap hangs across the sky.
-    if (near(w, -599.89, 707.56) || near(w, -366.35, 7.04) || near(w, -629.99, 897.04)) continue
+    if (near(w, -599.89, 707.56)) continue
     if (near(w, -761.59, 1267.3)) {
       // Where the two edges meet, end the rail-side curb under the
       // road shoulder. Keep the section beside the wider verge.
@@ -98,16 +96,12 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   // coarse LiDAR ground vertices rises to 7.57 m right toward the bridge soffit (B12).
   // Clamp the visible gravel ski-jump pocket raycasted by Astra at
   // (a = -633..-627, l = 885..901) next to Wall 111 down to cut-floor level (0.86 m).
-  // Also lower the local gravel perimeter around the narrow 2-story building kit.a[349]
-  // (a = -561..-554, l = 175..183, floor ≈ -1.33 m) so its glass storefront door is clear (B07).
   for (let i = 0; i < v.length; i += 3) {
     const a = v[i], l = v[i + 1]
     if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705 && result[i + 2] > 0.2) {
       result[i + 2] = Math.min(result[i + 2], -0.37)
     } else if (l >= 885 && l <= 901 && a >= -633 && a <= -627 && result[i + 2] > 0.92) {
       result[i + 2] = Math.min(result[i + 2], 0.86)
-    } else if (a >= -561 && a <= -554 && l >= 175 && l <= 183 && result[i + 2] > -1.48) {
-      result[i + 2] = Math.min(result[i + 2], -1.48)
     }
   }
   // Chinatown-direction ramp (N11 / Round 7 red boxes):
