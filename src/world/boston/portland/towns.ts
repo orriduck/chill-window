@@ -7,7 +7,7 @@ import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
 import { SOUTH_S } from '../BostonService'
 import { onCutFloor } from './westLand'
-import { boxHitsPikeRamp, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
+import { boxHitsPikeRamp, pikeRampWorldQuads, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
 
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
 const LEAD_M = 8_000
@@ -16,7 +16,7 @@ const toGame = (m: number) => m + LEAD_M
 const MOUTH_M = 2_842
 const VIADUCT_M = 5_200
 const STUB_M = 25
-const LANE_END_M = [4_980, 4_989.5]
+const MOUNTFORT_M = [4_880, 4_965]
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
   gradedCuts?: readonly number[]
@@ -89,11 +89,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
       // Only the Pike runs on the floor of the cut.
       const onFloor = (past: number, lat: number) => { const d = LEAD_M - past; return d > MOUTH_M && d < VIADUCT_M && onCutFloor(d, lat, 1) }
       for (let road of town.roads) {
-        // The lane beside the cut meets Mountfort Street here. The map lets it run on under the foot of the deck.
-        if (Math.abs(LEAD_M - road.from - LANE_END_M[1]) < 3 && road.points.length > 4) {
-          const points = road.points.filter(([p]) => LEAD_M - p < LANE_END_M[0]), ps = points.map(([p]) => p)
-          road = { ...road, points, from: Math.min(...ps), to: Math.max(...ps) }
-        }
+        // The two directions of Mountfort Street lie side by side on one street, 7 m apart.
+        if (!road.bridge && road.points.some(([p, l]) => LEAD_M - p > MOUNTFORT_M[0] && LEAD_M - p < MOUNTFORT_M[1] && l > 28 && l < 45) && road.from < LEAD_M - MOUNTFORT_M[0] && road.halfM < 6) road = { ...road, halfM: Math.min(road.halfM, 3.5) }
         if (!road.bridge) {
           // Split/clip non-motorway local streets that cut across solid Pike approach ramp
           // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
@@ -163,6 +160,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
     // The land of Boston South lies on the roof of the Pike tunnel here (RIM in SouthBayCut.ts).
     roofStreet: (past) => { const d = LEAD_M - past; return d > 1_880 && d < 2_060 ? 6.9 - 1.2 * Math.max(0, Math.min(1, (d - 1_900) / 101)) : undefined },
+    paved: (from, to) => pikeRampWorldQuads().filter(({ d }) => LEAD_M - d > from - 200 && LEAD_M - d < to + 200).map(({ poly }) => poly),
     look, dryM, roadPaint, brickShare: 1
   },
   north: {

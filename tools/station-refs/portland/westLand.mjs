@@ -263,36 +263,66 @@ for (const { name, deck, street, deckY, width, shift, base, plain } of JOINS) {
   console.log(name, 'joined over', n.toFixed(1), 'm,', deckY, 'to', foot.toFixed(2))
 }
 
-// Where a deck lands across the line of its street, a bend with kerbs leads from its foot onto the street: [journey, lateral]
-// of the middle of the foot, of the street, and of the point where both directions meet. `kerbs` are the shares with a footway.
-const BENDS = [
-  { name: 'Essex Street onto Mountfort Street', foot: [4992.45, 25.25], bend: [4988, 33], street: [4966, 36.2], width: [14, 11.8], y: [7.05, 6.99], kerbs: { '-1': [0, .5], 1: [.6, .8] },
-    apron: [[4994.5, 38.2], [4987.3, 34.4], [4982.5, 31.5], [4998.4, 28.6]] }
-]
-const BEND_STEPS = 8, FOOTWAY_M = 1.7
-for (const { name, foot, bend, street, width, y, kerbs, apron } of BENDS) {
-  const [a, b, c] = [foot, bend, street].map(q => beside(...q)), home = plans.reduce((u, t) => Math.abs(t.d - foot[0]) < Math.abs(u.d - foot[0]) ? t : u)
-  const row = t => {
-    const at = [0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k]), way = [0, 1].map(k => (1 - t) * (b[k] - a[k]) + t * (c[k] - b[k])), n = Math.hypot(...way)
-    return { y: y[0] + (y[1] - y[0]) * t, half: (width[0] + (width[1] - width[0]) * t) / 2, off: l => [at[0] - way[1] / n * l, at[1] + way[0] / n * l] }
-  }
-  for (let i = 0; i < BEND_STEPS; i++) {
-    const p = row(i / BEND_STEPS), q = row((i + 1) / BEND_STEPS)
-    const piece = (l, m, l2, m2, up, h, hex) => slab(foot[0], p.off(l), p.off(m), q.off(m2), q.off(l2), p.y + up - h / 2, q.y + up - h / 2, h, hex)
-    piece(p.half, -p.half, q.half, -q.half, 0, .46, ASPHALT)
-    for (const side of [-1, 1]) if ((i + .5) / BEND_STEPS > kerbs[side][0] && (i + .5) / BEND_STEPS < kerbs[side][1]) {
-      const [u, v] = [p, q].map(r => [side * r.half, side * (r.half + FOOTWAY_M)].sort((x, y) => y - x))
-      piece(...u, ...v, .13, .8, PARAPET)
+// A junction where a deck lands among streets that the map draws as crossing lines: one road surface with kerbs, footways,
+// islands and crossings (junction.py). Rows are [journey, lateral, metres to the left, metres to the right] along the traffic.
+// The lines, lanes, one-way streets, footways and crossings come from the map; the lines bend to meet the foot of the deck.
+const JUNCTIONS = [{
+  name: 'Essex Street and Mountfort Street', d: 4990, radius: 5, slope: [0, 1], y: (d, l) => 7.27 + (l < 40.6 ? .018 : .014) * (l - 40.6),
+  streets: [
+    [[4997.4, 23.2, 3.5, 3.5], [4995.5, 26.9, 3.5, 3.5], [4992.6, 32.4, 3.5, 3.5], [4987, 35.6, 3.5, 3.5], [4980, 37.2, 3.5, 3.5], [4970, 37.8, 3.5, 3.5], [4958, 38.2, 3.5, 3.5], [4940, 38.6, 3.5, 3.5]],
+    [[4940, 31.6, 3.5, 3.5], [4958, 31.2, 3.5, 3.5], [4972, 30.6, 3.5, 3.5], [4981, 29.6, 3.5, 3.5], [4986.4, 27.2, 3.5, 3.5], [4989.4, 23.6, 3.5, 3.5], [4991.3, 20, 3.5, 3.5]],
+    [[4997.4, 23.2, 3.4, 3.5], [4995.5, 26.9, 3.2, 3.6], [4992.1, 33.8, 2.9, 4.8], [4988.5, 40.5, 2.8, 5.8], [4983.4, 50, 2.8, 5.8], [4977.5, 60.9, 2.8, 5.4], [4970, 74.6, 2.8, 5]],
+    [[4967, 74.6, 2.4, 2.6], [4973.7, 62, 2.4, 2.8], [4976.6, 55, 2.4, 2.8], [4976.8, 49.5, 2.4, 2.8], [4974.5, 44.8, 2.4, 2.8], [4970, 41.4, 2.4, 2.8], [4964, 38.9, 2.4, 2.8], [4957, 38.2, 2.4, 2.8]]
+  ],
+  clip: [[4945, 21.5], [4986.4, 21.5], [4998.8, 28.4], [5006, 36], [4980, 76], [4967.6, 69.4], [4945, 60]],
+  open: [[[4940, 20], [4945.1, 20], [4945.1, 60], [4940, 60]]],
+  crossings: [[[4973.6, 27], [4974, 41.2]], [[4984.6, 38.4], [4993.6, 43.2]]],
+  lines: [
+    { hex: YELLOW, twin: true, points: [[4992.4, 25.2], [4990, 29.6], [4985.6, 32.2], [4979, 33.6]] },
+    { hex: YELLOW, twin: true, points: [[4968.8, 34.3], [4958, 34.7], [4945, 35.1]] },
+    { hex: WHITE, dash: true, points: [[4995.5, 26.9], [4992.6, 32.4], [4987, 35.6], [4983, 36.6]] },
+    { hex: WHITE, dash: true, points: [[4968.8, 37.9], [4958, 38.2], [4945, 38.5]] },
+    { hex: WHITE, points: [[4988.6, 46.2], [4985.5, 52], [4980, 62.2], [4974.4, 72.4]] },
+    { hex: YELLOW, twin: true, points: [[4978.2, 53.8], [4975.8, 58.8], [4968.8, 71.8]] }
+  ],
+  stops: [[[4980.6, 34], [4980.9, 40.4]], [[4967.4, 28], [4967.6, 33.8]], [[4970.2, 38.8], [4968.6, 43.6]]],
+  ends: [[[4945, 28.2], [4945, 42.1], [4942, 42.1], [4942, 28.2]], [[4976.1, 73.9], [4967.2, 69.2], [4965.3, 72.8], [4974.2, 77.5]]]
+}]
+{
+  const layers = JSON.parse(execFileSync('uv', ['run', '-q', 'tools/station-refs/portland/junction.py'], { input: JSON.stringify(JUNCTIONS), maxBuffer: 1 << 26 }))
+  const LAYERS = { road: [ASPHALT, 0, .45], kerb: ['#b9b5aa', .15, .75], footway: ['#96918a', .13, .73] }
+  for (const [n, { name, d, y, crossings, lines, stops, ends }] of JUNCTIONS.entries()) {
+    const home = plans.reduce((u, t) => Math.abs(t.d - d) < Math.abs(u.d - d) ? t : u)
+    const flat = (ring, hex, up, h, level = q => y(...q)) => {
+      const q = ring.map(c => beside(...c)), turn = q.reduce((sum, [x, z], i) => { const [u, w] = q[(i + 1) % 4]; return sum + x * w - u * z }, 0), order = turn > 0 ? [0, 1, 2, 3] : [1, 0, 3, 2]
+      slab(d, ...order.map(i => q[i]), level(ring[0]) + up - h / 2, level(ring[2]) + up - h / 2, h, hex)
     }
-    // The streets of the map end at the first half of the bend and run on under the rest of it.
-    if (i < BEND_STEPS / 2) ramps.push({ d: home.d, yFootMm: Math.round(q.y * 1000), deck: true, quad: [p.off(-p.half), p.off(p.half), q.off(q.half), q.off(-q.half)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
+    for (const [key, [hex, up, h]] of Object.entries(LAYERS)) for (const ring of layers[n][key]) flat(ring, hex, up, h)
+    const across = ([a, b], [e, f], t, w, half) => { const n = Math.hypot(e - a, f - b), u = [(e - a) / n, (f - b) / n]; return [a + u[0] * t - u[1] * w * half, b + u[1] * t + u[0] * w * half] }
+    const stripe = (p, q, half, hex, off = 0) => { const n = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > .05) flat([across(p, q, 0, 1, off - half), across(p, q, 0, 1, off + half), across(p, q, n, 1, off + half), across(p, q, n, 1, off - half)], hex, .012, .02, ([a, b]) => y(a, b)) }
+    // Zebra bars lie along the traffic.
+    for (const [p, q] of crossings) {
+      const n = Math.hypot(q[0] - p[0], q[1] - p[1]), at = t => [p[0] + (q[0] - p[0]) * t / n, p[1] + (q[1] - p[1]) * t / n]
+      for (let t = .5; t < n - .5; t += .95) stripe(at(t), at(Math.min(n - .2, t + .45)), 1.4, WHITE)
+    }
+    for (const [p, q] of stops) stripe(p, q, .22, WHITE)
+    for (const { hex, points, dash, twin } of lines) {
+      const fine = points.slice(1).flatMap((q, i) => { const p = points[i], before = points[i - 1] ?? p, after = points[i + 2] ?? q; return Array.from({ length: 6 }, (_, k) => { const t = k / 6, u = c => .5 * (2 * p[c] + (q[c] - before[c]) * t + (2 * before[c] - 5 * p[c] + 4 * q[c] - after[c]) * t * t + (3 * p[c] - before[c] - 3 * q[c] + after[c]) * t ** 3); return [u(0), u(1)] }) }).concat([points.at(-1)])
+      let run = 0
+      for (let i = 1; i < fine.length; i++) {
+        const [p, q] = [fine[i - 1], fine[i]], n = Math.hypot(q[0] - p[0], q[1] - p[1])
+        for (const off of twin ? [-.16, .16] : [0]) if (!dash || run % 9 < 3) stripe(p, q, .06, hex, off)
+        run += n
+      }
+    }
+    for (const ring of ends) flat(ring, ASPHALT, 0, .46, q => ring.indexOf(q) < 2 ? y(...ring[0].map((v, k) => (v + ring[1][k]) / 2)) : westLand(...q) + .04)
+    const outline = layers[n].outline, middle = [outline.reduce((s, q) => s + q[0], 0) / outline.length, outline.reduce((s, q) => s + q[1], 0) / outline.length]
+    // The streets of the map end here.
+    for (const quad of [[[4945, 24], [4986.3, 21.8], [4998.6, 28.7], [4945, 45]], [[4998.6, 28.7], [5004, 36], [4980.5, 75], [4974, 60]], [[4964, 38], [4998.6, 28.7], [4980.5, 75], [4967.6, 69.4]], [[4970, 10], [4990, 10], [4994, 24], [4970, 27]]]) {
+      ramps.push({ d: home.d, yFootMm: Math.round(y(...middle) * 1000), deck: true, quad: quad.map(q => beside(...q)).flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
+    }
+    console.log(name, 'junction of', layers[n].road.length, layers[n].kerb.length, layers[n].footway.length, 'slabs')
   }
-  // The side street that ends at the bend.
-  const side = apron.map(q => beside(...q)), turn = side.reduce((sum, [x, z], i) => { const [u, w] = side[(i + 1) % 4]; return sum + x * w - u * z }, 0)
-  slab(foot[0], ...(turn > 0 ? side : [side[1], side[0], side[3], side[2]]), y[0] - .24, y[0] - .24, .46, ASPHALT)
-  const stop = row(.06)
-  bar(foot[0], stop.off(.4), stop.off(stop.half - .6), stop.y + .005, stop.y + .005, .5, .02, WHITE)
-  console.log(name, 'on one bend')
 }
 
 // The surveyed wall ends under a deck or a ramp: no part of it comes up through the road. Then the paint of the road.

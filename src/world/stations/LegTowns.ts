@@ -119,6 +119,8 @@ export interface TownLine {
   dryM?: number
   /** Height of the street over the rail where a house stands on the roof of a road tunnel, by its place on the leg. */
   roofStreet?: (past: number) => number | undefined
+  /** Outlines in the world of baked streets between two places on the leg. No tree or grass stands on them. */
+  paved?: (fromPast: number, toPast: number) => readonly (readonly number[])[]
 }
 
 function lineCountry(line: TownLine | null): string | undefined {
@@ -954,6 +956,7 @@ export class LegTowns {
       out.add([-1, -1, 1, -1, 1, 1, -1, 1].map((v, i) => (i % 2 ? z : x) + v * PORTAL_CLEAR_M))
     }
     if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, world)) out.add(ring)
+    for (const ring of this.line?.paved?.(...reach) ?? []) out.add([...ring])
     return out
   }
 
@@ -972,6 +975,7 @@ export class LegTowns {
     if (kept) return kept
     const out = new HouseFootprints(1), from = (k - 0.5) * GRASS_PIECE_M, to = (k + 1.5) * GRASS_PIECE_M
     for (const road of roadsBetween(roads, from, to)) for (const ring of roadRings(road, from, to, GRASS_REACH_M, this.world(s - past))) out.add(ring)
+    for (const ring of this.line?.paved?.(from, to) ?? []) out.add([...ring])
     if (this.grassPieces.size >= GRASS_PIECES) this.grassPieces.delete(this.grassPieces.keys().next().value!)
     this.grassPieces.set(k, out)
     return out

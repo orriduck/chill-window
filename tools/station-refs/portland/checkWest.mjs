@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 
 const ROOT = 'src/world/boston/portland', LEAD_M = 8_000, AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
-const ASPHALT = '#47494a', SLAB = 460, MEET_M = 4, CUT = [2_842, 5_200], OVER_M = 2_100, END_WITHIN_M = 120, END_DECK_M = 8, TUNNEL_FLOOR = 200, TUNNEL_ROOF = '#4d4c49', json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
+const ASPHALT = '#47494a', SLAB = 460, JUNCTION = 450, MEET_M = 4, CUT = [2_842, 5_200], OVER_M = 2_100, END_WITHIN_M = 120, END_DECK_M = 8, TUNNEL_FLOOR = 200, TUNNEL_ROOF = '#4d4c49', json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
 
 const MAP = '.cache/portland-towns/west-0.roads.json', STREET = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$/
 
@@ -40,7 +40,7 @@ export async function planCheck() {
       const plan = json('stationPlans', f), d = Number(f.match(/\d+/g).at(-1)), world = frame(d)
       return [...plan.beams, ...plan.cut ?? []].map(b => ({ d, hex: plan.colours[b[0]], h: b[8], p: world(b[1] / 1000, b[2] / 1000), q: world(b[3] / 1000, b[4] / 1000), y: b[5] / 1000, y2: b[6] / 1000, half: b[7] / 2000 }))
     })
-    const slabs = rows.filter(r => r.hex === ASPHALT && r.h === SLAB)
+    const slabs = rows.filter(r => r.hex === ASPHALT && r.h === SLAB), junctions = rows.filter(r => r.hex === ASPHALT && r.h === JUNCTION)
 
     // A wall, a coping or a fence that stands in a carriageway. Paint is thinner.
     const through = new Map()
@@ -77,7 +77,7 @@ export async function planCheck() {
     const ramps = slabs.filter(s => Math.abs(s.y - s.y2) > .5)
     for (const s of ramps) {
       const foot = s.y2 < s.y ? s.q : s.p, n = Math.hypot(s.q[0] - s.p[0], s.q[1] - s.p[1]) || 1, side = [-(s.q[1] - s.p[1]) / n * s.half * .7, (s.q[0] - s.p[0]) / n * s.half * .7]
-      const gap = Math.min(...[-1, 0, 1].flatMap(k => { const at = [foot[0] + side[0] * k, foot[1] + side[1] * k]; return [...streets, ...slabs.filter(t => t !== s)].map(t => toStrip(at, t).off) }))
+      const gap = Math.min(...[-1, 0, 1].flatMap(k => { const at = [foot[0] + side[0] * k, foot[1] + side[1] * k]; return [...streets, ...junctions, ...slabs.filter(t => t !== s)].map(t => toStrip(at, t).off) }))
       if (gap > MEET_M) report('Ramp without a street', `a ramp of r2-pike-${s.d} ends ${gap.toFixed(0)} m from the next street, x ${foot[0].toFixed(0)}, z ${foot[1].toFixed(0)}`)
     }
     // A bridge of the map that a baked deck replaces: its street reaches that deck.
@@ -100,7 +100,7 @@ export async function planCheck() {
         if (d < OVER_M || d > CUT[1] - 20 || Math.abs(lat) > END_WITHIN_M) continue
         const e = place(r.points[end]), b = place(r.points[before]), n = Math.hypot(e[0] - b[0], e[1] - b[1]) || 1, ahead = [e[0] + (e[0] - b[0]) / n * 12, e[1] + (e[1] - b[1]) / n * 12]
         const near = list => list.some(s => toStrip(e, s).off < 2)
-        if (drawn.some(o => o.r !== r && near(o.parts)) || near(plans) || slabs.some(s => toStrip(e, s).off < END_DECK_M)) continue
+        if (drawn.some(o => o.r !== r && near(o.parts)) || near(plans) || [...slabs, ...junctions].some(s => toStrip(e, s).off < END_DECK_M)) continue
         if (map.some(s => toStrip(ahead, s).off < 5)) report('Street ends too early', `a street of class ${r.cls} ends at ${d.toFixed(0)} m, ${lat.toFixed(0)} m beside the line, and the map carries it on`)
       }
     }
