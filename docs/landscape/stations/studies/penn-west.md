@@ -12,24 +12,56 @@ The [game sequence](../../../../src/world/GlobalRailNetwork.ts) is Poughkeepsie 
 
 [Turner](https://www.turnerconstruction.com/projects/brookfield-financial-properties-manhattan-west-platform) identifies 16 spans between Ninth and Dyer, bounded by West 31st and West 33rd. [Entuitive](https://www.entuitive.com/projects/manhattan-west-platform) describes the precast box girders. The map supplies the two Manhattan West tower footprints, five other buildings, 63 tree locations and the endpoints of [Ninth Avenue](https://www.openstreetmap.org/way/350726030). Those features sit on an upper surface. The corresponding three merged far hulls are removed. No photographs, third-party meshes or map tiles ship with this work.
 
-The 13 m plaza height, street grades, girder spacing, flared enclosure, low-detail crowns and gallery details are design estimates. The 150 m DEM cannot resolve the rail profile. No terrain or rail datum moved. The train follows different curves on successive laps, reaching +24.26 and −44.19 m left at a route offset of −600 m. A fixed wide shell clears both. The 24 bays on the left follow the actual spline from −594 to −306 m and reveal the existing platform end. Fittings use reflected colour. No light pool, track, catenary, stop, save, route or weather changes were made. Full west and east tunnels, surveyed heights, surrounding street grades, underground lighting and the full 21-track station remain open.
+The 13 m plaza anchor, girder spacing, flared enclosure, low-detail crowns and gallery details are design estimates. The original station DEM cannot resolve the rail profile. No terrain or rail datum moved. The train follows different curves on successive laps, reaching +24.26 and −44.19 m left at a route offset of −600 m. A fixed wide shell clears both. The 24 bays on the left follow the actual spline from −594 to −306 m and reveal the existing platform end. Fittings use reflected colour. No light pool, track, catenary, stop, save, route or weather changes were made. Full west and east tunnels, underground lighting and the full 21-track station remain open.
 
-## Ninth Avenue approaches
+## Ninth Avenue and Farley above the tracks
 
-The street mesh rises with the Ninth Avenue deck on both sides of the railway. The
-level frontage reaches 46 m on either side of the station axis. From there a
-240 m transition, with 20 m vertical curves at both ends, carries the street back
-to the existing ground. The same surface supports the intersecting streets,
-pavement and street furniture. The source road centrelines, 13 m plaza, lower
-railway and terrain samples stay in place. This profile is a modelling estimate.
+Checked 2026-12-30. The control rectangle runs from Dyer to Eighth Avenue between
+West 31st and West 33rd, including the Manhattan West plaza and Moynihan Train
+Hall. Its approximate WGS84 corners in the district frame are (40.752225,
+−73.999481), (40.753465, −73.998596), (40.751555, −73.993933) and (40.750315,
+−73.994819).
 
-The finished plaza uses the station street material for stone joints, grain and
-weathering. The lawn in the OSM green layer is a cutout through that paving.
-The sloping ground outside the block keeps its grass cover, with narrow walks
-following the mapped widths of Ninth Avenue and the streets beside the west
-bank. They stop short of the intersections and driveway. Tree beds follow all
-63 mapped centres. Their granite rims, soil, low shrubs and kerb details are
-design estimates.
+* [Copernicus Sentinel-2B, 6 October 2025](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_18TWL_20251006_0_L2A)
+  supplies the 10 m true-colour satellite overview. [NYC OTI 2024 orthophotos](https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2024/MapServer)
+  and [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)
+  supply the street and roof detail at zoom 19. The services can share the same
+  acquisition. Use the city image for the two corner crossings at 33rd, the one
+  mid-block crossing and the curved planting bed at (40.752258, −73.997557).
+* The [NYC building footprint for BIN 1084820](https://data.cityofnewyork.us/resource/5zhs-2jue.json?bin=1084820)
+  records ground at 33 ft and a [roof height](https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_BuildingFootprints.md)
+  of 102.5 ft above ground. The Farley envelope at (40.751531, −73.995892)
+  follows [OSM way 264667030, version 17](https://www.openstreetmap.org/way/264667030/history/17).
+  This closed 58-reference ring names the six-storey James A. Farley Building
+  at 421 Eighth Avenue. Its `nycdoitt:bin` matches the single city polygon.
+  In the district frame their intersection divided by their union is 98.23%.
+  Both include the west plant court, the transverse skylight and the main hall
+  within one envelope. All three sit on the same continuous model roof.
+  The [hall designers](https://www.som.com/projects/moynihan-train-hall/)
+  and [roof engineers](https://www.sbp.de/en/news/opening-of-the-moynihan-train-hall/)
+  document the four vaulted skylights. The annex, columns, roof plant and
+  glazing are simplified. Internal pedestrian paths stay inside the building.
+* [New York City 2017 LiDAR bare-earth DEM tile 025](https://gisdata.ny.gov/elevation/DEM/NYC_TopoBathymetric2017/be_NYC_025.tif)
+  from the [NYS index](https://elevation.its.ny.gov/arcgis/rest/services/Dem_Indexes/MapServer/0)
+  uses EPSG:2263, NAVD88 Geoid 12B and US survey feet. Each street control
+  uses the median of nine 1 ft cells at offsets −0.55, 0 and +0.55 m on each
+  station axis. Convert to metres by multiplying by 1200/3937. These are
+  road samples from before the plaza opened. Interpolation under buildings
+  and in the rail cut does not describe a completed roof or plaza.
+
+| Ninth Avenue control | Latitude | Longitude | DEM m |
+|---|---:|---:|---:|
+| W 31st | 40.751503 | −73.997720 | 12.24 |
+| Station axis | 40.752076 | −73.997299 | 13.31 |
+| W 33rd | 40.752736 | −73.996815 | 14.09 |
+
+The model preserves the 1.85 m rise, using the central 13 m plaza as a local
+anchor with a 14 cm curb. The resulting offset of −0.45 m from NAVD88 is a
+design tie to the game railway. Cross-street samples guide the Farley walks.
+The outer 240 m transitions blend into the existing terrain. Kerb widths,
+the curved bench, shrubs and soil beds at the 63 mapped trunks are estimates.
+The plaza edge has a guard over the exposed cut and a continuous walk at Ninth.
+No satellite pixels, map tiles, DEM files or review images ship in the pack.
 
 ## Approach enclosures
 

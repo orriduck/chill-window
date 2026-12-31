@@ -4,7 +4,7 @@ import { beforeAll, expect, it } from 'vitest'
 // @ts-expect-error untyped station bake
 import { addPlatformBays } from '../../../tools/station-packs/districtPlatforms.mjs'
 // @ts-expect-error untyped station bake
-import { addPennPaving, pennStreetLevel } from '../../../tools/station-packs/pennWest.mjs'
+import { addPennPaving, pennStreetKit, pennStreetLevel } from '../../../tools/station-packs/pennWest.mjs'
 import { getStationIndexById, getStationStopS, GLOBAL_LOOP_LENGTH_M } from '../../world/GlobalRailNetwork'
 import { loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
@@ -69,79 +69,83 @@ it('keeps street traffic out of the underground view from Seventh Avenue to JO',
   }
 })
 
-function plazaPaving(kit: unknown) {
-  const paving = geometry.newAcc()
+function pennBlock() {
+  const source = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
+  const kit = pennStreetKit(source, geometry.KIT_ROAD_FLAG_NO_BALLAST_CUT)
   const street = pennStreetLevel({ lx: 1, lz: 0, fx: 0, fz: 1, ground: () => ({ low: -0.4, mid: -0.4, high: -0.4 }) })
+  const paving = geometry.newAcc(), structures = geometry.newAcc()
   addPennPaving(kit, street, geometry, paving)
-  return new Mesh(geometry.accToGeometry(paving))
+  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, structures, geometry.rgb, ([x, z]: number[]) => street.ground(x, z).mid)
+  const surfaces = [paving, structures].map(acc => new Mesh(geometry.accToGeometry(acc)))
+  const height = (x: number, z: number, from = 16) =>
+    new Raycaster(new Vector3(x, from, z), new Vector3(0, -1, 0)).intersectObjects(surfaces)[0]?.point.y ?? 0
+  return { kit, height, street, paving: surfaces[0] }
 }
 
-it('keeps grass in the Manhattan West garden and beside the raised sidewalk', () => {
-  const mesh = plazaPaving(JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8')))
+it('keeps the Manhattan West garden in a raised seat wall and grass beyond the west walk', () => {
+  const { height, paving } = pennBlock()
+  expect(height(7.4, -459.5)).toBeGreaterThan(13.3)
+  expect(height(7.4, -449)).toBeGreaterThan(13.48)
+  expect(height(7.4, -446)).toBeLessThan(13.2)
   const grass = (l: number, a: number) => {
-    const [hit] = new Raycaster(new Vector3(l, 16, a), new Vector3(0, -1, 0)).intersectObject(mesh)
-    const tint = mesh.geometry.getAttribute('tint')
-    const i = hit.face!.a
-    return tint.getY(i) > tint.getX(i)
+    const [hit] = new Raycaster(new Vector3(l, 16, a), new Vector3(0, -1, 0)).intersectObject(paving)
+    const tint = paving.geometry.getAttribute('tint')
+    return tint.getY(hit.face!.a) > tint.getX(hit.face!.a)
   }
-  expect(grass(8, -458)).toBe(true)
-  expect(grass(8, -442)).toBe(false)
-  expect(grass(-105, -438)).toBe(true)
-  expect(grass(-105, -436)).toBe(false)
+  expect(grass(-105, -442)).toBe(true)
+  expect(grass(-105, -439)).toBe(false)
   expect(grass(-76, -601)).toBe(true)
   expect(grass(-73, -625)).toBe(false)
   expect(grass(-80, -625)).toBe(true)
 })
 
-it('seats each mapped plaza tree in a raised bed above the paving', () => {
-  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
-  const acc = geometry.newAcc()
-  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, () => 0)
-  const mesh = new Mesh(geometry.accToGeometry(acc))
+it('seats each mapped plaza tree in a raised bed above its local paving', () => {
+  const { kit, height, paving } = pennBlock()
   for (const [a, l] of kit.districtDeck.trees) {
-    const besideTrunk = new Vector3(l / 10 + 0.3, 14, a / 10)
-    const bed = new Raycaster(besideTrunk, new Vector3(0, -1, 0), 0, 1).intersectObject(mesh)[0]
-    expect(bed?.point.y, `tree at ${l / 10}, ${a / 10}`).toBeGreaterThan(13.2)
+    const beside = new Vector3(l / 10 + 0.3, 16, a / 10)
+    const grade = new Raycaster(beside, new Vector3(0, -1, 0)).intersectObject(paving)[0].point.y
+    expect(height(beside.x, beside.z) - grade, `tree at ${l / 10}, ${a / 10}`).toBeGreaterThan(0.2)
   }
 })
 
-it('protects the open Manhattan West plaza edges while keeping the Ninth Avenue frontage open', () => {
-  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
-  const acc = geometry.newAcc()
-  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, () => 0)
-  const mesh = new Mesh(geometry.accToGeometry(acc))
-  const surfaces = [mesh, plazaPaving(kit)]
-  const height = (x: number, z: number) =>
-    new Raycaster(new Vector3(x, 15, z), new Vector3(0, -1, 0), 0, 3).intersectObjects(surfaces)[0]?.point.y ?? 0
-  const edge = []
-  for (let x = -67.5; x < 81; x++) {
-    edge.push(height(x, -599.8))
-    if (Math.abs(x) > 46) edge.push(height(x, -437.2))
-  }
-  for (let z = -599.5; z < -437; z++) edge.push(height(-67.8, z), height(80.8, z))
-  for (let z = -437; z < -434.5; z++) edge.push(height(-45.8, z), height(45.8, z))
-  expect(Math.min(...edge)).toBeGreaterThan(13.8)
-  for (let x = -45; x <= 45; x++) expect(height(x, -436)).toBeCloseTo(13)
-})
-
-it('eases both Ninth Avenue approaches into the adjoining streets below 8% grade', () => {
-  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
-  const acc = geometry.newAcc()
-  const street = pennStreetLevel({ lx: 1, lz: 0, fx: 0, fz: 1, ground: () => ({ low: -0.4, mid: -0.4, high: -0.4 }) })
-  const pavement = (x: number, z: number) => street.ground(x, z).mid
-  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, ([x, z]: number[]) => pavement(x, z))
-  const mesh = new Mesh(geometry.accToGeometry(acc))
-  const [, , , a0, l0, a1, l1] = kit.districtDeck.ninth.map((n: number) => n / 10)
-  for (const end of [l0, l1]) {
-    const side = Math.sign(end)
-    let previous = 13.08
-    for (let d = 47; d <= 286; d++) {
-      const x = d * side, z = a0 + (a1 - a0) * (x - l0) / (l1 - l0)
-      const y = d > Math.abs(end) ? pavement(x, z) + geometry.roadLiftM(3)
-        : new Raycaster(new Vector3(x, 16, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0]?.point.y
-      expect(Math.abs(y - previous), `grade at ${x} m`).toBeLessThanOrEqual(0.08)
-      previous = y
+it('guards the exposed plaza above the cut and connects both Ninth Avenue sidewalks at curb height', () => {
+  const { height, street, paving } = pennBlock()
+  for (let x = -67; x <= 79; x += 5) expect(height(x, -599.8)).toBeGreaterThan(13.8)
+  for (let z = -599; z < -445; z += 5) {
+    for (const x of [-67.2, 79.8]) {
+      const walk = new Raycaster(new Vector3(x, 16, z), new Vector3(0, -1, 0)).intersectObject(paving)[0]
+      expect(height(x, z) - walk.point.y).toBeGreaterThan(0.8)
     }
-    expect(previous).toBeCloseTo(-0.4 + geometry.roadLiftM(3))
   }
+  for (let x = -66; x < 78; x += 5) {
+    const axis = -429.3 + 1.9 * (x - 84.4) / 157.1
+    const lane = street.ground(x, axis).mid + geometry.roadLiftM(3)
+    for (const sign of [-1, 1]) expect(height(x, axis + sign * 7) - lane).toBeCloseTo(0.14, 1)
+  }
+})
+
+it('follows the LiDAR rise from 31st to 33rd, easing back into the adjoining terrain below 8%', () => {
+  const { street } = pennBlock()
+  const grade = (l: number) => street.ground(l, -430.3 + 0.012 * l).mid
+  expect(grade(84) - grade(-73)).toBeCloseTo(14.09 - 12.24, 1)
+  for (let l = -320; l < 330; l++) expect(Math.abs(grade(l + 1) - grade(l))).toBeLessThan(0.08)
+  for (const l of [-320, 330]) expect(grade(l)).toBeCloseTo(-0.4)
+})
+
+it('shows the Farley roof and four curved skylights above the buried station', () => {
+  const { height } = pennBlock()
+  expect(height(20, -400, 60)).toBeGreaterThan(40)
+  for (let x = -22; x <= 26; x += 16) {
+    expect(height(x, -239, 60) - height(x - 7, -239, 60)).toBeGreaterThan(1.8)
+  }
+})
+
+it('leaves the W 33rd carriageway clear between the two opposite corner crossings', () => {
+  const { kit } = pennBlock()
+  const stripes = geometry.crossingPaths(kit, geometry.roadJunctions(kit)).filter(path =>
+    path.pts.every(([a, l]) => Math.abs(a + 429.3) < 2 && Math.abs(l - 84.4) < 35))
+  expect(stripes).toHaveLength(2)
+  const limits = stripes.map(path => path.pts.map(p => p[1]).sort((a, b) => a - b)).sort((a, b) => a[0] - b[0])
+  expect(limits[0][1]).toBeLessThan(84.4 - 5.6)
+  expect(limits[1][0]).toBeGreaterThan(84.4 + 5.6)
 })

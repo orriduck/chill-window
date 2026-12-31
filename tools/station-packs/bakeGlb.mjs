@@ -21,7 +21,7 @@ import { addShenlanApproach } from './shenlanRoad.mjs'
 import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
-import { addPennPaving, pennStreetLevel } from './pennWest.mjs'
+import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -540,7 +540,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // The Penn street terrace carries the buildings, roads and street furniture.
   // The railway and underlying ground stay on the unmodified terrain.
   const terrainPlacer = placer
-  if (id === 'new-york-penn') placer = pennStreetLevel(placer)
+  if (id === 'new-york-penn') {
+    kit = pennStreetKit(kit, geomMod.KIT_ROAD_FLAG_NO_BALLAST_CUT)
+    placer = pennStreetLevel(placer)
+  }
   const placements = []
   const ledger = [], drawn = new Map()
   const record = (name, acc) => {

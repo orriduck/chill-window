@@ -2745,6 +2745,10 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
       }
     }
 
+    // The Penn survey splits Ninth at a width change 20 m north of
+    // W 33rd. A through street with two arms has no side to cross here.
+    if (kit.id === 'new-york-penn' && arms.length === 2 && jx > -445 && jx < -145 && Math.abs(jy) < 115 &&
+        arms[0].ux * arms[1].ux + arms[0].uy * arms[1].uy < -0.96) continue
     for (const r of usable) {
       const row = kit.roads[r]
       const dec = decoded[r]
@@ -4704,12 +4708,23 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     })
     const paths: RibbonPath[] = surfaceRows.map(({ dec, pts }) => ({
       atGrade: !dec.bridge && dec.layer === 0,
+      // Ninth Avenue passes over the buried tracks on a continuous street deck.
+      noBallastCut: kit.id === 'new-york-penn' && dec.noBallastCut,
       pts,
       bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls
     }))
     const decks = mappedDecks(kit, placer, [...paths, ...bridges])
     const laid = layOnDecks(decks, paths, placer), laidFar = layOnDecks(decks, bridges, placer)
+    if (kit.id === 'new-york-penn') {
+      // Give both ends of the Ninth Avenue deck a clear junction centre.
+      const ground = laid.filter(p => p.atGrade && p.pts.some(([a, l]) =>
+        Math.hypot(a + 429.3, l - 84.4) < 0.2 || Math.hypot(a + 431.2, l + 72.7) < 0.2))
+      for (const [path, runs] of junctionPaintGaps(ground, p => p.bands[0].half)) {
+        path.plainRuns = runs
+        path.gradeKnots = runs.flat()
+      }
+    }
     if (kit.id === 'boston-south') {
       const ground = laid.filter(p => p.atGrade && !p.deckY && !p.isBridge && (p.mark ?? Infinity) <= ROAD_MARK_CODE + 4)
       const gaps = junctionPaintGaps(ground, p => p.bands[0].half)
@@ -4739,6 +4754,11 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     yield* layMappedDecks(decks, kit, placer, ex, acc)
     yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     const crossings = crossingPaths(kit, roadJunctions(kit))
+    // The plaza entrance has its own crossing above the buried tracks.
+    if (kit.id === 'new-york-penn') crossings.push({
+      pts: [[-430.21, 7.6], [-430.25, 4.4]], noBallastCut: true, mark: ROAD_ZEBRA_CODE,
+      bands: [{ half: 6.2, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.015, oneway: true }]
+    })
     yield* ribbons(placer, ex, acc, crossings, effMaxDist, ROAD_STEP_NEAR_M, { inYard, requireLevelCrosswalk: kit.id === 'boston-south' })
     const allEndpoints: [number, number][] = []
     const serviceApronPaths: ServiceApronPath[] = []
