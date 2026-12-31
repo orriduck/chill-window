@@ -44,4 +44,6 @@
   --radius-bar: 0px;
   --move-time: 320ms;
   --fade-time: 160ms;
+  --strip-time: 480ms;
+  --strip-easing: cubic-bezier(.33, 1, .68, 1);
 }
