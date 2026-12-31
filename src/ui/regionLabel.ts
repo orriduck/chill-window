@@ -63,14 +63,14 @@ function dedupeParts(raw: readonly (string | undefined)[]): string[] {
   return out
 }
 
-/** Joins only non-empty, deduplicated administrative parts with ` / `. */
+/** Joins only non-empty, deduplicated administrative parts with `, `. */
 export function formatAdminParts(parts: AdminPlace): string {
-  return dedupeParts([parts.locality, parts.subdivision, parts.country]).join(' / ')
+  return dedupeParts([parts.locality, parts.subdivision, parts.country]).join(', ')
 }
 
 /**
  * Resolves the real display parts (`county/city`, `state/province`, `country`) for the carousel's
- * current-region face, falling back to `region / country` when no admin metadata exists.
+ * current-region face, falling back to `region, country` when no admin metadata exists.
  */
 export function resolveRegionParts(params: {
   station: string
@@ -94,5 +94,5 @@ export function formatRegionLabel(params: {
   country: string
   atStation?: boolean
 }): string {
-  return resolveRegionParts(params).join(' / ')
+  return resolveRegionParts(params).join(', ')
 }

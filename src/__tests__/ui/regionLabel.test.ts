@@ -7,18 +7,18 @@ import { OPEN_SECTIONS } from '../../world/openStations'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
 describe('regionLabel formatting', () => {
-  it('joins only non-empty, deduplicated administrative parts with " / "', () => {
+  it('joins only non-empty, deduplicated administrative parts with ", "', () => {
     expect(formatAdminParts({
       locality: 'Morgan County',
       subdivision: 'Colorado',
       country: 'United States'
-    })).toBe('Morgan County / Colorado / United States')
+    })).toBe('Morgan County, Colorado, United States')
 
     expect(formatAdminParts({
       locality: '  ',
       subdivision: 'Colorado',
       country: 'United States'
-    })).toBe('Colorado / United States')
+    })).toBe('Colorado, United States')
 
     expect(formatAdminParts({
       locality: undefined,
@@ -30,7 +30,7 @@ describe('regionLabel formatting', () => {
       locality: 'Salzburg',
       subdivision: 'salzburg',
       country: 'Austria'
-    })).toBe('Salzburg / Austria')
+    })).toBe('Salzburg, Austria')
 
     expect(formatAdminParts({
       locality: '',
@@ -64,38 +64,38 @@ describe('regionLabel formatting', () => {
       region: 'Great Plains',
       country: 'USA',
       atStation: false
-    })).toBe('Morgan County / Colorado / United States')
+    })).toBe('Morgan County, Colorado, United States')
 
     expect(formatRegionLabel({
       station: 'Denver Union',
       region: 'Great Basin & Rockies',
       country: 'USA',
       atStation: true
-    })).toBe('Denver / Colorado / United States')
+    })).toBe('Denver, Colorado, United States')
 
     expect(formatRegionLabel({
       station: 'Boston South Station',
       region: 'US Northeast',
       country: 'USA',
       atStation: true
-    })).toBe('Boston / Massachusetts / United States')
+    })).toBe('Boston, Massachusetts, United States')
 
     expect(formatRegionLabel({
       station: 'Zürich HB',
       region: 'Alps',
       country: 'Switzerland',
       atStation: true
-    })).toBe('Zürich / Switzerland')
+    })).toBe('Zürich, Switzerland')
 
     expect(formatRegionLabel({
       station: 'Québec City',
       region: 'Maritimes',
       country: 'Canada',
       atStation: true
-    })).toBe('Québec City / Quebec / Canada')
+    })).toBe('Québec City, Quebec, Canada')
   })
 
-  it('falls back to region / country when cruising across a country border or for unlisted stations', () => {
+  it('falls back to region, country when cruising across a country border or for unlisted stations', () => {
     // Cruising into Canada while currentCountry is still USA
     expect(resolveRegionParts({
       station: 'Saint-Georges',
@@ -113,7 +113,7 @@ describe('regionLabel formatting', () => {
     })).toEqual(['United States'])
   })
 
-  it('renders JourneyCarousel station face without a trailing comma', () => {
+  it('renders JourneyCarousel station face as one comma-separated label', () => {
     const html = renderToStaticMarkup(
       createElement(JourneyCarousel, {
         station: 'Fort Morgan',
@@ -124,9 +124,7 @@ describe('regionLabel formatting', () => {
     )
     const faceMatch = html.match(/<span class="solari-text-face">([\s\S]*?)<\/span><\/span><\/span>/)
     expect(faceMatch).not.toBeNull()
-    expect(faceMatch![1]).toContain('Fort Morgan')
-    expect(faceMatch![1]).toContain('United States')
-    expect(faceMatch![1]).not.toContain('Fort Morgan,')
+    expect(faceMatch![1]).toContain('Fort Morgan, United States')
     expect(html).toContain('class="journey-carousel"')
   })
 })

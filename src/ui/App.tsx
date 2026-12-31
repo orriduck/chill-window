@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type ActiveDrawer, type JumpLoading } from '../store/trainStore'
+import { FlipValue } from './FlipValue'
 import { DepartureBoard, type DepartureBoardProps } from './DepartureBoard'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 const DitherBackground = React.lazy(() => import('./DitherBackground').then(m => ({ default: m.DitherBackground })))
@@ -158,6 +159,15 @@ export const App: React.FC = () => {
     lastStreamingLabel.current = activeStreamingLabel
   }
   const hasDockContent = isStreaming || Boolean(toastMessage)
+  // The row keeps its last reading while it slides away, so that the text can fade with it.
+  const toast = useRef({ text: '', run: 0, on: false }).current
+  if (toastMessage) {
+    if (!toast.on) toast.run++
+    toast.text = toastMessage
+  }
+  toast.on = Boolean(toastMessage)
+  const showsLoader = useRef(false)
+  if (hasDockContent) showsLoader.current = isStreaming
 
   const [entered, setEntered] = useState(false)
   const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
@@ -347,7 +357,7 @@ export const App: React.FC = () => {
                   <div className="hud-dock-strip">
                     {/* Collapsible streaming loader — full-width row flush above the bottom bar */}
                     <div
-                      className={`streaming-loader${isStreaming ? ' is-visible' : ''}${!isStreaming && toastMessage ? ' is-suppressed' : ''}`}
+                      className={`streaming-loader${showsLoader.current ? ' is-visible' : toast.text ? ' is-suppressed' : ''}`}
                       role="status"
                       aria-live="polite"
                       aria-hidden={!isStreaming}
@@ -380,9 +390,10 @@ export const App: React.FC = () => {
                         {isStreaming ? activeStreamingLabel : lastStreamingLabel.current}
                       </span>
                     </div>
-                    {toastMessage && (
-                      <div className="toast-banner" role="status" aria-live="polite" data-testid="toast-banner">
-                        {toastMessage}
+                    {toast.text && (
+                      <div className={`toast-banner${toastMessage ? ' is-visible' : ''}`} role="status" aria-live="polite"
+                        aria-hidden={!toastMessage} data-testid="toast-banner">
+                        <FlipValue key={toast.run} flipKey={toast.text} className="toast-text" fade>{toast.text}</FlipValue>
                       </div>
                     )}
                   </div>
