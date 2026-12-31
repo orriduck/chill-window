@@ -6,8 +6,8 @@ const MIN_TYPE_PX = 11
  * Sizes the station sign to its full text. The text gets its final width at once and never wraps on the way;
  * CSS moves the sign to `--sign-width`. Without room for one line the text takes two, then smaller type.
  */
-export function useSignWidth(text: string) {
-  const sign = useRef<HTMLButtonElement>(null)
+export function useSignWidth<T extends HTMLElement>(text: string) {
+  const sign = useRef<T>(null)
   const sizer = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const button = sign.current!

@@ -314,8 +314,8 @@
   border-radius: inherit;
   text-align: left;
   color: var(--paper);
-  cursor: pointer;
 }
+button.journey-carousel { cursor: pointer; }
 
 .journey-carousel .journey-carousel-name { flex: 1; min-width: 0; align-self: stretch; }
 .journey-carousel .solari-text-track { height: 100%; display: grid; align-items: center; }

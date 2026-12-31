@@ -405,8 +405,6 @@ export const App: React.FC = () => {
                 daylightFactor={daylightFactor}
                 weather={weather}
                 temperatureC={temperatureC}
-                currentCountry={currentCountry}
-                currentRegionId={currentRegionId}
                 stationPhase={stationPhase}
                 serviceEnded={serviceEnded}
                 stationHold={stationHold}
