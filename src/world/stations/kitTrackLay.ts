@@ -1,5 +1,5 @@
 import { networkSwitches } from '../../stations/trackSwitches'
-import { emitTurnoutHardware, switchGear } from '../../stations/turnoutHardware'
+import { emitTurnoutHardware, switchGear, type TurnoutPartKind } from '../../stations/turnoutHardware'
 import { STEEL_GAP, STEEL_PLATE, SleeperPoses, facesNormal, sleeperGrid, sleeperPitch, type SleeperGrid, type TrackNode, type TrackSink } from '../trackSection'
 import { TrackNetwork, type NetTrack } from '../trackNetwork'
 import { trackJoints } from '../railJoints'
@@ -33,6 +33,8 @@ const TIE = 0x4a4039
 const RED = 0xa3271d
 const WHITE = 0xdedcd4
 const NODE = 8
+/** Parts that no wheel polishes: the steel code would make their tops shine like a rail. */
+const DULL: ReadonlySet<TurnoutPartKind> = new Set(['box', 'rod', 'plate', 'timber', 'red', 'white'])
 
 /** All tracks of a kit as flat numbers, so that a worker can lay them. The first `fixed` tracks are drawn elsewhere. */
 export interface KitTrackInput {
@@ -203,7 +205,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
       quad(a, b, c, d, n, part) {
         const top = n[1] > 0.5, v = [a, b, c, d], up: V3 = top ? [0, 1, 0] : n
         const colour = part === 'box' ? BOX_BODY : part === 'box-lid' ? BOX_LID : part === 'rod' ? ROD : part === 'timber' ? TIE : part === 'red' ? RED : part === 'white' ? WHITE : part === 'plate' ? PLATE : top ? RAIL_HEAD : RAIL_RUST
-        beds.for(v).quad(v, () => up, colour, part === 'box' || part === 'timber' || part === 'red' || part === 'white' ? PLAIN_CODE : RAIL_STEEL_CODE, (k) => [v[k][1], v[k][1]], top)
+        beds.for(v).quad(v, () => up, colour, DULL.has(part) ? PLAIN_CODE : RAIL_STEEL_CODE, (k) => [v[k][1], v[k][1]], top)
       }
     })
   }

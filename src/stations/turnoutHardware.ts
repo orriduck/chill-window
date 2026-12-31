@@ -342,7 +342,7 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
     const c = ms * (hg + 1.35)
     emitBox(-3.1, -2, c - 0.36, c + 0.36, bedRelY - 0.2, 0.72, 'box')
     emitCover(-3.16, -1.94, c - 0.42, c + 0.42, 0.72, 0.82, 0.1)
-    emitBox(-2.72, -2.56, c - 0.08, c + 0.08, 0.8, 1.22, 'rod')
+    emitBox(-2.72, -2.56, c - 0.08, c + 0.08, 0.8, 1.12, 'box')
     emitBox(-2.02, -0.1, c - 0.13, c + 0.13, bedRelY - 0.1, bedRelY + 0.16, 'box')
     emitCrossBar(-0.22, 0.11, -ms * (hg + 0.25), ms * (hg + 1.35), bedRelY - 0.06, bedRelY + 0.035, 'box')
   }
