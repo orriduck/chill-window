@@ -4,7 +4,7 @@ import { beforeAll, expect, it } from 'vitest'
 // @ts-expect-error untyped station bake
 import { addPlatformBays } from '../../../tools/station-packs/districtPlatforms.mjs'
 // @ts-expect-error untyped station bake
-import { pennStreetLevel } from '../../../tools/station-packs/pennWest.mjs'
+import { addPennPaving, pennStreetLevel } from '../../../tools/station-packs/pennWest.mjs'
 import { getStationIndexById, getStationStopS, GLOBAL_LOOP_LENGTH_M } from '../../world/GlobalRailNetwork'
 import { loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
@@ -69,13 +69,50 @@ it('keeps street traffic out of the underground view from Seventh Avenue to JO',
   }
 })
 
+function plazaPaving(kit: unknown) {
+  const paving = geometry.newAcc()
+  const street = pennStreetLevel({ lx: 1, lz: 0, fx: 0, fz: 1, ground: () => ({ low: -0.4, mid: -0.4, high: -0.4 }) })
+  addPennPaving(kit, street, geometry, paving)
+  return new Mesh(geometry.accToGeometry(paving))
+}
+
+it('keeps grass in the Manhattan West garden and beside the raised sidewalk', () => {
+  const mesh = plazaPaving(JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8')))
+  const grass = (l: number, a: number) => {
+    const [hit] = new Raycaster(new Vector3(l, 16, a), new Vector3(0, -1, 0)).intersectObject(mesh)
+    const tint = mesh.geometry.getAttribute('tint')
+    const i = hit.face!.a
+    return tint.getY(i) > tint.getX(i)
+  }
+  expect(grass(8, -458)).toBe(true)
+  expect(grass(8, -442)).toBe(false)
+  expect(grass(-105, -438)).toBe(true)
+  expect(grass(-105, -436)).toBe(false)
+  expect(grass(-76, -601)).toBe(true)
+  expect(grass(-73, -625)).toBe(false)
+  expect(grass(-80, -625)).toBe(true)
+})
+
+it('seats each mapped plaza tree in a raised bed above the paving', () => {
+  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
+  const acc = geometry.newAcc()
+  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, () => 0)
+  const mesh = new Mesh(geometry.accToGeometry(acc))
+  for (const [a, l] of kit.districtDeck.trees) {
+    const besideTrunk = new Vector3(l / 10 + 0.3, 14, a / 10)
+    const bed = new Raycaster(besideTrunk, new Vector3(0, -1, 0), 0, 1).intersectObject(mesh)[0]
+    expect(bed?.point.y, `tree at ${l / 10}, ${a / 10}`).toBeGreaterThan(13.2)
+  }
+})
+
 it('protects the open Manhattan West plaza edges while keeping the Ninth Avenue frontage open', () => {
   const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
   const acc = geometry.newAcc()
   addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, () => 0)
   const mesh = new Mesh(geometry.accToGeometry(acc))
+  const surfaces = [mesh, plazaPaving(kit)]
   const height = (x: number, z: number) =>
-    new Raycaster(new Vector3(x, 15, z), new Vector3(0, -1, 0), 0, 3).intersectObject(mesh)[0]?.point.y ?? 0
+    new Raycaster(new Vector3(x, 15, z), new Vector3(0, -1, 0), 0, 3).intersectObjects(surfaces)[0]?.point.y ?? 0
   const edge = []
   for (let x = -67.5; x < 81; x++) {
     edge.push(height(x, -599.8))

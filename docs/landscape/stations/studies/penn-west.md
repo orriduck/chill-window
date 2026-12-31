@@ -23,6 +23,14 @@ to the existing ground. The same surface supports the intersecting streets,
 pavement and street furniture. The source road centrelines, 13 m plaza, lower
 railway and terrain samples stay in place. This profile is a modelling estimate.
 
+The finished plaza uses the station street material for stone joints, grain and
+weathering. The lawn in the OSM green layer is a cutout through that paving.
+The sloping ground outside the block keeps its grass cover, with narrow walks
+following the mapped widths of Ninth Avenue and the streets beside the west
+bank. They stop short of the intersections and driveway. Tree beds follow all
+63 mapped centres. Their granite rims, soil, low shrubs and kerb details are
+design estimates.
+
 ## Approach enclosures
 
 Checked 2026-12-27. The [Amtrak track plan](https://media.amtrak.com/wp-content/uploads/2017/05/NYP_Track-Map_FINAL-1.pdf)

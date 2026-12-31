@@ -21,7 +21,7 @@ import { addShenlanApproach } from './shenlanRoad.mjs'
 import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
-import { pennStreetLevel } from './pennWest.mjs'
+import { addPennPaving, pennStreetLevel } from './pennWest.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -604,6 +604,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       keep: (al, lf) => !modelled?.(placer.fx * al + placer.lx * lf, placer.fz * al + placer.lz * lf) && cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     })
   )
+  if (id === 'new-york-penn') addPennPaving(kit, placer, geomMod, streets)
   record('city ground', streets)
   drain(geomMod.buildSurfacePads(kit, placer, below, streets, water))
   record('surface pads', streets)

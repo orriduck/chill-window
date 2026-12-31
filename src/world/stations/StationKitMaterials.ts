@@ -836,9 +836,12 @@ export function createStationKitMaterials(
   // paving aprons (`roadCode === 3`, upward-facing). Reuses `noiseTex` (0 extra textures, 0 extra draw calls) with
   // pixel-footprint `fwidth` filtering so aggregate grain never aliases at grazing angles or distance.
   const isPlainGround = step(2.5, roadCode).mul(step(roadCode, 3.5))
+  // Code 4 is finished ground above the railway (Penn West). The yard
+  // coverage texture is two-dimensional and belongs to the lower level.
+  const terrace = step(3.5, roadCode).mul(step(roadCode, 4.5))
   const isFlatGround = smoothstep(0.55, 0.9, n.y)
   const isNotRedBuffer = float(1).sub(smoothstep(0.15, 0.3, rTint.x.sub(rTint.y)))
-  const isGroundPlane = isPlainGround.mul(isFlatGround).mul(isNotRedBuffer)
+  const isGroundPlane = isPlainGround.max(terrace).mul(isFlatGround).mul(isNotRedBuffer)
 
   // Semantic ground classes decoded directly from existing vertex tint (0 B pack delta):
   // GRASS ([0x5b6a3c..]), PAVING ([0x8e8a81..]), BALLAST ([0x5c5852..]), LOT_ASPHALT ([0x4c4d4f..]).
@@ -878,7 +881,19 @@ export function createStationKitMaterials(
   const slabJointZ = step(fract(wXZ.y.div(3.0)), float(0.018).add(groundPx.div(3.0)))
   const slabJoint = slabJointX.max(slabJointZ).mul(slabVis)
   const slabTone = fract(sin(floor(wXZ.x.div(3.0)).mul(12.9898).add(floor(wXZ.y.div(3.0)).mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.08).mul(slabVis)
-  const pavingCol = pavingBase.mul(pavingGrain.add(slabTone)).mul(pavingScanDetail).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks).sub(slabJoint.mul(0.24)))
+  const apronCol = pavingBase.mul(pavingGrain.add(slabTone)).mul(pavingScanDetail).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks).sub(slabJoint.mul(0.24)))
+
+  // Staggered 1.2 x 0.6 m stone flags use the existing mineral scan, with
+  // pixel-filtered joints and small block-to-block changes in value.
+  const paverCourse = wXZ.y.div(0.6)
+  const flag = wXZ.x.div(1.2).add(fract(floor(paverCourse).mul(0.5)))
+  const edge = fract(flag).sub(0.5).abs().negate().add(0.5).mul(1.2)
+    .min(fract(paverCourse).sub(0.5).abs().negate().add(0.5).mul(0.6))
+  const joint = smoothstep(float(0.012).add(groundPx), 0, edge).mul(float(0.01).div(groundPx.max(0.01))).mul(slabVis)
+  const tone = fract(sin(floor(flag).mul(12.9898).add(floor(paverCourse).mul(78.233))).mul(43758.5453)).sub(0.5).mul(slabVis)
+  const flags = mix(pavingBase, rawGroundLin, 0.24).mul(pavingGrain.add(tone.mul(0.18)))
+    .mul(pavingScanDetail).mul(float(1).sub(joint.mul(0.58)).sub(pavingStain.mul(0.45)))
+  const pavingCol = mix(apronCol, flags, terrace)
 
   // 2. Trackside yard ballast apron: crushed-granite speckle + rail corridor oil/soot staining.
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
@@ -916,7 +931,8 @@ export function createStationKitMaterials(
     ? mix(grassSummerBase, grassScan.albedo.mul(1.36), float(0.44)).mul(pow(grassScan.detail.clamp(0.30, 2.35), vec3(1.52, 1.52, 1.52))).mul(float(0.86).add(aggrG.mul(0.24)))
     : grassSummerBase.mul(float(0.78).add(aggrG.mul(0.30)).add(speckG.sub(0.5).mul(0.26)))
   const grassDormant = mix(color('#585440'), color('#6e6850'), kitMid.g)
-  const grassCol = mix(grassSummer, grassDormant, activeSnowMask.mul(0.8))
+  const lawn = mix(grassSummer, grassSummerBase.mul(0.74), terrace.mul(0.65))
+  const grassCol = mix(lawn, grassDormant, activeSnowMask.mul(0.8))
 
   const dryGroundCol = grassCol
     .mul(isGrassPad)
@@ -1045,7 +1061,7 @@ export function createStationKitMaterials(
       darkenStrength: 0.30
     }).toVar()
     const detailedPlainCol = mix(detailedGroundCol, bridgeWet, bridgeWallMask).toVar()
-    const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
+    const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(isPlainGround).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
     const groundPadCol = mix(detailedPlainCol, yardGroundColor(yardGrain), yard).toVar()
     const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5)).toVar()
     const splatAsphaltBase = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24)).toVar()
