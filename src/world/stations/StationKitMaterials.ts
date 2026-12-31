@@ -4,7 +4,7 @@ import { withAssetVersion } from '../../core/assetVersion'
 import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { facadeBrickCoverage } from './facadeBrickFilter'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
-import { BALLAST_BUMP, ballastSurface, bedContactShade, bedSurfaceNode, paintedSleeperShare, sleeperCoverage } from '../trackBedPattern'
+import { BALLAST_BUMP, RAIL_FAR_SIDE_COLOUR, ballastSurface, bedContactShade, bedSurfaceNode, farRailTop, paintedSleeperShare, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
 import { Fn, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, frontFacing, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionView, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
@@ -840,6 +840,8 @@ export function createStationKitMaterials(
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
   const isSteel = step(RAIL_STEEL_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_STEEL_CODE + 0.5))
   const isRunningTop = isSteel.mul(step(0.5, normalGeometry.y))
+  const railTop = farRailTop(span.x, isRunningTop)
+  road.positionNode = railTop.position
   // Rail beds carry [across, along] metres in `span`: sleepers every 0.6 m and two rails, box-filtered by the pixel footprint.
   const bAcross = span.x
   const bAlong = span.y
@@ -1080,7 +1082,7 @@ export function createStationKitMaterials(
   const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
     .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
     .mul(splatAsphaltMask)
-  const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
+  const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z)).mul(float(1).sub(railTop.far.mul(smoothstep(0.7, 1, abs(railTop.across)))))
   // Edges beside a surveyed line: `span` is [along, height over the rail]. Joints fade before they get thinner than a pixel.
   const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
   const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE).max(isCode(EDGE_HEDGE_LEAF_CODE))
@@ -1147,7 +1149,7 @@ export function createStationKitMaterials(
     const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
     const rustCol = mix(vec3(0.05, 0.03, 0.022), vec3(0.155, 0.09, 0.056), rlGrain)
     const headCol = color('#cfd0cd').mul(float(0.84).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
-    const trackCol = mix(rustCol, headCol, isHead)
+    const trackCol = mix(mix(rustCol, color(RAIL_FAR_SIDE_COLOUR), railTop.far), headCol, isHead)
     out.assign(mix(out, trackCol, isSteel))
 
     const stoneCourse = floor(span.y.div(0.32))

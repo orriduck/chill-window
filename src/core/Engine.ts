@@ -70,6 +70,7 @@ import {
   type PlanetaryClimateSnapshot
 } from '../atmosphere/GlobalClimateClock'
 import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
+import { uOutsideView } from '../world/trackBedPattern'
 import { WorldSpline, getSegmentLevelCrossingS, type SplineSample } from '../world/WorldSpline'
 import { bridgeUnderLine, crossingsOf, PATH_CLS, type Crossing } from '../world/crossings'
 import { surveyedLines, surveyPast } from '../world/surveyedRail'
@@ -3461,6 +3462,7 @@ export class Engine {
     )
     this.atmosphere.uFogEye.value.copy(this.cameraRig.fogEye)
     this.atmosphere.uFogEyeBlend.value = this.cameraRig.fogEyeBlend
+    uOutsideView.value += ((renderedCameraMode === 'exterior' ? 1 : 0) - uOutsideView.value) * (1 - Math.exp(-3 * dt))
     this.passingTrain.cullToCamera(this.cameraRig.camera)
     const rfState = this.syncRenderFoundation(renderedCameraMode, activeProfile)
     this.syncNearGroundVisibility(activeProfile)

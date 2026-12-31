@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, abs, attribute, color, float, mix, positionWorld, smoothstep, step, uv } from 'three/tsl'
 import { tslNoise2D } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
-import { SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, uTrackWet } from './trackBedPattern'
+import { RAIL_FAR_SIDE_COLOUR, SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, farRailTop, uTrackWet } from './trackBedPattern'
 import { isLongSleeper, sleeperGeometry } from './sleeperGeometry'
 import { SLEEPER_BOX_H_M, STEEL_FOOT, STEEL_GAP, STEEL_PAINTED, STEEL_PLATE, STEEL_RED, STEEL_WHITE, SLEEPER_POSE as POSE, SLEEPER_CELL_M, sleeperGrid, type SleeperGrid, type SleeperPoses } from './trackSection'
 import { trainWindowSpillNode } from './trainWindowSpill'
@@ -108,13 +108,15 @@ function createRailMaterial(steel: any): THREE.MeshStandardNodeMaterial {
   const from = (code: number) => step(float(code - 0.25), steel)
   const wear = tslNoise2D(worldXZ().mul(0.9)), grain = tslNoise2D(worldXZ().mul(5.3).add(positionWorld.y.mul(9)))
   const head = float(1).sub(step(float(1.25), steel))
-  const band = head.mul(smoothstep(mix(float(0.92), float(1.02), wear), float(0.66), abs(steel)))
+  const top = farRailTop(steel, head)
+  rail.positionNode = top.position
+  const band = head.mul(smoothstep(mix(float(0.92), float(1.02), wear), float(0.66), abs(top.across)))
   const painted = from(STEEL_PAINTED), plate = from(STEEL_PLATE).mul(float(1).sub(painted)), foot = from(STEEL_FOOT).mul(float(1).sub(from(STEEL_PLATE)))
   rail.colorNode = Fn(() => {
     const rust = mix(color('#3f3029'), color('#6d5443'), grain.mul(0.65).add(wear.mul(0.35))).toVar()
     rust.assign(mix(rust, color('#6a5f54'), foot.mul(0.45)))
     rust.assign(mix(rust, color('#3a332e'), plate.mul(0.7)))
-    rust.assign(mix(rust, color('#5b5049'), head))
+    rust.assign(mix(rust, mix(color('#5b5049'), color(RAIL_FAR_SIDE_COLOUR), top.far), head))
     rust.assign(mix(rust, color('#d3d4d1').mul(mix(float(0.88), float(1.03), wear)), band))
     rust.assign(mix(rust, color('#8b9090').mul(mix(float(0.82), float(1.02), grain)), painted))
     rust.assign(mix(rust, color('#0d0b0a'), from(STEEL_GAP)))

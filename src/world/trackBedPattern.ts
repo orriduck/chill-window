@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, modelWorldMatrix, normalGeometry, normalWorld, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, pow, screenCoordinate, screenSize, sign, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
 import { buildMicroDetailPerturb } from './surfaceShading'
 import type { SleeperKind } from './trackside/sleepers'
-import { GAUGE_HALF_M, SLEEPER_FILL, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M } from './trackSection'
+import { GAUGE_HALF_M, RAIL_HEAD_HALF_M, SLEEPER_FILL, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M } from './trackSection'
 
 export * from './trackSection'
 
@@ -101,12 +101,48 @@ export function paintedSleeperShare(): FloatNode {
   return smoothstep(SLEEPER_3D_FADE_START_M - 18, SLEEPER_3D_FADE_START_M, cameraPosition.sub(positionWorld).length())
 }
 
-/** Light that reaches the stones beside a sleeper and below a rail; near the camera only. */
+/**
+ * When a rail grows with the pixel, one set for each kind of view. `trueUntilPxM`: metres in one pixel up to which it keeps
+ * its real width. `growth`: metres of half width for each metre of pixel past that. `coreHalfPx`: half width of the bright band.
+ */
+export interface RailDistanceRule { trueUntilPxM: number; growth: number; coreHalfPx: number }
+/** From the seat: the real rail to about 70 m, then only enough to stay a line. */
+export const RAIL_DISTANCE_WINDOW: RailDistanceRule = { trueUntilPxM: 0.06, growth: 1, coreHalfPx: 0.6 }
+/** Chase, high and wide views: the real rail to about 22 m, then a dark line of 3 to 4 pixels with a bright core. */
+export const RAIL_DISTANCE_OUTSIDE: RailDistanceRule = { trueUntilPxM: 0.02, growth: 2.4, coreHalfPx: 0.6 }
+/** 0 at the window, 1 in the outside views. */
+export const uOutsideView = uniform(0)
+const RAIL_TOP_MAX_HALF_M = 0.3
+/** The rusty side of a rail in a far view. */
+export const RAIL_FAR_SIDE_COLOUR = '#3b2f28'
+
+/**
+ * A rail head is 72 mm wide: from far it is less than a pixel, and its bright band and brown sides mix to the grey of the
+ * stones. An aerial photo shows a dark rusty line, often with a bright core. So the head grows with the pixel. `steel` is
+ * the across share of the head, -1 to 1; only a face with the leaning normals of a rail head moves. `across` replaces
+ * `steel` in the colour: up to 1 is the running surface, past it the dark side. `far` is 1 where the head has grown.
+ */
+export function farRailTop(steel: FloatNode, isTop: FloatNode): { position: FloatNode; across: FloatNode; far: FloatNode } {
+  const rule = (key: keyof RailDistanceRule) => mix(float(RAIL_DISTANCE_WINDOW[key]), float(RAIL_DISTANCE_OUTSIDE[key]), uOutsideView)
+  const lean = normalGeometry.xz.length(), moves = isTop.mul(step(0.2, lean)).mul(step(lean, 0.5))
+  const depth = cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(positionGeometry, 1))).z.negate().max(0)
+  const px = depth.mul(2).div(abs((cameraProjectionMatrix as FloatNode).element(1).element(1)).mul(screenSize.y))
+  const half = px.sub(rule('trueUntilPxM')).max(0).mul(rule('growth')).add(RAIL_HEAD_HALF_M).min(RAIL_TOP_MAX_HALF_M)
+  const out = normalGeometry.xz.div(lean.max(1e-3)).mul(half.sub(RAIL_HEAD_HALF_M)).mul(moves)
+  const core = px.mul(rule('coreHalfPx')).div(RAIL_HEAD_HALF_M).max(1)
+  return {
+    position: positionGeometry.add(vec3(out.x, 0, out.y)),
+    across: varying(mix(steel, sign(steel).mul(half.div(RAIL_HEAD_HALF_M)).div(core), moves)),
+    far: varying(smoothstep(RAIL_HEAD_HALF_M, RAIL_HEAD_HALF_M * 2, half).mul(moves))
+  }
+}
+
+/** Light that reaches the stones beside a sleeper, near the camera only, and below a rail. */
 export function bedContactShade(across: FloatNode, along: FloatNode): FloatNode {
   const d = abs(fract(along.div(SLEEPER_PITCH_M).add(0.5)).sub(0.5)).mul(SLEEPER_PITCH_M).sub(SLEEPER_WIDTH_M / 2)
   const sleeper = smoothstep(0.085, 0.0, d).mul(smoothstep(SLEEPER_HALF_LENGTH_M + 0.08, SLEEPER_HALF_LENGTH_M - 0.02, abs(across)))
   const rail = smoothstep(0.17, 0.05, abs(abs(across).sub(GAUGE_HALF_M)))
-  return float(1).sub(sleeper.mul(0.42).max(rail.mul(0.5)).mul(float(1).sub(paintedSleeperShare())))
+  return float(1).sub(sleeper.mul(0.42).mul(float(1).sub(paintedSleeperShare())).max(rail.mul(0.5)))
 }
 
 /** Ballast coordinates in metres on the stones themselves: the world position on the top, across and along the track on a slope. */

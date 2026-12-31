@@ -91,7 +91,7 @@ A measured centre line always wins over a table value.
 
 **Ground.** The land beside a track, and between two tracks up to 18 m apart, is painted as grit by a map (`yardGround.ts`): 5.5 m from a side track, 3.6 m from the open line. Paving beside a line gets the same rough grain. It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
 
-**Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera.
+**Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera. A rail head grows with the pixel (`farRailTop` in `trackBedPattern.ts`), with one rule for the window (`RAIL_DISTANCE_WINDOW`) and one for the outside views (`RAIL_DISTANCE_OUTSIDE`).
 
 ## 4. Where the shapes are made
 
@@ -147,6 +147,8 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 
 - A sleeper that stands on the bed looks like a plank on a slab. Keep `TRACK_BED_Y` 4 cm below `TRACK_SLEEPER_TOP_Y`, and leave the painted pattern out where solid sleepers stand (`paintedSleeperShare`).
 - Metal of 0.85 on a rail head turns black in the shade of the train: little light comes from the sky map. The heads use 0.5 and a light colour.
+- A rail head is 72 mm wide, so from 40 m up it is less than a pixel. A bright band between brown sides then mixes to the grey of the stones, and the rails vanish while the sleepers stay. A close picture does not show it. After a change of rail, ballast or sleeper colour run `node scripts/probe-far-rails.mjs`: it measures the rails from 20, 40 and 80 m up. From above, a real rail is a dark rusty line with a thin bright core.
+- Shade beside a rail must not end with the solid sleepers: past 60 m it is all that parts the rail from the stones (`bedContactShade`).
 - Fastened sleepers have about 200 triangles. The running lines use them within 230 m of the middle of the train, and the plain shape past that.
 - Two beds over each other flicker. Lifting one by 1 cm only hides it from far away.
 - On a reversing station the line has two branches. Ask for the branch, not only for the nearest point.
