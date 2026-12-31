@@ -547,6 +547,48 @@ export function stationKitLandAt(s: number, wx: number, wz: number, stopPos: Sto
  * from the line is pulled to the local track height, so streets and squares meet the line without cuttings or
  * embankments. The rail bed itself keeps its grading. `y` is the final terrain height at (wx, wz).
  */
+/**
+ * Real depressed trench profile for Denver Union's 20th Street underpass (`road 2529` & `road 3458`),
+ * where OSM confirms 20th St is `layer=0` beneath 8 `bridge=yes, layer=1` railway tracks.
+ * Returns the vertical drop in metres below station ground (<= 0), or `null` outside the trench footprint.
+ */
+export const DENVER_20TH_UNDERPASS_A_MIN = 433.8
+export const DENVER_20TH_UNDERPASS_A_MAX = 458.2
+export const DENVER_20TH_UNDERPASS_CENTER_L = -22.5
+export const DENVER_20TH_UNDERPASS_TROUGH_HALF_L = 13.5
+export const DENVER_20TH_UNDERPASS_RAMP_END_L = 86
+export const DENVER_20TH_UNDERPASS_DROP_M = 5.65
+
+export function denver20thUnderpassDrop(along: number, left: number): number | null {
+  if (along < DENVER_20TH_UNDERPASS_A_MIN || along > DENVER_20TH_UNDERPASS_A_MAX) return null
+  const absL = Math.abs(left - DENVER_20TH_UNDERPASS_CENTER_L)
+  if (absL > DENVER_20TH_UNDERPASS_RAMP_END_L) return null
+  const t = absL <= DENVER_20TH_UNDERPASS_TROUGH_HALF_L
+    ? 1
+    : (DENVER_20TH_UNDERPASS_RAMP_END_L - absL) / (DENVER_20TH_UNDERPASS_RAMP_END_L - DENVER_20TH_UNDERPASS_TROUGH_HALF_L)
+  return -DENVER_20TH_UNDERPASS_DROP_M * t
+}
+
+/**
+ * Coarse-terrain depression margin matching `UNDER_REACH_M` in `levelGround.ts` (terrain mesh rows
+ * can be up to 32 m apart). Keeps terrain triangles strictly below the depressed 20th St floor and
+ * ramps; `emitDenver20thUnderpassStructure()` caps the lowered flanks at ground level.
+ */
+export const DENVER_20TH_TERRAIN_MARGIN_A_M = 34
+export const DENVER_20TH_TERRAIN_MARGIN_L_M = 16
+
+export function denver20thTerrainDrop(along: number, left: number): number | null {
+  if (along < DENVER_20TH_UNDERPASS_A_MIN - DENVER_20TH_TERRAIN_MARGIN_A_M ||
+      along > DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M) return null
+  const absL = Math.abs(left - DENVER_20TH_UNDERPASS_CENTER_L)
+  const outerL = DENVER_20TH_UNDERPASS_RAMP_END_L + DENVER_20TH_TERRAIN_MARGIN_L_M
+  if (absL > outerL) return null
+  const t = absL <= DENVER_20TH_UNDERPASS_TROUGH_HALF_L + 4
+    ? 1
+    : Math.max(0, (DENVER_20TH_UNDERPASS_RAMP_END_L - absL) / (DENVER_20TH_UNDERPASS_RAMP_END_L - (DENVER_20TH_UNDERPASS_TROUGH_HALF_L + 4)))
+  return -DENVER_20TH_UNDERPASS_DROP_M * t - 0.65
+}
+
 export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos, foot?: LineFoot): number {
   // A point 9.5 km from Zurich HB can project to route km 19.7 after the turn.
   // Search the streamed window, then clip against the actual station disk.
@@ -601,6 +643,11 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   } else y = toFoot(y, datum)
   y = besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
   if (terrain?.levels && p.fx !== undefined) y = p.y + underLevels(terrain.levels, y - p.y, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0), lateralM)
+  if (k.id === 'denver-union' && p.fx !== undefined) {
+    const along20 = dx * p.fx + dz * (p.fz ?? 0), left20 = dx * (p.lx ?? 0) + dz * (p.lz ?? 0)
+    const drop = denver20thTerrainDrop(along20, left20)
+    if (drop !== null) y = Math.min(y, (p.y - STATION_KIT_GROUND_BELOW_RAIL_M) + drop)
+  }
   if (!terrain?.trackside || p.fx === undefined || r >= outer) return y
   const along = dx * p.fx + dz * (p.fz ?? 0), left = dx * (p.lx ?? 0) + dz * (p.lz ?? 0)
   if (terrain.trackside.cuts) y = p.y + cutTracks(terrain.trackside, y - p.y, along, left)
