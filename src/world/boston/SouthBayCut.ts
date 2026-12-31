@@ -113,7 +113,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   // 3) road#340 (cls=0, half=3.3) runs coplanar into road#134 (cls=0, half=7.6) from a=-419..-343
   //    with dy ≈ 0.005 m, creating X-shaped z-fighting triangles. Filter out the overlapping stub.
   const roads = data.roads.filter((r) => {
-    if (r[0] !== 0 || r[2] !== 3.3 || r.length !== 21) return true
+    if (r[0] !== 0 || r[2] !== 3.3) return true
     const a0 = r[3], l0 = r[4], a1 = r[r.length - 3], l1 = r[r.length - 2]
     const isOverlap340 = Math.abs(a0 + 419.68) < 1 && Math.abs(l0 - 74.01) < 1 && Math.abs(a1 + 342.97) < 1 && Math.abs(l1 - 70.13) < 1
     return !isOverlap340
