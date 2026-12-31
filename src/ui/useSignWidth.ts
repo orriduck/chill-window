@@ -13,14 +13,18 @@ export function useSignWidth(text: string) {
     const button = sign.current!
     const probe = sizer.current!
     const bar = button.closest<HTMLElement>('.solari-bar')!
-    const place = bar.closest<HTMLElement>('.solari-bar-anchor')!.parentElement!
+    const anchor = bar.closest<HTMLElement>('.solari-bar-anchor')!
+    const unit = anchor.closest<HTMLElement>('.hud-bar-unit')
+    const place = anchor.closest<HTMLElement>('.hud-bottom') ?? anchor.parentElement!
     const fit = () => {
       const css = getComputedStyle(button)
       const name = button.querySelector<HTMLElement>('.journey-carousel-name')!
       const width = button.getBoundingClientRect().width
       const extra = width - name.getBoundingClientRect().width
       const fixed = css.flexGrow !== '0'
-      const room = Math.floor(fixed ? width - extra : place.clientWidth - (bar.getBoundingClientRect().width - width) - extra)
+      const maxUnitWidth = unit ? parseFloat(getComputedStyle(unit).maxWidth) : NaN
+      const available = Number.isFinite(maxUnitWidth) ? Math.min(place.clientWidth, maxUnitWidth) : place.clientWidth
+      const room = Math.floor(fixed ? width - extra : available - (bar.getBoundingClientRect().width - width) - extra)
       probe.style.fontSize = ''
       let size = parseFloat(getComputedStyle(probe).fontSize)
       let lines = 1
