@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest'
 import { BufferGeometry, Float32BufferAttribute, IndirectStorageBufferAttribute } from 'three/webgpu'
 import { impostorHalfWidth, simplifyImpostorCard } from '../../world/treejs/TreeJsForestLayer'
+import { ForestLodSystem } from '../../world/ForestLodSystem'
+import { getGlobalStationById } from '../../world/GlobalRailNetwork'
+import { WorldSpline } from '../../world/WorldSpline'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { snapshotInstances, classifyTree } from '../support/vegetationRig'
 
 it('keeps the widest branch inside the trimmed card at every viewing angle', () => {
   const center = [5, 10, -4]
@@ -36,3 +41,21 @@ it('draws the full impostor silhouette with two triangles and preserves adjacent
   expect(area).toBe(4)
   card.dispose()
 })
+
+it('keeps grounded shadow-free canopy across the distant side of a wooded valley', () => {
+  const s = getGlobalStationById('sargans').stationDistanceM + 5_000
+  const spline = new WorldSpline(s)
+  spline.recenterOriginImmediate(s)
+  const surface = new UnifiedWorldSurface(spline)
+  const forest = new ForestLodSystem(spline, null, surface)
+  try {
+    forest.rebuildAround(s, spline.sampleLocal(s).pos)
+    const distant = snapshotInstances(forest.group, spline, classifyTree).filter(({ world }) =>
+      Math.abs(surface.evaluateWorldSurface(world.x, world.z).lateralM) > 1_150)
+    expect(distant.length).toBeGreaterThan(10)
+    expect(distant.every(t => t.tiers.size === 1 && t.tiers.has('far'))).toBe(true)
+    expect(forest.auditGroundContact()).toMatchObject({ floatingTreeCount: 0, outOfTerrainBoundsTrees: 0 })
+  } finally {
+    forest.dispose()
+  }
+}, 30_000)
