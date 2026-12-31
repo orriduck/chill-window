@@ -454,14 +454,10 @@ export function buildCabinSigns(palette: TrainMaterialPalette, bayCenters: reado
   }
   for (const side of [1, -1] as const) {
     for (const pz of [-3.3, -1.1, 1.1, 3.3]) {
-      const backing = new THREE.Mesh(roundedBox(.071, .071, .0018, .0012), palette.bistroTableWhite)
-      backing.name = 'no_smoking_plaque_edge'
-      backing.position.set(side * (PIER_FACE_ABS_X - .0009), 1.34, pz)
-      backing.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
       const sticker = new THREE.Mesh(signQuad(0.07, 0.07, atlas.noSmoking, .003), mat)
-      sticker.position.set(side * (PIER_FACE_ABS_X - .0019), 1.34, pz)
+      sticker.position.set(side * (PIER_FACE_ABS_X - .00015), 1.34, pz)
       sticker.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
-      group.add(backing, sticker)
+      group.add(sticker)
     }
   }
   return group

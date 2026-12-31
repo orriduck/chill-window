@@ -3,7 +3,7 @@
 
 export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/audio/glass-and-iron.mp3": "ec3ad9ed",
-  "/models/interior/armchair.glb": "9a116a47",
+  "/models/interior/armchair.glb": "f47104ec",
   "/models/interior/bistro-bench.glb": "cba14443",
   "/models/interior/cabin-modules.glb": "5180f3b2",
   "/models/interior/cafe-acela.glb": "537a4e8e",

@@ -410,6 +410,7 @@ export class TrainMaterialPalette {
   public readonly seatVeneer: THREE.MeshStandardNodeMaterial
   public readonly windowLiner: THREE.MeshStandardNodeMaterial
   public readonly windowGasket: THREE.MeshStandardNodeMaterial
+  public readonly sillPlenum: THREE.MeshStandardNodeMaterial
   public readonly sillGrille: THREE.MeshStandardNodeMaterial
   public readonly oakFloor: THREE.MeshStandardNodeMaterial
   public readonly creamCeiling: THREE.MeshStandardNodeMaterial
@@ -618,12 +619,15 @@ export class TrainMaterialPalette {
       metalness: 0.0,
       side: THREE.DoubleSide
     })
+    this.sillPlenum = new THREE.MeshStandardNodeMaterial({ color: '#040507', roughness: 1.0, metalness: 0.0 })
     this.sillGrille = new THREE.MeshStandardNodeMaterial({
-      color: '#b8bdc3',
-      roughness: 0.45,
-      metalness: 0.55
+      color: '#9ca8b0',
+      roughness: 0.30,
+      metalness: 0.72
     })
 
+
+    this.sillGrille.colorNode = color('#9ca8b0').mul(vertexColor().r)
 
     // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
     const carpetPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 6.0, 6.0)

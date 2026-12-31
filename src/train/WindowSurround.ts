@@ -103,34 +103,45 @@ function sillGrille(pane: THREE.Box3, yShift: number): THREE.BufferGeometry {
   const width = pane.max.z - pane.min.z - 0.12
   const inner = Math.abs(c.x) - REVEAL_DEPTH_M - 0.016
   const depth = 0.052
-  const top = pane.min.y + 0.0052 + yShift
+  const top = pane.min.y + 0.0122 + yShift
   const pieces: THREE.BufferGeometry[] = []
+  const anodizedFaces = (g: THREE.BufferGeometry) => {
+    const normals = g.getAttribute('normal')
+    const shades = new Float32Array(normals.count * 3)
+    for (let i = 0; i < normals.count; i++) {
+      // Dark anodized flanks and a bright cut lip remain legible at a grazing eye.
+      const shade = .10 + .90 * Math.max(0, normals.getY(i))
+      shades.fill(shade, i * 3, i * 3 + 3)
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(shades, 3))
+    return g
+  }
   const box = (w: number, h: number, length: number, x: number, y: number, z: number) => {
     const indexed = new THREE.BoxGeometry(w, h, length)
     const g = indexed.toNonIndexed()
     indexed.dispose()
     g.translate(x, y, z)
-    pieces.push(g)
+    pieces.push(anodizedFaces(g))
   }
-  // Eleven real folded fins, 3 mm high, with open slots over a dark plenum.
+  // Eleven real folded fins, 8 mm high, with open slots over a dark plenum.
   // Two sloping shoulders catch light independently of the recessed channel.
   const pitch = depth / 11
   for (let i = 0; i < 11; i++) {
     const x = side * (inner - (i + 0.5) * pitch)
     const shape = new THREE.Shape()
-    shape.moveTo(-0.00115, -0.003)
-    shape.lineTo(-0.00115, -0.0006)
+    shape.moveTo(-0.00085, -0.008)
+    shape.lineTo(-0.00085, -0.0006)
     shape.lineTo(-0.00055, 0)
     shape.lineTo(0.00055, 0)
-    shape.lineTo(0.00115, -0.0006)
-    shape.lineTo(0.00115, -0.003)
+    shape.lineTo(0.00085, -0.0006)
+    shape.lineTo(0.00085, -0.008)
     shape.closePath()
     const fin = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 1 })
     fin.translate(x, top, c.z - width / 2)
-    pieces.push(fin)
+    pieces.push(anodizedFaces(fin))
   }
   for (const z of [c.z - width / 2, c.z + width / 2]) {
-    box(depth, 0.004, 0.002, side * (inner - depth / 2), top - 0.002, z)
+    box(depth, 0.009, 0.002, side * (inner - depth / 2), top - 0.0045, z)
   }
   const merged = mergeGeometries(pieces)!
   pieces.forEach((g) => g.dispose())
@@ -143,7 +154,7 @@ function sillPlenum(pane: THREE.Box3, yShift: number): THREE.BufferGeometry {
   const inner = Math.abs(c.x) - REVEAL_DEPTH_M - 0.016
   // Keep the dark tray above the existing opaque sill, with the fins above it.
   const g = new THREE.BoxGeometry(0.052, 0.001, pane.max.z - pane.min.z - 0.12)
-  g.translate(side * (inner - 0.026), pane.min.y + yShift + 0.0007, c.z)
+  g.translate(side * (inner - 0.026), pane.min.y + yShift + 0.0027, c.z)
   return g
 }
 
@@ -163,7 +174,7 @@ export function buildWindowSurrounds(panes: THREE.Box3[], palette: TrainMaterial
     ['window_reveal_liner', liner, palette.windowLiner],
     ['window_gasket', gasket, palette.windowGasket],
     ['window_sill_grille', grille, palette.sillGrille],
-    ['window_sill_plenum', plenum, palette.windowGasket]
+    ['window_sill_plenum', plenum, palette.sillPlenum]
   ]
   for (const [name, geom, mat] of parts) {
     if (!geom) continue
