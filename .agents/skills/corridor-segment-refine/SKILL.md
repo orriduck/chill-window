@@ -96,6 +96,11 @@ npm run build
 # Close-ups + satellite side-by-side (also works past Boston South where ride-sweep does not reach):
 /usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --limit 12 --sheet /tmp/seg-sheets
 
+# Boston South to Allston and behind the switch: pictures at fixed places, several runs at a time (then no lock)
+node scripts/boston-shots.mjs --ch 5050 --jobs JOBS.json --out /tmp/shots
+# The west cut: walls, ramps, decks and streets where they meet (runLeg.mjs boston-portland runs it too)
+node tools/station-refs/portland/checkWest.mjs
+
 # 5. Performance, budgets, skills, docs, types & area tests
 /usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run verify:route-stability   # when geometry/materials changed
 npm run check:budgets && npm run check:skills && npm run docs:check && npm run typecheck
@@ -127,6 +132,11 @@ npm run test:areas
 - **Roads beside a fork:** The open-line inspector sees one arm. Overlay the road axes on the decoded pavement of both arms and any dedicated viaduct in the same survey frame. Probe each height independently. A missing strip in one layer can be a duplicate below a complete deck. Check the last loaded tile in both directions before dropping a duplicate.
 - **Divided roads at a rail cut:** Compare lane count, axis spacing and the width tag on both ways. A repeated width can cover the entire road. Trace the median to the merge and check the number of physical spans against an underside photo. Probe the opening along each track, then follow each lane through both bridge ends. On a diagonal crossing, test the entire bearing against both pavement edges. A wall clear of the rails can still block an outer motorway lane. Test station fences against the pavement footprint too. A ray at windscreen height passes over a low fence painted across a lane when a bridge screen loses its layer.
 - **Boston district rebake:** After any shared change to `StationKitGeometry.ts` or road levels, run `node tools/station-refs/boston-entry/bake.mjs` before `npm run packs:bake`, or `check:budgets` flags it stale.
+- **Saw teeth along a street or a river (PR #885):** a class that is chosen per triangle or per vertex shows the mesh. Give the land under a street the kind of the land beside it, blend colours at the vertices, and let the land fall evenly through the water line (`legWaterDepth`). A yes/no test for "in the water" draws a saw at every cell size.
+- **A tile with its own origin (PR #885):** an entry of `westCorridor.json` can hold `at`. A tool that writes into its plan must use it: the walls of tile 5400 stood 23 m off, on the ramp of Commonwealth Avenue.
+- **A clipped street (PR #885):** clip the part that lies on a ramp or a cut, never the whole segment of the map. A long segment left a ramp that ended in the grass 20 m before its street.
+- **A filter or a bake that you change but do not see:** the pack of Boston South copies `boston-district.glb`. Bake that first, then the packs, then `npx vite build`, then start the preview again.
+- **Look from above first:** one picture from 170 m over each bridge shows loose ends, walls in a road and missing streets that ten pictures from the window hide. Then check the seat, because only the seat sets the level.
 - **Initial JS cap (PR #605):** Never add static `import` statements to `src/generated/lines/*/profile.ts` or `bends.ts`; keep all measured line data behind lazy `loadProfile` / `loadBends` imports.
 - **US residential & yards kit (PR #677 pilot):** Configured in `src/world/stations/usHouseLegs.json` (`penn-new-haven`, `lincoln-ne-omaha`), driven by `src/world/stations/usHouseKit.ts`, `src/world/stations/usTownLots.ts`, and `src/world/stations/usYards.ts` (built via `tools/asset-studio/build-us-house-kit.mjs`). **Corner-shop retention:** untagged `commercial-corner` footprints keep their upper-storey storefront (`planLot` returns `null`); tagged houses still replace. **2 m privacy fence setback:** `Obstacles.screensWall` holds privacy fences `Math.ceil(dims.privacy[2]) = 2 m` clear of mapped walls/windows across tile boundaries.
 - **Trees among the houses of a line with `looks`:** US lines with `looks` do not yet thin/shrink town trees (unlike the separate EU alpine legs).

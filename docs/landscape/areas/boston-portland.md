@@ -141,3 +141,14 @@ listed in `tools/station-refs/portland/crossings.py`. The pairs give
 the span an open underside while retaining the original deck and pier
 stations. They are an engineering approximation. Overhead imagery and
 OSM establish the spans and roads, but do not measure the piers.
+
+## The first ten minutes out of Boston, 2026-12-31
+
+The audit is issue [#881](https://github.com/orriduck/chill-window/issues/881). PR #885 fixes its faults at their source:
+
+- **Land of the west cut.** `westLand.py` measures it (3DEP, 1 m), relative to the real rail. `westLand.mjs` puts the walls, the mouth of the cover, the ramps, the lane paint and the slab that joins BU Bridge to Commonwealth Avenue on it. Run it after `boston-entry/west.mjs`.
+- **Charles River.** `charles.py` writes the mapped river west of sheet north-163 (`charlesRiver.json`). The land falls at 0.4 through the water line.
+- **Streets.** `towns.ts` clips a street only where it lies on a ramp or on the floor of the cut. The plan of Lansdowne lies on the measured land.
+- **Check.** `checkWest.mjs` stops a wall in a road, a ramp without a street and a street in the cut. `runLeg.mjs boston-portland` runs it (`planCheck`).
+
+Still open: streets step in width where the map changes the class of a way (km 8.5). The district has few kinds of façade.

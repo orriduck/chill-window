@@ -27,7 +27,7 @@ if (args.includes('--faults')) {
 }
 const settings = resolve(ROOT, `tools/station-refs/lines/${line}.json`)
 if (!line || !existsSync(settings)) throw new Error('usage: runLeg.mjs LINE [--from KM] [--to KM] [--base REF] [--look N] [--out DIR] [--profile FILE --extract FILE], or --faults')
-const { from: station } = JSON.parse(readFileSync(settings, 'utf8')), out = resolve(option('out', `/tmp/run-leg/${line}`))
+const { from: station, planCheck } = JSON.parse(readFileSync(settings, 'utf8')), out = resolve(option('out', `/tmp/run-leg/${line}`))
 if (out.startsWith(ROOT)) throw new Error('Write the report outside the repository')
 const range = ['from', 'to'].flatMap((n) => (option(n) ? [`--${n}`, option(n)] : [])), fromKm = Number(option('from', 0)), toKm = Number(option('to', Infinity))
 mkdirSync(out, { recursive: true })
@@ -37,12 +37,13 @@ if (option('profile')) {
   await run(ROOT, 'tools/station-refs/rebakeLeg.mjs', line, ...pass, ...['--keep', '--pin'].filter((f) => args.includes(f)))
 }
 
-const base = option('base'), [{ checks, fullRows, rows }, heights, old] = await Promise.all([
+const base = option('base'), [{ checks, fullRows, rows }, heights, plans, old] = await Promise.all([
   inspectLeg({ leg: line, inspect: () => inspect(ROOT, 'full-leg-faults'), fromKm, toKm }),
   railHeights(),
+  planCheck ? import(`./${planCheck}`).then((m) => m.planCheck()) : [],
   base ? atBase(base) : null
 ])
-const failed = [...checks.failures.map((text) => ({ check: /^\[(.*?)\]/.exec(text)[1], text: text.replace(/^\[.*?\] /, '') })), ...heights].map((f) => ({ ...f, level: levelOfCheck(f.check) }))
+const failed = [...checks.failures.map((text) => ({ check: /^\[(.*?)\]/.exec(text)[1], text: text.replace(/^\[.*?\] /, '') })), ...heights, ...plans].map((f) => ({ ...f, level: levelOfCheck(f.check) }))
 const diff = old && compareFaults(rows, old), { added, gone, worsened } = diff ?? {}
 writeFileSync(resolve(out, 'full-leg-faults.json'), JSON.stringify(fullRows, null, 1))
 writeFileSync(resolve(out, 'faults.json'), JSON.stringify(rows, null, 1))

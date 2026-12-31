@@ -188,6 +188,8 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - The map calls a short passage under the line a tunnel. The tool keeps it, up to the bed. It leaves out each other street tunnel.
 - A street of class tertiary or higher loses its paint where another one joins.
 
+A line can bring its own check of baked plans: `planCheck` in `lines/<line>.json` names a module with `planCheck()`, which returns `{ check, text }` rows. Give each `check` a class in `lib/faults.mjs`. Boston uses it for the west cut (`portland/checkWest.mjs`).
+
 ## Traps of a measured line
 
 **Heights**
