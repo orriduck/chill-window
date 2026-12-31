@@ -387,7 +387,10 @@ function blocksOtherCrossing(c: Crossing, list: readonly Crossing[], x0: number,
     const { anchor } = at
     cached = []
     for (const o of list) {
-      if (o.kind !== 'level' && o.kind !== 'under') continue
+      // Project only neighbouring spans. Sampling a distant crossing can rebase the
+      // shared spline mid-tile, stranding the road mesh in the previous frame.
+      if (o === c || (o.kind !== 'level' && o.kind !== 'under')) continue
+      if (o.to < c.from - NEAR_DECK_M || o.from > c.to + NEAR_DECK_M) continue
       const pts = o.points.map((p) => {
         const w = at.world(p.past, p.lat)
         return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(p.past) - anchor.y + p.h + surfaceLift(o) }

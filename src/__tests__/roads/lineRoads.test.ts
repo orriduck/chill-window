@@ -15,11 +15,11 @@ import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth, crossingHeights } from '../../world/stations/legCrossings'
 import { HighwayFurnitureCollector } from '../../world/stations/highwayFurniture'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
+import { roadGround, buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
-import { getStationIndexById } from '../../world/GlobalRailNetwork'
-import { evaluateElevation, getSegmentLevelCrossingS, WorldSpline } from '../../world/WorldSpline'
+import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { evaluateElevation, evaluateTrack2LateralOffset, getSegmentLevelCrossingS, WorldSpline } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { decodeStationKitTerrain, setStationKitTerrain, stationKitTerrain } from '../../world/stations/stationKits'
 import { decodeTowns, resolveHouseStreetOverlaps, type TownHouse } from '../../world/stations/LegTowns'
@@ -276,6 +276,34 @@ it('keeps the Michigan Street rail piers clear of both lanes of diagonal Bronson
   roadShape(drawn, ground, (kind: string) => faults.push(kind))
   mesh.dispose()
   expect(drawn.boxes.length).toBeGreaterThan(2)
+  expect(faults).not.toContain('support-in-street')
+})
+
+it('keeps the Aurora bridge supports out of all four converging one-way streets', async () => {
+  await loadScapes()
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'galesburg-chicago-union')!.crossings)
+  const streets = list.filter(c => c.kind === 'under' && Math.abs(c.points[c.mid].past - 200_530) < 50)
+  expect(streets).toHaveLength(4)
+  const base = getStationStopS(getStationIndexById('galesburg')), s = base + 200_530
+  const spline = new WorldSpline(s), surface = new UnifiedWorldSurface(spline)
+  spline.rebaseToS(s)
+  surface.ensureCacheAround(s)
+  const ground = roadGround(surface), anchor = spline.sampleLocal(s).worldPos.clone(), acc = newAcc()
+  for (const c of streets) buildCrossing(acc, c, streets, {
+    world: (past, right) => {
+      const p = spline.sampleLocal(base + past)
+      return { x: p.worldPos.x - p.flatLeft.x * right, z: p.worldPos.z - p.flatLeft.z * right }
+    },
+    railY: past => spline.sampleLocal(base + past).worldPos.y,
+    track2: past => evaluateTrack2LateralOffset(base + past),
+    ground, anchor, dryM: -Infinity
+  })
+  const mesh = geometry.accToGeometry(acc)
+  const drawn = readRoads({ geometry: mesh }, anchor, geometry)
+  const faults: string[] = []
+  roadShape(drawn, ground, (kind: string) => faults.push(kind))
+  mesh.dispose()
+  expect(drawn.boxes.length).toBeGreaterThanOrEqual(2)
   expect(faults).not.toContain('support-in-street')
 })
 
