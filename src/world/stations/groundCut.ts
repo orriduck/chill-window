@@ -13,6 +13,9 @@ const BANK_M = 4
 const BEHIND_M = 7
 /** The land beside a wall stays under the top of this wall. */
 const VERGE_M = 3
+const EVEN_M = 14
+const BANK_REACH_M = 14
+const SMOOTH_M = 4
 const FLAT_SHARE = 0.6
 
 const wallRows = (wall: readonly number[]): Row[] => Array.from({ length: Math.floor(wall.length / 6) }, (_, i) => wall.slice(i * 6, i * 6 + 6) as Row)
@@ -125,6 +128,13 @@ export function closeWalls(walls: readonly number[][]): number[][] {
   return made
 }
 
+/** Whether the way from `[a, l]` to `[b, m]` crosses a wall. */
+const crosses = (r: Row[], a: number, l: number, b: number, m: number): boolean => r.some((q, i) => {
+  if (!i) return false
+  const p = r[i - 1], side = (x: number, y: number) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), across = (x: Row) => (b - a) * (x[1] - l) - (m - l) * (x[0] - a)
+  return side(a, l) * side(b, m) < 0 && across(p) * across(q) < 0
+})
+
 /** The place on a wall that lies in front of `[a, l]`, when that point is on the high side and at most `reach` behind. */
 function behind(rows: Row[], a: number, l: number, reach: number): { off: number; run: number; foot: number; top: number; a: number; l: number } | null {
   let run = 0, best: ReturnType<typeof behind> = null
@@ -142,11 +152,7 @@ export function fillBehind(mesh: GroundMesh, wall: readonly number[], walls: rea
   const rows = wallRows(wall), v = [...mesh.v]
   const box = [0, 1].map((c) => Math.min(...rows.map((r) => r[c])) - BEHIND_M).concat([0, 1].map((c) => Math.max(...rows.map((r) => r[c])) + BEHIND_M))
   const others = walls.filter((w) => w !== wall).map(wallRows)
-  const parted = (a: number, l: number, b: number, m: number) => others.some((r) => r.some((q, i) => {
-    if (!i) return false
-    const p = r[i - 1], side = (x: number, y: number) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), across = (x: Row) => (b - a) * (x[1] - l) - (m - l) * (x[0] - a)
-    return side(a, l) * side(b, m) < 0 && across(p) * across(q) < 0
-  }))
+  const parted = (a: number, l: number, b: number, m: number) => others.some((r) => crosses(r, a, l, b, m))
   const land: { i: number; run: number; foot: number; top: number }[] = []
   for (let i = 0; i < v.length; i += 3) {
     const [a, l] = [v[i], v[i + 1]]
@@ -173,4 +179,47 @@ export function wallUnderDecks(wall: readonly number[], roof: (a: number, l: num
     for (const s of steps.some((c) => c.low) ? steps : steps.slice(-1)) out.push(...s.at)
   })
   return [...out, ...wall.slice(rows.length * 6)]
+}
+
+/** The survey gives a wall the height of the bushes and cars behind it. Draws the coping as one even line. */
+export function evenTop(wall: readonly number[]): number[] {
+  const rows = wallRows(wall), run = rows.map(() => 0)
+  for (let i = 1; i < rows.length; i++) run[i] = run[i - 1] + Math.hypot(rows[i][0] - rows[i - 1][0], rows[i][1] - rows[i - 1][1])
+  return [...rows.flatMap((r, i) => {
+    let sum = 0, share = 0
+    rows.forEach((q, j) => { const w = Math.max(0, 1 - Math.abs(run[j] - run[i]) / EVEN_M); sum += q[3] * w; share += w })
+    return [r[0], r[1], r[2], Math.max(r[2] + 0.3, sum / share), r[4], r[5]]
+  }), ...wall.slice(rows.length * 6)]
+}
+
+/** Smooths the steps of the grid out of a bank beside a wall. Land on the two sides of a wall does not mix. */
+export function smoothBank(mesh: GroundMesh, banks: readonly (readonly number[])[], walls: readonly (readonly number[])[], free: (a: number, l: number, y: number) => boolean): GroundMesh {
+  const all = walls.map(wallRows), sides = banks.map(wallRows), near: number[] = []
+  const boxes = all.map((r) => [Math.min(...r.map((q) => q[0])), Math.min(...r.map((q) => q[1])), Math.max(...r.map((q) => q[0])), Math.max(...r.map((q) => q[1]))])
+  let v = [...mesh.v]
+  const box = [0, 1].map((c) => Math.min(...sides.flat().map((r) => r[c])) - BANK_REACH_M).concat([0, 1].map((c) => Math.max(...sides.flat().map((r) => r[c])) + BANK_REACH_M))
+  const cells = new Map<string, number[]>(), key = (a: number, l: number) => `${Math.floor(a / SMOOTH_M)},${Math.floor(l / SMOOTH_M)}`
+  for (let i = 0; i < v.length; i += 3) {
+    if (v[i] < box[0] - SMOOTH_M || v[i] > box[2] + SMOOTH_M || v[i + 1] < box[1] - SMOOTH_M || v[i + 1] > box[3] + SMOOTH_M) continue
+    const k = key(v[i], v[i + 1])
+    cells.set(k, [...cells.get(k) ?? [], i])
+    if (sides.some((r) => behind(r, v[i], v[i + 1], BANK_REACH_M))) near.push(i)
+  }
+  const links = near.map((i) => {
+    const [a, l] = [v[i], v[i + 1]], out: [number, number][] = []
+    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const j of cells.get(key(a + x * SMOOTH_M, l + y * SMOOTH_M)) ?? []) {
+      const m = Math.hypot(v[j] - a, v[j + 1] - l)
+      if (m < SMOOTH_M && !all.some((r, w) => { const b = boxes[w]; return a > b[0] - SMOOTH_M && a < b[2] + SMOOTH_M && l > b[1] - SMOOTH_M && l < b[3] + SMOOTH_M && crosses(r, a, l, v[j], v[j + 1]) })) out.push([j, (1 - m / SMOOTH_M) ** 2])
+    }
+    return { i, out }
+  })
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [...v]
+    for (const { i, out } of links) {
+      const y = out.reduce((s, [j, w]) => s + v[j + 2] * w, 0) / out.reduce((s, [, w]) => s + w, 0)
+      if (y < v[i + 2] || free(v[i], v[i + 1], y)) next[i + 2] = y
+    }
+    v = next
+  }
+  return { ...mesh, v }
 }

@@ -1,5 +1,5 @@
 import { box, rgb, SURF_PLAIN, type Acc } from '../stations/StationKitGeometry'
-import { closeWalls, cutStep, fillBehind, wallUnderDecks } from '../stations/groundCut'
+import { closeWalls, cutStep, evenTop, fillBehind, smoothBank, wallUnderDecks } from '../stations/groundCut'
 import type { RoadLevels } from '../stations/roadLevels'
 
 type Point = [number, number, number]
@@ -71,7 +71,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     -726, 1076, 0.5, 7.18, -0.91, -0.42, -730, 1085, 0.6, 5.8, -0.91, -0.42, 0])
   walls.push(...closeWalls(walls.filter((w) => inWestCut(w[0], w[1]))))
   const decks = data.roads.filter((r) => r[1] & 2), roof = (a: number, l: number, u: number, w: number) => Math.min(...decks.map((r) => roadAt(r, a, l, 0.3, [u, w]) - DECK_M))
-  walls.forEach((w, i) => { if (inWestCut(w[0], w[1])) walls[i] = wallUnderDecks(w, roof) })
+  walls.forEach((w, i) => { if (inWestCut(w[0], w[1])) walls[i] = wallUnderDecks(evenTop(w), roof) })
   // A coarse ground triangle can reach through a vertical face. Set
   // back the break in slope under the verge, keeping the original high
   // side beyond it. Only touch vertices immediately beside this cut.
@@ -280,7 +280,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   const lines = [...roads.filter((r) => !(r[1] & 2)), ...tracks.map((p) => [0, 0, TRACK_LAND_M - 0.5, ...p.flat()])]
   const free = (a: number, l: number, y: number) => !lines.some((r) => roadAt(r, a, l, 0.5) < y + 0.05)
   const filled = cutWalls.reduce((mesh, w) => fillBehind(mesh, w, walls, free), { ...data.ground, v: result })
-  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), filled) }
+  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), smoothBank(filled, cutWalls.filter((w) => w[3] - w[2] > 4), walls, free)) }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the
