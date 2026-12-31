@@ -2866,7 +2866,7 @@ export class WorldStreamer {
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !earthCover) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s))
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !earthCover) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s), this.spline.portland?.coverCeiling(midSample.s))
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
@@ -3096,14 +3096,15 @@ export class WorldStreamer {
     for (let r = startRow; r < endRow; r++) {
       const smp = samples[r]
       const settleD = sampleSettlementDensity(smp.s).density, track2M = evaluateTrack2LateralOffset(smp.s)
+      const offsets = this.unifiedSurface.rowColumns(smp.s)
       for (let c = 0; c < cols; c++) {
         const isLeftSkirt = c === 0
         const isRightSkirt = c === cols - 1
         const lat = isLeftSkirt
-          ? LATERAL_OFFSETS[0]
+          ? offsets[0]
           : isRightSkirt
-            ? LATERAL_OFFSETS[baseCols - 1]
-            : LATERAL_OFFSETS[c - 1]
+            ? offsets[baseCols - 1]
+            : offsets[c - 1]
         const px = smp.pos.x + smp.flatRight.x * lat
         const pz = smp.pos.z + smp.flatRight.z * lat
         const surf = this.unifiedSurface.evaluateCorridorPoint(smp, lat)
@@ -3156,7 +3157,7 @@ export class WorldStreamer {
         // so the row immediately outside the portal stays solid right up to the stone headwall (zero ground void).
         const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
         const openPortal = city
-          ? isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
+          ? route ? (tfA >= 0.45) !== (tfB >= 0.45) : isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
           : ((tfA < 0.45 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.45)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
@@ -3273,6 +3274,12 @@ export class WorldStreamer {
         nAttr.setXYZ(base + cols - 1, rx, ry, rz)
       }
       nAttr.needsUpdate = true
+    }
+    // The land at the foot and the top of a wall is flat. The wall between them has its own mesh.
+    for (let r = Math.max(0, startRow - 2); r < Math.min(rows, endRow + 2); r++) {
+      const offsets = this.unifiedSurface.rowColumns(samples[r].s)
+      if (offsets === LATERAL_OFFSETS) continue
+      for (let c = 0; c < baseCols; c++) if (offsets[c] !== LATERAL_OFFSETS[c]) nAttr.setXYZ(r * cols + c + 1, 0, 1, 0)
     }
   }
 

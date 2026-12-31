@@ -1099,25 +1099,21 @@ export class UnifiedWorldSurface {
     const route = this.spline.portland
     if (route && leg && s > this.forkS && leg !== route.leg) return route.onLeg(leg, () => this.sampleRing0TriangleHeight(s, lateralM, memo))
     const northKey = route?.leg === 'north' ? NORTH_KEY : 0
-    const offs = TERRAIN_LATERAL_OFFSETS
-    const lastCol = offs.length - 1
-    const clampedLat = clamp(lateralM, offs[0], offs[lastCol])
-
-    let loCol = 0
-    let hiCol = lastCol
-    while (hiCol - loCol > 1) {
-      const mid = (loCol + hiCol) >> 1
-      if (offs[mid] <= clampedLat) loCol = mid
-      else hiCol = mid
-    }
-    const latA = offs[loCol]
-    const latB = offs[hiCol]
-    const colSpan = Math.max(1e-5, latB - latA)
-    const u = clamp((clampedLat - latA) / colSpan, 0, 1)
-
     const s0 = Math.floor(s / RING0_ROW_STEP_S_M) * RING0_ROW_STEP_S_M
     const s1 = s0 + RING0_ROW_STEP_S_M
     const v = clamp((s - s0) / RING0_ROW_STEP_S_M, 0, 1)
+    const near = this.rowColumns(s0), far = this.rowColumns(s1)
+    const column = near === far ? (col: number) => near[col] : (col: number) => near[col] + (far[col] - near[col]) * v
+    const lastCol = near.length - 1
+    const lat = clamp(lateralM, near[0], near[lastCol])
+
+    let lo = 0
+    let hi = lastCol
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1
+      if (column(mid) <= lat) lo = mid
+      else hi = mid
+    }
 
     const row0 = Math.round(s0 / RING0_ROW_STEP_S_M)
     let smp0: SplineSample | null = null
@@ -1127,27 +1123,32 @@ export class UnifiedWorldSurface {
       const hit = memo?.get(key)
       if (hit !== undefined) return hit
       const smp = row === row0 ? (smp0 ??= this.spline.sampleCorridor(s0)) : (smp1 ??= this.spline.sampleCorridor(s1))
-      const y = this.evaluateCorridorPoint(smp, offs[col]).height
+      const y = this.evaluateCorridorPoint(smp, (row === row0 ? near : far)[col]).height
       memo?.set(key, y)
       return y
     }
 
-    const y10 = vertexY(row0, hiCol)
-    const y01 = vertexY(row0 + 1, loCol)
+    const y10 = vertexY(row0, hi)
+    const y01 = vertexY(row0 + 1, lo)
+    // The two rows of a cell can stand at different offsets, so each triangle has its own edges.
+    const span0 = Math.max(1e-5, near[hi] - near[lo]), u = (lat - near[lo] - (far[lo] - near[lo]) * v) / span0
 
     if (u + v <= 1.0) {
-      const y00 = vertexY(row0, loCol)
-      const dhdu = (y10 - y00) / colSpan
+      const y00 = vertexY(row0, lo)
+      const dhdu = (y10 - y00) / span0
       const dhdv = (y01 - y00) / RING0_ROW_STEP_S_M
-      const y = y00 + (y10 - y00) * u + (y01 - y00) * v
-      return { y, slope: Math.hypot(dhdu, dhdv) }
-    } else {
-      const y11 = vertexY(row0 + 1, hiCol)
-      const dhdu = (y11 - y01) / colSpan
-      const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
-      const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)
-      return { y, slope: Math.hypot(dhdu, dhdv) }
+      return { y: y00 + (y10 - y00) * clamp(u, 0, 1) + (y01 - y00) * v, slope: Math.hypot(dhdu, dhdv) }
     }
+    const y11 = vertexY(row0 + 1, hi)
+    const span1 = Math.max(1e-5, far[hi] - far[lo]), w = clamp((far[hi] - lat + (near[hi] - far[hi]) * (1 - v)) / span1, 0, 1)
+    const dhdu = (y11 - y01) / span1
+    const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
+    return { y: y11 + (y01 - y11) * w + (y10 - y11) * (1.0 - v), slope: Math.hypot(dhdu, dhdv) }
+  }
+
+  /** Offsets of the vertices in one row of the corridor mesh. */
+  public rowColumns(s: number): readonly number[] {
+    return this.spline.portland?.columns(s) ?? TERRAIN_LATERAL_OFFSETS
   }
 
   /** `nearestS`, moved by `NORTH_S` on the north leg past the switch. */

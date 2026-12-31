@@ -154,11 +154,13 @@ export function* addSideTracks(station: Group, name: string, tracks: readonly (r
 export interface CorridorPlan {
   colours: string[]
   beams: number[][]
+  /** The walls of the open cut and the mouth of the cover (tools/station-refs/portland/westLand.mjs). */
+  cut?: number[][]
 }
 
 export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void, Group> {
   const m = new PartMesher()
-  for (const [i, row] of plan.beams.entries()) {
+  for (const [i, row] of [...plan.beams, ...plan.cut ?? []].entries()) {
     const [colour, x, z, u, v, a, b, width, h, ex, ez, eu, ev, baseY] = row
     const scale = width / (2 * Math.hypot(u - x, v - z))
     const nx = (z - v) * scale, nz = (u - x) * scale

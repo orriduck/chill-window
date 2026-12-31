@@ -10,6 +10,7 @@ import coast from './coast.json'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
+import { westColumns, westLand, westLandShare } from './westLand'
 
 function stationPad(offset: number): number {
   const f = Math.min(1, (430 - Math.abs(offset)) / 155)
@@ -256,6 +257,18 @@ export class PortlandRoute {
   /** Both legs leave the switch through the same yard, on the ground of Boston. */
   inYard(d: number): boolean { return this.alignment === 'west' || (d > rail.toe - YARD_FADE_M && !this.atPortlandFork) }
 
+  /** The line that both legs share before the switch, and the west arm behind it. */
+  private westArm(d: number): boolean { return !this.atPortlandFork && (this.alignment === 'west' || d >= rail.toe) }
+
+  /** Clear height of the cover between Back Bay and its west mouth, where the streets lie close over the rail. */
+  coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_180 ? 5.6 : undefined }
+
+  /** Offsets of the land's vertices in one row: they follow the walls of the open cut. */
+  columns(s: number): readonly number[] | undefined {
+    const d = SOUTH_S - s
+    return this.westArm(d) ? westColumns(d) : undefined
+  }
+
   /** How far the rail lies above its height at Boston South. The land of the region rises with it. */
   lift(trackElev: number): number { return trackElev - SOUTH_RAIL_Y }
 
@@ -263,6 +276,7 @@ export class PortlandRoute {
     // The Pike and the adjoining yard occupy a common cut, not countryside with trackside ditches.
     // Measured lateral envelope, in the same station frame as the fixed assets.
     const d = SOUTH_S - s, land = this.land(d), from = this.from(d)
+    const measured = this.westArm(d) ? westLandShare(d, lateralM) : 0
     if (this.inYard(d) && d >= 1250 && d < 8380 && (d <= 1870 || d >= 2840)) {
       // The viaduct swings inland at Grand Junction. Leave the Charles bank
       // beyond Soldiers Field Road on its measured grade.
@@ -270,8 +284,9 @@ export class PortlandRoute {
       const width = lateralM > 0 ? (d < 1870 ? 30 : 19) : 54 + 64 * yard
       const mix = Math.min(1, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
       if (mix > 0) original += (trackElev - .22 - original) * mix
-      if (mix === 1) return original
+      if (mix === 1 && !measured) return original
     }
+    if (measured) return original + (trackElev + westLand(d, lateralM) - original) * measured
     const works = this.works(d), crossing = works.crossing(d), bridge = works.bridge(d)
     if (land && Math.abs(lateralM) < land.reach) {
       const weight = Math.min(1, from / YARD_FADE_M, (land.reach - Math.abs(lateralM)) / (land.reach * 0.32))

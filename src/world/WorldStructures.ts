@@ -720,7 +720,9 @@ export function buildMountainTunnelSegment(
   /** Clear height of a covered city cutting that shows a concrete headwall at each end. */
   cityCeilingM = 0,
   /** The cover stands on open ground: it shows its walls and its roof. */
-  free = false
+  free = false,
+  /** Clear height of a city cover without a headwall. */
+  urbanCeilingM = 6.8
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = urbanCover ? 'NEC_Cover' : 'MountainTunnel'
@@ -764,8 +766,8 @@ export function buildMountainTunnelSegment(
       // Retain the existing game bore clearance. No invented masonry portals.
       archPts.push(
         [rowCenter - rowHalf, BORE_FLOOR_M],
-        [rowCenter - rowHalf, cityCeilingM || 6.8],
-        [rowCenter + rowHalf, cityCeilingM || 6.8],
+        [rowCenter - rowHalf, cityCeilingM || urbanCeilingM],
+        [rowCenter + rowHalf, cityCeilingM || urbanCeilingM],
         [rowCenter + rowHalf, BORE_FLOOR_M]
       )
     } else {
