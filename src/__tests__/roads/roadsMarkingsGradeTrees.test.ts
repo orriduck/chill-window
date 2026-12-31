@@ -9,6 +9,7 @@ import {
 } from '../../world/roadClearance'
 import {
   acuteArmSetbackM,
+  buildStreetProps,
   collectStreetTrees,
   crossingPaths,
   crosswalkBoxesOverlap,
@@ -19,6 +20,7 @@ import {
   type CrosswalkBox,
   type KitExclusion,
   type KitPlacer,
+  type StreetProps,
   type StationKitData
 } from '../../world/stations/StationKitGeometry'
 
@@ -140,6 +142,34 @@ describe('terrain road vertical sawtooth smoothing with locked endpoints', () =>
     expect(afterGrade).toBeLessThan(beforeGrade)
     expect(afterGrade).toBeLessThanOrEqual(0.086)
   })
+})
+
+it('points both kerbside lamp arms into the street so their benches sit behind the kerb', () => {
+  const kit = { roads: [[2, 0, 60, 0, 800, 1000, 800]] } as unknown as StationKitData
+  const props: StreetProps = { lamps: [], cars: [], signals: [], signalMasts: [], bollards: [] }
+  const placer = { ...makePlacer(), fx: 0, fz: 1, lx: 1, lz: 0, track: (x: number, z: number): [number, number] => [z, x] }
+  for (const _ of buildStreetProps(kit, placer, emptyEx, props)) { /* drain */ }
+  const sides = new Set<number>()
+  for (let i = 0; i < props.lamps.length; i += 4) {
+    const x = props.lamps[i] - 80, direction = Math.cos(props.lamps[i + 3])
+    sides.add(Math.sign(x))
+    expect(x * direction).toBeLessThan(0)
+  }
+  expect(sides.size).toBe(2)
+})
+
+it('keeps a working signal on the next clear verge when pavement flares past the mapped kerb', () => {
+  const kit = {
+    roads: [[2, 0, 60, 0, 800, 1000, 800]],
+    signals: [500, 800]
+  } as unknown as StationKitData
+  const props: StreetProps = { lamps: [], cars: [], signals: [], signalMasts: [], bollards: [] }
+  const poleBlocked = (_x: number, z: number) => Math.abs(z - 80) < 7
+  for (const _ of buildStreetProps(kit, makePlacer(), emptyEx, props, { poleBlocked })) { /* drain */ }
+  expect(props.signalMasts).toHaveLength(4)
+  for (const poles of [props.lamps, props.signalMasts!]) {
+    for (let i = 0; i < poles.length; i += 4) expect(Math.abs(poles[i + 2] - 80)).toBeGreaterThanOrEqual(7)
+  }
 })
 
 describe('carriageway exclusion for trees and shrubs', () => {

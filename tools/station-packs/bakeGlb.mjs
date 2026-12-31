@@ -18,9 +18,10 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
-import { clearProvidenceStreets, clearStationStreets, ZEPHYR_CLEAR_STATIONS } from './providence.mjs'
+import { blockedTrees, clearProvidenceStreets, clearStationStreets, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
+import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -536,6 +537,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const ex = surrMod.stationExclusion(id, stopS, spline)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
+  // The Penn street terrace carries the buildings, roads and street furniture.
+  // The railway and underlying ground stay on the unmodified terrain.
+  const terrainPlacer = placer
+  if (id === 'new-york-penn') {
+    kit = pennStreetKit(kit, geomMod.KIT_ROAD_FLAG_NO_BALLAST_CUT)
+    placer = pennStreetLevel(placer)
+  }
   const placements = []
   const ledger = [], drawn = new Map()
   const record = (name, acc) => {
@@ -589,16 +597,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       const row = placer.line(along)
       return along === below.trackEndAlong ? { ...row, lx: placer.lx, lz: placer.lz } : row
     }
-  } : placer
+  } : terrainPlacer
   drain(geomMod.buildTrackside(yard, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
   drain(
-    geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
+    geomMod.buildGround(terrainPlacer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       // Square paving with cut edges filled the gaps between painted streets. The modelled ones need none.
       keep: (al, lf) => !modelled?.(placer.fx * al + placer.lx * lf, placer.fz * al + placer.lz * lf) && cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     })
   )
+  if (id === 'new-york-penn') addPennPaving(kit, placer, geomMod, streets)
   record('city ground', streets)
   drain(geomMod.buildSurfacePads(kit, placer, below, streets, water))
   record('surface pads', streets)
@@ -677,9 +686,6 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (!addFootway(footway, kit, streets, placements, blocked)) throw new Error('Review stale or obstructed footway for ' + id)
   }
 
-  const props = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
-  drain(geomMod.buildStreetProps(kit, placer, below, props, { roadGraph: compiledRoadGraph }))
-
   const ringC = geomMod.newAcc()
   drain(geomMod.buildRingC(kit, placer, ex, ringC, placements))
   const ringD = geomMod.newAcc()
@@ -708,10 +714,6 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
 
   if (checkClearance && kit.rails?.length) checkTracks(mods, id, kit, placer, ex)
 
-  kitsMod.setStationKitTerrain(id, null)
-  kitsMod.setBakePreviewKitId?.(null)
-  realTrackMod.setRealTrackLine(id, null)
-
   const doc = new Document()
   doc.getRoot().getAsset().generator = 'chill-window-station-pack-bake'
   doc.createExtension(KHRMeshQuantization).setRequired(true)
@@ -735,12 +737,25 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
-  // Keep the source tree coordinates intact so the pack can be checked against the survey.
-  const excludedTreeIndices = id === 'providence'
-    ? clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
-    : ZEPHYR_CLEAR_STATIONS.has(id)
-      ? clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
-      : []
+  // Check the quantized road, including junction flares, while the placer still has its terrain.
+  const blocked = NEC_CLEAR_STATIONS.has(id) ? streetClearance(scene, geomMod.ROAD_MARK_CODE, id) : undefined
+  const props = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
+  drain(geomMod.buildStreetProps(kit, placer, below, props, {
+    roadGraph: compiledRoadGraph,
+    poleBlocked: blocked
+  }))
+  // Providence and Zephyr filter after placement, using their own kerb margins.
+  // The NEC can retry its signals at the next clear position during placement.
+  let excludedTreeIndices = []
+  if (blocked) excludedTreeIndices = blockedTrees(kit.trees ?? [], placer, blocked)
+  else if (id === 'providence') excludedTreeIndices = clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
+  else if (ZEPHYR_CLEAR_STATIONS.has(id)) {
+    excludedTreeIndices = clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
+  }
+  kitsMod.setStationKitTerrain(id, null)
+  kitsMod.setBakePreviewKitId?.(null)
+  realTrackMod.setRealTrackLine(id, null)
+
   await MeshoptEncoder.ready
   await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
 
@@ -814,6 +829,18 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       .setMesh(mesh)
       .setExtension('EXT_mesh_gpu_instancing', batch)
       .setExtras({ ring: 'roads', prop: kind, instances: n })
+    if (kind === 'lamps' && blocked) {
+      const excludedFurniture = []
+      for (const { i, planter, x, z } of propsMod.lampFurniture(n)) {
+        const yaw = list[i * 4 + 3], c = Math.cos(yaw), s = Math.sin(yaw)
+        // Check the corners, edge midpoints and centre in the lamp frame.
+        const width = planter ? 1.16 : 0.32, depth = planter ? 0.66 : 0.93
+        const hits = (dx, dz) => blocked(translations[i * 3] + c * dx + s * dz,
+          translations[i * 3 + 2] - s * dx + c * dz, translations[i * 3 + 1])
+        if ([-width, 0, width].some(u => [-depth, 0, depth].some(v => hits(x + u, z + v)))) excludedFurniture.push(i)
+      }
+      if (excludedFurniture.length) node.setExtras({ ...node.getExtras(), excludedFurniture })
+    }
     scene.addChild(node)
   }
 
@@ -839,10 +866,14 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     return placer.routeS(x, z) > stopS + ex.trackEndAlong && Math.abs(placer.track(x, z)[1]) < geomMod.TRACKSIDE_HALF_M - 4
   }, placer)
-  const vergeTrees =
+  let vergeTrees =
     Math.floor((kit.trees?.length ?? 0) / 2) < geomMod.STREET_TREE_SYNTH_MAX_OSM
       ? geomMod.synthesizeVergeStreetTrees(kit, placer, below)
       : []
+  if (blocked && vergeTrees.length) {
+    const excluded = new Set(blockedTrees(vergeTrees, placer, blocked))
+    vergeTrees = vergeTrees.filter((_, i) => !excluded.has(i >> 1))
+  }
   const trimmed = {
     v: kit.v,
     id: kit.id,

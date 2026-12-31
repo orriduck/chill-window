@@ -99,6 +99,7 @@ import {
   type StreetPropGeometries,
   createRooftopPropGeometries,
   createStreetPropGeometries,
+  lampFurniture,
   streetPropColourHex
 } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
@@ -2014,21 +2015,13 @@ export class StationSurroundingsSystem {
       const benchMats: THREE.Matrix4[] = []
       const offMat = new THREE.Matrix4()
       const rotY = new THREE.Matrix4()
-      const MAX_PLANTERS = 260
-      const MAX_BENCHES = 160
-      for (let i = 0; i < n; i++) {
-        const h = Math.abs(Math.sin(i * 19.73 + 3.17) * 43758.5453) % 1
+      const excluded = new Set<number>(src.userData.excludedFurniture)
+      for (const { i, planter, x, z } of lampFurniture(n)) {
+        if (excluded.has(i)) continue
         src.getMatrixAt(i, m)
-        if (planterMats.length < MAX_PLANTERS && h < 0.56) {
-          // Offset behind the kerb (-x = sidewalk side, +z = shifted clear of pole)
-          offMat.makeTranslation(-1.55, 0, h < 0.28 ? 2.6 : -2.6)
-          planterMats.push(m.clone().multiply(offMat))
-        } else if (benchMats.length < MAX_BENCHES && h >= 0.56 && h < 0.86) {
-          // Place bench tucked behind the kerb facing toward the roadway (+x)
-          offMat.makeTranslation(-1.35, 0, 2.2)
-          rotY.makeRotationY(Math.PI * 0.5)
-          benchMats.push(m.clone().multiply(offMat).multiply(rotY))
-        }
+        offMat.makeTranslation(x, 0, z)
+        if (planter) planterMats.push(m.clone().multiply(offMat))
+        else benchMats.push(m.clone().multiply(offMat).multiply(rotY.makeRotationY(Math.PI * 0.5)))
       }
       const addFurniture = (fKind: 'planters' | 'benches', fGeo: THREE.BufferGeometry, mats: THREE.Matrix4[]) => {
         if (!mats.length) return

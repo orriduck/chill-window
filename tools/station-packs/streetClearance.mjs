@@ -21,6 +21,9 @@ export const ZEPHYR_CLEAR_STATIONS = new Set([
   'denver-union'
 ])
 
+export const NEC_CLEAR_STATIONS = new Set(['new-york-penn', 'new-haven-union', 'poughkeepsie', 'albany-rensselaer'])
+export const streetClearanceStations = new Set(['providence', ...ZEPHYR_CLEAR_STATIONS, ...NEC_CLEAR_STATIONS])
+
 /**
  * Omaha's kit.roads includes two parallel oneway cls=4 underpass slabs (a=246.5..300.5 m,
  * l=-70.8..158.2 m) crossing all four parallel yard tracks with no bridge decks or retaining
@@ -41,11 +44,7 @@ export function dropOmahaYardCrossSlabs(roads) {
   })
 }
 
-export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
-  return clearStationStreets(scene, kit, placer, props, roadCode, { propMargin: MARGIN })
-}
-
-export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, id = '' } = {}) {
+export function streetClearance(scene, roadCode, id) {
   const cells = new Map()
   for (const node of scene.listChildren()) {
     const water = node.getName().endsWith('_water')
@@ -106,11 +105,25 @@ export function clearStationStreets(scene, kit, placer, props, roadCode, { propM
     }
     return false
   }
-  const excludedTreeIndices = []
-  for (let i = 0; i < kit.trees.length; i += 2) {
-    const a = kit.trees[i] / 10, l = kit.trees[i + 1] / 10
-    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l, undefined, MARGIN)) excludedTreeIndices.push(i / 2)
+  return blocked
+}
+
+export function blockedTrees(points, placer, blocked) {
+  const excluded = []
+  for (let i = 0; i < points.length; i += 2) {
+    const a = points[i] / 10, l = points[i + 1] / 10
+    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)) excluded.push(i / 2)
   }
+  return excluded
+}
+
+export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
+  return clearStationStreets(scene, kit, placer, props, roadCode, { propMargin: MARGIN })
+}
+
+export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, id = '' } = {}) {
+  const blocked = streetClearance(scene, roadCode, id)
+  const excludedTreeIndices = blockedTrees(kit.trees, placer, blocked)
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
     for (let i = 0; i < all.length; i += 4) {

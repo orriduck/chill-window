@@ -1692,6 +1692,8 @@ export interface BuildRoadsOptions {
 }
 
 export interface BuildStreetPropsOptions {
+  /** Quantized pavement and water can extend past the source road edges. */
+  poleBlocked?: (x: number, z: number, baseY: number) => boolean
   roadGraph?: SerializedRoadGraph | null
 }
 
@@ -2743,6 +2745,10 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
       }
     }
 
+    // The Penn survey splits Ninth at a width change 20 m north of
+    // W 33rd. A through street with two arms has no side to cross here.
+    if (kit.id === 'new-york-penn' && arms.length === 2 && jx > -445 && jx < -145 && Math.abs(jy) < 115 &&
+        arms[0].ux * arms[1].ux + arms[0].uy * arms[1].uy < -0.96) continue
     for (const r of usable) {
       const row = kit.roads[r]
       const dec = decoded[r]
@@ -4702,12 +4708,23 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     })
     const paths: RibbonPath[] = surfaceRows.map(({ dec, pts }) => ({
       atGrade: !dec.bridge && dec.layer === 0,
+      // Ninth Avenue passes over the buried tracks on a continuous street deck.
+      noBallastCut: kit.id === 'new-york-penn' && dec.noBallastCut,
       pts,
       bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls
     }))
     const decks = mappedDecks(kit, placer, [...paths, ...bridges])
     const laid = layOnDecks(decks, paths, placer), laidFar = layOnDecks(decks, bridges, placer)
+    if (kit.id === 'new-york-penn') {
+      // Give both ends of the Ninth Avenue deck a clear junction centre.
+      const ground = laid.filter(p => p.atGrade && p.pts.some(([a, l]) =>
+        Math.hypot(a + 429.3, l - 84.4) < 0.2 || Math.hypot(a + 431.2, l + 72.7) < 0.2))
+      for (const [path, runs] of junctionPaintGaps(ground, p => p.bands[0].half)) {
+        path.plainRuns = runs
+        path.gradeKnots = runs.flat()
+      }
+    }
     if (kit.id === 'boston-south') {
       const ground = laid.filter(p => p.atGrade && !p.deckY && !p.isBridge && (p.mark ?? Infinity) <= ROAD_MARK_CODE + 4)
       const gaps = junctionPaintGaps(ground, p => p.bands[0].half)
@@ -4737,6 +4754,11 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     yield* layMappedDecks(decks, kit, placer, ex, acc)
     yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     const crossings = crossingPaths(kit, roadJunctions(kit))
+    // The plaza entrance has its own crossing above the buried tracks.
+    if (kit.id === 'new-york-penn') crossings.push({
+      pts: [[-430.21, 7.6], [-430.25, 4.4]], noBallastCut: true, mark: ROAD_ZEBRA_CODE,
+      bands: [{ half: 6.2, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.015, oneway: true }]
+    })
     yield* ribbons(placer, ex, acc, crossings, effMaxDist, ROAD_STEP_NEAR_M, { inYard, requireLevelCrosswalk: kit.id === 'boston-south' })
     const allEndpoints: [number, number][] = []
     const serviceApronPaths: ServiceApronPath[] = []
@@ -5217,7 +5239,9 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         const z = placer.fz * a + placer.lz * l
         if (!clear(x, z, 1)) return
         const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-        list.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
+        const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift
+        if (list === out.lamps && opts?.poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return
+        list.push(x, y, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
       }
       if (cls <= PROP_CLASS_LAMP_MAX && cls !== 8 && !isElevated) {
         for (let d = carry; d < len && out.lamps.length < MAX_LAMPS * 4; d += LAMP_STEP_M) {
@@ -5266,7 +5290,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   })
   yield
   const crossings = rg ? roadGraphCrossingPaths(rg, SIGNAL_MAX_DIST_M) : crossingPaths(kit, junctions)
-  yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings)
+  yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings, opts?.poleBlocked)
 }
 
 const SIGNAL_ROAD_CLEAR_M = 0.45
@@ -5337,7 +5361,8 @@ function* placeSignals(
   roadRows: number[][] = kit.roads,
   rg: SerializedRoadGraph | null = null,
   legacyJunctions?: Map<string, number[]>,
-  crossings: RibbonPath[] = []
+  crossings: RibbonPath[] = [],
+  poleBlocked?: BuildStreetPropsOptions['poleBlocked']
 ): Generator<void, void, void> {
   const sig = kit.signals ?? []
   if (!sig.length) return
@@ -5557,6 +5582,7 @@ function* placeSignals(
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
+    if (poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return false
     // Pole stands on the right kerb of approach direction T=(ta,tl): yaw = atan2(fx, fz) + PI points +z lenses
     // toward oncoming traffic (-T) and aligns `signalMast`'s -x cantilever arm inward over the roadway.
     const yaw = Math.atan2(fx, fz) + Math.PI
