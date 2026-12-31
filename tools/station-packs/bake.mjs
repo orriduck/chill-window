@@ -244,6 +244,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ] : []),
           ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs')), readFileSync(join(__dirname, 'farley.mjs'))] : []),
           ...(id === 'providence' ? [readFileSync(join(__dirname, 'providenceCourt.mjs'))] : []),
+          ...(['new-haven-union', 'poughkeepsie', 'albany-rensselaer'].includes(id) ? [readFileSync(join(__dirname, 'necFixes.mjs'))] : []),
           ...(streetClearanceStations.has(id) ? [readFileSync(join(__dirname, 'streetClearance.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           ...(['shanghai-hongqiao', 'suzhou-north'].includes(id) ? [readFileSync(join(__dirname, 'jinghuHall.mjs'))] : []),

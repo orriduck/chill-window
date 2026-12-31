@@ -23,6 +23,7 @@ import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
 import { addProvidenceCourt, removeProvidenceRepeatBars } from './providenceCourt.mjs'
+import { applyNecKitFixes, applyNecRoadGraphFixes, filterTreesOutOfParking, NEC_FIX_STATIONS, necExtraPierClearBoxes } from './necFixes.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
@@ -72,6 +73,7 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const sourceGeometry=existsSync(sourcePath)?JSON.parse(readFileSync(sourcePath,'utf8')):undefined
   const graph = serializeRoadGraph(compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) }), survey)
   if (id === 'providence') removeProvidenceRepeatBars(graph)
+  if (NEC_FIX_STATIONS.has(id)) return applyNecRoadGraphFixes(id, graph)
   return graph
 }
 
@@ -460,6 +462,7 @@ export function selectDeckRoads(id, roads, decodeKitRoad) {
 }
 
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, landmarkBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
+  if (NEC_FIX_STATIONS.has(id)) kit = applyNecKitFixes(id, kit)
   const bostonDeparture = id === 'boston-south'
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
   const stationIdx = net.getStationIndexById(id)
@@ -649,7 +652,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       farCrossings,
       omitCorridorRoads: Boolean(roadSplat),
       modelledStreets: modelled ?? undefined,
-      skipServiceAprons: walk !== null ? (a) => a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M : undefined
+      skipServiceAprons: walk !== null ? (a) => a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M : undefined,
+      pierExcludeBoxes: necExtraPierClearBoxes(id) ?? undefined
     })
   )
   if (bostonDeparture) levelsMod.clearJunctionGround(streets, flatFrom, groundEnd)
@@ -877,6 +881,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (blocked && vergeTrees.length) {
     const excluded = new Set(blockedTrees(vergeTrees, placer, blocked))
     vergeTrees = vergeTrees.filter((_, i) => !excluded.has(i >> 1))
+  }
+  if (NEC_FIX_STATIONS.has(id) && vergeTrees.length) {
+    vergeTrees = filterTreesOutOfParking(vergeTrees, kit, geomMod, 4.5)
   }
   const trimmed = {
     v: kit.v,

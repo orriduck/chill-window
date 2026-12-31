@@ -1702,6 +1702,8 @@ export interface BuildRoadsOptions {
   farCrossings?: Acc
   /** Optional predicate skipping shared Ring A service-road curb aprons (e.g. inside surveyed footway ranges). */
   skipServiceAprons?: (a: number, l: number) => boolean
+  /** Optional extra pier-exclusion boxes (station-local metres: along0..along1, left0..left1) where outer yard tracks lie beyond ex.boxes. */
+  pierExcludeBoxes?: readonly { along0: number; along1: number; left0: number; left1: number }[]
 }
 
 export interface BuildStreetPropsOptions {
@@ -1803,6 +1805,7 @@ interface RibbonOptions {
   levelCrossings?:readonly RoadRailCrossing[]
   endWidths?: ReadonlyMap<number, readonly [number | undefined,number | undefined]>
   endLifts?: ReadonlyMap<number, readonly [number | undefined,number | undefined]>
+  pierExcludeBoxes?: readonly { along0: number; along1: number; left0: number; left1: number }[]
   parapets?: RoadParapet[]
   rampSides?: RampSide[]
   /** True where the road passes over a track: a carried road is a deck there, with no fill or abutment. */
@@ -2505,6 +2508,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         if (!isRailBridge && Math.hypot(st.cx, st.cz) > ROAD_DETAIL_MAX_M) continue
         nextPierS = st.along + BRIDGE_PIER_STEP_M
         if (!opts?.supports && pierFootprintOnTrack(st.cx, st.cz, st.tx, st.tz, BRIDGE_PIER_HALF_M)) continue
+        if (!opts?.supports && opts?.pierExcludeBoxes?.length) {
+          const pa = placer.fx * st.cx + placer.fz * st.cz, pl = placer.lx * st.cx + placer.lz * st.cz
+          if (opts.pierExcludeBoxes.some((b) => pa >= b.along0 && pa <= b.along1 && pl >= b.left0 && pl <= b.left1)) continue
+        }
         const b0 = st.bands[0]
         if (!b0) continue
         const gC = placer.ground(st.cx, st.cz)
@@ -5400,7 +5407,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     return best
   }
   yield* layMappedDecks(mapped, kit, placer, ex, acc)
-  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, lowerRoadAt, inYard, parapets, supports, endSections, endFrames, endWidths, endLifts, endCuts:rg.surfaceSurvey?.cutSections, sourceSections:rg.surfaceSurvey?.roadSections, levelCrossings })
+  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, lowerRoadAt, inYard, parapets, supports, endSections, endFrames, endWidths, endLifts, endCuts:rg.surfaceSurvey?.cutSections, sourceSections:rg.surfaceSurvey?.roadSections, levelCrossings, pierExcludeBoxes: opts?.pierExcludeBoxes })
 
   const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
   emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))
