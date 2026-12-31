@@ -37,7 +37,7 @@ function toLocal(frame, v) {
   return { ...v, along: Math.round(along * 10) / 10, left: Math.round(left * 10) / 10, headingRelDeg: Math.round((((v.headingDeg - frame.travelBearingDeg) % 360) + 540) % 360 - 180) }
 }
 
-async function panoramax(point) {
+export async function panoramax(point) {
   const bbox = panoramaxBbox(point)
   const r = await cachedJson('panoramax', bbox, `https://api.panoramax.xyz/api/search?bbox=${bbox}&limit=200`, { timeoutMs: 40000 })
   if (!r.ok) return { status: 'error', error: r.error, items: [] }
@@ -83,7 +83,7 @@ export function commonsHeading(wikitext) {
 }
 
 /** Commons photos with a camera point (GeoData primary coordinate) and a heading in their location template. */
-async function commons(point) {
+export async function commons(point) {
   const items = []
   let cont = ''
   for (let page = 0; page < COMMONS_PAGES; page++) {
