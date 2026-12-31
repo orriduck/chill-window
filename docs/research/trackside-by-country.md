@@ -38,6 +38,22 @@ on the side away from the other track, and sit midway between the catenary masts
 
 Beside lines without a wire in the USA and Canada, and on the `osjd` lines, a wooden pole line runs 11 m from the outer track (`UtilityPoles.ts`): 45 m pitch, two crossarms, five wires and a cable. No pole stands in water, on a road, on a track, near a house or inside a station kit.
 
+**Beams on the Northeast Corridor** (`catenaryBeamSites.ts`, `catenaryBeams.ts`):
+
+| Section | Real line | Source | Built |
+| --- | --- | --- | --- |
+| Penn Station to 6 km east | Tunnel and yards | Map | Masts as elsewhere |
+| 6 km east of Penn Station to New Haven | Riveted lattice structures of the New Haven Railroad, 300 ft (91 m) apart | [Electrification of the New Haven](https://en.wikipedia.org/wiki/Electrification_of_the_New_York,_New_Haven_and_Hartford_Railroad), photos at Bridgeport | Lattice towers and beam every 90 m; masts on viaducts |
+| New Haven to Boston | Masts of 1996 to 2000, with steel portals in some places | 228 `power=catenary_portal` in OpenStreetMap, 79 to 113 km east of New Haven | Portals every 60 m in the mapped stretches; masts elsewhere. No old beams stand there |
+
+The map shows portals only where somebody has mapped them, so other stretches can have more. The shape of the portal beam is an estimate.
+
+**Boston to Portland** has no pole line along the track. OpenStreetMap shows wires beside it in eight short places, 3.6 km in all. Seven stand in the game (`DOWNEASTER_POLES`); the eighth lies opposite another one. Data: © OpenStreetMap contributors, ODbL.
+
+## Drains
+
+Swiss and Austrian lines have half shells of concrete in cuttings and stations. The source is maker data and photos, not a rule book; the exact places are an estimate. The game puts them where the land rises more than 1.2 m within 15 m of the drain (`TrackDrains.ts`). North American lines have open ditches without a lining, so no drain is drawn there.
+
 ## Signs
 
 | Country | Kilometre / mile post | Speed board | Whistle board | Distance to station | Sources |
@@ -64,15 +80,28 @@ OSM: `railway=milestone` with `railway:position` ([wiki](https://wiki.openstreet
 | USA / Canada | Creosoted timber ("ties"), concrete on busy main lines | 19.5 in (0.495 m) timber, 24 in (0.61 m) concrete | Dark brown, tie plates and spikes | [Railway sleeper](https://en.wikipedia.org/wiki/Railway_sleeper) |
 | UK | Concrete (F27 / G44), timber on old lines and in switches | about 0.65 m (1,540 per km) | Pandrol e-clips | [Railway sleeper](https://en.wikipedia.org/wiki/Railway_sleeper) |
 
-Every track uses one pitch (`SLEEPER_PITCH_M = 0.6`, `src/world/trackBedPattern.ts`); the material follows the country (`src/world/trackside/sleepers.ts`: timber in North America, concrete elsewhere and on the Northeast Corridor):
-3D instanced sleepers to 60 m, dithered out by 90 m onto a box-filtered stripe pattern in the ballast shader, so
-the far blend has no pop. The bed pattern reads the same per-position material weight as the 3D sleepers. Per-country pitch is a follow-up.
+Timber ties lie at `TIMBER_PITCH_M` (60 m / 121 = 0.496 m) and all other sleepers at `SLEEPER_PITCH_M` (0.6 m, `src/world/trackSection.ts`). The material follows the country (`src/world/trackside/sleepers.ts`: timber in North America, concrete elsewhere and on the Northeast Corridor).
+3D instanced sleepers stand to 60 m and dither out by 90 m onto a box-filtered stripe pattern in the ballast shader, so
+the far blend has no pop. The bed pattern reads the same per-position material weight as the 3D sleepers. The pitches of Russia, Japan and the UK are not built.
+
+## Rail joints and welds
+
+| Track | What is there | Source | Built |
+| --- | --- | --- | --- |
+| Main line, all countries here | Long rails welded on site: 120 m rails in the Alps, 1,440 ft (439 m) strings in the USA | Lengths from railway forums and maker data, not from a rule book | Weld collar on web and foot |
+| Main line, North America | Insulated joint at each signal, where a track circuit ends | [Track circuit](https://en.wikipedia.org/wiki/Track_circuit) | Two bars, bolts, end post in the head |
+| Side tracks, North America | 39 ft (11.9 m) rails with bolted bars, the two rails out of step | Photos of the yard at Lawrence, MA; [Rail lengths](https://en.wikipedia.org/wiki/Rail_lengths) | Bars of 0.92 m with six bolts, within 40 m of the line |
+| Side tracks, Alps | Welded | Estimate | Weld collar |
+
+Austria counts axles on most lines, so no insulated joint is drawn in the Alps.
 
 ## Turnouts and crossings
 
 | Item | What it looks like | OSM | Sources |
 | --- | --- | --- | --- |
 | Turnout (points) | Two switch blades, a frog (crossing nose) with check rails, point machine beside the track, longer timbers/concrete bearers under the switch | `railway=switch` (`railway:switch=default`, `abt`, `single_slip`, `double_slip`) | [Railroad switch](https://en.wikipedia.org/wiki/Railroad_switch), [OSM wiki](https://wiki.openstreetmap.org/wiki/Tag:railway%3Dswitch) |
+| Drive and heating, Alps | Machine; electric rods. OpenStreetMap, Zürich to Innsbruck and Tyrol: 1,968 switches heated, 41 not; hand levers at 97 of 1,563 tagged main-line switches and at a third of the side switches | `railway:switch:heated`, `railway:local_operated` | © OpenStreetMap contributors, ODbL |
+| Drive and heating, North America | Main line: machine, with a gas hot air blower where snow is a problem. Side tracks: hand stand (New York to Boston 189 by hand, 70 not). Amtrak heats switches on the corridor; the kind of heater is not stated | same tags | [BNSF](https://bnsfnorthwest.com/news/2019/03/01/thawing-the-tracks/), [Amtrak](https://www.amtrak.com/blog/how-amtrak-works/amtrak-runs-during-snow) |
 | Level crossing | EU: half barriers red-white, flashing red lights, St Andrew's cross; US: crossbuck, flashing lights, gates with red-white stripes, bell; UK: full or half barriers with "wig-wag" lights; China/Japan: yellow-black barriers, red flashing lights, Japan "踏切" sign with direction indicator | `railway=level_crossing` with `crossing:barrier`, `crossing:light`, `crossing:bell` | [Level crossing](https://en.wikipedia.org/wiki/Level_crossing), [OSM wiki](https://wiki.openstreetmap.org/wiki/Tag:railway%3Dlevel_crossing) |
 | Diamond crossing | Two tracks cross at grade, four frogs | `railway=railway_crossing` | [OSM wiki](https://wiki.openstreetmap.org/wiki/Tag:railway%3Drailway_crossing) |
 

@@ -1,6 +1,6 @@
 import { TRACK_SLEEPER_TOP_Y, type TrackNode } from '../world/trackSection'
 import type { TrackNetwork } from '../world/trackNetwork'
-import { frogDistance, type TrackFrame, type TurnoutSite } from './turnoutHardware'
+import { frogDistance, type SwitchGear, type TrackFrame, type TurnoutSite } from './turnoutHardware'
 
 const LOOK_M = 60
 const STEP_M = 3
@@ -26,8 +26,8 @@ const inside = (nodes: readonly TrackNode[], along: number): boolean => along > 
 /** Where the frog of a switch lies: metres along the track it leaves (`on`) and along the track that leaves (`track`). */
 export interface SwitchPlace { on: number; onAlong: number; track: number; trackAlong: number }
 
-/** The switches of a network: every end of a track that lies on a higher one and leaves it. `keep` limits the ends. */
-export function networkSwitches(net: TrackNetwork, keep: (track: number, n: TrackNode) => boolean = () => true): (TurnoutSite & SwitchPlace)[] {
+/** The switches of a network: every end of a track that lies on a higher one and leaves it. `keep` limits the ends, `gear` tells how a switch on track `on` is worked. */
+export function networkSwitches(net: TrackNetwork, keep: (track: number, n: TrackNode) => boolean = () => true, gear?: (on: number) => SwitchGear): (TurnoutSite & SwitchPlace)[] {
   const sites: (TurnoutSite & SwitchPlace)[] = []
   net.tracks.forEach(({ nodes, fixed }, track) => {
     if (fixed) return
@@ -66,7 +66,7 @@ export function networkSwitches(net: TrackNetwork, keep: (track: number, n: Trac
         if (sites.some((s) => s.on === o.track && s.branchSign === branchSign && Math.hypot(s.toeX - f.x, s.toeZ - f.z) < SAME_SWITCH_M)) continue
         const beside = [-2, 0.7, 3.5].flatMap((m) => net.hits(o.track, between(parent, o.along + dir * m))).filter((h) => h.track !== track), clear = (s: number) => !beside.some((h) => Math.abs(h.a * dir - s * MACHINE_M) < MACHINE_CLEAR_M)
         const machineSide = clear(branchSign) ? branchSign : clear(-branchSign) ? -branchSign as 1 | -1 : 0
-        sites.push({ machineSide, on: o.track, onAlong: o.along + dir * frogDistM, track, trackAlong: n.along + (end ? -frogDistM : frogDistM), toeX: f.x, toeY: f.y, toeZ: f.z, bedY: f.y + TRACK_SLEEPER_TOP_Y, fx: f.fx, fz: f.fz, lx: f.lx, lz: f.lz, branchSign, frogDistM, bladeLenM: bladeLength(frogDistM), offsetAt, frameAt })
+        sites.push({ machineSide, gear: gear?.(o.track), on: o.track, onAlong: o.along + dir * frogDistM, track, trackAlong: n.along + (end ? -frogDistM : frogDistM), toeX: f.x, toeY: f.y, toeZ: f.z, bedY: f.y + TRACK_SLEEPER_TOP_Y, fx: f.fx, fz: f.fz, lx: f.lx, lz: f.lz, branchSign, frogDistM, bladeLenM: bladeLength(frogDistM), offsetAt, frameAt })
       }
     }
   })

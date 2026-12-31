@@ -1,17 +1,32 @@
-import { STEEL_HEAD_SIDE, STEEL_PAINTED, STEEL_PLATE } from '../world/trackSection'
+import { STEEL_HEAD_SIDE, STEEL_PAINTED, STEEL_PLATE, STEEL_RED, STEEL_WHITE } from '../world/trackSection'
 
 /** Standard railway track gauge (m) and half-gauge (m). */
 export const TURNOUT_GAUGE_M = 1.435
 export const TURNOUT_HALF_GAUGE_M = TURNOUT_GAUGE_M * 0.5
 
-export type TurnoutPartKind = 'blade' | 'frog' | 'plate' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid'
+export type TurnoutPartKind = 'blade' | 'frog' | 'plate' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid' | 'timber' | 'red' | 'white'
 
 /** `uv[0]` of a face for the rail material. Wheels polish blades, frog and wing rails, but no check rail. */
 export function turnoutSteel(part: TurnoutPartKind, normalY: number): number {
   if (part === 'box' || part === 'box-lid') return STEEL_PAINTED
-  if (part === 'plate' || part === 'rod') return STEEL_PLATE
+  if (part === 'plate' || part === 'rod' || part === 'timber') return STEEL_PLATE
+  if (part === 'red') return STEEL_RED
+  if (part === 'white') return STEEL_WHITE
   if (normalY < 0.5) return STEEL_HEAD_SIDE
   return part === 'check' ? STEEL_HEAD_SIDE : 0
+}
+
+/** How a switch is worked: by a machine or by a hand stand, and what keeps snow out of it. */
+export interface SwitchGear { drive: 'machine' | 'stand'; heat?: 'electric' | 'gas' }
+
+/**
+ * Switches of the line have a machine. Side tracks in North America have a hand stand, and in the Alps a machine too.
+ * Heating: electric rods in the Alps and on the electric corridor, a gas blower on the other main lines of North America.
+ * Shares per place: docs/research/trackside-by-country.md.
+ */
+export function switchGear(country: string, wired: boolean, onLine: boolean): SwitchGear {
+  if (country === 'USA' || country === 'Canada') return onLine ? { drive: 'machine', heat: wired ? 'electric' : 'gas' } : { drive: 'stand' }
+  return { drive: 'machine', heat: country === 'Switzerland' || country === 'Austria' ? 'electric' : undefined }
 }
 
 export interface TrackFrame {
@@ -41,6 +56,7 @@ export interface TurnoutSite {
   branchSign: 1 | -1
   /** Side of the point machine, 0 where tracks on both sides leave no room for it. By default the diverging side. */
   machineSide?: 1 | -1 | 0
+  gear?: SwitchGear
   /** Distance from switch toe to V-frog nose where diverging inner rail crosses parent stock rail (m). */
   frogDistM: number
   /** Switch blade length from toe to heel (m). */
@@ -301,8 +317,40 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   ]
   emitRailBeam(chkSs, chkDiv, chkW, railBotDy, chkTopDy, 'check')
 
+  const heat = site.gear?.heat, side = ms || bs
+  if (heat === 'electric') {
+    for (const a of [-1, 1]) emitCrossBar(bladeLenM * 0.45, bladeLenM * 0.42, a * (hg - 0.082), a * (hg - 0.058), railBotDy, -0.118, 'rod')
+    if (ms) for (const s of [1.62, 2.82]) emitCrossBar(s, 0.022, -ms * (hg - 0.08), ms * (hg + 1.02), bedRelY - 0.02, bedRelY + 0.024, 'rod')
+  }
+  if (site.gear?.drive === 'stand') {
+    // Low yard stand on two long ties: a cast base, the lever laid down along the track, and a small target on its mast.
+    const c = side * (hg + 1.15), top = bedRelY + 0.03
+    for (const s of [0.45, 0.95]) emitBox(s - 0.115, s + 0.115, side * (hg + 0.5), side * (hg + 1.5), bedRelY - 0.1, bedRelY, 'timber')
+    emitBox(0.36, 1.04, c - 0.16, c + 0.16, bedRelY - 0.02, top, 'rod')
+    emitBox(0.58, 0.82, c - 0.12, c + 0.12, top, top + 0.3, 'rod')
+    emitBox(0.8, 1.7, c - 0.02, c + 0.02, top + 0.1, top + 0.145, 'white')
+    emitBox(0.683, 0.717, c - 0.017, c + 0.017, top + 0.3, top + 0.86, 'rod')
+    emitBox(0.69, 0.71, c - 0.15, c + 0.15, top + 0.62, top + 0.84, 'red')
+    emitBox(0.59, 0.81, c - 0.009, c + 0.009, top + 0.42, top + 0.6, 'white')
+    return tris
+  }
+
   // 5. Point machine, low beside the sleeper ends, with a cable cabinet behind it
   if (!ms) return tris
+  if (heat === 'gas') {
+    // Hot air blower with its duct between the ties, under both rails.
+    const c = ms * (hg + 1.35)
+    emitBox(-3.1, -2, c - 0.36, c + 0.36, bedRelY - 0.2, 0.72, 'box')
+    emitCover(-3.16, -1.94, c - 0.42, c + 0.42, 0.72, 0.82, 0.1)
+    emitBox(-2.72, -2.56, c - 0.08, c + 0.08, 0.8, 1.12, 'box')
+    emitBox(-2.02, -0.1, c - 0.13, c + 0.13, bedRelY - 0.1, bedRelY + 0.16, 'box')
+    emitCrossBar(-0.22, 0.11, -ms * (hg + 0.25), ms * (hg + 1.35), bedRelY - 0.06, bedRelY + 0.035, 'box')
+  }
+  if (heat === 'electric') {
+    const c = ms * (hg + 1.15)
+    emitBox(2.62, 3.02, c - 0.14, c + 0.14, bedRelY - 0.1, 0.12, 'box')
+    emitCover(2.59, 3.05, c - 0.17, c + 0.17, 0.12, 0.16, 0.05)
+  }
   const boxCenterA = ms * (hg + 1.15), boxBotDy = bedRelY - 0.02, boxTopDy = 0.0
   for (const s of [0.34, 1.06]) emitBox(s - 0.045, s + 0.045, ms * (hg + 0.1), ms * (hg + 1.42), bedRelY - 0.03, bedRelY + 0.02, 'rod')
   emitBox(0.25, 1.15, boxCenterA - 0.22, boxCenterA + 0.22, boxBotDy, boxTopDy, 'box')
