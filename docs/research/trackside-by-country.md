@@ -52,7 +52,7 @@ The map shows portals only where somebody has mapped them, so other stretches ca
 
 ## Drains
 
-Swiss and Austrian lines have half shells of concrete at the foot of a cutting ([ÖBB and SBB practice shown by makers of half shells](https://de.wikipedia.org/wiki/Bahngraben)). The game puts them where the land rises more than 1.2 m within 15 m of the drain (`TrackDrains.ts`). North American lines have open ditches without a lining, so no drain is drawn there.
+Swiss and Austrian lines have half shells of concrete in cuttings and stations. The source is maker data and photos, not a rule book; the exact places are an estimate. The game puts them where the land rises more than 1.2 m within 15 m of the drain (`TrackDrains.ts`). North American lines have open ditches without a lining, so no drain is drawn there.
 
 ## Signs
 

@@ -74,7 +74,7 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 - **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack.
 - **The train moves with the camera.** At a terminus the train can stay at the stop for `at` near 0. If two views look the same, move the camera with `along`.
 - **The view moves.** A frozen view passes the frame rate, draw call and blank tests. Check that the pictures differ from each other.
-- **Restart** `vite preview` after each build or bake: it keeps the old page and the old pack list, and new files give 404. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
+- **Restart** `vite preview` after each build or bake: it keeps the old page and the old pack list, and new files give 404. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before". `vite preview --outDir <old build>` does not work for "before": for an address with `?mute=1` it sends the page of `dist`. Serve the old build with `python3 -m http.server -d <old build>`.
 - Do not write `&` in a label: the sheet fails.
 - **Delete the old sheet first.** When the script stops early, the old picture stays and looks like a new one. Read `errors=0` in the last line.
 
