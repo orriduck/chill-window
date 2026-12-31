@@ -458,7 +458,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (Boolean(levels) !== Boolean(levelGround)) throw new Error(`${id}: run tools/station-refs/roadlevels.py, the levels and their ground grid belong together`)
   // Keep the compact centre lines before surveyed pavement replaces the source
   // roads. Boston's forest needs deck heights and at-grade arterial footprints.
-  const deckRoads = bostonDeparture ? kit.roads.filter(row => {
+  const keepDeckRoads = bostonDeparture || id === 'quebec-city' || id === 'saint-georges-qc' || id === 'jackman-me'
+  const deckRoads = keepDeckRoads ? kit.roads.filter(row => {
     const road = geomMod.decodeKitRoad(row)
     return road.layer > 0 || (road.layer === 0 && (road.bridge || road.cls <= 4))
   }) : []
