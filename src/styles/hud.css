@@ -333,6 +333,9 @@
 
 .journey-next { font: 500 10px/1 var(--font-sans); letter-spacing: 0; margin-inline-end: 0.45em; }
 .journey-country { font: 400 12px/1 var(--font-sans); letter-spacing: 0; white-space: nowrap; }
+.journey-station-country { margin-inline-start: 0.35em; }
+.journey-carousel[data-lines="2"] .journey-station-country { margin-inline-start: 0; }
+.journey-sep { font: 400 12px/1 var(--font-sans); opacity: 0.55; }
 
 .journey-carousel:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
