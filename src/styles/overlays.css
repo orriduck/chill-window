@@ -192,6 +192,9 @@
 }
 .entry-choice :is(.loading-cell, .boarding-status) { cursor: default; font-variant-numeric: tabular-nums; }
 .entry-choice .boarding-status { white-space: normal; }
+.boarding-conditions { display: flex; }
+.boarding-conditions + .solari-block { border-left: var(--seam); }
+.boarding-conditions .solari-block { flex: 1 0 auto; padding: 0; gap: 0; }
 .entry-choice :is(.loading-cell, .boarding-status):hover { background: none; }
 .entry-choice .loading-cell {
   justify-content: space-between;
@@ -573,7 +576,7 @@
   .train-picker .train-choice[aria-expanded] { padding-inline: 7px; font-size: 12px; gap: 4px; }
   .train-picker + .entry-choice { display: contents; }
   .train-picker + .entry-choice .entry-btn-primary { grid-area: 1 / 3; border: 0; padding-inline: 8px; }
-  .train-picker + .entry-choice > :is(.entry-picker, .boarding-status, .loading-cell) {
+  .train-picker + .entry-choice > :is(.entry-picker, .boarding-status, .boarding-conditions, .loading-cell) {
     grid-column: 1 / 3;
     border: 0;
     box-shadow: inset 0 1px #0002;

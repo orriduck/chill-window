@@ -71,9 +71,7 @@
   min-width: 100%;
   pointer-events: none;
   visibility: hidden;
-  transition:
-    grid-template-rows var(--move-time) var(--sign-easing),
-    visibility 0s linear var(--move-time);
+  transition: grid-template-rows 0s var(--strip-time), visibility 0s var(--strip-time);
 }
 
 .hud-dock-row.is-expanded {
@@ -82,11 +80,18 @@
   transition-delay: 0s;
 }
 
-/* The solid row slides out from behind the bar and back. Only its text fades. */
-.hud-dock-strip > * { opacity: 0; transition: opacity var(--fade-time) ease-out; }
-.hud-dock-row.is-expanded .hud-dock-strip > .is-visible { opacity: 1; transition-duration: var(--move-time); }
+/* The row takes its place at once. The strip, or a message that joins it, rises from behind the bar and goes back down. */
+.hud-dock-strip, .toast-banner {
+  transform: translateY(100%);
+  transition: transform var(--strip-time) var(--strip-easing);
+}
+.hud-dock-row.is-expanded .hud-dock-strip, .toast-banner.is-visible { transform: none; }
+.streaming-loader, .toast-text { opacity: 0; transition: opacity var(--strip-time) var(--strip-easing); }
+.hud-dock-row.is-expanded .streaming-loader.is-visible, .toast-banner.is-visible .toast-text { opacity: 1; }
+.streaming-loader.is-suppressed + .toast-banner { transform: none; }
 @starting-style {
-  .hud-dock-row.is-expanded .hud-dock-strip > .is-visible { opacity: 0; }
+  .streaming-loader.is-visible + .toast-banner.is-visible { transform: translateY(100%); }
+  .hud-dock-row.is-expanded .streaming-loader.is-visible, .toast-banner.is-visible .toast-text { opacity: 0; }
 }
 
 .hud-dock-inner {
@@ -1305,7 +1310,7 @@ button.journey-carousel { cursor: pointer; }
 
   .journey-carousel, .solari-block, .solari-block.solari-block-time, .selected-shape, .fold, .fold > div,
   .drawer-stage > *, .compact-drawer, .compact-drawer button, .wayfind-options-stack,
-  .hud-dock-row, .hud-dock-strip > * { transition: none; }
+  .hud-dock-row, .hud-dock-strip, .hud-dock-strip > *, .toast-text { transition: none; }
 }
 
 @media (pointer: coarse) {

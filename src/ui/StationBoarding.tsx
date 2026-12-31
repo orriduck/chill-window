@@ -6,7 +6,7 @@ import { useDialogFocus } from './useDialogFocus'
 import { IconNextStop } from './HudIcons'
 import { LoadingCell } from './LoadingCell'
 import { useWidthEase } from './useWidthEase'
-import { formatClock24, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
+import { TimeBlock, WeatherBlock } from './SolariBlock'
 
 /** Preparation can complete on its own. Only the board button commits a ride; an early click waits for the rest. */
 export function StationBoarding({ selection, boarding = false, onCancel, onBoard }: {
@@ -19,6 +19,7 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
   const temperature = useTrainStore(s => s.temperatureC)
   const time = useTrainStore(s => s.timeOfDay)
   const zone = useTrainStore(s => s.localZoneLabel)
+  const daylight = useTrainStore(s => s.daylightFactor)
   const ready = selection.progress === 100
   const dialog = useRef<HTMLDivElement>(null)
   const board = useRef<HTMLButtonElement>(null)
@@ -43,8 +44,9 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
         {!unavailable && !boarding && <Suspense fallback={<div className="train-picker" />}><TrainPicker /></Suspense>}
         <div className="entry-choice" ref={choice}>
           {ready ? (
-            <div className="solari-block boarding-status boarding-conditions">
-              <span>{formatClock24(time)} {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}</span>
+            <div className="boarding-conditions">
+              <TimeBlock timeOfDay={time} localZoneLabel={zone} />
+              <WeatherBlock weather={weather} temperatureC={temperature} daylightFactor={daylight} />
             </div>
           ) : unavailable ? (
             <div className="solari-block boarding-status" role="alert">Track 4 unavailable. Cancel to keep your ride.</div>
