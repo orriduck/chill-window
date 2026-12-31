@@ -45,7 +45,7 @@ const HALF_TRAIN_M = 140
 const MAX_SLEEPERS = 4_800
 const MAX_PLAIN_SLEEPERS = 4_000
 /** Plates and clips are smaller than a pixel past this from the middle of the train, for the cameras at both ends too. */
-const FASTENINGS_M = 190
+const FASTENINGS_M = 230
 const STEP_M = 2
 const END_M = 0.01
 /** A centre line may leave its true place by this much between two nodes. */

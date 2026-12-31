@@ -140,7 +140,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 
 - A sleeper that stands on the bed looks like a plank on a slab. Keep `TRACK_BED_Y` 4 cm below `TRACK_SLEEPER_TOP_Y`, and leave the painted pattern out where solid sleepers stand (`paintedSleeperShare`).
 - Metal of 0.85 on a rail head turns black in the shade of the train: little light comes from the sky map. The heads use 0.5 and a light colour.
-- Fastened sleepers have about 200 triangles. The running lines use them within 190 m of the middle of the train, and the plain shape past that.
+- Fastened sleepers have about 200 triangles. The running lines use them within 230 m of the middle of the train, and the plain shape past that.
 - Two beds over each other flicker. Lifting one by 1 cm only hides it from far away.
 - On a reversing station the line has two branches. Ask for the branch, not only for the nearest point.
 - Boston track is canted. A bed without the cant cuts the lower sleeper ends.
