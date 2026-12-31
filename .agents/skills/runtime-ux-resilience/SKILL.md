@@ -72,6 +72,7 @@ flowchart LR
 - Add the key to `SHORTCUT_ROWS`, then run `npm run docs:sync`: the README table comes from there.
 - Hiding the HUD is the only new control. No switch for weather, time of day or region, also not behind the key.
 - **One small type in the bar.** The place label has the size of the other cells and commas between its parts. Do not add an offset to a cell to match its text: all cells centre on one line.
+- **The label in the bar is the place of the train now**, never the address of the next or the last station. `src/ui/currentPlace.ts` names it only as exactly as the data tells: town, else state, else region. To get more towns, add known points there; do not widen the 1.5 km reach, or Cambridge reads as Boston.
 - **A short message slides, its text fades.** The row above the bar (`Doors closing`, `Departing …`) comes up from behind the bar and goes back down on an ease-out curve. Only the text changes opacity. Keep the last text mounted until the row is closed: when it leaves with the store value, an empty row slides away.
 
 ## Exact commands

@@ -37,8 +37,7 @@ export function DepartureBoard({
       <div className="solari-bar departure-board" role="group" aria-label={`${phase} · ${station}`}>
         <div className="journey-sign departure-sign">
           <div className="departure-name">
-            <JourneyCarousel key={station} station={station} atStation={atStation}
-              region={region} country={country} />
+            <JourneyCarousel key={station} station={station} atStation={atStation} country={country} />
             {canChooseTrain && (
               <span className="departure-short" aria-hidden="true">
                 <span data-long={station.length > 20 || undefined}>{station}</span>

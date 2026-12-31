@@ -2,10 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { LEG_WAIT_COUNT_SEC } from '../stations/StationMotion'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
-import type { RegionId } from '../world/regions/RegionSpec'
 import { getRadioChannelShortLabel, type RadioChannelId } from '../audio/radioChannels'
-import { getRegionSpec } from '../world/regions/RegionRegistry'
-import { JourneyCarousel } from './JourneyCarousel'
+import { PlaceSign } from './JourneyCarousel'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { SelectedShape } from './SelectedShape'
@@ -209,8 +207,6 @@ export interface SolariBarProps {
   daylightFactor: number
   weather: WeatherPreset
   temperatureC: number
-  currentCountry: string
-  currentRegionId: RegionId
   stationPhase: StationPhase
   serviceEnded?: boolean
   stationHold: boolean
@@ -236,8 +232,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   daylightFactor,
   weather,
   temperatureC,
-  currentCountry,
-  currentRegionId,
   stationPhase,
   serviceEnded,
   stationHold,
@@ -265,8 +259,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const night = daylightFactor < 0.25
   const sky = weather === 'clear' && night ? 'night' : weather
   const WeatherIcon = WEATHER_ICONS[sky]
-
-  const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
 
   const nextStopFull = formatSolariEta({
     phase: stationPhase,
@@ -311,12 +303,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
       <div className="solari-bar" role="region" aria-label="Journey Instrument Bar" data-testid="solari-bar">
         {debugMode && <DebugJourneyReadout />}
         <div className="journey-sign">
-          <JourneyCarousel
-            station={nextStopFull.name}
-            atStation={nextStopFull.atStation}
-            region={regionName}
-            country={currentCountry}
-          />
+          <PlaceSign />
           <SolariBlock
             id="next-station"
             flipKey={nextStopFull.name}
