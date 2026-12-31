@@ -124,12 +124,19 @@ export function compatibleRoadClass(a: number, b: number): boolean {
   return (lo === 2 && hi === 6) || (lo === 3 && hi === 6)
 }
 
-/** Removes degenerate isolated bridge stubs (`len <= 32 m`) that have no continuing road or `over` crossing endpoint within `DECK_JOIN_M` at either end. */
+/** Removes degenerate isolated bridge stubs (`len <= 32 m`) that have no continuing road or compatible crossing connection within `DECK_JOIN_M` at either end. */
 export function pruneOrphanBridgeStubs(roads: readonly TownRoad[], crossings: readonly Crossing[] = []): TownRoad[] {
-  const overEnds: [number, number][] = []
+  const crossingPts: { cls: number; pt: [number, number] }[] = []
   for (const c of crossings) {
-    if (c.kind !== 'over' || c.points.length < 2) continue
-    overEnds.push([c.points[0].past, c.points[0].lat], [c.points[c.points.length - 1].past, c.points[c.points.length - 1].lat])
+    if (c.kind === 'water' || c.points.length < 2) continue
+    if (c.kind === 'over') {
+      crossingPts.push(
+        { cls: c.cls, pt: [c.points[0].past, c.points[0].lat] },
+        { cls: c.cls, pt: [c.points[c.points.length - 1].past, c.points[c.points.length - 1].lat] }
+      )
+    } else {
+      for (const p of c.points) crossingPts.push({ cls: c.cls, pt: [p.past, p.lat] })
+    }
   }
   const roadLen = (r: TownRoad): number => {
     let l = 0
@@ -138,8 +145,9 @@ export function pruneOrphanBridgeStubs(roads: readonly TownRoad[], crossings: re
   }
   const nearAny = (self: TownRoad, pt: [number, number]): boolean => {
     const [px, py] = pt
-    for (const e of overEnds) {
-      if (Math.hypot(e[0] - px, e[1] - py) <= DECK_JOIN_M) return true
+    for (const c of crossingPts) {
+      if (!compatibleRoadClass(c.cls, self.cls)) continue
+      if (Math.hypot(c.pt[0] - px, c.pt[1] - py) <= DECK_JOIN_M) return true
     }
     for (const o of roads) {
       if (o === self) continue
@@ -1820,10 +1828,67 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
     const hasDeck = samples.some((s) => s !== null && s.deck !== null)
     levelStreet(samples, joints, bridgeProfile?.fillM !== undefined || hasDeck)
   }
-  // Check the ground along each segment at quarter-points (center + edges + wide quarter-widths) AFTER levelStreet
-  // so neither intermediate Ring0 terrain triangle ridges nor levelStreet cross-slope flattening can let terrain poke
-  // through asphalt (mirrors legCrossings.ts #765). Accumulate per-vertex max bump cleanly (never += across segments),
-  // capping edge-ridge uplift to gMid + 1.8 m for ALL road classes so single-triangle bank spikes never launch roads.
+  // Smooth residual sawtooth oscillations introduced by raw DEM spikes on non-bridge terrain roads BEFORE midBumps
+  // so ridge/centroid terrain-clearance uplift is never erased by vertical smoothing, locking exact heights at
+  // endpoints, deck abutments, and road joints so zero gaps or floating ends appear.
+  {
+    const lockedIdx = new Set<number>()
+    if (layout) {
+      let d = 0
+      ends.forEach((p, i) => {
+        if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
+        if (layout.isJoint(road.points[i])) {
+          const hit = samples.findIndex((s) => s !== null && Math.abs(s.along - d) < 0.1)
+          if (hit >= 0) lockedIdx.add(hit)
+        }
+      })
+    }
+    let runStart = -1
+    for (let i = 0; i <= samples.length; i++) {
+      const s = i < samples.length ? samples[i] : null
+      const freeRun = s !== null && s.deck === null && !s.elevated
+      if (freeRun && runStart < 0) runStart = i
+      else if (!freeRun && runStart >= 0) {
+        const runLen = i - runStart
+        if (runLen >= 3) {
+          const rAlong = new Array<number>(runLen)
+          const rY = new Array<number>(runLen)
+          const rFloor = new Array<number>(runLen)
+          const rLocked = new Array<boolean>(runLen)
+          for (let k = 0; k < runLen; k++) {
+            const idx = runStart + k
+            const st = samples[idx]!
+            rAlong[k] = st.along
+            rY[k] = (st.left + st.right) * 0.5 + st.crown
+            rFloor[k] = st.groundY
+            rLocked[k] =
+              k === 0 ||
+              k === runLen - 1 ||
+              lockedIdx.has(idx) ||
+              Boolean(layout?.keepsLand(st.x, st.z)) ||
+              (idx > 0 && samples[idx - 1]?.deck != null) ||
+              (idx + 1 < samples.length && samples[idx + 1]?.deck != null)
+          }
+          const rOrig = rY.slice()
+          smoothLockedVerticalProfile(rAlong, rY, rLocked, STREET_GRADE, rFloor)
+          for (let k = 0; k < runLen; k++) {
+            if (rLocked[k]) continue
+            const dy = rY[k] - rOrig[k]
+            if (Math.abs(dy) < 1e-4) continue
+            const st = samples[runStart + k]!
+            st.left += dy
+            st.right += dy
+          }
+        }
+        runStart = -1
+      }
+    }
+  }
+  // Check the ground along each segment at endpoints, quarter-points (center + edges + wide quarter-widths),
+  // and triangle centroids AFTER levelStreet and vertical smoothing so neither intermediate Ring0 terrain
+  // triangle ridges nor cross-slope/grade flattening can let terrain poke through asphalt (mirrors legCrossings.ts #765).
+  // Accumulate per-vertex max bump cleanly (never += across segments), capping edge-ridge uplift to gMid + 1.8 m
+  // for ALL road classes so single-triangle bank spikes never launch roads.
   const midBumps = new Float64Array(samples.length)
   for (let i = 1; i < samples.length; i++) {
     if (i % ROWS_PER_STEP === 0) yield
@@ -1832,7 +1897,7 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
     let bump = 0
     let gMid05 = NaN
     const checkQuarters = wide || Math.max(prev.halfL + prev.halfR, cur.halfL + cur.halfR) >= 5.0
-    for (const t of [0.25, 0.5, 0.75] as const) {
+    for (const t of [0, 0.25, 0.5, 0.75, 1] as const) {
       const mx = prev.x + (cur.x - prev.x) * t, mz = prev.z + (cur.z - prev.z) * t
       const prevMidY = (prev.left + prev.right) * 0.5 + prev.crown
       const curMidY = (cur.left + cur.right) * 0.5 + cur.crown
@@ -1897,61 +1962,6 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   }
   for (let i = 0; i < samples.length; i++) {
     if (samples[i] && samples[i]!.deck === null && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
-  }
-  // Smooth residual sawtooth oscillations introduced by raw DEM / midBumps spikes on non-bridge terrain roads,
-  // locking exact heights at endpoints, deck abutments, and road joints so zero gaps or floating ends appear.
-  {
-    const lockedIdx = new Set<number>()
-    if (layout) {
-      let d = 0
-      ends.forEach((p, i) => {
-        if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
-        if (layout.isJoint(road.points[i])) {
-          const hit = samples.findIndex((s) => s !== null && Math.abs(s.along - d) < 0.1)
-          if (hit >= 0) lockedIdx.add(hit)
-        }
-      })
-    }
-    let runStart = -1
-    for (let i = 0; i <= samples.length; i++) {
-      const s = i < samples.length ? samples[i] : null
-      const freeRun = s !== null && s.deck === null && !s.elevated
-      if (freeRun && runStart < 0) runStart = i
-      else if (!freeRun && runStart >= 0) {
-        const runLen = i - runStart
-        if (runLen >= 3) {
-          const rAlong = new Array<number>(runLen)
-          const rY = new Array<number>(runLen)
-          const rFloor = new Array<number>(runLen)
-          const rLocked = new Array<boolean>(runLen)
-          for (let k = 0; k < runLen; k++) {
-            const idx = runStart + k
-            const st = samples[idx]!
-            rAlong[k] = st.along
-            rY[k] = (st.left + st.right) * 0.5 + st.crown
-            rFloor[k] = st.groundY
-            rLocked[k] =
-              k === 0 ||
-              k === runLen - 1 ||
-              lockedIdx.has(idx) ||
-              Boolean(layout?.keepsLand(st.x, st.z)) ||
-              (idx > 0 && samples[idx - 1]?.deck != null) ||
-              (idx + 1 < samples.length && samples[idx + 1]?.deck != null)
-          }
-          const rOrig = rY.slice()
-          smoothLockedVerticalProfile(rAlong, rY, rLocked, STREET_GRADE, rFloor)
-          for (let k = 0; k < runLen; k++) {
-            if (rLocked[k]) continue
-            const dy = rY[k] - rOrig[k]
-            if (Math.abs(dy) < 1e-4) continue
-            const st = samples[runStart + k]!
-            st.left += dy
-            st.right += dy
-          }
-        }
-        runStart = -1
-      }
-    }
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   const laid = { samples, bored, totalLen }

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { abs, float, floor, fract, fwidth, mix, normalLocal, positionLocal, smoothstep, vec3 } from 'three/tsl'
-import { STREET_CAR_COLOURS, createStreetPropGeometries } from '../../stations/streetPropGeometry'
+import { STREET_CAR_COLOURS } from '../../stations/streetPropGeometry'
 
 /** The shared parts of all stations between Boston and Portland. A station is a list of parts, merged by material. */
 
@@ -322,9 +322,49 @@ export function cupola(m: PartMesher, x: number, y: number, z: number, u: Point,
 
 export const IRON = '#2f3338'
 let carShape: THREE.BufferGeometry | null = null
+
+/** Compact 56-triangle car silhouette for merged station parking lots (keeps station mesh triangle count within budget). */
+function createCompactCarGeometry(): THREE.BufferGeometry {
+  const pos: number[] = []
+  const col: number[] = []
+  const extrude = (profile: [number, number][], w: number, side: number, top: (i: number) => number) => {
+    const cz = profile.reduce((a, p) => a + p[0], 0) / profile.length
+    const cy = profile.reduce((a, p) => a + p[1], 0) / profile.length
+    const tri = (a: number[], b: number[], c: number[], g: number) => {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+      const mx = (a[0] + b[0] + c[0]) / 3, my = (a[1] + b[1] + c[1]) / 3 - cy, mz = (a[2] + b[2] + c[2]) / 3 - cz
+      for (const v of nx * mx + ny * my + nz * mz >= 0 ? [a, b, c] : [a, c, b]) pos.push(...v)
+      for (let k = 0; k < 3; k++) col.push(g, g, g)
+    }
+    const h = w / 2
+    for (const x of [-h, h]) for (let i = 1; i + 1 < profile.length; i++) tri([x, profile[0][1], profile[0][0]], [x, profile[i][1], profile[i][0]], [x, profile[i + 1][1], profile[i + 1][0]], side)
+    for (let i = 0; i < profile.length; i++) {
+      const [z0, y0] = profile[i], [z1, y1] = profile[(i + 1) % profile.length], g = top(i) >= 0 ? top(i) : side
+      tri([-h, y0, z0], [h, y0, z0], [h, y1, z1], g)
+      tri([-h, y0, z0], [h, y1, z1], [-h, y1, z1], g)
+    }
+  }
+  extrude([[-2.15, 0.32], [2.15, 0.32], [2.15, 0.74], [1.25, 0.95], [-1.85, 0.95], [-2.15, 0.82]], 1.76, 1, () => -1)
+  extrude([[1.12, 0.95], [0.3, 1.43], [-1.15, 1.43], [-1.72, 0.95]], 1.52, 0.13, (i) => (i === 1 ? 1 : -1))
+  for (const z of [1.35, -1.35]) {
+    const axle = new THREE.BoxGeometry(1.84, 0.58, 0.64).translate(0, 0.29, z).toNonIndexed()
+    const p = axle.getAttribute('position').array as Float32Array
+    for (let i = 0; i < p.length; i++) pos.push(p[i])
+    for (let i = 0; i < p.length / 3; i++) col.push(0.07, 0.07, 0.07)
+    axle.dispose()
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.computeVertexNormals()
+  return g
+}
+
 /** The parked car of the station kits. */
 export function car(m: PartMesher, x: number, y: number, z: number, u: Point, seed: number): void {
-  carShape ??= createStreetPropGeometries().car
+  carShape ??= createCompactCarGeometry()
   m.shape('paint', carShape, x, y, z, u, STREET_CAR_COLOURS[Math.floor(seed * STREET_CAR_COLOURS.length) % STREET_CAR_COLOURS.length])
 }
 
