@@ -298,6 +298,8 @@ const SHORE_KEY_HALF = 2 ** 25, SHORE_KEY_ROW = 2 ** 26
 const NORTH_KEY = 2 ** 44
 /** Longer than the world loop. */
 const NORTH_S = 1e9
+/** Settlement density of paved city ground. The land shader paints it as streets and yards. */
+export const PAVED = 2
 /** The bore and its headwall start at this share. */
 const BORE_FROM = 0.45
 
@@ -986,7 +988,7 @@ export class UnifiedWorldSurface {
     }
 
     const height = this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
-    const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+    const settlementDensity = this.paved(wx, wz) ? PAVED : absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {
       height,
@@ -1144,6 +1146,14 @@ export class UnifiedWorldSurface {
     const dhdu = (y11 - y01) / span1
     const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
     return { y: y11 + (y01 - y11) * w + (y10 - y11) * (1.0 - v), slope: Math.hypot(dhdu, dhdv) }
+  }
+
+  /** Whether the real map has paved city ground here. */
+  public paved(wx: number, wz: number): boolean {
+    const route = this.spline.portland
+    if (!route) return false
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.paved(x, z)
   }
 
   /** Offsets of the vertices in one row of the corridor mesh. */

@@ -915,7 +915,7 @@ export class BladeGrassField {
           job.refY = proj.trackElev
           job.target.land = legScapeShare(proj.s) > 0.5
         }
-        const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
+        const city = surface.paved(gx, gz) || insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
         job.city[i] = city ? 1 : 0
         job.cover[i] = insideStationKitWater(gx, gz) || (city && !stationKitGrassNear(gx, gz)) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
       }

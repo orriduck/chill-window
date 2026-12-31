@@ -7,6 +7,7 @@ import common from './common.json'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
 import coast from './coast.json'
+import { cityPaved } from './cityGround'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
@@ -262,6 +263,9 @@ export class PortlandRoute {
 
   /** Clear height of the cover between Back Bay and its west mouth, where the streets lie close over the rail. */
   coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_180 ? 5.6 : undefined }
+
+  /** Whether a place of the survey is paved city ground. */
+  paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }
 
   /** Offsets of the land's vertices in one row: they follow the walls of the open cut. */
   columns(s: number): readonly number[] | undefined {

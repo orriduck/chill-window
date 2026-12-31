@@ -48,6 +48,8 @@ import { roadBlocksGreenery, roadClearanceVersion } from './roadClearance'
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
 const BUILT_UP_MAX_THIN = 0.92
+/** Trees that stay on the paved ground of a mapped city, as street trees. */
+const STREET_TREE_SHARE = 0.1
 /** From this share of houses on the ground, the trees of a measured town are garden trees: most have leaves, and they are smaller. */
 const GARDEN_COVER = 0.03
 const GARDEN_BROADLEAF = 0.85
@@ -1804,6 +1806,7 @@ export class ForestLodSystem {
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
+      if (route && this.surface.paved(wx, wz) && hash2D(seed * 1.61 + i * 2.23, 17.9) > STREET_TREE_SHARE) continue
       const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)
       if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = usesKit ? stationKitTreeKeep(wx, wz) : 1

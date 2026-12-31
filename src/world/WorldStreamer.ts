@@ -995,11 +995,12 @@ export class WorldStreamer {
 
     // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
+    const pavedM = smoothstep(float(1.2), float(1.7), patchAttr.z)
     const cliffMask = smoothstep(
       float(0.13),
       float(0.36),
       slope.add(rockRidges.mul(0.20).sub(0.06))
-    )
+    ).mul(float(1.0).sub(pavedM))
 
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
     const snowUv = worldXZ().mul(0.038)
@@ -1257,6 +1258,12 @@ export class WorldStreamer {
       groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask.mul(corridorClear)))
       const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope))).mul(corridorClear)
       groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
+
+      // Yards and lots of a mapped city: worn asphalt, concrete, and a lawn here and there.
+      const lot = smoothstep(float(0.40), float(0.60), tslFbm3(worldXZ().mul(0.031).add(vec2(9.1, 3.7)))).toVar()
+      const paving = mix(vec3(0.098, 0.099, 0.102), vec3(0.215, 0.205, 0.187), lot).mul(float(0.80).add(fleck.mul(0.22)).add(speck.mul(0.18))).toVar()
+      const lawn = smoothstep(float(0.60), float(0.68), midN).mul(0.8)
+      groundVegetated.assign(mix(groundVegetated, paving, pavedM.mul(float(1.0).sub(lawn))))
 
       // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
       const snowMicroH = driftBand.mul(0.42).add(macroN.mul(0.36)).add(snowSample.r.mul(0.22)).toVar()
@@ -3125,7 +3132,7 @@ export class WorldStreamer {
 
         patchData[paIdx++] = surf.riverForest
         patchData[paIdx++] = surf.steppe
-        patchData[paIdx++] = settleD
+        patchData[paIdx++] = Math.max(settleD, surf.settlementDensity)
         patchData[paIdx++] = openFieldShare(smp.s, lat)
       }
     }
