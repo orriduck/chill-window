@@ -37,7 +37,7 @@ TRACK_CLEAR_M, TRACK_BED, TRACK_HALF_M = 4.6, -0.36, 3.0
 DECK_OVER_RAIL_M, RAISE_M = 6.45, 60.0
 COVER_LAND_M, COVER_IN_M, COVER_OUT_M = 4.0, 3.3, 7.6   # land over a covered line; its walls to the left and to the right of the line
 SECOND_M = -4.2              # the second track, right of the line
-WALL_M, WALL_OFF_M = 1.4, 0.9
+WALL_M, WALL_OFF_M, DEEP_M = 1.4, 0.9, 3.5
 ROAD_CODES = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian", "service", "road"]
 DRIVE = set(ROAD_CODES) - {"pedestrian"}
 rnd = lambda v, n=2: round(float(v), n)
@@ -155,14 +155,33 @@ raw = np.where(seen, total / np.maximum(count, 1), np.nan)
 
 mask = np.zeros((NA, NL), bool)
 for a0, a1, l0, l1 in BOXES: mask |= (AA >= a0) & (AA <= a1) & (LL >= l0) & (LL <= l1)
+# The rim of the survey is where another builder takes over. A bank is no rim: a deck or a ramp beside the water keeps its height.
+rim = ndimage.distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1]
+BORES = {ref for w in W if w["t"].get("highway") and w["t"].get("tunnel") not in (None, "no") for ref in (w["n"][0], w["n"][-1])}
+into_bore = lambda w: w["t"].get("highway") and w["t"].get("tunnel") in (None, "no") and not BORES.isdisjoint((w["n"][0], w["n"][-1]))
+beside_bore = np.ones((NA, NL), bool)
+for w in W:
+    if not into_bore(w): continue
+    for p, q in zip(w["p"][:-1], w["p"][1:]):
+        for f in np.linspace(0, 1, 2 + int(np.hypot(*(q - p)))):
+            x, z = np.rint(p + (q - p) * f - [A0, L0]).astype(int)
+            if 0 <= x < NA and 0 <= z < NL: beside_bore[x, z] = False
+beside_bore = ndimage.distance_transform_edt(beside_bore) < 25
+
+
+def bank(poly):
+    wet = inside(C, poly)
+    return np.where(beside_bore, wet, ndimage.binary_dilation(wet, iterations=5))
+
+
 for w in W:
     if w["t"].get("natural") == "water" or w["t"].get("waterway") in ("riverbank", "dock") or w["t"].get("natural") == "bay":
-        if len(w["p"]) > 3: mask &= ~ndimage.binary_dilation(inside(C, w["p"]), iterations=5)
+        if len(w["p"]) > 3: mask &= ~bank(w["p"])
 kit_file = json.loads((ROOT / f"public/stations/{ID}.json").read_text())
 for rings in kit_file["water"]:
     r = np.array(rings[0], float).reshape(-1, 2) / 10
     if r[:, 0].max() < A0 or r[:, 0].min() > A0 + NA or r[:, 1].max() < L0 or r[:, 1].min() > L0 + NL: continue
-    mask &= ~ndimage.binary_dilation(inside(C, r), iterations=5)
+    mask &= ~bank(r)
 lab, n = ndimage.label(mask)
 mask = lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1)
 inset = ndimage.distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1]
@@ -211,8 +230,12 @@ smooth = ndimage.median_filter(ground, 5)
 ground = np.where(np.abs(ground - smooth) < 1.2, ndimage.gaussian_filter(smooth, 1.0), smooth)
 
 high = ndimage.gaussian_filter(np.where(mask, np.abs(ground + warp - FLAT), 0), 40) / np.maximum(ndimage.gaussian_filter(mask.astype(float), 40), 0.05)
-share = np.clip((inset - RIM_M) / np.clip(high / FADE_GRADE, FADE_M, FADE_MOST_M), 0, 1)
-share = share * share * (3 - 2 * share)
+def fade(room):
+    f = np.clip((room - RIM_M) / np.clip(high / FADE_GRADE, FADE_M, FADE_MOST_M), 0, 1)
+    return f * f * (3 - 2 * f)
+
+
+share, share_held = fade(inset), fade(rim)
 
 # --- roads
 cls = lambda t: ROAD_CODES.index(re.sub("_link$", "", t["highway"]))
@@ -237,7 +260,7 @@ for w in W:
     ss = ss[np.r_[True, np.diff(ss) > 0.4]]
     ss[-1] = s[-1]
     roads.append({"id": w["id"], "cls": c, "link": link, "half": half, "one": one, "bridge": not no(t.get("bridge")), "tunnel": not no(t.get("tunnel")),
-                  "layer": int(float(t.get("layer", 0))), "refs": refs, "s": ss, "p": np.c_[np.interp(ss, s, p[:, 0]), np.interp(ss, s, p[:, 1])]})
+                  "bore": bool(into_bore(w)), "layer": int(float(t.get("layer", 0))), "refs": refs, "s": ss, "p": np.c_[np.interp(ss, s, p[:, 0]), np.interp(ss, s, p[:, 1])]})
 
 cell = lambda q: (np.floor(q[:, 0] / 4).astype(int) + 1000) * 4096 + np.floor(q[:, 1] / 4).astype(int) + 1000
 decks = P[P[:, 3] == 17]
@@ -254,16 +277,18 @@ def around(p, r):
     return np.sort(q[np.hypot(q[:, 0] - p[0], q[:, 1] - p[1]) < r, 2])
 
 
-def levels(p, bridge):
+def levels(p, bridge, bore=False):
     out = []
-    z = around(p, 2.2)
-    if len(z) > 6:
-        for part in np.split(z, np.where(np.diff(z) > 0.7)[0] + 1):
-            if len(part) > 5: out.append((float(np.median(part)), 0.0 if bridge else 1.5))
     x, y = int(round(p[0] - A0)), int(round(p[1] - L0))
     if 0 <= x < NA and 0 <= y < NL:
         box = raw[max(0, x - 1):x + 2, max(0, y - 1):y + 2]
         if np.isfinite(box).sum() > 3: out.append((float(np.nanmedian(box)), 1.5 if bridge else 0.0))
+    # A ramp into a bore often keeps no bridge tag on its first spans: with no ground in sight it lies on its deck.
+    aloft = 0.0 if bridge else 0.5 if bore and not out else 1.5
+    z = around(p, 2.2)
+    if len(z) > 6:
+        for part in np.split(z, np.where(np.diff(z) > 0.7)[0] + 1):
+            if len(part) > 5: out.append((float(np.median(part)), aloft))
     return out
 
 
@@ -294,7 +319,7 @@ def solve(r, ends):
 
 solid = [r for r in roads if not r["tunnel"]]
 for r in solid:
-    r["cand"] = [levels(p, r["bridge"]) for p in r["p"]]
+    r["cand"] = [levels(p, r["bridge"], r["bore"]) for p in r["p"]]
     r["fit"] = solve(r, {})
 pins = {}
 for turn in range(3):
@@ -321,6 +346,39 @@ for r in solid:
     r["grade"] = float(np.max(np.abs(np.diff(r["h"]) / np.maximum(np.diff(s), 0.5)))) if len(s) > 1 else 0
 print("steep:", [(r["id"], rnd(r["grade"]), rnd(r["s"][-1], 0)) for r in solid if r["grade"] > 0.11 and r["cls"] < 5])
 
+# The map leaves the bridge tag off many ramps. Where the survey sees the road as a deck and no ground beside it, it stands on piers.
+DECK_RUN_M = 18.0
+ROOFED = np.array([row[:2] for t in LINES for row in t if row[3]]).reshape(-1, 2)
+
+
+def on_deck(p, h):
+    # The roof of a covered line looks the same from above, but it carries land.
+    if len(ROOFED) and np.hypot(ROOFED[:, 0] - p[0], ROOFED[:, 1] - p[1]).min() < 12: return False
+    if not (np.abs(around(p, 2.2) - h) < 0.6).sum() > 12: return False
+    x, y = int(round(p[0] - A0)), int(round(p[1] - L0))
+    near = raw[max(0, x - 2):x + 3, max(0, y - 2):y + 3]
+    return not (np.abs(near[np.isfinite(near)] - h) < 0.8).sum() > 3
+
+
+def spans(r):
+    if r["bridge"] or r["cls"] > 4: return [r]
+    up = np.array([on_deck(p, h) for p, h in zip(r["p"], r["h"])])
+    up = ndimage.binary_closing(np.pad(up, 2), iterations=2)[2:-2]
+    cuts, k = [], 0
+    while k < len(up):
+        e = k
+        while e + 1 < len(up) and up[e + 1] == up[k]: e += 1
+        if up[k] and r["s"][e] - r["s"][k] >= DECK_RUN_M: cuts.append((k, e))
+        k = e + 1
+    if not cuts: return [r]
+    print("deck without a bridge tag:", r["id"], [(tuple(rnd(v, 0) for v in r["p"][k]), rnd(r["s"][e] - r["s"][k], 0)) for k, e in cuts])
+    marks = sorted({0, len(up) - 1, *(i for c in cuts for i in c)})
+    name = lambda i: r["refs"][0] if i == 0 else r["refs"][-1] if i == len(up) - 1 else f'{r["id"]}:{i}'
+    return [{**r, "s": r["s"][k:e + 1] - r["s"][k], "p": r["p"][k:e + 1], "h": r["h"][k:e + 1], "refs": [name(k), name(e)], "bridge": (k, e) in cuts} for k, e in zip(marks, marks[1:])]
+
+
+solid = [part for r in solid for part in spans(r)]
+
 # Under a deck the survey sees no ground: the low land beside the piers goes on, not the bank at its end.
 under = np.zeros((NA, NL), bool)
 for r in solid:
@@ -332,11 +390,20 @@ under = (ndimage.distance_transform_edt(~under) < 9) & (ndimage.uniform_filter(s
 ground = np.where(under, ndimage.gaussian_filter(ndimage.minimum_filter(ground, size=19), 1.5), ground)
 
 # --- heights of the game: against the drawn rail, flat at the rim
-shift = lambda h, a, l: (h + grid(warp, a, l)) * grid(share, a, l) + (FLAT + ROAD_LIFT) * (1 - grid(share, a, l))
+deck_ends = {ref for r in solid if r["bridge"] for ref in (r["refs"][0], r["refs"][-1])}
+for r in solid: r["held"] = r["bridge"] or r["bore"] or not deck_ends.isdisjoint((r["refs"][0], r["refs"][-1]))
+
+
+def shift(r):
+    a, l = r["p"].T
+    r["share"] = grid(share_held if r["held"] else share, a, l)
+    return (r["h"] + grid(warp, a, l)) * r["share"] + (FLAT + ROAD_LIFT) * (1 - r["share"])
+
+
 drawn = (ground + warp) * share + FLAT * (1 - share)
 road_at = np.full((NA, NL), np.inf)
 road_w = np.full((NA, NL), 99.0)
-for r in solid: r["y"] = shift(r["h"], r["p"][:, 0], r["p"][:, 1])
+for r in solid: r["y"] = shift(r)
 # A deck keeps its clearance over the highest line under it. The road before and behind it rises with it.
 line_rows = np.concatenate([np.array(t) for t in LINES])
 low = []
@@ -365,7 +432,20 @@ for r in solid:
     if not len(low): break
     d = np.hypot(r["p"][:, 0, None] - low[:, 0], r["p"][:, 1, None] - low[:, 1])
     up = np.where(np.abs(r["y"][:, None] - low[:, 2]) < 3, low[:, 3] * np.clip(1.2 - d / RAISE_M, 0, 1), 0).max(1)
-    r["y"] = r["y"] + up * grid(share, r["p"][:, 0], r["p"][:, 1])
+    r["y"] = r["y"] + up * r["share"]
+# Roads that share a node meet there: the lower one climbs to it.
+JOIN_GRADE = 0.06
+for _ in range(3):
+    node = {}
+    for r in solid:
+        for k in (0, -1): node.setdefault(r["refs"][k], []).append(r["y"][k])
+    for r in solid:
+        gap = [max(node[r["refs"][k]]) - r["y"][k] for k in (0, -1)]
+        run = r["s"], r["s"][-1] - r["s"]
+        up = [g * np.clip(1 - d / max(30.0, g / JOIN_GRADE), 0, 1) for g, d in zip(gap, run)]
+        r["y"] = r["y"] + np.maximum(*up)
+        for k in (0, -1):
+            if gap[k] > 1: print("joined:", r["id"], tuple(rnd(v, 0) for v in r["p"][k]), rnd(gap[k], 1), "of", rnd(r["s"][-1], 0), "m")
 if len(low):
     lift_land = np.zeros((NA, NL))
     for a, l, y, need in low:
@@ -405,8 +485,14 @@ for r in solid:
         beyond = np.median([grid(drawn, *at(o).T) for o in (4.0, 5.0, 6.0)], axis=0)
         close = grid(drawn, *at(3.0).T)
         rise, run = beyond - r["y"], close - r["y"]
-        own = grid(road_w, *at(1.0).T) > 0.4
-        wall = (np.abs(rise) > WALL_M) & (run * np.sign(rise) > 0.6 * np.abs(rise)) & own & (grid(inset, *at(1.0).T) > RIM_M)
+        # Another road right beside this one takes the place of the land. The lower of the two carries the wall.
+        free = grid(road_w, *at(1.0).T) > 0.4
+        higher = ~free & (rise > WALL_M)
+        # No earth bank stands this high this near: under the decks the survey only smears the wall of a deep cut.
+        lip = np.median([grid(drawn, *at(o).T) for o in (6.0, 7.0, 8.0)], axis=0)
+        deep = free & (lip - r["y"] > DEEP_M) & (rise > DEEP_M / 2)
+        beyond = np.where(deep, np.maximum(lip, beyond), beyond)
+        wall = (higher | deep | (np.abs(rise) > WALL_M) & (run * np.sign(rise) > 0.6 * np.abs(rise)) & free) & (grid(inset, *at(1.0).T) > (1 if r["bore"] else RIM_M))
         k = 0
         while k < len(wall):
             if not wall[k]: k += 1; continue
@@ -415,7 +501,7 @@ for r in solid:
             if r["s"][e] - r["s"][k] > 8:
                 ids = np.arange(k, e + 1)
                 top = ndimage.gaussian_filter1d(beyond[ids], 1.0, mode="nearest")
-                base = at(WALL_OFF_M)[ids]
+                base = np.where(higher[ids, None], at(0.2)[ids], at(WALL_OFF_M)[ids])
                 walls.append([[*base[m], r["y"][ids[m]], top[m], *out[ids[m]]] for m in range(len(ids))])
             k = e + 1
 
@@ -613,7 +699,7 @@ print(f"ground: {len(V)} vertices, {len(tris)} triangles, {rnd(V[:, 2].min(), 1)
 # --- roads: cut at the rim, thinned, with the joint at each cut on the flat street outside
 out = []
 for r in solid:
-    ins = grid(inset, r["p"][:, 0], r["p"][:, 1]) > 1.0
+    ins = grid(inset, r["p"][:, 0], r["p"][:, 1]) > 1.0 if not r["held"] else grid(rim, r["p"][:, 0], r["p"][:, 1]) > 1.0
     # A street that goes on over the cut is a deck, whatever the map calls it.
     air = (r["y"] - grid(drawn, *r["p"].T) > 2.5) & (grid(roofed_at.astype(float), *r["p"].T) < 0.5)
     deck = r["bridge"] | ndimage.binary_dilation(air, iterations=1)
@@ -653,7 +739,7 @@ for r in roads:
         ref = r["refs"][0 if k == 0 else -1]
         if ref not in open_end: continue
         p = r["p"][k]
-        if grid(inset, p[0], p[1]) < (RIM_M if open_end[ref][0][0]["y"][open_end[ref][0][1]] < -1.5 else RIM_M + FADE_M): continue
+        if grid(rim, p[0], p[1]) < (RIM_M if open_end[ref][0][0]["y"][open_end[ref][0][1]] < -1.5 else RIM_M + FADE_M): continue
         u = r["p"][min(max(k + 2 * step, 0), len(r["s"]) - 1)] - p
         u /= np.hypot(*u) or 1
         o, ko = open_end[ref][0]

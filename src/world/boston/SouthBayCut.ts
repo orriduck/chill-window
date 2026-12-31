@@ -227,42 +227,8 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
         }
       }
     }
-    // Cancel the bridge paint lift at the tie-in to #280 and the #35/#955 surface.
-    if (r[0] === 2 && r[2] === 8 && isEnd(r, 's', -805.36, 69.44)) {
-      extendApproachToCrest(r, 's', -815.1, 129.0, -0.08 - 0.012, 10)
-    }
     if (r[0] === 0 && r[2] === 5.2 && isEnd(r, 's', -1556.73, 139.22)) {
       extendApproachToCrest(r, 's', -1591.73, 139.72, -0.07671 - 0.012, 11)
-    }
-    // #131E (-251.89, 58.95, -4.22) -> #132S (-251.89, 58.95, -6.81): 2.60 m blocking slab before mouth[10].
-    if (r[0] === 0 && r[2] === 7.6 && isEnd(r, 'e', -251.89, 58.95) && isEnd(r, 's', -312.42, 65.47)) {
-      rampToEndY(r, 'e', -6.81)
-    }
-    // #142E & #241E (-381.37, 184.89, 4.61 / 4.55) -> #143S (-381.37, 184.89, 2.35, just above ground 2.24 m).
-    // Resulting slopes: #142 = -7.14%, #241 = -7.94% (both <= 8.0%).
-    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 'e', -381.37, 184.89)) {
-      rampToEndY(r, 'e', 2.35)
-    }
-    // Smooth the first 30 m of #143 (indices 0..4, from y=2.35 down to y=0.03) -> -7.73% (<= 8.0%).
-    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 's', -381.37, 184.89) && r.length > 18) {
-      const n = (r.length - 3) / 3
-      const endIdx = Math.min(4, n - 1)
-      const run: number[] = [0]
-      for (let i = 1; i <= endIdx; i++) {
-        run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
-      }
-      const span = run[endIdx] || 1
-      const yEnd = r[5 + endIdx * 3]
-      for (let i = 0; i <= endIdx; i++) {
-        r[5 + i * 3] = 2.35 + (yEnd - 2.35) * (run[i] / span)
-      }
-    }
-    // #23E & #144E (-586.07, 119.08, 5.39) cross over the Providence/Portland mainlines near s=758..766 m;
-    // ramping them down to #140S (-0.06 m) puts the deck inside the train clearance envelope (4.3..5.6 m).
-    // Leave their elevation above the rail corridor intact.
-    // #243S (-818.66, 193.59, 3.20) -> #242E (-818.66, 193.59, 1.28).
-    if (r[0] === 2 && r[2] === 6.2 && isEnd(r, 's', -818.66, 193.59) && isEnd(r, 'e', -816.89, 161.65)) {
-      rampToEndY(r, 's', 1.28)
     }
   }
   for (const r of roads) {
