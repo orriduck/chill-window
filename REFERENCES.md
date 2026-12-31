@@ -128,3 +128,16 @@ The [Kennebec](docs/landscape/areas/waterville-me-jackman-me.md) and [Chaudière
 
 - [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) was consulted for the bridge approaches and river margins. View only. Local capture dates are unknown.
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and the existing USGS 3DEP grids provide street geometry and relative relief. The [Providence](docs/landscape/areas/providence-boston.md) and [Portland](docs/landscape/areas/boston-portland.md) notes separate measured inputs from inferred grades and pier shapes.
+
+### Trackside clipped hedge form (2026-12-31)
+
+[Vitaliy Haiduk’s close view of Japanese boxwood](https://www.pexels.com/photo/green-leaves-of-hedge-shrubs-17000193/), Pexels License, visual reference only. Overlapping oval leaves, dark interior shade and uneven shoots informed short overlapping crossed foliage rosettes, independently varied yaw/pitch/roll, stray shoots and inset dark clump cores in `railEdges.ts` / `StationKitMaterials.ts`. Runtime leaf detail reuses the existing CC0 birch albedo and normal atlases credited above; the boxwood reference is not distributed.
+
+
+### Trackside hedge density cross-check (2026-12-31)
+
+Visual references only, no photo pixels or geometry distributed. [Paul Maguire's wild privet close-up](https://paulmaguirephoto.com/photo/close-up-of-wild-privet-garden-hedge-outside-house-uk/) (copyright Paul Maguire), [Buckingham Nurseries' mature hornbeam hedge](https://www.hedging.co.uk/by-attribute/tall-hedges/hornbeam) (copyright Buckingham Nurseries), and InstantHedge's [summer nursery rows and street-side hornbeam](https://www.instanthedge.com/hornbeam-hedge/) (copyright InstantHedge) show dense overlapping leaf cover, small edge shoots and recesses rather than widely separated leaf sheets. They informed inset interlocking branch masses, crossed outer sprays and leaf-scale normal detail. [Chris j wood's Capolago Lago photograph](https://commons.wikimedia.org/wiki/File:Capolago_Lago_railway_station_01.jpg) (CC BY-SA 3.0) supplies a Swiss railway context and restrained hedge silhouette; it does not establish the species or planting at Zürich.
+
+### Station tree cover and window views (2026-12-31)
+
+[Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), © Esri and imagery providers, visual reference only. North-up views showed crowns behind houses in Osceola (519.8 m), clustered woods around yards in Jackman (427.63 m) and extensive open pavement at Boston South (3,163.54 m). The Jackman crop is centred at 45.62748418, −70.25619507 relative to the surveyed kit origin at 45.62507, −70.246487. These observations informed placement and clearances. No imagery is shipped.

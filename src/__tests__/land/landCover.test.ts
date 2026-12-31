@@ -7,6 +7,15 @@ const kitAt = (rle: string, n: number, cellM: number) =>
 describe('kit land cover', () => {
   afterEach(() => setStationKitBuiltUp(null))
 
+  it('allows woods outside the planted town core while preserving pavement and water through the edge fade', () => {
+    kitAt('f60b10o10x10w10', 10, 1_000)
+    expect(stationKitTreeKeep(-1500, 0, true)).toBe(1)
+    expect(stationKitTreeKeep(-500, 0, true)).toBe(0)
+    expect(stationKitTreeKeep(1500, 0)).toBeGreaterThan(stationKitTreeKeep(2500, 0))
+    expect(stationKitTreeKeep(3500, 4900)).toBe(0)
+    expect(stationKitTreeKeep(4900, 0)).toBe(0)
+  })
+
   it('keeps the region forest on woods and outside the grid, drops it on water and fields', () => {
     kitAt('f50o50', 10, 1_000)
     expect(stationKitTreeKeep(-4_500, 0)).toBe(1)

@@ -161,6 +161,25 @@ describe('Lake Shore Line streetlamp orientation and flat-grade tunnel portals',
     for (const a of j.arms) expect(a.setbackM).toBeCloseTo(2.25, 1)
   })
 
+  it('keeps park infill off the widened street and junction apron after graph compilation', () => {
+    const kit = emptyKit(), placer = flatPlacer()
+    kit.green = [[1000, 1000, 2400, 1000, 2400, 2400, 1000, 2400]]
+    const graph: SerializedRoadGraph = {
+      v: 1, edges: [[4, 0, 85, 1000, 1500, 2400, 1500]],
+      junctions: [[4, 0, 1350, 1450, 1950, 1450, 1950, 2000, 1350, 2000]],
+      crossings: [], bridges: [], portals: [], duals: []
+    }
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
+    for (const _ of buildStreetProps(kit, placer, emptyEx, props, { roadGraph: graph })) { /* drain */ }
+    const trees = synthesizeVergeStreetTrees(kit, placer, emptyEx)
+    expect(trees.length).toBeGreaterThan(50)
+    for (let i = 0; i < trees.length; i += 2) {
+      const a = trees[i], l = trees[i + 1]
+      expect(Math.abs(l - 1500)).toBeGreaterThan(85)
+      expect(a >= 1350 && a <= 1950 && l >= 1450 && l <= 2000).toBe(false)
+    }
+  })
+
   it('synthesizes denser park trees inside green class=0 polygons while keeping pitches and playgrounds clear', () => {
     const placer = flatPlacer(() => 0)
     const kit = emptyKit()

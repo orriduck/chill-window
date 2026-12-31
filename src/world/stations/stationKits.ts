@@ -113,8 +113,10 @@ export function activeStationKitIds(): readonly string[] {
   return activeIds
 }
 
-/** Rings A and B (0–2 km) replace the procedural forest and settlement clusters around a kit station. */
+/** Rings A and B own settlements and ground cover. Trees may return sooner on mapped woodland. */
 export const STATION_KIT_CITY_RADIUS_M = 2_000
+/** Inside this radius tree infill is placed against the complete pre-trim kit geometry. */
+export const STATION_KIT_TREE_CORE_M = 1_200
 /** Trees thin out over this band outside the city radius instead of stopping at a hard circle. */
 export const STATION_KIT_CITY_FADE_M = 300
 /** The kit is fetched and built inside this route distance of the stop, and freed beyond the release distance. */
@@ -737,8 +739,8 @@ export interface StationKitBuiltUp {
 
 /** Land-cover classes of a kit (outer.mjs landCoverGrid), in code order. */
 export const LAND_COVER_CLASSES = '.fspobwx' // x reserves mapped pavement in sparse districts.
-/** Share of the region forest kept on each land-cover class: woods keep it, fields, towns and water lose almost all. */
-export const LAND_COVER_TREE_KEEP = [1, 1, 0.35, 0.3, 0.03, 0.06, 0, 0]
+/** Open fields retain occasional trees. Built cells include gardens, so thin by actual footprint separately. */
+export const LAND_COVER_TREE_KEEP = [1, 1, 0.45, 0.65, 0.1, 0.46, 0, 0]
 /** The grid's last kilometre blends back to the region forest, so there is no square edge at 10 km. */
 export const LAND_COVER_EDGE_FADE_M = 1_000
 
@@ -758,8 +760,10 @@ export function decodeLandCover(lc: { cellM: number; n: number; rle: string }): 
  * Share of the region forest to keep at world (wx, wz) from all loaded kits' OSM land cover: 1 outside every kit grid
  * and on unmapped cells, fading back to 1 over each grid's last kilometre.
  */
-export function stationKitTreeKeep(wx: number, wz: number): number {
-  if (builtUps.size === 0) return 1
+export function stationKitTreeKeep(wx: number, wz: number, city = false): number {
+  // The city radius also protects streets and settlements. Only relax it for
+  // confirmed forest outside the area already planted from the full kit.
+  let allowed = !city || stationKitGreenAt(wx, wz)
   let out = 1
   for (const b of builtUps.values()) {
     const g = b.landCover
@@ -772,12 +776,21 @@ export function stationKitTreeKeep(wx: number, wz: number): number {
     const i = Math.floor(a / g.cellM)
     const j = Math.floor(l / g.cellM)
     if (i < 0 || j < 0 || i >= g.n || j >= g.n) continue
-    const keep = LAND_COVER_TREE_KEEP[g.codes[i * g.n + j]] ?? 1
+    const code = g.codes[i * g.n + j]
+    const keep = LAND_COVER_TREE_KEEP[code] ?? 1
+    if (keep === 0) return 0
+    if (!allowed) {
+      const radiusSq = dx * dx + dz * dz
+      if (code === 1 && radiusSq > STATION_KIT_TREE_CORE_M ** 2) allowed = true
+      // The settlement mask also includes 250 m corridor tiles. Beyond the
+      // kit streets, their footprint coverage thins gardens continuously.
+      if (radiusSq > STATION_KIT_CITY_RADIUS_M ** 2 && code === 5) allowed = true
+    }
     const edge = Math.min(a, l, 2 * half - a, 2 * half - l)
     const t = Math.min(1, edge / LAND_COVER_EDGE_FADE_M)
     out = Math.min(out, 1 + (keep - 1) * t)
   }
-  return out
+  return allowed ? out : 0
 }
 
 /** The ground beside the line is built in pieces of this length. */

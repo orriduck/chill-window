@@ -9,6 +9,7 @@ import {
   RAIL_BED_HALF_M,
   TRACKSIDE_HALF_M,
   TRACKSIDE_STEP_M,
+  STATION_KIT_TREE_CORE_M,
   denver20thTerrainDrop,
   denver20thUnderpassDrop
 } from './stationKits'
@@ -81,7 +82,7 @@ export interface StationKitData {
   excludedTreeIndices?: number[]
   /** Trees on the rim of a surveyed cutting, added by the pack bake (railEdges.ts); same form as `trees`. */
   rimTrees?: number[]
-  /** Deterministic verge street trees precomputed at bake time when OSM `trees` has < 40 entries; same form as `trees`. */
+  /** Deterministic verge street trees precomputed before trimming road and lot geometry; same form as `trees`. */
   vergeTrees?: number[]
   c: number[][]
   d: number[][]
@@ -5577,6 +5578,10 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
   }
   const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
+  // Tree synthesis follows this pass in the bake. Keep its exact junctions
+  // and widened edges available until the compact tree rows are emitted.
+  if (rg) treeClearanceGraphs.set(kit, rg)
+  else treeClearanceGraphs.delete(kit)
   const roadRows = rg ? rg.edges : kit.roads
   const decoded = roadRows.map(decodeKitRoad)
   const edgePts = roadRows.map((row, r) => outlineFromFlat(row, decoded[r].coordOffset, 0.1))
@@ -6220,6 +6225,7 @@ function* placeSignals(
 
 export { RAIL_BED_CODE, RAIL_STEEL_CODE } from './kitTrackLay'
 /** Tint alpha codes of the edges beside a line (railEdges.ts); `span` is [along, height over the rail] in metres. */
+export const EDGE_HEDGE_LEAF_CODE = 10
 export const EDGE_STONE_CODE = 11
 export const EDGE_RIB_CODE = 12
 export const EDGE_CONCRETE_CODE = 13
@@ -6798,19 +6804,21 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
   }
 }
 
-/** Minimum OSM tree count below which deterministic verge street trees are synthesized along `cls 4..6` roads. */
-export const STREET_TREE_SYNTH_MAX_OSM = 40
-const VERGE_TREE_MAX_RADIUS_M = 900
+const treeClearanceGraphs = new WeakMap<object, SerializedRoadGraph>()
+
+/** Skip the offline search entirely in well mapped kits. */
+export const STREET_TREE_SYNTH_MAX_OSM = 100
+const VERGE_TREE_MAX_RADIUS_M = STATION_KIT_TREE_CORE_M
 const VERGE_TREE_STEP_M = 22
 const VERGE_TREE_MIN_SPACING_M = 12
-const VERGE_TREE_MAX_COUNT = 360
-const VERGE_TREE_ROAD_CLEAR_M = 1.8
+const VERGE_TREE_MAX_COUNT = 2_000
+const VERGE_TREE_ROAD_CLEAR_M = 3.0
 const VERGE_TREE_BUILDING_CLEAR_M = 3.5
-const VERGE_TREE_RAIL_CLEAR_M = 9.0
-const VERGE_TREE_STOP_SIGHTLINE_M = 24
+const VERGE_TREE_RAIL_CLEAR_M = 12
+const VERGE_TREE_STOP_SIGHTLINE_M = 48
 const PARK_TREE_STEP_M = 10.5
 const PARK_TREE_MIN_SPACING_M = 7.5
-const PARK_TREE_MAX_COUNT = 260
+const PARK_TREE_MAX_COUNT = 650
 const PARK_TREE_EDGE_MARGIN_M = 1.5
 
 function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number): number {
@@ -6825,12 +6833,12 @@ function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number
 
 /**
  * Synthesizes deterministic verge street trees (flat decimetre `[a0, l0, ...]` pairs) along ground-level `cls 4..6`
- * residential/collector roads whenever OSM `kit.trees` has fewer than 40 trees (`< 80` coordinates). Every tree is
+ * residential/collector roads and in the gardens behind them in sparsely mapped towns. Every tree is
  * kept strictly clear of rail ballast, yard/station sightlines, all drivable roads, footways, building footprints,
  * parking lots, and water.
  */
 export function synthesizeVergeStreetTrees(
-  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails' | 'green' | 'greenClasses'>>,
+  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'gardenCover' | 'railGuide' | 'railMain' | 'bf' | 'e' | 'tram' | 'decks' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails' | 'green' | 'greenClasses'>>,
   placer: KitPlacer,
   ex: KitExclusion
 ): number[] {
@@ -6855,42 +6863,58 @@ export function synthesizeVergeStreetTrees(
     }
   }
 
-  const addRoadSegs = () => {
-    for (let ri = 0; ri < (kit.roads?.length ?? 0); ri++) {
-      const row = kit.roads![ri]
+  let residentialM = 0
+  const graph = treeClearanceGraphs.get(kit)
+  const addRoadSegs = (rows: number[][], clearanceOnly: boolean) => {
+    for (let ri = 0; ri < rows.length; ri++) {
+      const row = rows[ri]
       const dec = decodeKitRoad(row)
-      if (dec.bridge || dec.layer !== 0) continue
+      if (dec.layer < 0) continue
+      const eligible = !clearanceOnly && !dec.bridge && dec.layer === 0 && dec.cls >= 4 && dec.cls <= 6
       const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
       if (pts.length < 2) continue
       let anyNear = false
       for (let i = 0; i + 1 < pts.length; i++) {
         const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-        if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 40) continue
+        if (pointToSegDist2D(0, 0, a0, l0, a1, l1) > VERGE_TREE_MAX_RADIUS_M + 40) continue
         anyNear = true
+        if (eligible) residentialM += Math.hypot(a1 - a0, l1 - l0)
         addSegToGrid(roadGrid, a0, l0, a1, l1, dec.halfWidthM, dec.halfWidthM + VERGE_TREE_ROAD_CLEAR_M + 1)
       }
-      if (anyNear && dec.cls >= 4 && dec.cls <= 6) {
+      if (anyNear && eligible) {
         eligibleRoads.push({ idx: ri, halfWidthM: dec.halfWidthM, pts })
       }
     }
   }
-  addRoadSegs()
+  addRoadSegs(kit.roads ?? [], false)
+  if (graph) addRoadSegs(graph.edges, true)
+  // A short street with forty mapped trees needs no fill. The same count on
+  // twenty kilometres of streets leaves entire neighbourhoods empty.
+  if (osmTreeCount >= 40 && residentialM < osmTreeCount * 100) return []
+  const junctions = roadJunctions({ roads: kit.roads ?? [] } as StationKitData)
+  for (const [key, rows] of junctions) {
+    const [a, l] = key.split(',').map(v => Number(v) / 10)
+    const radius = 7 + Math.max(...rows.map(i => decodeKitRoad(kit.roads![i]).halfWidthM))
+    addSegToGrid(roadGrid, a, l, a, l, radius, radius + VERGE_TREE_ROAD_CLEAR_M)
+  }
 
   const footGrid = new Map<string, [number, number, number, number, number][]>()
   for (const flat of kit.footways ?? []) {
     const pts = outlineFromFlat(flat, 0, 0.1)
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 20) continue
+      if (pointToSegDist2D(0, 0, a0, l0, a1, l1) > VERGE_TREE_MAX_RADIUS_M + 20) continue
       addSegToGrid(footGrid, a0, l0, a1, l1, FOOTWAY_HALF_M, FOOTWAY_HALF_M + 1.5)
     }
   }
 
   const railGrid = new Map<string, [number, number, number, number, number][]>()
-  for (const pts of alignedKitRailPaths(kit, placer)) {
+  const yard = railYardAt(kit, placer)
+  const paths = alignedKitRailPaths(kit, placer).concat((kit.tram ?? []).map(row => outlineFromFlat(row, 0, 0.1)))
+  for (const pts of paths) {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 30) continue
+      if (pointToSegDist2D(0, 0, a0, l0, a1, l1) > VERGE_TREE_MAX_RADIUS_M + 30) continue
       addSegToGrid(railGrid, a0, l0, a1, l1, VERGE_TREE_RAIL_CLEAR_M, VERGE_TREE_RAIL_CLEAR_M + 1)
     }
   }
@@ -6904,8 +6928,8 @@ export function synthesizeVergeStreetTrees(
       if (a < a0) a0 = a; if (a > a1) a1 = a
       if (l < l0) l0 = l; if (l > l1) l1 = l
     }
-    const ca = (a0 + a1) * 0.5, cl = (l0 + l1) * 0.5
-    if (Math.hypot(ca, cl) > VERGE_TREE_MAX_RADIUS_M + 120) return
+    const limit = VERGE_TREE_MAX_RADIUS_M + margin
+    if (a0 > limit || a1 < -limit || l0 > limit || l1 < -limit) return
     const item: PolyItem = { ring, a0, a1, l0, l1, margin }
     const ga0 = Math.floor((a0 - margin) / cellM), ga1 = Math.floor((a1 + margin) / cellM)
     const gl0 = Math.floor((l0 - margin) / cellM), gl1 = Math.floor((l1 + margin) / cellM)
@@ -6919,14 +6943,21 @@ export function synthesizeVergeStreetTrees(
     }
   }
   for (const row of kit.a ?? []) addPoly(outlineFromFlat(row, 5, 0.1), VERGE_TREE_BUILDING_CLEAR_M)
-  for (const row of kit.b ?? []) addPoly(outlineFromFlat(row, 1, 1), VERGE_TREE_BUILDING_CLEAR_M)
+  for (const rows of [kit.b, kit.bf, kit.e]) {
+    for (const row of rows ?? []) addPoly(outlineFromFlat(row, 1, 1), VERGE_TREE_BUILDING_CLEAR_M)
+  }
+  for (const row of graph?.junctions ?? []) addPoly(outlineFromFlat(row, 2, 0.1), VERGE_TREE_ROAD_CLEAR_M)
+  for (const row of kit.decks ?? []) addPoly(outlineFromFlat(row, 0, 0.1), 3)
+  kit.green?.forEach((row, i) => {
+    if (kit.greenClasses?.[i]) addPoly(outlineFromFlat(row, 0, 0.1), 3)
+  })
   if (kit.station?.pts?.length) addPoly(outlineFromFlat(kit.station.pts, 0, 0.1), VERGE_TREE_BUILDING_CLEAR_M + 2)
   for (const row of kit.canopies ?? []) addPoly(outlineFromFlat(row, 1, 0.1), VERGE_TREE_BUILDING_CLEAR_M)
   for (const row of kit.platforms ?? []) {
     const pts = outlineFromFlat(row.slice(3) as number[], 0, 0.1)
     if (pts.length >= 3) addPoly(pts, VERGE_TREE_BUILDING_CLEAR_M)
   }
-  for (const flat of kit.parking ?? []) addPoly(outlineFromFlat(flat, 0, 0.1), 1.5)
+  for (const flat of kit.parking ?? []) addPoly(outlineFromFlat(flat, 0, 0.1), 3)
 
   const water = kitWater(kit as StationKitData)
   const treeCellM = VERGE_TREE_MIN_SPACING_M
@@ -6983,7 +7014,9 @@ export function synthesizeVergeStreetTrees(
     if (water.contains(a, l) || water.contains(a + 2, l) || water.contains(a - 2, l) || water.contains(a, l + 2) || water.contains(a, l - 2)) return false
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     const [ga, gl] = placer.track(x, z)
+    if (yard(a, l) || (ga < ex.trackEndAlong + 10 && Math.abs(gl) < (Math.abs(ga) < 250 ? 48 : 20))) return false
     if (ga < ex.trackEndAlong + 10 && gl > ex.trackMinLeft - 8 && gl < ex.trackMaxLeft + 8) return false
+    if (ex.tracksAt?.(ga).some(left => Math.abs(gl - left) < 12)) return false
     if (ex.ballast.some((b) => ga > b.along0 - 6 && ga < b.along1 + 6 && gl > b.left0 - 6 && gl < b.left1 + 6)) return false
     if (ex.boxes.some((b) => ga > b.along0 - 8 && ga < b.along1 + 8 && gl > b.left0 - 8 && gl < b.left1 + 8)) return false
     if (ex.rails.some((r) => ga > r.along0 - 6 && ga < r.along1 + 6 && Math.abs(gl - r.left) < 10)) return false
@@ -6995,14 +7028,19 @@ export function synthesizeVergeStreetTrees(
     return true
   }
 
-  // Sort eligible roads nearest-first so Ring A residential streets always get populated before outer edges.
-  eligibleRoads.sort((u, v) => {
-    const mu = u.pts[Math.floor(u.pts.length / 2)], mv = v.pts[Math.floor(v.pts.length / 2)]
-    return Math.hypot(mu[0], mu[1]) - Math.hypot(mv[0], mv[1]) || u.idx - v.idx
-  })
+  // Stable shuffled order spreads a bounded supply across outer blocks too.
+  eligibleRoads.sort((u, v) => hash(u.idx + 31) - hash(v.idx + 31))
 
   const out: number[] = []
   let placed = 0
+  // Check exactly the decimetre coordinates that survive packing.
+  const plant = (a: number, l: number, spacing = VERGE_TREE_MIN_SPACING_M) => {
+    const x = Math.round(a * 10), y = Math.round(l * 10)
+    if (!canPlace(x / 10, y / 10, spacing)) return
+    registerTree(x / 10, y / 10)
+    out.push(x, y)
+    placed++
+  }
 
   // 1. Prioritize deterministic park tree clusters inside OSM `green` polygons (class 0 = park/forest/cemetery only,
   // excluding sports pitches and playgrounds), keeping strictly clear of roads/paths, water, buildings, and rails.
@@ -7025,7 +7063,7 @@ export function synthesizeVergeStreetTrees(
       parks.push({ idx: gi, ring, a0, a1, l0, l1, dist })
     }
     parks.sort((u, v) => u.dist - v.dist || u.idx - v.idx)
-    const parkCap = Math.min(PARK_TREE_MAX_COUNT, VERGE_TREE_MAX_COUNT)
+    const parkCap = PARK_TREE_MAX_COUNT
     for (const park of parks) {
       if (placed >= parkCap) break
       const ga0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.a0 + PARK_TREE_EDGE_MARGIN_M)
@@ -7039,45 +7077,78 @@ export function synthesizeVergeStreetTrees(
           const ca = a + (hash(seed + 2.1) - 0.5) * PARK_TREE_STEP_M * 0.76
           const cl = l + (hash(seed + 5.7) - 0.5) * PARK_TREE_STEP_M * 0.76
           if (!ringContains(park.ring, ca, cl) || ringMinEdgeDist(park.ring, ca, cl) < PARK_TREE_EDGE_MARGIN_M) continue
-          if (!canPlace(ca, cl, PARK_TREE_MIN_SPACING_M)) continue
-          registerTree(ca, cl)
-          out.push(Math.round(ca * 10), Math.round(cl * 10))
-          placed++
+          plant(ca, cl, PARK_TREE_MIN_SPACING_M)
         }
       }
     }
   }
 
-  // 2. Fill remaining budget up to VERGE_TREE_MAX_COUNT with verge trees along eligible residential/collector roads.
+  const streetCap = placed + Math.min(VERGE_TREE_MAX_COUNT, Math.ceil(residentialM / 11))
   for (const road of eligibleRoads) {
-    if (placed >= VERGE_TREE_MAX_COUNT) break
+    if (placed >= streetCap) break
     let accum = hash(road.idx * 13.7 + 2.3) * VERGE_TREE_STEP_M
-    for (let i = 0; i + 1 < road.pts.length && placed < VERGE_TREE_MAX_COUNT; i++) {
+    for (let i = 0; i + 1 < road.pts.length && placed < streetCap; i++) {
       const [a0, l0] = road.pts[i], [a1, l1] = road.pts[i + 1]
       const segLen = Math.hypot(a1 - a0, l1 - l0)
       if (segLen < 6) continue
       const ta = (a1 - a0) / segLen, tl = (l1 - l0) / segLen
       const pa = -tl, pl = ta
       let s = VERGE_TREE_STEP_M - accum
-      while (s < segLen - 3 && placed < VERGE_TREE_MAX_COUNT) {
+      while (s < segLen - 3 && placed < streetCap) {
         const ba = a0 + ta * s, bl = l0 + tl * s
         for (const side of [-1, 1] as const) {
-          if (placed >= VERGE_TREE_MAX_COUNT) break
+          if (placed >= streetCap) break
           const seed = road.idx * 97.3 + i * 19.1 + Math.round(s) * 3.7 + side * 5.3
           if (hash(seed) > 0.78) continue
-          const off = road.halfWidthM + 2.8 + (hash(seed + 1.9) - 0.5) * 0.7
+          const off = road.halfWidthM + 4.2 + (hash(seed + 1.9) - 0.5) * 0.7
           const alongJit = (hash(seed + 4.1) - 0.5) * 3.0
           const ca = ba + pa * side * off + ta * alongJit
           const cl = bl + pl * side * off + tl * alongJit
-          if (!canPlace(ca, cl)) continue
-          registerTree(ca, cl)
-          out.push(Math.round(ca * 10), Math.round(cl * 10))
-          placed++
+          plant(ca, cl)
+          // A second staggered row reaches gardens, with gaps for open lawns.
+          if (placed < streetCap && hash(seed + 6) < 0.65) {
+            const back = side * (road.halfWidthM + 15 + hash(seed + 8) * 26)
+            plant(ba + pa * back, bl + pl * back)
+          }
         }
         s += VERGE_TREE_STEP_M
       }
       accum = segLen - (s - VERGE_TREE_STEP_M)
       if (accum < 0 || accum > VERGE_TREE_STEP_M) accum = 0
+    }
+  }
+  // A short side street rarely describes the back of its block. Use the
+  // actual small house outlines in surveyed garden or wooded districts.
+  if (kit.gardenCover || kit.rimTrees?.length) {
+    const yardCap = placed + 1_400
+    for (const rows of [kit.a, kit.b]) {
+      const near = rows === kit.a
+      for (const row of rows ?? []) {
+        if (placed >= yardCap) break
+        const ring = outlineFromFlat(row, near ? 5 : 1, near ? 0.1 : 1)
+        if (ring.length < 3) continue
+        const [a, l] = centroid(ring)
+        if (Math.hypot(a, l) > VERGE_TREE_MAX_RADIUS_M) continue
+        const radius = Math.max(...ring.map(([x, y]) => Math.hypot(x - a, y - l)))
+        if (radius < 3 || radius > 16) continue
+        const angle = hash(a * 13 + l * 37) * Math.PI * 2
+        for (const side of [-1, 1]) {
+          const d = side * (radius + 7 + 14 * hash(l * 37 + side))
+          if (placed < yardCap) plant(a + d * Math.cos(angle), l + d * Math.sin(angle), 9)
+        }
+      }
+    }
+  }
+
+  // Continue mapped woodland fringes in small groups, never across a field
+  // just because its town has few mapped trees. Rim rows are in decimetres.
+  const rim = kit.rimTrees ?? []
+  const fringeCap = placed + Math.min(3_200, rim.length)
+  for (let j = 0; j < 6 && placed < fringeCap; j++) {
+    for (let i = 0; i + 1 < rim.length && placed < fringeCap; i += 2) {
+      const seed = i * 7 + j, angle = hash(seed + 0.27) * Math.PI * 2
+      const d = 12 + hash(seed + 0.83) * 85
+      plant(rim[i] / 10 + Math.cos(angle) * d, rim[i + 1] / 10 + Math.sin(angle) * d, PARK_TREE_MIN_SPACING_M)
     }
   }
   return out
@@ -7119,7 +7190,7 @@ export function extractKitRoadClearanceSegments(
   return out
 }
 
-/** Street and park trees from OSM (plus deterministic verge trees along `cls 4..6` roads when OSM has < 40 trees), kept off ballast AND road carriageways (+ curb clearance buffer). */
+/** Street and park trees from OSM (plus deterministic fill in sparsely mapped blocks), kept off ballast AND road carriageways (+ curb clearance buffer). */
 export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, anchor: { x: number; z: number }, stopS: number, out: number[]): Generator<void, void, void> {
   const synth =
     kit.vergeTrees !== undefined
@@ -7172,7 +7243,9 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     const [ga, gl] = placer.track(x, z)
     if (ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 3 && gl < b.left1 + 3)) continue
-    out.push(x + anchor.x, z + anchor.z, stopS + Math.min(ga, ex.trackEndAlong), 0.7 + hash(i * 0.85 + 3) * 0.3)
+    const infill = i >= pts.length - synth.length
+    const scale = (infill ? 0.93 : 0.7) + hash(i * 0.85 + 3) * 0.3
+    out.push(x + anchor.x, z + anchor.z, stopS + Math.min(ga, ex.trackEndAlong), scale)
   }
 }
 

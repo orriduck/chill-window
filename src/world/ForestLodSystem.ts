@@ -42,17 +42,17 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, insideStationKitYard, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 import { roadBlocksGreenery, roadClearanceVersion } from './roadClearance'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
-const BUILT_UP_THIN_PER_COVER = 3
-const BUILT_UP_MAX_THIN = 0.92
+const BUILT_UP_THIN_PER_COVER = 1.6
+const BUILT_UP_MAX_THIN = 0.66
 /** From this share of houses on the ground, the trees of a measured town are garden trees: most have leaves, and they are smaller. */
 const GARDEN_COVER = 0.03
 const GARDEN_BROADLEAF = 0.85
 const GARDEN_TREE_SIZE = 0.6
-const BUILT_UP_REACH_M = 6_000
+const BUILT_UP_REACH_M = 12_000
 /** Beside a measured line the forest share of the land decides; meadows keep a few single trees. */
 const LAND_FOREST_FILL = 1.1
 /** Trees line the banks of a mapped river this far from its water. */
@@ -60,7 +60,7 @@ const BANK_TREES_M = 9
 /** Share of the trees that stay between the line and a river, so that the water shows. */
 const RIVER_VIEW_TREES = 0.18
 const LAND_LONE_TREES = 0.05
-const LAND_GARDEN_TREES = 0.08
+const LAND_GARDEN_TREES = 0.28
 /** Tree rows between fields: not beside the track, so the view stays open. */
 const FIELD_ROW_CLEAR_M = 34
 const FIELD_ROW_REACH_M = 260
@@ -118,10 +118,10 @@ export const FOREST_LOD_THRESHOLDS = {
   midFadeOutEndM: 405,
   farFadeInStartM: 335,
   farFadeInEndM: 395,
-  farMaxM: 1160
+  farMaxM: 1800
 } as const
 
-export const FOREST_SPAWN_MAX_RADIUS_M = 1140
+export const FOREST_SPAWN_MAX_RADIUS_M = FOREST_LOD_THRESHOLDS.farMaxM
 
 export interface ForestLodStats {
   near: number
@@ -638,7 +638,9 @@ const NORTH_SLICE = 1e7
 const sliceNumber = (key: number): number => (key > NORTH_SLICE / 2 ? key - NORTH_SLICE : key)
 /** The slices of both legs stay until the switch is this far behind. */
 const FORK_SLICES = 21
-const BUCKETS_PER_SLICE = 4 // 0: farLeft (<-110), 1: nearLeft (-110..0), 2: nearRight (0..110), 3: farRight (>110)
+// Keep the lateral extension out of tree.js storage, shadow bounds and near LOD work.
+const DETAIL_BUCKETS = 4
+const BUCKETS_PER_SLICE = DETAIL_BUCKETS + 2
 
 interface CachedTreeBucket {
   count: number
@@ -653,7 +655,7 @@ interface CachedTreeBucket {
 
 interface CachedTreeSlice {
   sliceIdx: number
-  buckets: [CachedTreeBucket, CachedTreeBucket, CachedTreeBucket, CachedTreeBucket]
+  buckets: CachedTreeBucket[]
   totalTrees: number
   hadLegHouses?: boolean
 }
@@ -663,7 +665,7 @@ interface CachedTreeSlice {
  * - Near Shadowed (`<= 46m`): 3D baked GLB trees casting shadows into CSM Cascade 0/1
  * - Near (`46–86m`): 3D baked GLB trees (zero shadow casting) with screen-space IGN dither fade-out
  * - Mid (`64–420m`): Lean volumetric multi-plane textured foliage clusters (zero shadow casting)
- * - Far (`335–1140m`): upright camera-facing impostors with aerial perspective horizon blend
+ * - Far (`335–1800m`): upright camera-facing impostors with aerial perspective horizon blend
  *
  * Uses per-slice cached placement (`Map<number, CachedTreeSlice>`), 1-slice-per-frame incremental
  * cruising build (<2ms/frame!), and 4-quadrant spatial frustum culling so off-screen trees never
@@ -766,7 +768,7 @@ export class ForestLodSystem {
     this.treeJsHandled = SPECIES_LIST.map((_, i) => layer.handles(i))
     this.canopyProfiles = this.poolList.map((p, i) => this.speciesProfile(p, i))
     this.group.add(layer.group)
-    for (const [sl, slice] of this.sliceCache) layer.setSlice(sl, slice.buckets)
+    for (const [sl, slice] of this.sliceCache) layer.setSlice(sl, slice.buckets.slice(0, DETAIL_BUCKETS))
     this.needsRepack = true
   }
 
@@ -796,7 +798,7 @@ export class ForestLodSystem {
 
   private storeSlice(sl: number, slice: CachedTreeSlice): void {
     this.sliceCache.set(sl, slice)
-    this.treeJs?.setSlice(sl, slice.buckets)
+    this.treeJs?.setSlice(sl, slice.buckets.slice(0, DETAIL_BUCKETS))
   }
 
   private dropSlice(sl: number): void {
@@ -962,7 +964,7 @@ export class ForestLodSystem {
         ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
       } else {
         const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.farFadeInStartM), float(FOREST_LOD_THRESHOLDS.farFadeInEndM), dist)
-        const fadeOut = float(1.0).sub(smoothstep(float(1020.0), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
+        const fadeOut = float(1.0).sub(smoothstep(float(1450.0), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
         ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
       }
 
@@ -1289,7 +1291,7 @@ export class ForestLodSystem {
   /**
    * Automated Ground-Contact Audit across ALL active Near, Mid, and Far tree instances:
    * Verifies every single placed tree sits strictly inside rendered terrain ring bounds
-   * (`<= 1,420m` from focus and inside Ring 0/1/2 mesh coverage) and is embedded into
+   * (inside the active forest radius and Ring 0/1/2 mesh coverage) and is embedded into
    * the rendered triangle underneath it (`placedY <= renderedTerrainY + 0.02m`).
    */
   public auditGroundContact(): GroundContactAudit {
@@ -1507,7 +1509,7 @@ export class ForestLodSystem {
     if (this.treeJs) {
       if (this.treeJs.syncOrigin()) {
         this.treeJs.clear()
-        for (const [sl, slice] of this.sliceCache) this.treeJs.setSlice(sl, slice.buckets)
+        for (const [sl, slice] of this.sliceCache) this.treeJs.setSlice(sl, slice.buckets.slice(0, DETAIL_BUCKETS))
       }
       this.treeJs.update(this.leaves, snowCover, elapsed, camera)
     }
@@ -1650,22 +1652,26 @@ export class ForestLodSystem {
       kStat[k] = smp.stationFactor
     }
 
-    const bSpecies: number[][] = [[], [], [], []]
-    const bWorldXYZ: number[][] = [[], [], [], []]
-    const bBasis9: number[][] = [[], [], [], []]
+    const bSpecies: number[][] = Array.from({ length: BUCKETS_PER_SLICE }, () => [])
+    const bWorldXYZ: number[][] = Array.from({ length: BUCKETS_PER_SLICE }, () => [])
+    const bBasis9: number[][] = Array.from({ length: BUCKETS_PER_SLICE }, () => [])
 
     const extraFarCandidates = Math.round(candidates * framingMid.farCanopyRatio)
     const fgCandidates = framingMid.framingStrength > 0.001 ? Math.round(candidates * framingMid.foregroundDensityBoost) : 0
     const farEndIdx = candidates + extraFarCandidates
-    const totalCandidates = farEndIdx + fgCandidates
+    // Append a separate seed range so foreground, clearing and signal positions
+    // never change when the outer band is tuned.
+    const horizonStart = farEndIdx + fgCandidates
+    const totalCandidates = horizonStart + extraFarCandidates
     const framedActive = framingMid.framingStrength > 0.001
     const farMinLat = framedActive ? FAR_FILL_FRAMED_MIN_LATERAL_M : FAR_FILL_BASE_MIN_LATERAL_M
     const farSpan = framedActive ? FAR_FILL_FRAMED_SPAN_M : FAR_FILL_BASE_SPAN_M
 
     for (let i = 0; i < totalCandidates; i++) {
       if (i % 4 === 3) yield
-      const isFarFill = i >= candidates && i < farEndIdx
-      const isForegroundPass = i >= farEndIdx
+      const horizon = i >= horizonStart
+      const isFarFill = (i >= candidates && i < farEndIdx) || horizon
+      const isForegroundPass = i >= farEndIdx && !horizon
       const r1 = hash2D(seed * 3.17 + i * 0.73, 1.91)
       const r2 = hash2D(seed * 5.71 + i * 1.13, 4.33)
       const r3 = hash2D(seed * 2.31 + i * 1.97, 8.71)
@@ -1678,17 +1684,15 @@ export class ForestLodSystem {
       const side: -1 | 1 = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 16.5 : 13.0
       const tallMinLat = side > 0 ? TRACK_CLEAR_M.tallRightMinM : TRACK_CLEAR_M.tallLeftMinM
-      const lateral = isForegroundPass
-        ? side * (tallMinLat + Math.pow(r3, 1.32) * FOREGROUND_BAND_SPAN_M)
-        : isFarFill
-          ? side * (farMinLat + Math.pow(r3, framedActive ? 1.12 : 1.15) * farSpan)
-          : side * (minLat + Math.pow(r3, 1.55) * 504.0)
+      const lateral = horizon
+        ? side * (farMinLat + farSpan + r3 * (framedActive ? 940 : 780))
+        : isForegroundPass
+          ? side * (tallMinLat + Math.pow(r3, 1.32) * FOREGROUND_BAND_SPAN_M)
+          : isFarFill
+            ? side * (farMinLat + Math.pow(r3, framedActive ? 1.12 : 1.15) * farSpan)
+            : side * (minLat + Math.pow(r3, 1.55) * 504.0)
 
-      // Smoothly feather the outer edge of the extended far hillside canopy so no hard treeline wall appears
-      if (isFarFill && framedActive && Math.abs(lateral) > 540) {
-        const edgeFade = Math.max(0, 1 - (Math.abs(lateral) - 540) / 125)
-        if (rClear > edgeFade) continue
-      }
+      if (horizon && r3 > 0.8 && rClear > (1 - r3) * 5) continue
 
       const at = sceneryS(s)
       const grove =
@@ -1774,6 +1778,9 @@ export class ForestLodSystem {
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'west')) continue
       const projLat = surface.lateralM
+      // A bend can fold an offset back beside the line. Never put an impostor
+      // inside the mid tier, even when another segment is the closest one.
+      if (horizon && Math.abs(projLat) < FOREST_LOD_THRESHOLDS.midFadeOutEndM + 40) continue
       const land = route ? null : legScapeCover(surface.nearestS, projLat)
       const onBank = usesKit && besideStationKitWater(wx, wz, BANK_TREES_M)
       if (land && !onBank && (land.lake || hash2D(seed * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
@@ -1803,11 +1810,14 @@ export class ForestLodSystem {
       // Kit water uses world coordinates, including the bank across the fork.
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
-      if (inKitCity && !stationKitGreenAt(wx, wz)) continue
+      if (inKitCity && insideStationKitYard(wx, wz)) continue
       if (route && hash2D(seed * 1.61 + i * 2.23, 17.9) > this.surface.treeShare(wx, wz)) continue
-      const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)
+      const townCover = legHouses?.cover?.(wx, wz) ?? 0, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)
+      // Coarse built-up tiles thin the forest, but only local house footprints
+      // identify garden trees. Shrinking a whole tile also shortens near shadows.
+      const garden = townCover > GARDEN_COVER
       if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
-      const treeKeep = usesKit ? stationKitTreeKeep(wx, wz) : 1
+      const treeKeep = usesKit ? stationKitTreeKeep(wx, wz, inKitCity) : 1
       if (treeKeep < 1 && hash2D(seed * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
       if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M))) continue
 
@@ -1922,7 +1932,7 @@ export class ForestLodSystem {
 
       // Column-major 3x3 for Ry(yaw) * S(sx, sy, sz):
       // col0 = (cy*sx, 0, -syaw*sx), col1 = (0, sy, 0), col2 = (syaw*sz, 0, cy*sz)
-      const bIdx = lateral < -110 ? 0 : lateral < 0 ? 1 : lateral <= 110 ? 2 : 3
+      const bIdx = horizon ? (lateral < 0 ? 4 : 5) : lateral < -110 ? 0 : lateral < 0 ? 1 : lateral <= 110 ? 2 : 3
       bSpecies[bIdx].push(spIdx)
       bWorldXYZ[bIdx].push(wx, placedY, wz)
       bBasis9[bIdx].push(cy * sx, 0, -syaw * sx, 0, sy, 0, syaw * sz, 0, cy * sz)
@@ -2018,13 +2028,8 @@ export class ForestLodSystem {
       }
     }
 
-    const buckets: [CachedTreeBucket, CachedTreeBucket, CachedTreeBucket, CachedTreeBucket] = [
-      finalizeBucket(0),
-      finalizeBucket(1),
-      finalizeBucket(2),
-      finalizeBucket(3)
-    ]
-    const totalTrees = buckets[0].count + buckets[1].count + buckets[2].count + buckets[3].count
+    const buckets = Array.from({ length: BUCKETS_PER_SLICE }, (_, i) => finalizeBucket(i))
+    const totalTrees = buckets.reduce((sum, bucket) => sum + bucket.count, 0)
     return { sliceIdx: sl, buckets, totalTrees, hadLegHouses: legHouses !== null }
   }
 
@@ -2055,7 +2060,7 @@ export class ForestLodSystem {
     this.lastPackShadowCenterS = this.shadowCenterS
 
     for (const slice of this.sliceCache.values()) {
-      for (let b = 0; b < BUCKETS_PER_SLICE; b++) {
+      for (let b = 0; b < DETAIL_BUCKETS; b++) {
         const bucket = slice.buckets[b]
         if (bucket.count === 0) continue
 
@@ -2209,7 +2214,7 @@ export class ForestLodSystem {
         const sz = bucket.sphereWZ - originZ
         const bx = sx - boxX
         const bz = sz - boxZ
-        const reachesShadowBox =
+        const reachesShadowBox = b < DETAIL_BUCKETS &&
           Math.abs(bx * boxTx + bz * boxTz) <= boxAlongMax + bucket.sphereRadius &&
           Math.abs(bx * boxTz - bz * boxTx) <= boxSideMax + bucket.sphereRadius
         let shadowOnly = false
@@ -2238,6 +2243,13 @@ export class ForestLodSystem {
 
           const spIdx = spArr[i]
           const bOff = i * 9
+          if (b >= DETAIL_BUCKETS) {
+            const pool = this.poolList[spIdx], c = this.packCounters[spIdx]
+            if (distSq >= farMinSq && c.far < MAX_FAR) {
+              writeInstance(pool.farImpostor.instanceMatrix.array as Float32Array, c.far++, basis, bOff, lx, ly, lz)
+            }
+            continue
+          }
           if (this.treeJsHandled[spIdx]) {
             const scale = basis[bOff + 4]
             const tdx = lx - treeRefX

@@ -135,6 +135,35 @@ describe('station kit terrain grid', () => {
     }
   })
 
+  it('keeps both Albany neighbourhoods at street level when returning from a distant stop', async () => {
+    await loadScapes()
+    const id = 'albany-rensselaer'
+    const stop = getStationStopS(getStationIndexById(id))
+    const terrain = decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8')))
+    const spline = new WorldSpline()
+    const surface = new UnifiedWorldSurface(spline)
+    const streetLevels = () => {
+      surface.ensureCacheAround(stop)
+      const { worldPos, flatLeft } = spline.sampleLocal(stop)
+      return [-360, -175, 160, 320].map(left => {
+        const p = worldPos.clone().addScaledVector(flatLeft, left)
+        return surface.sampleTerrainHeight(p.x, p.z) - p.y
+      })
+    }
+    try {
+      setStationKitTerrain(id, terrain)
+      // Approach from outside the station, then return with a different world origin.
+      spline.rebaseToS(stop - 3_000)
+      const before = streetLevels()
+      spline.sampleLocal(getStationStopS(getStationIndexById('new-haven-union')))
+      spline.sampleLocal(stop - 300)
+      const after = streetLevels()
+      for (let i = 0; i < before.length; i++) expect(after[i]).toBeCloseTo(before[i], 1)
+    } finally {
+      setStationKitTerrain(id, null)
+    }
+  }, 30_000)
+
   it('invalidates cached stopPos poses when ensureCoverage auto-rebases WorldSpline', async () => {
     await loadScapes()
     const chiStopS = getStationStopS(getStationIndexById('chicago-union'))
