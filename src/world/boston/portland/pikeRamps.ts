@@ -8,6 +8,8 @@ const SIN_A = Math.sin(AZIMUTH)
 export interface PikeRampWorldQuad {
   d: number
   yFootMm: number
+  /** A deck over the cut or a slab that joins one to its street. */
+  deck: boolean
   /** World-space XZ corners: [x0,z0, x1,z1, x2,z2, x3,z3]. */
   poly: readonly [number, number, number, number, number, number, number, number]
   minX: number
@@ -22,7 +24,7 @@ let cachedQuads: PikeRampWorldQuad[] | null = null
 export function pikeRampWorldQuads(): readonly PikeRampWorldQuad[] {
   if (cachedQuads) return cachedQuads
   const origins = new Map<number, { x: number; z: number }>()
-  cachedQuads = (pikeRampsData as { d: number; yFootMm: number; quad: number[] }[]).map(({ d, yFootMm, quad }) => {
+  cachedQuads = (pikeRampsData as { d: number; yFootMm: number; quad: number[]; deck?: boolean }[]).map(({ d, yFootMm, quad, deck = false }) => {
     let o = origins.get(d)
     if (!o) {
       const p = alignment.position('west', d)
@@ -42,7 +44,7 @@ export function pikeRampWorldQuads(): readonly PikeRampWorldQuad[] {
       if (wz < minZ) minZ = wz
       if (wz > maxZ) maxZ = wz
     }
-    return { d, yFootMm, poly, minX, maxX, minZ, maxZ }
+    return { d, yFootMm, deck, poly, minX, maxX, minZ, maxZ }
   })
   return cachedQuads
 }

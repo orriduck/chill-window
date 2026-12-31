@@ -6,11 +6,17 @@ import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } fro
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
 import { SOUTH_S } from '../BostonService'
-import { boxHitsPikeRamp, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
+import { onCutFloor } from './westLand'
+import { boxHitsPikeRamp, pikeRampWorldQuads, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
 
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
 const LEAD_M = 8_000
 const toGame = (m: number) => m + LEAD_M
+/** The open cut of the Pike runs from the mouth of the cover to the viaduct at Allston. */
+const MOUTH_M = 2_842
+const VIADUCT_M = 5_200
+const STUB_M = 25
+const MOUNTFORT_M = [4_880, 4_965]
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
   gradedCuts?: readonly number[]
@@ -80,24 +86,20 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     roads: () => import('./towns/westRoads').then(m => m.ROADS),
     filterRoads(town, world) {
       const kept: typeof town.roads = []
-      for (const road of town.roads) {
+      // Only the Pike runs on the floor of the cut.
+      const onFloor = (past: number, lat: number) => { const d = LEAD_M - past; return d > MOUTH_M && d < VIADUCT_M && onCutFloor(d, lat, 1) }
+      for (let road of town.roads) {
+        // The two directions of Mountfort Street lie side by side on one street, 7 m apart.
+        if (!road.bridge && road.points.some(([p, l]) => LEAD_M - p > MOUNTFORT_M[0] && LEAD_M - p < MOUNTFORT_M[1] && l > 28 && l < 45) && road.from < LEAD_M - MOUNTFORT_M[0] && road.halfM < 6) road = { ...road, halfM: Math.min(road.halfM, 3.5) }
         if (!road.bridge) {
-          // B26: westRoads.ts decoded 618 ([-5106,16]..[-5232,74]),
-          // 623 ([-5210.5,88.5]..[-5084.5,28.5]), and 688 ([-5084.5,28.5]..[-5064.5,19])
-          // are non-bridge one-way duplicate slabs terminating into the B25
-          // Commonwealth Ave stone abutment.
-          if (road.cls === 2 && road.oneway) {
-            const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
-            if (fromD >= 5060 && toD <= 5235 && road.points.every(([, lat]) => lat >= 14 && lat <= 90)) {
-              continue
-            }
-          }
           // Split/clip non-motorway local streets that cut across solid Pike approach ramp
           // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
           if (world && road.cls !== 0 && road.points.length >= 2) {
-            const worldPts = road.points.map(([p, lat]) => world(p, lat))
-            let run: [number, number][] = []
-            let clipped = false
+            const covered = (p: number, lat: number) => onFloor(p, lat) || (w => pointInPikeRamp(w.x, w.z, 0.25))(world(p, lat))
+            const floorBetween = ([p0, l0]: readonly [number, number], [p1, l1]: readonly [number, number]) => {
+              const n = Math.ceil(Math.hypot(p1 - p0, l1 - l0) / 4) || 1
+              return Array.from({ length: n + 1 }, (_, k) => k / n).some(u => onFloor(p0 + (p1 - p0) * u, l0 + (l1 - l0) * u))
+            }
             const flush = () => {
               if (run.length >= 2) {
                 const ps = run.map(([p]) => p)
@@ -105,14 +107,23 @@ const LINES: Record<Leg | 'coast', TownLine> = {
               }
               run = []
             }
+            let run: [number, number][] = []
+            let clipped = false
             for (let i = 1; i < road.points.length; i++) {
-              const a = worldPts[i - 1], b = worldPts[i]
-              if (segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25)) {
-                clipped = true
-                flush()
-              } else {
+              const [p0, l0] = road.points[i - 1], [p1, l1] = road.points[i]
+              const a = world(p0, l0), b = world(p1, l1)
+              if (!segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25) && !floorBetween(road.points[i - 1], road.points[i])) {
                 if (run.length === 0) run.push(road.points[i - 1])
                 run.push(road.points[i])
+                continue
+              }
+              // Take out the part on the ramp only, or the street stops short of the foot of the ramp.
+              clipped = true
+              const n = Math.max(1, Math.ceil(Math.hypot(p1 - p0, l1 - l0)))
+              for (let k = 0; k <= n; k++) {
+                const at: [number, number] = [p0 + (p1 - p0) * k / n, l0 + (l1 - l0) * k / n]
+                if (covered(...at)) flush()
+                else if (!run.length || k === n || k > 0 && covered(p0 + (p1 - p0) * (k + 1) / n, l0 + (l1 - l0) * (k + 1) / n)) run.push(at)
               }
             }
             if (clipped) {
@@ -128,13 +139,18 @@ const LINES: Record<Leg | 'coast', TownLine> = {
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
         if (!(overlapsBand && nearCorridor)) kept.push(road)
       }
-      return { ...town, roads: kept }
+      // What a bridge leaves of its ramp when a baked deck takes its place.
+      const gone = new Set(town.roads.filter(r => r.bridge && !kept.includes(r)).flatMap(r => [r.points[0], r.points.at(-1)!]).map(String))
+      const stub = (r: typeof kept[number]) => !r.bridge && r.cls === 5 && r.to - r.from < STUB_M && r.points.length < 4 && Math.hypot(r.points[0][0] - r.points.at(-1)![0], r.points[0][1] - r.points.at(-1)![1]) < STUB_M && [r.points[0], r.points.at(-1)!].some(p => gone.has(String(p)))
+      return { ...town, roads: kept.filter(r => !stub(r)) }
     },
     filterHouses(houses, place) {
       // Remove west buildings whose rotated footprint intersects any baked Pike ramp (B15, B22).
       return houses.filter(h => {
         if (!h.lengthM || !h.widthM) return true
         const fromD = LEAD_M - h.past
+        const halfM = (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2
+        if (onCutFloor(fromD, h.lateralM, halfM)) return false
         if (fromD < 2800 || fromD > 5200) return true
         const { x, z, ux, uz } = place(h)
         return !boxHitsPikeRamp(x, z, ux, uz, h.lengthM / 2, h.widthM / 2, 1.0)
@@ -142,6 +158,9 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     },
     // Suppress HighwayCobraPoles/bulbs standing inside or overhanging Pike ramps (B17 #88/#90).
     excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
+    // The land of Boston South lies on the roof of the Pike tunnel here (RIM in SouthBayCut.ts).
+    roofStreet: (past) => { const d = LEAD_M - past; return d > 1_880 && d < 2_060 ? 6.9 - 1.2 * Math.max(0, Math.min(1, (d - 1_900) / 101)) : undefined },
+    paved: (from, to) => pikeRampWorldQuads().filter(({ d }) => LEAD_M - d > from - 200 && LEAD_M - d < to + 200).map(({ poly }) => poly),
     look, dryM, roadPaint, brickShare: 1
   },
   north: {

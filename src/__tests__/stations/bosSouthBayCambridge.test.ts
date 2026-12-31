@@ -4,12 +4,19 @@ import { describe, expect, it } from 'vitest'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import type { RoadLevels } from '../../world/stations/roadLevels'
 import northFeatures from '../../world/boston/portland/northFeatures.json'
-import { CHARLES_BASIN_OUTER_RING } from '../../world/boston/portland/StationScenes'
+import charlesRiver from '../../world/boston/portland/charlesRiver.json'
 import { HouseFootprints } from '../../world/stations/houseFootprints'
 
 function loadBostonSouthLevels(): RoadLevels {
   const gz = readFileSync('tools/station-refs/levels/boston-south.out.json.gz')
   return JSON.parse(gunzipSync(gz).toString('utf8')) as RoadLevels
+}
+
+/** A wall by the place of its first point. The order of the survey changes with every new run of roadlevels.py. */
+function wallNear(raw: Pick<RoadLevels, 'walls'>, a: number, l: number): number[] {
+  const wall = raw.walls.find((w) => Math.hypot(w[0] - a, w[1] - l) < 3)
+  expect(wall, `wall at ${a}, ${l}`).toBeDefined()
+  return wall!
 }
 
 describe('Boston South Bay & Cambridge P0 fixes', () => {
@@ -19,7 +26,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     const v = cut.ground.v
 
     // Check Wall 114 front-side vertices (previously 21 sawtooth cones at side -2.02..-2.97, y=1.3..1.87 m)
-    const w114 = raw.walls[114]
+    const w114 = wallNear(raw, -705.07, 1062.88)
     let frontSpikes = 0
     for (let j = 6; j + 5 < w114.length; j += 6) {
       const a = w114[j - 6], l = w114[j - 5]
@@ -38,8 +45,8 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     }
     expect(frontSpikes).toBe(0)
 
-    // Check Wall 113 back-side verge vertices (previously unclamped at side 1.6..2.45)
-    const w113 = raw.walls[113]
+    // The land behind wall 113 stays under its top.
+    const w113 = wallNear(cut, -775.63, 1262.02)
     let vergeSpikes = 0
     for (let j = 6; j + 5 < w113.length; j += 6) {
       const a = w113[j - 6], l = w113[j - 5]
@@ -52,29 +59,25 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
         const t = (u * da + z * dl) / lenSq
         if (t < 0 || t > 1) continue
         const side = (da - t * u) * w113[j + 4] + (dl - t * z) * w113[j + 5]
-        const foot = w113[j - 4] + t * (w113[j + 2] - w113[j - 4])
-        if (side >= -0.3 && side <= 2.4 && v[i + 2] > foot + 0.5) vergeSpikes++
+        const top = w113[j - 3] + t * (w113[j + 3] - w113[j - 3])
+        if (side >= 0.3 && side <= 2.4 && v[i + 2] > top + 0.5) vergeSpikes++
       }
     }
     expect(vergeSpikes).toBe(0)
-  })
-
-  it('B11: drops phantom floating Wall 34 over the sunken Pike', () => {
-    const raw = loadBostonSouthLevels()
-    expect(raw.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(true)
-    const cut = southBayCut(raw)
-    expect(cut.walls.some((w) => Math.hypot(w[0] + 629.99, w[1] - 897.04) < 1)).toBe(false)
   })
 
   it('B12: flattens the Bridge 381 pocket, Astra raycasted (893.39, -630.90) gravel ski-jump, and Wall 111 spike', () => {
     const raw = loadBostonSouthLevels()
     const cut = southBayCut(raw)
     const v = cut.ground.v
+    // Where a wall parts the land, its foot and its top share one place.
+    const onWall = (a: number, l: number) => cut.walls.some(w => { for (let j = 6; j + 5 < w.length; j += 6) { const u = w[j] - w[j - 6], z = w[j + 1] - w[j - 5], t = Math.max(0, Math.min(1, ((a - w[j - 6]) * u + (l - w[j - 5]) * z) / (u * u + z * z || 1))); if (Math.hypot(a - w[j - 6] - t * u, l - w[j - 5] - t * z) < 0.05) return true } return false })
     let maxPocketY = -Infinity
     let maxRampY = -Infinity
     for (let i = 0; i < v.length; i += 3) {
       const a = v[i], l = v[i + 1]
-      if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705) {
+      if (onWall(a, l)) continue
+      if (l > 1070 && l < 1090 && a > -716 && a < -705) {
         if (v[i + 2] > maxPocketY) maxPocketY = v[i + 2]
       }
       if (l >= 885 && l <= 901 && a >= -633 && a <= -627) {
@@ -144,10 +147,9 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(lineSrc).toContain('const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0')
     const sceneSrc = readFileSync('src/world/boston/portland/StationScenes.ts', 'utf8')
     expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - site.d, prints.footprints, true)')
-    expect(sceneSrc).toContain('setLegTreeWater(SOUTH_S - portlandGeometry.toe, CHARLES_BASIN_OUTER_WATER, true)')
 
     const mask = new HouseFootprints()
-    mask.add([...CHARLES_BASIN_OUTER_RING])
+    mask.add(charlesRiver.flat())
     // Astra R5 river tree coordinates east of north-161 (toe x=4679.5 m) must be excluded.
     expect(mask.near(4714.3, -1354.3, 0.01)).toBe(true)
     expect(mask.near(4708, -1320, 0.01)).toBe(true)

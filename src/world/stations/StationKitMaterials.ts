@@ -883,9 +883,9 @@ export function createStationKitMaterials(
   const speckG = mix(float(0.5), kitSpeckle.g, microFade)
 
   const luma = vec3(0.2126, 0.7152, 0.0722)
-  // Reuse already-bound ballast scan at 3 m scale for yard gravel grain so StationKitRoad stays <= 15/16 fragment texture slots.
+  // Reuse already-bound ballast scan, stones at their real size, for yard gravel grain so StationKitRoad stays <= 15/16 fragment texture slots.
   const yardGrain = scans
-    ? mix(float(1), groundSurfaceNodes(scans.ballast, worldXZ().mul(0.2)).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.ballast.meanLinear).dot(luma)), float(1.4)).clamp(0.38, 2.1)
+    ? mix(float(1), groundSurfaceNodes(scans.ballast, worldXZ()).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.ballast.meanLinear).dot(luma)), float(1.4)).clamp(0.38, 2.1)
     : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
   const rawGroundLin = rTint.xyz
 

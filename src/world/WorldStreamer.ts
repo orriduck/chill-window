@@ -904,11 +904,12 @@ export class WorldStreamer {
 
     // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
+    const pavedM = smoothstep(float(1.2), float(1.7), patchAttr.z)
     const cliffMask = smoothstep(
       float(0.13),
       float(0.36),
       slope.add(rockRidges.mul(0.20).sub(0.06))
-    )
+    ).mul(float(1.0).sub(pavedM))
 
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
     const snowUv = worldXZ().mul(0.038)
@@ -1166,6 +1167,12 @@ export class WorldStreamer {
       groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask.mul(corridorClear)))
       const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope))).mul(corridorClear)
       groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
+
+      // Yards and lots of a mapped city: worn asphalt, concrete, and a lawn here and there.
+      const lot = smoothstep(float(0.40), float(0.60), tslFbm3(worldXZ().mul(0.031).add(vec2(9.1, 3.7)))).toVar()
+      const paving = mix(vec3(0.098, 0.099, 0.102), vec3(0.215, 0.205, 0.187), lot).mul(float(0.80).add(fleck.mul(0.22)).add(speck.mul(0.18))).toVar()
+      const lawn = smoothstep(float(0.60), float(0.68), midN).mul(0.8)
+      groundVegetated.assign(mix(groundVegetated, paving, pavedM.mul(float(1.0).sub(lawn))))
 
       // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
       const snowMicroH = driftBand.mul(0.42).add(macroN.mul(0.36)).add(snowSample.r.mul(0.22)).toVar()
@@ -2540,6 +2547,8 @@ export class WorldStreamer {
             if (land.leg && (land.leg !== leg || Math.abs(land.lateralM) < minLat)) continue
           }
 
+          if (this.unifiedSurface.paved(smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral)) continue
+
           const groundTri = this.unifiedSurface.sampleRing0TriangleHeight(s, lateral)
           const y = groundTri.y
           if (smp.fjordWeight > 0.25 && y < -0.5) continue
@@ -2730,7 +2739,7 @@ export class WorldStreamer {
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !earthCover) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s))
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !earthCover) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s), this.spline.portland?.coverCeiling(midSample.s))
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
@@ -2960,14 +2969,15 @@ export class WorldStreamer {
     for (let r = startRow; r < endRow; r++) {
       const smp = samples[r]
       const settleD = sampleSettlementDensity(smp.s).density, track2M = evaluateTrack2LateralOffset(smp.s)
+      const offsets = this.unifiedSurface.rowColumns(smp.s)
       for (let c = 0; c < cols; c++) {
         const isLeftSkirt = c === 0
         const isRightSkirt = c === cols - 1
         const lat = isLeftSkirt
-          ? LATERAL_OFFSETS[0]
+          ? offsets[0]
           : isRightSkirt
-            ? LATERAL_OFFSETS[baseCols - 1]
-            : LATERAL_OFFSETS[c - 1]
+            ? offsets[baseCols - 1]
+            : offsets[c - 1]
         const px = smp.pos.x + smp.flatRight.x * lat
         const pz = smp.pos.z + smp.flatRight.z * lat
         const surf = this.unifiedSurface.evaluateCorridorPoint(smp, lat)
@@ -2988,7 +2998,7 @@ export class WorldStreamer {
 
         patchData[paIdx++] = surf.riverForest
         patchData[paIdx++] = surf.steppe
-        patchData[paIdx++] = settleD
+        patchData[paIdx++] = Math.max(settleD, surf.settlementDensity)
         patchData[paIdx++] = openFieldShare(smp.s, lat)
       }
     }
@@ -3003,6 +3013,7 @@ export class WorldStreamer {
       const cCenterRight = cCenterLeft + 1 // 0 -> +4.0
       const cTrack2Right = cCenterLeft + 2 // +4.0 -> +7.5
       const cSubseaRight = cCenterLeft + 3 // +7.5 -> +11.5
+      const besideRail = Array.from({ length: cCenterLeft - 1 }, (_, i) => i + 1)
       const shared = foreign.includes(1)
       if (shared || mesh.userData.shared) {
         for (let i0 = 0, iPtr = 0; i0 < (rows - 1) * cols; i0++) {
@@ -3020,16 +3031,19 @@ export class WorldStreamer {
         // so the row immediately outside the portal stays solid right up to the stone headwall (zero ground void).
         const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
         const openPortal = city
-          ? isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
+          ? route ? (tfA >= 0.45) !== (tfB >= 0.45) || route.coverLand(samples[r].s) !== route.coverLand(samples[r + 1].s) : isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
           : ((tfA < 0.45 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.45)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
           : [cCenterLeft, cCenterRight, cTrack2Right]
-        for (const c of [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]) {
+        // The columns beside the rail that a road tunnel passes through. They close again when the row moves on.
+        const bore = city && openPortal ? route?.roadBore(samples[r].s) : undefined, columns = bore && this.unifiedSurface.rowColumns(samples[r].s)
+        const inBore = (c: number) => !!bore && !!columns && Math.min(columns[c], bore[1]) - Math.max(columns[c - 1], bore[0]) > 1
+        for (const c of [...(route ? besideRail : []), cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]) {
           const iPtr = (r * quadsPerRow + c) * 6
           const i0 = r * cols + c
           if (shared && foreign[i0] && foreign[i0 + 1] && foreign[i0 + cols] && foreign[i0 + cols + 1]) continue
-          if (openPortal && portalCols.includes(c)) {
+          if ((openPortal && portalCols.includes(c)) || inBore(c)) {
             idxArr[iPtr] = i0
             idxArr[iPtr + 1] = i0
             idxArr[iPtr + 2] = i0
@@ -3137,6 +3151,12 @@ export class WorldStreamer {
         nAttr.setXYZ(base + cols - 1, rx, ry, rz)
       }
       nAttr.needsUpdate = true
+    }
+    // The land at the foot and the top of a wall is flat. The wall between them has its own mesh.
+    for (let r = Math.max(0, startRow - 2); r < Math.min(rows, endRow + 2); r++) {
+      const offsets = this.unifiedSurface.rowColumns(samples[r].s)
+      if (offsets === LATERAL_OFFSETS) continue
+      for (let c = 0; c < baseCols; c++) if (offsets[c] !== LATERAL_OFFSETS[c]) nAttr.setXYZ(r * cols + c + 1, 0, 1, 0)
     }
   }
 

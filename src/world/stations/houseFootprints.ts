@@ -4,6 +4,8 @@ import type { StationKitData } from './StationKitGeometry'
 export const TREE_HOUSE_CLEAR_M = 3
 /** Street and park trees stand at their mapped place: only one inside a house or against its wall goes. */
 export const MAPPED_TREE_HOUSE_CLEAR_M = 1
+/** The natural bank beside the drawn water of a line. */
+export const BANK_REACH_M = 8
 
 const CELL_M = 32
 const TOWN_CELL_M = 60
@@ -50,6 +52,24 @@ export class HouseFootprints {
     const list = this.cells.get(cellKey(Math.floor(x / CELL_M), Math.floor(y / CELL_M)))
     return list !== undefined && list.some((ring) => nearRing(ring, x, y, marginM))
   }
+
+  /** Metres from a point to the nearest edge: positive inside, negative outside, `-Infinity` beyond `reachM`. */
+  depth(x: number, y: number): number {
+    const list = this.cells.get(cellKey(Math.floor(x / CELL_M), Math.floor(y / CELL_M)))
+    if (!list) return -Infinity
+    const best = Math.max(...list.map((ring) => (nearRing(ring, x, y, 0) ? 1 : -1) * edgeDistance(ring, x, y)))
+    return best < -this.reachM ? -Infinity : best
+  }
+}
+
+function edgeDistance(ring: number[], x: number, y: number): number {
+  let best = Infinity
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const ax = ring[j], ay = ring[j + 1], ex = ring[i] - ax, ey = ring[i + 1] - ay
+    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)))
+    best = Math.min(best, Math.hypot(ax + ex * t - x, ay + ey * t - y))
+  }
+  return best
 }
 
 function nearRing(ring: number[], x: number, y: number, marginM: number): boolean {

@@ -1,5 +1,5 @@
 import { sampleShoreGridTriangle, shoreLeafCache } from './stations/shoreTerrainGrid'
-import { hasStationKitTerrainSourceWater, insideLegWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
+import { hasStationKitTerrainSourceWater, legWaterDepth, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
@@ -33,8 +33,12 @@ import {
 } from './WorldSpline'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleLandformWeightsInto, sampleSettlementDensity } from './TerrainPatchField'
+import { BANK_REACH_M } from './stations/houseFootprints'
 
 export const WATER_LEVEL_Y = 0.0
+/** Water of the Charles at Boston, and the fall of its bank. */
+const CHARLES_Y = 5.142
+const BANK_SLOPE = 0.4
 export const RING0_MAX_LATERAL_M = 220.0
 export const RING0_ROW_STEP_S_M = 6.0
 export const RING1_GRID_STEP_M = 32.0
@@ -298,6 +302,8 @@ const SHORE_KEY_HALF = 2 ** 25, SHORE_KEY_ROW = 2 ** 26
 const NORTH_KEY = 2 ** 44
 /** Longer than the world loop. */
 const NORTH_S = 1e9
+/** Settlement density of paved city ground. The land shader paints it as streets and yards. */
+export const PAVED = 2
 /** The bore and its headwall start at this share. */
 const BORE_FROM = 0.45
 
@@ -334,6 +340,8 @@ export class UnifiedWorldSurface {
     return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
+  public coverM(s: number): number { return this.spline.portland?.coverCeiling(s) === undefined ? 7.5 : 6.5 }
+
   /** How far the land of the region rises with a measured rail. */
   private landLift(s: number, trackElev: number): number {
     if (this.spline.portland) return this.spline.portland.lift(trackElev)
@@ -353,20 +361,19 @@ export class UnifiedWorldSurface {
       const dem = d < 9_900 && route.inYard(d) ? stationKitTerrain('boston-south') : null
       let land = y
       if (dem) {
-        const blend = Math.min(1, (d - 1_250) / 200, (9_900 - d) / 1_300)
+        const blend = Math.min(1, (9_900 - d) / 1_300)
         const at = this.spline.toSurvey(wx, wz)
         const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, at.z, at.x)
         land += (ground - y) * blend
       }
       const surface = route.stationSurface(s, lateralM, trackElev, land)
       // Depress corridor terrain bed cleanly beneath the unified Charles River Basin water plane
-      // (north-161..163 & StationKit_boston-south_roads_water at y=5.142 m) so neither corridor mesh
+      // (north-161..163 & StationKit_boston-south_roads_water) so neither corridor mesh
       // nor TerrainRing1_MidField pokes above or forms a jagged seam (B27).
-      // north-161..163 sit at d = portlandGeometry.toe - feature.at (~4,846..5,256 m), and the outer
-      // basin spans up to ~5,520 m (PooledCorridorTerrain 17342 at d=5,462, Ring1 11303 at d=5,518).
-      if (!route.coast && d >= 4_700 && d <= 5_850 && insideLegWater(wx, wz)) {
-        return Math.min(surface, 3.642)
-      }
+      // The river leaves the line between 4,700 m and the bend beyond Allston.
+      // One even slope through the water line: a mesh of any cell size then crosses the water at the mapped bank.
+      const depth = !route.coast && d >= 4_700 && d <= 7_200 ? legWaterDepth(wx, wz) : -Infinity
+      if (depth >= 0 || (depth > -BANK_REACH_M && Math.abs(lateralM) > 9)) return Math.min(surface, CHARLES_Y - Math.min(1.5, depth * BANK_SLOPE))
       return surface
     }
     // Distances on the Portland branch overlap the measured line from Providence.
@@ -986,7 +993,8 @@ export class UnifiedWorldSurface {
     }
 
     const height = this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
-    const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+    const town = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+    const settlementDensity = town + (PAVED - town) * this.pavedShare(wx, wz)
 
     return {
       height,
@@ -1099,25 +1107,21 @@ export class UnifiedWorldSurface {
     const route = this.spline.portland
     if (route && leg && s > this.forkS && leg !== route.leg) return route.onLeg(leg, () => this.sampleRing0TriangleHeight(s, lateralM, memo))
     const northKey = route?.leg === 'north' ? NORTH_KEY : 0
-    const offs = TERRAIN_LATERAL_OFFSETS
-    const lastCol = offs.length - 1
-    const clampedLat = clamp(lateralM, offs[0], offs[lastCol])
-
-    let loCol = 0
-    let hiCol = lastCol
-    while (hiCol - loCol > 1) {
-      const mid = (loCol + hiCol) >> 1
-      if (offs[mid] <= clampedLat) loCol = mid
-      else hiCol = mid
-    }
-    const latA = offs[loCol]
-    const latB = offs[hiCol]
-    const colSpan = Math.max(1e-5, latB - latA)
-    const u = clamp((clampedLat - latA) / colSpan, 0, 1)
-
     const s0 = Math.floor(s / RING0_ROW_STEP_S_M) * RING0_ROW_STEP_S_M
     const s1 = s0 + RING0_ROW_STEP_S_M
     const v = clamp((s - s0) / RING0_ROW_STEP_S_M, 0, 1)
+    const near = this.rowColumns(s0), far = this.rowColumns(s1)
+    const column = near === far ? (col: number) => near[col] : (col: number) => near[col] + (far[col] - near[col]) * v
+    const lastCol = near.length - 1
+    const lat = clamp(lateralM, near[0], near[lastCol])
+
+    let lo = 0
+    let hi = lastCol
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1
+      if (column(mid) <= lat) lo = mid
+      else hi = mid
+    }
 
     const row0 = Math.round(s0 / RING0_ROW_STEP_S_M)
     let smp0: SplineSample | null = null
@@ -1127,27 +1131,55 @@ export class UnifiedWorldSurface {
       const hit = memo?.get(key)
       if (hit !== undefined) return hit
       const smp = row === row0 ? (smp0 ??= this.spline.sampleCorridor(s0)) : (smp1 ??= this.spline.sampleCorridor(s1))
-      const y = this.evaluateCorridorPoint(smp, offs[col]).height
+      const y = this.evaluateCorridorPoint(smp, (row === row0 ? near : far)[col]).height
       memo?.set(key, y)
       return y
     }
 
-    const y10 = vertexY(row0, hiCol)
-    const y01 = vertexY(row0 + 1, loCol)
+    const y10 = vertexY(row0, hi)
+    const y01 = vertexY(row0 + 1, lo)
+    // The two rows of a cell can stand at different offsets, so each triangle has its own edges.
+    const span0 = Math.max(1e-5, near[hi] - near[lo]), u = (lat - near[lo] - (far[lo] - near[lo]) * v) / span0
 
     if (u + v <= 1.0) {
-      const y00 = vertexY(row0, loCol)
-      const dhdu = (y10 - y00) / colSpan
+      const y00 = vertexY(row0, lo)
+      const dhdu = (y10 - y00) / span0
       const dhdv = (y01 - y00) / RING0_ROW_STEP_S_M
-      const y = y00 + (y10 - y00) * u + (y01 - y00) * v
-      return { y, slope: Math.hypot(dhdu, dhdv) }
-    } else {
-      const y11 = vertexY(row0 + 1, hiCol)
-      const dhdu = (y11 - y01) / colSpan
-      const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
-      const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)
-      return { y, slope: Math.hypot(dhdu, dhdv) }
+      return { y: y00 + (y10 - y00) * clamp(u, 0, 1) + (y01 - y00) * v, slope: Math.hypot(dhdu, dhdv) }
     }
+    const y11 = vertexY(row0 + 1, hi)
+    const span1 = Math.max(1e-5, far[hi] - far[lo]), w = clamp((far[hi] - lat + (near[hi] - far[hi]) * (1 - v)) / span1, 0, 1)
+    const dhdu = (y11 - y01) / span1
+    const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
+    return { y: y11 + (y01 - y11) * w + (y10 - y11) * (1.0 - v), slope: Math.hypot(dhdu, dhdv) }
+  }
+
+  /** Whether the real map has paved city ground here. */
+  public paved(wx: number, wz: number): boolean {
+    const route = this.spline.portland
+    if (!route) return false
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.paved(x, z)
+  }
+
+  /** Share of the trees of the region that stand here. */
+  public treeShare(wx: number, wz: number): number {
+    const route = this.spline.portland
+    if (!route) return 1
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.treeShare(x, z)
+  }
+
+  private pavedShare(wx: number, wz: number): number {
+    const route = this.spline.portland
+    if (!route) return 0
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.pavedShare(x, z)
+  }
+
+  /** Offsets of the vertices in one row of the corridor mesh. */
+  public rowColumns(s: number): readonly number[] {
+    return this.spline.portland?.columns(s) ?? TERRAIN_LATERAL_OFFSETS
   }
 
   /** `nearestS`, moved by `NORTH_S` on the north leg past the switch. */

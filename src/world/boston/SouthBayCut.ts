@@ -1,4 +1,5 @@
 import { box, rgb, SURF_PLAIN, type Acc } from '../stations/StationKitGeometry'
+import { closeWalls, cutStep, evenTop, fillBehind, smoothBank, wallUnderDecks } from '../stations/groundCut'
 import type { RoadLevels } from '../stations/roadLevels'
 
 type Point = [number, number, number]
@@ -7,17 +8,85 @@ type Strip = (p: Point[], n: Point, colour: Point) => void
 
 // Survey coordinates, in metres along and left of the South Station frame.
 // Match the physical ends, not the array order of the OSM extract.
+/** Walls stand 5.4 m from the axis of a track. */
+const TRACK_LAND_M = 5.3
+/** From the surface of a deck down to a wall below it: the slab and the coping of the wall. */
+const DECK_M = 1.7
+/** The height of a road at a place, or Infinity beside it. With `cross`, only where the road crosses this direction. */
+function roadAt(r: number[], a: number, l: number, beside: number, cross?: number[]): number {
+  let y = Infinity
+  for (let i = 6; i + 2 < r.length; i += 3) {
+    const u = r[i] - r[i - 3], w = r[i + 1] - r[i - 2], f = Math.max(0, Math.min(1, ((a - r[i - 3]) * u + (l - r[i - 2]) * w) / (u * u + w * w || 1)))
+    if (cross && Math.abs(u * cross[1] - w * cross[0]) < Math.hypot(u, w) / 2) continue
+    if (Math.hypot(a - r[i - 3] - u * f, l - r[i - 2] - w * f) < r[2] + beside) y = Math.min(y, r[i - 1] + (r[i + 2] - r[i - 1]) * f)
+  }
+  return y
+}
+const inWestCut = (a: number, l: number) => l > 250 && l < 1345 && a < -500 && a > -850
 const near = (p: number[], a: number, l: number) => Math.hypot(a - p[0], l - p[1]) < 1
 
+/** The survey fades its west rim down to the level of the rail, but the city goes on there at street level. Here `d` is the
+ * journey from Boston South and `r` the metres to the right of the line, which runs straight past the rim. */
+const RIM = { axis: [-771.2, 1277.6], dir: [-0.351, 0.936], d: 1878, from: 1300 }
+const onRim = (a: number, l: number): [number, number] => { const u = a - RIM.axis[0], w = l - RIM.axis[1]; return [RIM.d + u * RIM.dir[0] + w * RIM.dir[1], u * RIM.dir[1] - w * RIM.dir[0]] }
+const offRim = (d: number, r: number): [number, number] => [RIM.axis[0] + (d - RIM.d) * RIM.dir[0] + r * RIM.dir[1], RIM.axis[1] + (d - RIM.d) * RIM.dir[1] - r * RIM.dir[0]]
+const rampOf = (rows: readonly (readonly number[])[], d: number, k = 1) => { const i = Math.max(1, Math.min(rows.length - 1, rows.findIndex((p) => p[0] >= d) + (d > rows[rows.length - 1][0] ? rows.length : 0))), [p, q] = [rows[i - 1], rows[i]]; return p[k] + (q[k] - p[k]) * Math.max(0, Math.min(1, (d - p[0]) / (q[0] - p[0]))) }
+/** Street level by the tops of the surveyed walls. To the right the ground falls towards Stuart Street. */
+const STREET = [[1880, 9.4], [1903, 9.3], [1935, 8.4], [1955, 7.7], [1982, 6], [2040, 5.6]]
+const streetAt = (d: number, r: number) => { const y = rampOf(STREET, d); return y - Math.min(y - 5.6, Math.max(0, r - 15) * 0.055) }
+/** The wall between the railway and the Pike tunnel, and the two walls of the trench of the Providence line: [journey, right]. */
+const PIKE_WALL = [[1878, 3.9], [1890, 4], [1905, 4.3], [1920, 5.4], [1940, 8.3], [1957, 11], [1974, 12.8], [2036, 12.8]]
+const TRENCH = [
+  [[1900.3, -19.9], [1918.4, -21.3], [1936.5, -22.7], [1948.8, -23.9], [1971, -25.1], [2003, -27.7], [2036, -30.5]],
+  [[1902.1, -36], [1941.7, -39], [1961, -40.4], [1978, -42], [2003, -44], [2036, -46.7]]
+]
+const TRENCH_FOOT_M = 0.6, PIKE_STRIP_M = 39
+/** Left edge of the railway cut and, from its first metre on, of the platform hall. */
+const LINE_LEFT = [[1903, -10], [1908, -10], [1910, -12.7], [2036, -13]]
+/** Behind the mouths of the tunnel, a lid lies over the railway from Clarendon Street to the head house of the station. */
+const LID = { from: 1881, to: 1917, left: -10.8, right: 5, step: 4 }
+const rimWall = (rows: readonly (readonly number[])[], side: number, foot: number): Wall => [...rows.flatMap(([d, r]) => [...offRim(d, r), foot, streetAt(d, r) + 0.1, side * RIM.dir[1], -side * RIM.dir[0]]), 0]
+const inTrench = (d: number, r: number) => r < rampOf(TRENCH[0], d) && r > rampOf(TRENCH[1], d)
+const inRailway = (d: number, r: number) => r > rampOf(LINE_LEFT, d) && r < rampOf(PIKE_WALL, d)
+/** Height of the land at the rim, from its height `y` in the survey. */
+function rimLevel(a: number, l: number, y: number): number {
+  const [d, r] = onRim(a, l)
+  if (d < 1882.5 || r > 60 || r < -75) return y
+  if (d < 1903 || (l < RIM.from && r > 0)) return l > 1270 && r > rampOf(PIKE_WALL, d) && r < PIKE_STRIP_M ? Math.max(y, streetAt(d, r)) : y
+  if (inRailway(d, r)) return Math.min(y, -0.2)
+  if (inTrench(d, r)) return Math.min(y, TRENCH_FOOT_M)
+  return Math.max(y, streetAt(d, r) - 0.15 * Math.max(0, r - PIKE_STRIP_M))
+}
+/** Lifts the rim. This comes last: no bank may slide back onto the railway. */
+function liftRim(mesh: RoadLevels['ground']): RoadLevels['ground'] {
+  const lifted = { ...mesh, v: mesh.v.map((y, i, v) => i % 3 < 2 ? y : rimLevel(v[i - 2], v[i - 1], y)) }
+  const ground = [rimWall(PIKE_WALL, 1, -0.1), rimWall(LINE_LEFT, -1, -0.1), rimWall(TRENCH[0], 1, TRENCH_FOOT_M), rimWall(TRENCH[1], -1, TRENCH_FOOT_M)].reduce((m, w) => cutStep(m, w), lifted)
+  const v = [...ground.v], t = [...ground.t], wide = (LID.right - LID.left) / 4
+  let k = ground.k
+  for (let d = LID.from; d < LID.to; d += LID.step) for (let r = LID.left; r < LID.right - 0.1; r += wide) {
+    const n = v.length / 3
+    for (const [e, q] of [[d, r], [d + LID.step, r], [d + LID.step, r + wide], [d, r + wide]]) v.push(...offRim(e, q), streetAt(e, q) + 0.12)
+    t.push(n, n + 1, n + 2, n, n + 2, n + 3)
+    k += '33'
+  }
+  return { ...ground, v, t, k }
+}
+/** The two mouths of the Pike tunnel. `westLand.mjs` draws the tunnel from here to its west mouth. */
+const pikeMouth = (m: number[]) => near(m, -757.46, 1275.31) || near(m, -745.66, 1285.15)
+
 export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readonly number[])[])[] = []) {
+  data = { ...data, mouths: data.mouths.map((m) => pikeMouth(m) ? [...m, 1] : m) }
   // At the split both rail surveys detect the same step. Keep the longer
   // strand. West of Arlington the Pike edge itself carries the bank.
   const walls: Wall[] = []
   for (const w of data.walls) {
     if (walls.some(other => near(other, w[0], w[1]) && near(other.slice(-7), w[w.length - 7], w[w.length - 6]))) continue
-    // Drop phantom high wall 34 floating over the sunken Pike near (a=-629, l=892) (B11):
-    // its front face points away from the tracks so only its 0.9 m cap hangs across the sky.
-    if (near(w, -599.89, 707.56) || near(w, -366.35, 7.04) || near(w, -629.99, 897.04)) continue
+    if (near(w, -599.89, 707.56)) continue
+    // The inner wall of the Pike tunnel stands in place of this one.
+    if (near(w, -774.72, 1307.29)) continue
+    // The platform hall of Back Bay draws its own walls.
+    const [d, r] = onRim(w[0], w[1])
+    if (d > 1910 && d < 2036 && inRailway(d, r)) continue
     if (near(w, -761.59, 1267.3)) {
       // Where the two edges meet, end the rail-side curb under the
       // road shoulder. Keep the section beside the wider verge.
@@ -36,47 +105,13 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     else walls.push(w)
   }
   const strand = (a: number, l: number) => walls.find(w => near(w, a, l))
-  const join = (first: Wall | undefined, last: Wall | undefined, bend: number[][]) => {
-    if (!first || !last) return
-    const p = first.slice(-7, -1), q = last.slice(0, 6)
-    const path = [p, ...bend, q], run = [0]
-    for (let i = 1; i < path.length; i++) run.push(run[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
-    const rows = bend.flatMap(([a, l], i) => {
-      const t = run[i + 1] / run[run.length - 1]
-      const u = path[i + 2][0] - path[i][0], v = path[i + 2][1] - path[i][1], len = Math.hypot(u, v)
-      const sign = v * p[4] - u * p[5] < 0 ? -1 : 1
-      return [a, l, p[2] + t * (q[2] - p[2]), p[3] + t * (q[3] - p[3]), sign * v / len, -sign * u / len]
-    })
-    walls.splice(walls.indexOf(first), 1)
-    walls.splice(walls.indexOf(last), 1)
-    walls.push([...first.slice(0, -1), ...rows, ...last])
-  }
-  // The class-2 returns break under the elevated spans. Follow the open
-  // ramp outside the travelled lanes. Interpolate only between measured ends.
-  join(strand(-391.61, 51.36), strand(-452.61, 96.87), [[-429.3, 72.1], [-438.9, 80.5], [-446.8, 89]])
-  join(strand(-434.69, 65.5), strand(-467.46, 104.73), [[-449, 78.6], [-457.4, 88.7], [-463, 97]])
   // Follow the one-metre ground break round the three ramp noses.
   // The upper return on the east ramp is a separate tier above the cut.
   const ramp = strand(-420.25, 69.82)
   if (ramp) walls.splice(walls.indexOf(ramp), 1, [-429.5, 88, 0, 3.55, 1, 0, -429, 80, -1, 3.68, 1, 0.1,
     -426.7, 74, -3.6, 3.74, 0.86, 0.51, -424, 71, -4.4, 3.69, 0.48, 0.88, ...ramp])
-  const fork = strand(-449.16, 67.63)
-  if (fork) walls.splice(walls.indexOf(fork), 1, [-460.5, 79, -3.6, -1.12, 0.72, 0.69,
-    -455, 72.6, -3.8, -0.1, 0.66, 0.75, ...fork])
   walls.push([-483.3, 105.2, -1.9, 0.3, 0.7, 0.71, -479.5, 103.8, -2.7, 0.61, 0.4, 0.92,
     -474.3, 101, -4.5, 0.56, 0.34, 0.94, -468, 100, -5, 0.42, 0.13, 0.99, 0])
-  // The street decks interrupt the survey at the lip, but their bearing
-  // faces continue below the street. Join only across the mapped spans.
-  join(strand(-677.78, 1126.82), strand(-705.62, 1201.85), [])
-  join(strand(-631.32, 1028.23), strand(-677.78, 1126.82), [[-673.25, 1119.52]])
-  const overlap = strand(-673.25, 1119.52)
-  if (overlap && !strand(-677.78, 1126.82)) walls.splice(walls.indexOf(overlap), 1)
-  join(strand(-775.63, 1262.02), strand(-704.34, 1070.09), [])
-  join(strand(-556.19, 660.79), strand(-589.02, 855.04), [])
-  join(strand(-556.19, 660.79), strand(-610.8, 943.27), [])
-  join(strand(-551.4, 551.56), strand(-556.19, 660.79), [])
-  join(strand(-550.16, 472.43), strand(-551.4, 551.56), [])
-  join(strand(-537.68, 387.21), strand(-550.16, 472.43), [[-546.7, 431], [-549.2, 448]])
   // On the other side of the railway, follow the class-2 break where
   // the street shields it from above. Keep the setback at the abutment.
   const bank = strand(-642.73, 806.08)
@@ -89,17 +124,9 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     -731, 1046, 2.6, 5.25, -0.96, 0.28, -728, 1054, 2.1, 5.87, -0.97, 0.26,
     ...abutment.slice(0, -1), -722.9, 1069, 0.5, 7.56, -0.98, -0.18,
     -726, 1076, 0.5, 7.18, -0.91, -0.42, -730, 1085, 0.6, 5.8, -0.91, -0.42, 0])
-  // The gore between the entrance ramp and the Pike narrows to a point.
-  // Turn the wall back along the slip lane instead of spanning its mouth.
-  const gore = strand(-538.13, 329.69)
-  if (gore) {
-    walls.splice(walls.indexOf(gore), 1, [...gore.slice(0, -1), -541.7, 358, -0.05, 2.36, 1, 0, -542.3, 366, -0.1, 1.6, 1, 0,
-      -542.7, 371, -0.15, 0.05, 1, 0, 0])
-  }
-  const slip = strand(-537.68, 387.21)
-  if (slip) walls.splice(walls.indexOf(slip), 1, [-511.9, 343, 0.5, 0.85, 0.73, 0.68, -521, 354, 0.23, 2.35, 0.81, 0.59,
-    -528.8, 366, -0.04, 3.3, 0.9, 0.44, -534, 377, -0.18, 3.82, 0.94, 0.34, ...slip])
-
+  walls.push(...closeWalls(walls.filter((w) => inWestCut(w[0], w[1]))))
+  const decks = data.roads.filter((r) => r[1] & 2), roof = (a: number, l: number, u: number, w: number) => Math.min(...decks.map((r) => roadAt(r, a, l, 0.3, [u, w]) - DECK_M))
+  walls.forEach((w, i) => { if (inWestCut(w[0], w[1])) walls[i] = wallUnderDecks(evenTop(w), roof) })
   // A coarse ground triangle can reach through a vertical face. Set
   // back the break in slope under the verge, keeping the original high
   // side beyond it. Only touch vertices immediately beside this cut.
@@ -117,7 +144,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     if (lenSq < 1e-4) continue
     const throat = l < 10 && l > 3 && a > -370 && a < -285
     const ramp = l > 45 && l < 210 && a < -375 && a > -510
-    const pike = l > 250 && l < 1295 && a < -500 && a > -785
+    const pike = inWestCut(a, l)
     if (!throat && !ramp && !pike) continue
     const len = Math.sqrt(lenSq)
     // Allow a small overlap past segment endpoints so curved wall corners never leave unclamped spikes.
@@ -133,6 +160,8 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
           const t = Math.max(0, Math.min(1, tRaw))
           const side = (da - t * u) * w[j + 4] + (dl - t * z) * w[j + 5]
           if (side < minSide || side > maxSide) continue
+          // The land behind the wall keeps its height: cutStep parts it at the wall.
+          if (pike && side > 0.15) continue
           const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
           result[i + 2] = Math.min(result[i + 2], foot - 0.12)
         }
@@ -143,16 +172,12 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   // coarse LiDAR ground vertices rises to 7.57 m right toward the bridge soffit (B12).
   // Clamp the visible gravel ski-jump pocket raycasted by Astra at
   // (a = -633..-627, l = 885..901) next to Wall 111 down to cut-floor level (0.86 m).
-  // Also lower the local gravel perimeter around the narrow 2-story building kit.a[349]
-  // (a = -561..-554, l = 175..183, floor ≈ -1.33 m) so its glass storefront door is clear (B07).
   for (let i = 0; i < v.length; i += 3) {
     const a = v[i], l = v[i + 1]
     if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705 && result[i + 2] > 0.2) {
       result[i + 2] = Math.min(result[i + 2], -0.37)
     } else if (l >= 885 && l <= 901 && a >= -633 && a <= -627 && result[i + 2] > 0.92) {
       result[i + 2] = Math.min(result[i + 2], 0.86)
-    } else if (a >= -561 && a <= -554 && l >= 175 && l <= 183 && result[i + 2] > -1.48) {
-      result[i + 2] = Math.min(result[i + 2], -1.48)
     }
   }
   // Chinatown-direction ramp (N11 / Round 7 red boxes):
@@ -164,7 +189,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   // 3) road#340 (cls=0, half=3.3) runs coplanar into road#134 (cls=0, half=7.6) from a=-419..-343
   //    with dy ≈ 0.005 m, creating X-shaped z-fighting triangles. Filter out the overlapping stub.
   const roads = data.roads.filter((r) => {
-    if (r[0] !== 0 || r[2] !== 3.3 || r.length !== 21) return true
+    if (r[0] !== 0 || r[2] !== 3.3) return true
     const a0 = r[3], l0 = r[4], a1 = r[r.length - 3], l1 = r[r.length - 2]
     const isOverlap340 = Math.abs(a0 + 419.68) < 1 && Math.abs(l0 - 74.01) < 1 && Math.abs(a1 + 342.97) < 1 && Math.abs(l1 - 70.13) < 1
     return !isOverlap340
@@ -227,42 +252,8 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
         }
       }
     }
-    // Cancel the bridge paint lift at the tie-in to #280 and the #35/#955 surface.
-    if (r[0] === 2 && r[2] === 8 && isEnd(r, 's', -805.36, 69.44)) {
-      extendApproachToCrest(r, 's', -815.1, 129.0, -0.08 - 0.012, 10)
-    }
     if (r[0] === 0 && r[2] === 5.2 && isEnd(r, 's', -1556.73, 139.22)) {
       extendApproachToCrest(r, 's', -1591.73, 139.72, -0.07671 - 0.012, 11)
-    }
-    // #131E (-251.89, 58.95, -4.22) -> #132S (-251.89, 58.95, -6.81): 2.60 m blocking slab before mouth[10].
-    if (r[0] === 0 && r[2] === 7.6 && isEnd(r, 'e', -251.89, 58.95) && isEnd(r, 's', -312.42, 65.47)) {
-      rampToEndY(r, 'e', -6.81)
-    }
-    // #142E & #241E (-381.37, 184.89, 4.61 / 4.55) -> #143S (-381.37, 184.89, 2.35, just above ground 2.24 m).
-    // Resulting slopes: #142 = -7.14%, #241 = -7.94% (both <= 8.0%).
-    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 'e', -381.37, 184.89)) {
-      rampToEndY(r, 'e', 2.35)
-    }
-    // Smooth the first 30 m of #143 (indices 0..4, from y=2.35 down to y=0.03) -> -7.73% (<= 8.0%).
-    if (r[0] === 0 && r[2] === 3.3 && isEnd(r, 's', -381.37, 184.89) && r.length > 18) {
-      const n = (r.length - 3) / 3
-      const endIdx = Math.min(4, n - 1)
-      const run: number[] = [0]
-      for (let i = 1; i <= endIdx; i++) {
-        run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
-      }
-      const span = run[endIdx] || 1
-      const yEnd = r[5 + endIdx * 3]
-      for (let i = 0; i <= endIdx; i++) {
-        r[5 + i * 3] = 2.35 + (yEnd - 2.35) * (run[i] / span)
-      }
-    }
-    // #23E & #144E (-586.07, 119.08, 5.39) cross over the Providence/Portland mainlines near s=758..766 m;
-    // ramping them down to #140S (-0.06 m) puts the deck inside the train clearance envelope (4.3..5.6 m).
-    // Leave their elevation above the rail corridor intact.
-    // #243S (-818.66, 193.59, 3.20) -> #242E (-818.66, 193.59, 1.28).
-    if (r[0] === 2 && r[2] === 6.2 && isEnd(r, 's', -818.66, 193.59) && isEnd(r, 'e', -816.89, 161.65)) {
-      rampToEndY(r, 's', 1.28)
     }
   }
   for (const r of roads) {
@@ -339,7 +330,14 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       }
     }
   }
-  return { ...data, roads, walls, ground: { ...data.ground, v: result } }
+  const cutWalls = walls.filter((w) => inWestCut(w[0], w[1]))
+  // A bank must not bury a street or a rail that runs beside the wall.
+  const lines = [...roads.filter((r) => !(r[1] & 2)), ...tracks.map((p) => [0, 0, TRACK_LAND_M - 0.5, ...p.flat()])]
+  const free = (a: number, l: number, y: number) => !lines.some((r) => roadAt(r, a, l, 0.5) < y + 0.05)
+  const open = (a: number, l: number, y: number) => free(a, l, y) && !decks.some((r) => roadAt(r, a, l, 0.3) < Infinity)
+  const filled = cutWalls.reduce((mesh, w) => fillBehind(mesh, w, walls, open), { ...data.ground, v: result })
+  const ground = cutWalls.reduce((mesh, w) => cutStep(mesh, w), smoothBank(filled, cutWalls.filter((w) => w.some((y, i) => i % 6 === 3 && y - w[i - 1] > 2)), walls, open))
+  return { ...data, roads, walls: [...walls, rimWall(TRENCH[0].slice(2), 1, TRENCH_FOOT_M), rimWall(TRENCH[1], -1, TRENCH_FOOT_M)], ground: liftRim(ground) }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the

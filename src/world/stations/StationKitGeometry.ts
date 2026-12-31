@@ -970,6 +970,9 @@ function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean 
   )
 }
 
+/** A kiosk, a shaft or a vent. With storeys and a shop window drawn on it, it reads as a toy house. */
+const HOUSE_MIN_M2 = 10
+
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, ringAcc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
@@ -979,7 +982,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
-    if (isSliver(local)) continue
+    if (isSliver(local) || outlineArea(local) < HOUSE_MIN_M2) continue
     if (opts.skipLandmarksInBox && centroidInBoxes(local, opts.skipLandmarksInBox)) continue
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
@@ -7582,6 +7585,32 @@ export function groundClasses(
   return Object.assign(classOf, { laid, ...(kit?.gardenCover ? { town: true } : {}) })
 }
 
+/** Height of the flat triangles that `acc` holds now, -Infinity beside them. */
+function laidHeight(acc: Acc): (x: number, z: number) => number {
+  const cellM = 20, cells = new Map<number, number[]>(), key = (i: number, j: number) => i * 65536 + j, end = acc.idx.length
+  for (let t = 0; t < end; t += 3) {
+    const [a, b, c] = [acc.idx[t] * 3, acc.idx[t + 1] * 3, acc.idx[t + 2] * 3], { pos } = acc
+    const [i0, i1] = [Math.min, Math.max].map((f) => Math.floor(f(pos[a], pos[b], pos[c]) / cellM)), [j0, j1] = [Math.min, Math.max].map((f) => Math.floor(f(pos[a + 2], pos[b + 2], pos[c + 2]) / cellM))
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const list = cells.get(key(i, j))
+      if (list) list.push(t)
+      else cells.set(key(i, j), [t])
+    }
+  }
+  return (x, z) => {
+    let y = -Infinity
+    for (const t of cells.get(key(Math.floor(x / cellM), Math.floor(z / cellM))) ?? []) {
+      const [a, b, c] = [acc.idx[t] * 3, acc.idx[t + 1] * 3, acc.idx[t + 2] * 3], { pos } = acc
+      const ux = pos[b] - pos[a], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vz = pos[c + 2] - pos[a + 2], area = ux * vz - uz * vx
+      if (Math.abs(area) < 1e-6) continue
+      const px = x - pos[a], pz = z - pos[a + 2], v = (px * vz - pz * vx) / area, w = (ux * pz - uz * px) / area
+      if (v < -1e-4 || w < -1e-4 || v + w > 1.0001) continue
+      y = Math.max(y, pos[a + 1] + v * (pos[b + 1] - pos[a + 1]) + w * (pos[c + 1] - pos[a + 1]))
+    }
+    return y
+  }
+}
+
 /**
  * Emits exact triangulated OSM surface pads for `kit.parking` (`LOT_ASPHALT`, driving stall striping + parked lot cars)
  * and subtle `pitch`/`playground` turf accents from `kit.green` + `kit.greenClasses`, strictly clear of rail ballast,
@@ -7627,7 +7656,8 @@ export function* buildSurfacePads(
     return true
   }
 
-  const maxE2 = 20 * 20
+  // The paving under a pad is flat over a whole cell and stands off the land by some centimetres. A pad on the land alone sinks through it in saw teeth.
+  const maxE2 = 8 * 8, under = laidHeight(acc)
   const emitPoly = (ring: [number, number][], liftM: number, c: [number, number, number], checkParking: boolean) => {
     if (ring.length < 3) return
     const contour = ring.map(([a, l]) => new THREE.Vector2(a, l))
@@ -7639,7 +7669,7 @@ export function* buildSurfacePads(
       let vi = vertCache.get(k)
       if (vi === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        vi = pushVert(acc, x, placer.ground(x, z).high + liftM, z, 0, 1, 0, c, SURF_PLAIN)
+        vi = pushVert(acc, x, Math.max(placer.ground(x, z).high + liftM, under(x, z) + liftM - GROUND_LIFT_M), z, 0, 1, 0, c, SURF_PLAIN)
         vertCache.set(k, vi)
       }
       return vi
@@ -7650,7 +7680,7 @@ export function* buildSurfacePads(
       const d20 = (p0[0] - p2[0]) ** 2 + (p0[1] - p2[1]) ** 2
       const l01 = d01 > maxE2, l12 = d12 > maxE2, l20 = d20 > maxE2
       const count = (l01 ? 1 : 0) + (l12 ? 1 : 0) + (l20 ? 1 : 0)
-      if (count === 0 || depth >= 4) {
+      if (count === 0 || depth >= 6) {
         const ma = (p0[0] + p1[0] + p2[0]) / 3, ml = (p0[1] + p1[1] + p2[1]) / 3
         if (!pointClear(ma, ml, checkParking) || !pointClear(p0[0], p0[1], false) || !pointClear(p1[0], p1[1], false) || !pointClear(p2[0], p2[1], false)) return
         upTri(acc, vertOf(p0[0], p0[1]), vertOf(p1[0], p1[1]), vertOf(p2[0], p2[1]))

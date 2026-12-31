@@ -246,6 +246,8 @@ interface RoadGround {
   evaluateWorldSurface(x: number, z: number): Partial<WorldSurfaceSample> & { nearestS: number; lateralM: number }
   sampleGridTriangleHeight(x: number, z: number, step: number, memo?: Map<number, number>): { y: number }
   sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>, leg?: Leg): { y: number }
+  /** Height over the rail that the land above a tunnel has at least. */
+  coverM?(s: number): number
 }
 
 const STEP_M = 8
@@ -272,6 +274,8 @@ const BED_RIGHT_M = 11
 /** The land of the bed lies less than this under the rails. In the cut of an underpass it lies lower, over a tunnel higher. */
 const BED_LOW_M = 1.5
 const BED_HIGH_M = 1
+/** Land this high over the rail is the roof of a cover, also in its last metres. */
+const OVER_BED_M = 5.5
 const CROSSING_REACH_M = 50
 
 /** Whether the land at a place is the bed of the line, where only a level crossing lets a street through. `y` is its height. */
@@ -287,8 +291,8 @@ export function bedOfLine(surface: RoadGround, levels: readonly number[], baseS:
 
 export function onRails(surface: RoadGround): (x: number, z: number) => boolean {
   return (x, z) => {
-    const { lateralM: lat, trackElev, tunnelFactor = 0 } = surface.evaluateWorldSurface(x, z)
-    return trackElev !== undefined && tunnelFactor < 0.3 && lat > -BED_LEFT_M && lat < BED_RIGHT_M
+    const { lateralM: lat, trackElev, tunnelFactor = 0, height = -Infinity } = surface.evaluateWorldSurface(x, z)
+    return trackElev !== undefined && tunnelFactor < 0.3 && height < trackElev + OVER_BED_M && lat > -BED_LEFT_M && lat < BED_RIGHT_M
   }
 }
 
@@ -300,11 +304,11 @@ export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: numbe
   let version = stationKitTerrainVersion()
   const height = (x: number, z: number): number => {
     const at = surface.evaluateWorldSurface(x, z), off = Math.abs(at.lateralM)
-    if (at.leg && (at.leg !== leg || off < BED_HALF_M)) return -Infinity
+    if (at.leg && (at.leg !== leg || (off < BED_HALF_M && !((at.height ?? -Infinity) > (at.trackElev ?? Infinity) + OVER_BED_M)))) return -Infinity
     const near = off <= RING0_MAX_LATERAL_M && surface.sampleRing0TriangleHeight ? surface.sampleRing0TriangleHeight(at.nearestS, at.lateralM, strip, at.leg).y : -Infinity
     const y = off <= RING0_MAX_LATERAL_M - SEAM_M ? near : Math.max(near, surface.sampleGridTriangleHeight(x, z, RING1_GRID_STEP_M, grid).y)
     // A surface street must never slice through the interior of a shallow tunnel bore.
-    if ((at.tunnelFactor ?? 0) > 0.3 && off < 9.5 && at.trackElev !== undefined && y < at.trackElev + 7.5) return -Infinity
+    if ((at.tunnelFactor ?? 0) > 0.3 && off < 9.5 && at.trackElev !== undefined && y < at.trackElev + (surface.coverM?.(at.nearestS) ?? 7.5)) return -Infinity
     return y
   }
   return (x, z) => {

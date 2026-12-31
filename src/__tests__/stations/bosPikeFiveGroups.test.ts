@@ -5,6 +5,7 @@ import { SOUTH_S } from '../../world/boston/BostonService'
 import { portlandGeometry as alignment } from '../../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites } from '../../world/boston/portland/route'
 import { boxHitsPikeRamp, pikeRampWorldQuads, pointInPikeRamp, segmentHitsPikeRamp } from '../../world/boston/portland/pikeRamps'
+import { westLand } from '../../world/boston/portland/westLand'
 import { portlandTowns } from '../../world/boston/portland/towns'
 import { stationSteps, type StationPlan } from '../../world/boston/portland/stationPlan'
 import { stationRail } from '../../world/boston/portland/StationScenes'
@@ -44,50 +45,34 @@ async function loadWest() {
 }
 
 describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)', () => {
-  it('exports all 18 Pike ramp quads with R11-matched foot elevations and <= 8% grade', () => {
-    const quads = pikeRampWorldQuads()
+  it('brings every bridge ramp down to the real street beside the cut', () => {
+    const line = Array.from({ length: 2600 }, (_, i) => ({ d: 2800 + i, ...alignment.position('west', 2800 + i) }))
+    const quads = pikeRampWorldQuads().filter(q => !q.deck)
     expect(quads.length).toBe(18)
-
-    // Verify B15, B17, B19, B20, B22 tiles are represented and ramp feet are seated cleanly.
-    const byD = (d: number) => quads.filter(q => q.d === d)
-    expect(byD(3080)).toHaveLength(4)
-    expect(byD(3660)).toHaveLength(4)
-    expect(byD(4240)).toHaveLength(2)
-    expect(byD(4820)).toHaveLength(8)
-
-    // B15 ramp 0 raised to -87 mm (L14873), ramp 3 lowered to -962 mm (L14180).
-    expect(byD(3080).some(q => q.yFootMm === -87)).toBe(true)
-    expect(byD(3080).some(q => q.yFootMm === -962)).toBe(true)
-    // B17 ramp 5 lowered to -889 mm (PooledCorridorTerrain).
-    expect(byD(3660).some(q => q.yFootMm === -889)).toBe(true)
-    // B19 (3660) & B20 (4240) ramps seated flush at -340 mm (Lansdowne asphalt y=9.425 m).
-    expect(byD(3660).filter(q => q.yFootMm === -340)).toHaveLength(2)
-    expect(byD(4240).filter(q => q.yFootMm === -340)).toHaveLength(2)
-    // B22 ramp 10 lowered to -441 mm (L3026).
-    expect(byD(4820).some(q => q.yFootMm === -441)).toBe(true)
+    for (const { d, yFootMm, poly } of quads) {
+      if (yFootMm > 6900) continue
+      const x = (poly[4] + poly[6]) / 2, z = (poly[5] + poly[7]) / 2
+      const near = line.reduce((best, p) => Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best)
+      const next = alignment.position('west', near.d + 1)
+      const lateral = (x - near.x) * (next.z - near.z) - (z - near.z) * (next.x - near.x)
+      const land = Math.max(...[-6, 0, 6].map(off => westLand(near.d + off, lateral))), low = Math.min(...[-6, 0, 6].map(off => westLand(near.d + off, lateral)))
+      expect(yFootMm / 1000, `ramp foot at ${near.d}, ${lateral.toFixed(0)} m beside the line (tile ${d})`).toBeGreaterThan(low - .3)
+      expect(yFootMm / 1000, `ramp foot at ${near.d}, ${lateral.toFixed(0)} m beside the line (tile ${d})`).toBeLessThan(land + .3)
+    }
   })
 
-  it('suppresses HighwayCobraPoles inside Pike ramps including B17 R11 instances #88 and #90', () => {
-    const place = portlandTowns('west')(SOUTH_S)
-    const excludeLight = place.line.excludeLight!
-    expect(excludeLight).toBeDefined()
-
-    // Exact R11 offending pole coordinates on B17 ramp 5 (H3660):
-    expect(excludeLight(2669.167, -1391.459)).toBe(true) // instance #88
-    expect(excludeLight(2696.227, -1347.219)).toBe(true) // instance #90
-    // Exact R13 offending pole coordinate on B17 ramp 5:
-    expect(excludeLight(2688.649, -1345.974)).toBe(true) // R13 instance #88
-
-    // Verify HighwayFurnitureCollector emits 0 lights when placed along a run crossing ramp 5.
-    const collector = new HighwayFurnitureCollector(excludeLight)
-    const samples = [
-      { lx: 2663, ly: 10, lz: -1405, rx: 2675, ry: 10, rz: -1405, lg: 9, rg: 9, elevated: true, cls: 0, oneway: true, along: 0 },
-      { lx: 2669, ly: 12, lz: -1391, rx: 2681, ry: 12, rz: -1391, lg: 9, rg: 9, elevated: true, cls: 0, oneway: true, along: 16 },
-      { lx: 2678, ly: 14, lz: -1374, rx: 2690, ry: 14, rz: -1374, lg: 9, rg: 9, elevated: true, cls: 0, oneway: true, along: 35 },
-      { lx: 2690, ly: 16, lz: -1347, rx: 2702, ry: 16, rz: -1347, lg: 9, rg: 9, elevated: true, cls: 0, oneway: true, along: 64 },
-    ]
-    collector.addRun(samples)
-    expect(collector.counts.lights).toBe(0)
+  it('keeps light poles off the ramps', () => {
+    const excludeLight = portlandTowns('west')(SOUTH_S).line.excludeLight!
+    for (const { poly } of pikeRampWorldQuads()) {
+      const at = (u: number) => [0, 1].map(k => (poly[k] + poly[k + 2]) / 2 * (1 - u) + (poly[k + 4] + poly[k + 6]) / 2 * u)
+      const collector = new HighwayFurnitureCollector(excludeLight)
+      collector.addRun([.2, .4, .6, .8].map((u, i) => {
+        const [x, z] = at(u)
+        expect(excludeLight(x, z)).toBe(true)
+        return { lx: x - 4, ly: 12, lz: z, rx: x + 4, ry: 12, rz: z, lg: 9, rg: 9, elevated: true, cls: 0, oneway: true, along: i * 20 }
+      }))
+      expect(collector.counts.lights).toBe(0)
+    }
   })
 
   it('excludes all west.ts buildings overlapping Pike ramp footprints (B15 & B22)', async () => {
@@ -104,26 +89,6 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
         boxHitsPikeRamp(ph.x, ph.z, ph.ux, ph.uz, h.lengthM / 2, h.widthM / 2, 1.0),
         `house at d=${fromD.toFixed(1)} (${ph.x.toFixed(1)},${ph.z.toFixed(1)}) still overlaps Pike ramp`
       ).toBe(false)
-    }
-    // Verify R13 leaked house coordinates are inside Pike ramps and have no surviving filtered house covering them.
-    for (const [label, tx, tz] of [
-      ['B15 r2 9098', 2405.9, -1114.39],
-      ['B15 r0 10086', 2299.03, -1239.61],
-      ['B15 r0 9777', 2311.94, -1224.53],
-      ['B22 r10 2235', 3867.46, -1641.02],
-    ] as const) {
-      expect(pointInPikeRamp(tx, tz, 0), `${label} is inside Pike ramp`).toBe(true)
-      const hit = filtered.some(h => {
-        if (!h.lengthM || !h.widthM) return false
-        const fromD = LEAD_M - h.past
-        if (fromD < 2800 || fromD > 5200) return false
-        const ph = placer(h)
-        const dx = tx - ph.x, dz = tz - ph.z
-        const along = Math.abs(dx * ph.ux + dz * ph.uz)
-        const across = Math.abs(-dx * ph.uz + dz * ph.ux)
-        return along <= h.lengthM / 2 && across <= h.widthM / 2
-      })
-      expect(hit, `${label} (${tx},${tz}) should not remain covered by any filtered house`).toBe(false)
     }
   })
 

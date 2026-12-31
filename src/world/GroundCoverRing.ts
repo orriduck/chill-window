@@ -887,6 +887,7 @@ export class GroundCoverRing {
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitWater(wx, wz) || (route && insideLegWater(wx, wz))) continue
       if (usesKit && insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (this.surface.paved(wx, wz)) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (isShrub && roadBlocksGreenery(wx, wz, y)) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
@@ -1069,6 +1070,7 @@ export class GroundCoverRing {
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitWater(wx, wz) || (route && insideLegWater(wx, wz))) continue
       if (usesKit && insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (this.surface.paved(wx, wz)) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 

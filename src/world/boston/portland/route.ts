@@ -7,9 +7,11 @@ import common from './common.json'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
 import coast from './coast.json'
+import { cityMapped, cityPaved, cityPavedShare } from './cityGround'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
+import { WEST_LAND_M, westColumns, westLand, westLandShare } from './westLand'
 
 function stationPad(offset: number): number {
   const f = Math.min(1, (430 - Math.abs(offset)) / 155)
@@ -170,6 +172,12 @@ export class PortlandRoute {
   /** The stop draws the walls and the roof here. */
   hall(s: number): boolean { return this.inside(s, 'hall') > 0 }
 
+  /** From here on the land lies on the roof of the hall and of the cover. */
+  coverLand(s: number): boolean { return this.westArm(SOUTH_S - s) && SOUTH_S - s > WEST_LAND_M + 3 }
+
+  /** Metres beside the rail that the Pike tunnel takes where the land steps up onto its roof, at the kit of Boston South and at its west mouth. */
+  roadBore(s: number): readonly [number, number] { return SOUTH_S - s < 2_400 ? [-36.4, -13.1] : [-33.2, -6] }
+
   tunnel(s: number): number {
     if (this.inside(s, 'cover') > 0) return 1
     return this.alignment === 'north' || SOUTH_S - s > split ? 0 : bostonTunnel(s)
@@ -256,6 +264,27 @@ export class PortlandRoute {
   /** Both legs leave the switch through the same yard, on the ground of Boston. */
   inYard(d: number): boolean { return this.alignment === 'west' || (d > rail.toe - YARD_FADE_M && !this.atPortlandFork) }
 
+  /** The line that both legs share before the switch, and the west arm behind it. */
+  private westArm(d: number): boolean { return !this.atPortlandFork && (this.alignment === 'west' || d >= rail.toe) }
+
+  /** Clear height of the cover between Back Bay and its west mouth, where the streets lie close over the rail. */
+  coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_090 ? 5.6 : undefined }
+
+  /** Whether a place of the survey is paved city ground. */
+  paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }
+
+  /** Share of the trees of the region that stand here. A park in the city is a lawn with single trees. */
+  treeShare(x: number, z: number): number { return this.atPortlandFork || !cityMapped(x, z) ? 1 : cityPaved(x, z) ? 0.1 : 0.25 }
+
+  /** Share of paved ground, 0 to 1, for the look of the land. */
+  pavedShare(x: number, z: number): number { return this.atPortlandFork ? 0 : cityPavedShare(x, z) }
+
+  /** Offsets of the land's vertices in one row: they follow the walls of the open cut. */
+  columns(s: number): readonly number[] | undefined {
+    const d = SOUTH_S - s
+    return this.westArm(d) ? westColumns(d) : undefined
+  }
+
   /** How far the rail lies above its height at Boston South. The land of the region rises with it. */
   lift(trackElev: number): number { return trackElev - SOUTH_RAIL_Y }
 
@@ -263,15 +292,20 @@ export class PortlandRoute {
     // The Pike and the adjoining yard occupy a common cut, not countryside with trackside ditches.
     // Measured lateral envelope, in the same station frame as the fixed assets.
     const d = SOUTH_S - s, land = this.land(d), from = this.from(d)
+    const measured = this.westArm(d) ? westLandShare(d, lateralM) : 0
     if (this.inYard(d) && d >= 1250 && d < 8380 && (d <= 1870 || d >= 2840)) {
       // The viaduct swings inland at Grand Junction. Leave the Charles bank
       // beyond Soldiers Field Road on its measured grade.
       const yard = Math.max(0, Math.min(1, (d - 5700) / 95, (7010 - d) / 350))
       const width = lateralM > 0 ? (d < 1870 ? 30 : 19) : 54 + 64 * yard
-      const mix = Math.min(1, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
+      const join = this.westArm(d) ? 1 : 1 - from / YARD_FADE_M
+      const mix = Math.min(1, join, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
       if (mix > 0) original += (trackElev - .22 - original) * mix
-      if (mix === 1) return original
+      if (mix === 1 && !measured) return original
     }
+    if (measured) return original + (trackElev + westLand(d, lateralM) - original) * measured
+    // The survey of the west arm ends the north arm too: one bank runs through the switch.
+    if (this.alignment === 'north' && !this.atPortlandFork && d < rail.toe && from < YARD_FADE_M) original += (trackElev + westLand(d, lateralM) - original) * westLandShare(d, lateralM)
     const works = this.works(d), crossing = works.crossing(d), bridge = works.bridge(d)
     if (land && Math.abs(lateralM) < land.reach) {
       const weight = Math.min(1, from / YARD_FADE_M, (land.reach - Math.abs(lateralM)) / (land.reach * 0.32))

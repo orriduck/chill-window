@@ -13,6 +13,7 @@ import {
   isBackgroundDepth,
   mix,
   mrt,
+  normalFlat,
   normalView,
   output,
   pass,
@@ -1676,10 +1677,11 @@ export class Engine {
         // triangles. Glass, mist and other overlays still retain the normal below.
         const mrtNormal = Fn((_args: unknown, builder: unknown) => {
           const b = builder as { material?: THREE.Material; geometry?: THREE.BufferGeometry }
-          if (!b.material?.depthWrite || (b.material.transparent && !b.material.userData.writeDepthNormal) || !b.geometry?.getAttribute?.('normal')) {
+          if (!b.material?.depthWrite || (b.material.transparent && !b.material.userData.writeDepthNormal)) {
             return vec4(0.0, 0.0, 0.0, 0.0)
           }
-          return vec4(normalView, float(1.0))
+          // Flat-shaded packs ship no normals. Without one the pier takes the shade of the scene behind it.
+          return vec4(b.geometry?.getAttribute?.('normal') ? normalView : normalFlat, float(1.0))
         })()
         const sceneMrt = mrt({ output, normal: mrtNormal })
         sceneMrt.setBlendMode('normal', new THREE.BlendMode(THREE.NormalBlending))

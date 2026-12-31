@@ -17,7 +17,7 @@ import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
-import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
+import { accToGeometry, box, buildTownHouse, newAcc, SURF_PLAIN, type Acc, type TownLook } from './StationKitGeometry'
 import type { FootprintObb2D } from './usUrbanMatch'
 import type { UsTownLots } from './usTownLots'
 import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
@@ -59,6 +59,7 @@ export function computeHouseSlopeFit(base: number, top: number): { top: number; 
   return { top, floors: 0 }
 }
 const FOOT_M = 1.6
+const BASE_WALL: [number, number, number] = [0.3, 0.28, 0.26]
 const FAR_FOOT_M = 5
 /** Farther out the drawn land is a coarse grid, which can lie well under the corner of a house on a slope. */
 const FINE_LAND_M = RING0_MAX_LATERAL_M - 24
@@ -116,6 +117,10 @@ export interface TownLine {
   looks?: MeasuredLine['looks']
   /** No house stands on lower ground: water covers it. */
   dryM?: number
+  /** Height of the street over the rail where a house stands on the roof of a road tunnel, by its place on the leg. */
+  roofStreet?: (past: number) => number | undefined
+  /** Outlines in the world of baked streets between two places on the leg. No tree or grass stands on them. */
+  paved?: (fromPast: number, toPast: number) => readonly (readonly number[])[]
 }
 
 function lineCountry(line: TownLine | null): string | undefined {
@@ -633,7 +638,7 @@ export function resolveHouseStreetOverlaps(
 }
 
 /** `base` is the lowest ground under the house, `top` the height of its ground floor, `floors` more wall below for a slope. */
-interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; /** Depth of the base wall under `base`. */ foot: number }
+interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; /** Depth of the base wall under `base`. */ foot: number; /** Stands on a roof over the rails: its base wall goes down beside them only. */ overRail?: boolean }
 
 interface TownTile {
   /** World position of the group. */
@@ -951,6 +956,7 @@ export class LegTowns {
       out.add([-1, -1, 1, -1, 1, 1, -1, 1].map((v, i) => (i % 2 ? z : x) + v * PORTAL_CLEAR_M))
     }
     if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, world)) out.add(ring)
+    for (const ring of this.line?.paved?.(...reach) ?? []) out.add([...ring])
     return out
   }
 
@@ -969,6 +975,7 @@ export class LegTowns {
     if (kept) return kept
     const out = new HouseFootprints(1), from = (k - 0.5) * GRASS_PIECE_M, to = (k + 1.5) * GRASS_PIECE_M
     for (const road of roadsBetween(roads, from, to)) for (const ring of roadRings(road, from, to, GRASS_REACH_M, this.world(s - past))) out.add(ring)
+    for (const ring of this.line?.paved?.(from, to) ?? []) out.add([...ring])
     if (this.grassPieces.size >= GRASS_PIECES) this.grassPieces.delete(this.grassPieces.keys().next().value!)
     this.grassPieces.set(k, out)
     return out
@@ -1029,7 +1036,7 @@ export class LegTowns {
     const own = this.surface.evaluateWorldSurface(x, z)
     if (own.leg && own.leg !== leg) return null
     const out = Math.abs(own.lateralM), meant = Math.abs(h.lateralM)
-    if (out < Math.min(meant, BED_CLEAR_M) || (out < STRAY_WITHIN_M && meant - out > STRAY_M)) return null
+    if (out < Math.min(meant, BED_CLEAR_M) - 0.5 || (out < STRAY_WITHIN_M && meant - out > STRAY_M)) return null
     const waterY = Math.max(dryM, lakeY(own.nearestS))
     if (own.height! < waterY || legScapeCover(own.nearestS, own.lateralM)?.lake) return null
     let base = own.height!, top = base, floors = 0
@@ -1050,7 +1057,34 @@ export class LegTowns {
       top = fit.top
       floors = fit.floors
     }
+    if (Math.abs(h.lateralM) - (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2 < BED_CLEAR_M && (this.spline.sampleLocal(own.nearestS).tunnelFactor ?? 0) > 0.45) {
+      const street = this.roofStreet(h, own.nearestS)
+      if (street) top = Math.max(top, street(-1), street(1))
+      return { x, z, ux, uz, base: top, top, floors, foot: 0.2, overRail: true }
+    }
     return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
+  }
+
+  /** World height of the street over a road tunnel, by the share of the half length of the house. */
+  private roofStreet(h: TownHouse, nearestS: number): ((share: number) => number) | null {
+    const over = this.line!.roofStreet, halfM = (Math.abs(Math.cos(h.turn)) * h.lengthM + Math.abs(Math.sin(h.turn)) * h.widthM) / 2
+    if (!over || over(h.past) === undefined) return null
+    const railY = this.spline.sampleLocal(nearestS).worldPos.y
+    return (share) => railY + 0.15 + (over(h.past + share * halfM) ?? 0)
+  }
+
+  private baseWalls(acc: Acc, h: TownHouse, { x, z, ux, uz, base }: StandingHouse, anchor: THREE.Vector3): void {
+    const hu = h.lengthM / 2, hv = h.widthM / 2, midS = this.surface.evaluateWorldSurface(x, z).nearestS, street = this.roofStreet(h, midS)
+    for (const [du, dv, along] of [[0, -hv, hu], [0, hv, hu], [-hu, 0, hv], [hu, 0, hv]]) {
+      const n = Math.ceil(along / 4), [ax, az] = dv ? [ux, uz] : [-uz, ux]
+      for (let i = 0; i < n; i++) {
+        const t = ((2 * i + 1) / n - 1) * along, wx = x + ux * du - uz * dv + ax * t, wz = z + uz * du + ux * dv + az * t
+        const at = this.surface.evaluateWorldSurface(wx, wz)
+        const foot = street ? street((at.nearestS - midS) / hu) - 0.2 : at.height! - FOOT_M
+        if (Math.abs(at.lateralM) < BED_CLEAR_M + 4 || (street ? foot : at.height!) > base) continue
+        box(acc, wx - anchor.x, wz - anchor.z, ax, az, along / n, 0.15, foot - anchor.y, base - anchor.y, BASE_WALL, SURF_PLAIN)
+      }
+    }
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
@@ -1122,6 +1156,7 @@ export class LegTowns {
       const { i, h, at } = standing[si]
       const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const { x, z, ux, uz, base, top, floors, foot } = at
+      if (at.overRail) this.baseWalls(acc, h, at, anchor)
       const us = lots?.take(standing[si].obb, h, i, h.heightM + floors, base - anchor.y, top - anchor.y,
         h.wingOf !== undefined || wingParents.has(i), look, name === 'plains_town' || name === 'midwest_metro', foot)
       if (us) continue

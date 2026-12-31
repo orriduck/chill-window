@@ -9,6 +9,7 @@ import { newAcc, rgb, ROAD_MARK_CODE } from '../../world/stations/StationKitGeom
 
 const IDENTITY_FRAME = { fx: 1, fz: 0, lx: 0, lz: 1 }
 const PIER = rgb(0x88847c)
+const VERTS_OF_BOX = 20
 
 type P3 = [number, number, number]
 interface SimpleRoad { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
@@ -89,36 +90,27 @@ describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () =
     }
   })
 
-  it('grounds all 8 Astra R9 pier footings below the actual post-cut terrain surface (gap <= 0.05 m)', () => {
-    const { raw, cut, ground } = loadBoston()
-    // Build without ground/walls/covers/mouths so every PIER box belongs to bridge piers/abutments.
+  it('stands every bridge column on the land', () => {
+    const { cut, ground } = loadBoston()
+    // Without walls, covers and mouths, every PIER box belongs to a bridge.
     const acc = buildAcc({ ...cut, walls: [], covers: [], mouths: [] }, ground)
-    const targets: { label: string; a: number; l: number; r?: number }[] = [
-      { label: '#63/#76 (733m)', a: -512.24, l: 168.385 },
-      { label: '#63/#143 (735m)', a: -487.722, l: 173.356 },
-      { label: '#128/#153 (356m)', a: -274.023, l: 15.429 },
-      { label: '#128/#153 (324m)', a: -243.492, l: 19.637 },
-      { label: '#151/#132 (306m)', a: -229.081, l: 49.906 },
-      // Without real tracks[] passed into the synthetic test harness, #223 and #344 piers don't slide off the rail corridor.
-      { label: '#223 (1382m)', a: -640.275, l: 801.661, r: 12 },
-      { label: '#344 (823m)', a: -584.909, l: 248.994, r: 15 },
-      { label: '#344 (817m)', a: -584.593, l: 242.549, r: 15 }
-    ]
-    for (const t of targets) {
-      const surfaceY = meshHeightAt(cut.ground, t.a, t.l)
-      expect(surfaceY, `${t.label} surface`).not.toBeNull()
-      let minPierY = Infinity
-      const radius = t.r ?? 1.6
-      for (let i = 0; i < acc.pos.length / 3; i++) {
-        if (!isColor(acc, i, PIER)) continue
-        const pa = acc.pos[i * 3], pl = acc.pos[i * 3 + 2], py = acc.pos[i * 3 + 1]
-        if (Math.hypot(pa - t.a, pl - t.l) < radius && py < minPierY) minPierY = py
-      }
-      expect(minPierY, `${t.label} pier found`).toBeLessThan(Infinity)
-      const gap = minPierY - surfaceY!
-      expect(gap, `${t.label} minPierY=${minPierY.toFixed(3)} surfaceY=${surfaceY!.toFixed(3)}`).toBeLessThanOrEqual(0.05)
+    const boxes: { a: number; l: number; low: number; high: number; wide: number }[] = []
+    for (let i = 0; i + VERTS_OF_BOX <= acc.pos.length / 3;) {
+      if (!isColor(acc, i, PIER)) { i++; continue }
+      const at = (axis: number) => Array.from({ length: VERTS_OF_BOX }, (_, k) => acc.pos[(i + k) * 3 + axis])
+      const a = at(0), y = at(1), l = at(2)
+      const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2
+      boxes.push({ a: mid(a), l: mid(l), low: Math.min(...y), high: Math.max(...y), wide: Math.hypot(Math.max(...a) - Math.min(...a), Math.max(...l) - Math.min(...l)) })
+      i += VERTS_OF_BOX
     }
-    expect(raw.roads.length).toBeGreaterThan(0)
+    const columns = boxes.filter(b => b.high - b.low > 2)
+    expect(columns.length).toBeGreaterThan(100)
+    const hanging = columns.filter(c => {
+      const low = Math.min(...boxes.filter(b => Math.hypot(b.a - c.a, b.l - c.l) < 1.6).map(b => b.low))
+      const land = meshHeightAt(cut.ground, c.a, c.l)
+      return land !== null && low > land + 0.05
+    })
+    expect(hanging.map(c => `${c.a.toFixed(1)}, ${c.l.toFixed(1)}: foot ${c.low.toFixed(2)}, land ${meshHeightAt(cut.ground, c.a, c.l)!.toFixed(2)}`)).toEqual([])
   })
 
   it('emits flush asphalt slit-sealing deck slabs along parallel elevated gaps (#108/#125, #139/#141, #139/#182, #35/#108)', () => {

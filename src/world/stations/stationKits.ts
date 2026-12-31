@@ -821,6 +821,13 @@ export function insideLegWater(wx: number, wz: number): boolean {
   return false
 }
 
+/** Metres into the drawn river of a line: negative on its bank, `-Infinity` away from it. */
+export function legWaterDepth(wx: number, wz: number): number {
+  let best = -Infinity
+  for (const water of legTreeWater) best = Math.max(best, water.depth(wx, wz))
+  return best
+}
+
 /** Rows of x, y, z and the way to the land in x and z on the water line of the natural banks, in the world. */
 export function* stationKitBanks(): Generator<readonly [number, number, number, number, number]> {
   for (const w of kitWaters.values()) for (const b of w.banks) for (let i = 0; i < b.length; i += 5) yield [b[i] + w.originX, b[i + 1] + w.originY, b[i + 2] + w.originZ, b[i + 3], b[i + 4]]

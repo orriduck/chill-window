@@ -555,7 +555,13 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     const own = c.kind === 'over' ? Math.max(ownL, ownR) : Math.min(ownL, ownR)
     const wx = s.x + anchor.x, wz = s.z + anchor.z
     if (own < 1 || (c.kind === 'level' && !inPanel(s))) {
-      const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), midRaw = at.ground(wx, wz)
+      const midRaw = at.ground(wx, wz)
+      // Under a viaduct the land beside the bed counts as a bore and has no height. The carriageway beside it goes on.
+      const edge = (side: number) => {
+        const y = at.ground(wx + side * px, wz + side * pz), lat = s.lat + side * s.sideLat * c.halfM
+        return c.kind === 'under' && !Number.isFinite(y) && (lat < -BED_LEFT_M || lat > BED_RIGHT_M) ? midRaw : y
+      }
+      const lRaw = edge(1), rRaw = edge(-1)
       if (c.kind === 'level') {
         // On skewed level crossings, one road edge can clip inside BED_HALF_M (where roadGround returns -Infinity)
         // right beneath the crossing gate. Never drop the asphalt row — that leaves a raw grass strip cutting the road (B41/N09).

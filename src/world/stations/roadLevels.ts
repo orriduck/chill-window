@@ -1,4 +1,5 @@
 import { junctionPaintGaps, box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, ROAD_ZEBRA_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
+import { cutHole } from './groundCut'
 import { buildPikeEdge, pikeEdge, southBayCut, southBayFacing } from '../boston/SouthBayCut'
 import { levelAt, type LevelGround } from './levelGround'
 
@@ -48,6 +49,17 @@ const STRADDLE_COL_HU = 0.88
 const STRADDLE_COL_HV = 0.85
 const STRADDLE_CAP_HU = 1.05
 const STRADDLE_MAX_HALF_M = 28
+/** A beam sticks out of the deck no more than this, unless the span without it is longer than a steel girder carries. */
+const STRADDLE_OUT_M = 2.5
+const GIRDER_SPAN_M = 45
+const SKEW_LEAST = 0.35
+/** Service roads. Ends at the height of the plain are the edge of the survey. */
+const YARD_CLASS = 6
+const YARD_LEAST_Y = 0.5
+const YARD_LEAST_M = 15
+const YARD_TURN_M = 8
+const SKEW_PITCH_M = 5
+const SKEW_COL_M = 0.45
 const TRACK_HALF_M = 3.7
 /** Two road edges this close in height are one surface: no parapet between them. */
 const SAME_SURFACE_M = 1.1
@@ -62,6 +74,12 @@ const PAINT_RESET_M = 540
 const CELL_M = 24
 const DECK_PART_M = 12
 const MOUTH_CLEAR_M = 5
+const BORE_BAY_M = 4
+const BORE_MOST_M = 36
+const BORE_FADE_M = 9
+const BORE_TILE = rgb(0xa9a698)
+const BORE_ROAD = rgb(0x4a4b4c)
+const BORE_LAMP = rgb(0xe9dcb8)
 const WALL_HALF_M = 0.3
 const WALL_CAP_M = 0.7
 const VERGE_M = 2.6
@@ -77,7 +95,7 @@ const ARCADE_BEAM_M = 1.5
 const ARCADE_PITCH_M = 4
 
 type P3 = [number, number, number]
-interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
+export interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
 interface Cover { road: Road; segment: number; y: number; off: number; ua: number; ul: number }
 
 /**
@@ -196,6 +214,47 @@ function decode(row: number[]): Road {
   return { cls: row[0], oneway: (row[1] & 1) > 0, bridge, half: row[2], pts, side, run }
 }
 
+/** The roads with their edges. Two pieces of one street share the edge line where they meet, so no wedge opens in a bend. */
+export function decodeRoads(rows: number[][]): Road[] {
+  const roads = rows.map(decode)
+  const ends = new Map<string, { road: Road; i: number; out: number }[]>()
+  for (const road of roads) for (const i of [0, road.pts.length - 1]) {
+    const [a, l] = road.pts[i], key = `${Math.round(a * 20)},${Math.round(l * 20)}`
+    if (!ends.has(key)) ends.set(key, [])
+    ends.get(key)!.push({ road, i, out: i ? 1 : -1 })
+  }
+  for (const pair of ends.values()) {
+    if (pair.length !== 2 || pair[0].road.half !== pair[1].road.half) continue
+    const [p, q] = pair, turn = p.out === q.out ? -1 : 1
+    const u = p.road.side[p.i], v = q.road.side[q.i]
+    const a = u[0] + v[0] * turn, l = u[1] + v[1] * turn, sq = a * a + l * l
+    if (sq < 3) continue
+    p.road.side[p.i] = [a * 2 / sq, l * 2 / sq]
+    q.road.side[q.i] = [a * 2 * turn / sq, l * 2 * turn / sq]
+  }
+  return roads
+}
+
+/** A yard road that ends free gets a cross piece to turn on. A free piece too short to drive on goes away. */
+function closeYardRoads(rows: number[][]): number[][] {
+  const roads = rows.map(decode), out: number[][] = []
+  const off = (a: number, l: number, r: Road) => Math.min(...r.pts.slice(1).map((q, i) => {
+    const p = r.pts[i], da = q[0] - p[0], dl = q[1] - p[1], t = Math.max(0, Math.min(1, ((a - p[0]) * da + (l - p[1]) * dl) / (da * da + dl * dl || 1)))
+    return Math.hypot(a - p[0] - da * t, l - p[1] - dl * t) - r.half
+  }))
+  for (const [k, r] of roads.entries()) {
+    const free = r.cls < YARD_CLASS || r.bridge ? [] : [0, r.pts.length - 1].filter((i) => r.pts[i][2] > YARD_LEAST_Y && !roads.some((o) => o !== r && off(r.pts[i][0], r.pts[i][1], o) < 2))
+    if (free.length && r.run[r.run.length - 1] < YARD_LEAST_M) continue
+    out.push(rows[k])
+    for (const i of free) {
+      const [a, l, y] = r.pts[i], p = r.pts[i ? i - 1 : 1], n = Math.hypot(a - p[0], l - p[1]), ua = (a - p[0]) / n, ul = (l - p[1]) / n
+      const [ca, cl] = [a - ua * r.half, l - ul * r.half]
+      out.push([r.cls, 0, r.half, ca - ul * YARD_TURN_M, cl + ua * YARD_TURN_M, y, ca, cl, y, ca + ul * YARD_TURN_M, cl - ua * YARD_TURN_M, y])
+    }
+  }
+  return out
+}
+
 const bits = (r: Road, i: number) => Math.max(1, Math.ceil((r.run[i] - r.run[i - 1]) / BIT_M))
 
 /** Roads over and under a point, with their height there and the distance outside their edge. */
@@ -226,10 +285,13 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
   const boston = data.id === 'boston-south'
   if (boston) data = southBayCut(data, tracks)
-  const roads = data.roads.map(decode)
+  const roads = decodeRoads(closeYardRoads(data.roads))
   clampBridgeElevations(roads)
-  const over = roadIndex(roads)
-  const rails = trackIndex(tracks)
+  const drawn = roadIndex(roads), rails = trackIndex(tracks)
+  const bores = data.mouths.map((mouth) => boreOf(mouth, levels, drawn, rails))
+  const inBores = boreIndex(bores, roads)
+  const over: typeof drawn = (a, l, reach) => { const all = drawn(a, l, reach); return [...all, ...inBores(a, l, reach).filter((c) => !all.some((o) => o.road === c.road))] }
+  data = { ...data, ground: bores.reduce((mesh, { plot }) => plot ? cutHole(mesh, plot) : mesh, data.ground) }
   const meshGround = groundMeshIndex(data.ground)
   yield* land(data, world, acc)
 
@@ -369,12 +431,12 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
-  const gaps = junctionPaintGaps(boston ? roads.filter(r => !r.bridge && r.cls <= 4) : [], r => r.half)
+  const gaps = junctionPaintGaps(boston ? roads.filter(r => r.cls <= 4 && (!r.bridge || r.cls >= 2)) : [], r => r.half)
   // Keep a single pavement on the grade. At #117S the two receiving arms
   // meet under the viaduct, with different headings and slopes. Paint the
   // crosswalks in their own ribbons so a flat overlay cannot cut the slope.
   const atLanding = (r: Road, p: P3) => boston && r.cls === 2 && r.half === 8 && Math.hypot(p[0] + 815.1, p[1] - 129) < 0.1
-  const landing = roads.find(r => r.bridge && atLanding(r, r.pts[0]))
+  const landing = roads.find(r => atLanding(r, r.pts[0]))
   for (const r of roads) {
     const lift = roadLift(r), surface = joined.has(r) ? decks : acc
     const half = Math.min(16, r.half)
@@ -561,7 +623,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     return footSamples.length ? Math.min(...footSamples) : fallback
   }
 
-  function tryStraddleBent(r: Road, run: number): boolean {
+  function tryStraddleBent(r: Road, run: number, most: number): boolean {
     const c = spot(r, run)
     const ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
     if (ground === null) return false
@@ -597,8 +659,10 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       return true
     }
 
+    const deckProj = Math.abs(dirA * -c.ul + dirL * c.ua) * r.half + Math.abs(dirA * c.ua + dirL * c.ul) * 1.2
+    const reach = Math.min(STRADDLE_MAX_HALF_M, deckProj + most)
     const searchSide = (sign: 1 | -1): number | null => {
-      for (let dist = 1.0; dist <= STRADDLE_MAX_HALF_M; dist += 0.5) {
+      for (let dist = 1.0; dist <= reach; dist += 0.5) {
         const pa = c.a + dirA * sign * dist
         const pl = c.l + dirL * sign * dist
         if (isColClear(pa, pl)) return sign * dist
@@ -611,7 +675,6 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     if (leftOff === null || rightOff === null) return false
 
     // Compute the crossbeam extent so it covers both columns and the upper deck overhang.
-    const deckProj = Math.abs(dirA * -c.ul + dirL * c.ua) * r.half + Math.abs(dirA * c.ua + dirL * c.ul) * 1.2
     const beamMin = Math.min(leftOff - STRADDLE_COL_HV, -Math.max(1.4, deckProj - 0.5))
     const beamMax = Math.max(rightOff + STRADDLE_COL_HV, Math.max(1.4, deckProj - 0.5))
 
@@ -681,11 +744,37 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     return true
   }
 
+  /** Columns in one row between two lower roads, along these roads and no wider than the deck: the pier of a skew bridge. */
+  function trySkewPier(r: Road, run: number, clear: number): boolean {
+    const c = spot(r, run), ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+    if (ground === null) return false
+    const top = c.y - deckDepth(r, [c.a, c.l, c.y])
+    const lower = over(c.a, c.l, 14).filter((o) => o.road !== r && o.y < c.y - 3 && o.y > ground - 2.5)
+    if (top - ground < 2.2 || !lower.length) return false
+    const { ua, ul } = lower.reduce((best, o) => (o.road.half > best.road.half ? o : best)), sin = Math.abs(ua * c.ul - ul * c.ua)
+    if (sin < SKEW_LEAST) return false
+    const half = (r.half - 0.7) / sin, count = Math.max(1, Math.ceil((2 * half) / SKEW_PITCH_M)), steps = Math.ceil(half * 2)
+    for (let i = 0; i <= steps; i++) {
+      const u = -half + (2 * half * i) / steps, a = c.a + ua * u, l = c.l + ul * u
+      if (rails(a, l, TRACK_HALF_M + 0.5) !== null || over(a, l, clear).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 2.5)) return false
+    }
+    const [tx, tz] = world(ua, ul), capH = Math.min(1, Math.max(0.5, (top - ground) * 0.2))
+    for (let i = 0; i < count; i++) {
+      const u = -half + (2 * half * (i + 0.5)) / count, a = c.a + ua * u, l = c.l + ul * u, [x, z] = world(a, l)
+      box(acc, x, z, tx, tz, SKEW_COL_M, SKEW_COL_M, pierGroundAt(a, l, ground) - 1.4, top - capH + 0.1, PIER, SURF_PLAIN)
+    }
+    const [x, z] = world(c.a, c.l)
+    box(acc, x, z, tx, tz, half, SKEW_COL_M + 0.1, top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
+    return true
+  }
+
   function piers(r: Road): void {
     const total = r.run[r.run.length - 1], count = Math.floor(total / data.pierM + 0.5), pitch = total / Math.max(1, count)
     const offsets = r.half < 5.6 ? [0] : r.half < 9.5 ? [-0.52, 0.52] : [-0.68, 0, 0.68]
+    let last = 0
     for (let k = 0; k < count; k++) {
       let placed = false
+      const next = (k + 1.5) * pitch
       let tooLow = false
       for (const slide of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
         const run = (k + 0.5) * pitch + slide
@@ -718,13 +807,20 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         const [x, z] = world(c.a, c.l)
         box(acc, x, z, tx, tz, 1.05, Math.max(1.4, r.half - 0.85), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
         placed = true
+        last = run
         break
+      }
+      // A median holds a pier where it is no wider than its barrier.
+      if (!placed && !tooLow) for (const clear of [SKEW_COL_M + 0.1, 0]) for (let slide = 0; !placed && Math.abs(slide) <= pitch / 2; slide = slide > 0 ? -slide : 0.5 - slide) {
+        const run = (k + 0.5) * pitch + slide
+        placed = run > 4 && run < total - 4 && trySkewPier(r, run, clear)
+        if (placed) last = run
       }
       if (!placed && !tooLow) {
         for (const slide of [0, 4, -4, 8, -8, 12, -12]) {
           const run = (k + 0.5) * pitch + slide
           if (run < 4 || run > total - 4) continue
-          if (tryStraddleBent(r, run)) break
+          if (tryStraddleBent(r, run, Math.min(next, total) - last > GIRDER_SPAN_M ? STRADDLE_MAX_HALF_M : STRADDLE_OUT_M)) { last = run; break }
         }
       }
     }
@@ -843,8 +939,8 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
-  for (const [a, l, deg, half, y, top] of data.mouths) {
-    const ua = Math.cos((deg * Math.PI) / 180), ul = Math.sin((deg * Math.PI) / 180), [tx, tz] = world(ua, ul)
+  for (const { mouth: [a, l, , half, y, top, through], ua, ul, deep } of bores) {
+    const [tx, tz] = world(ua, ul), wide = half + 0.05
     const lintel = Math.max(top + 0.7, y + MOUTH_CLEAR_M + 0.9)
     for (const f of [1, -1]) {
       const [x, z] = world(a - ul * f * (half + 0.45), l + ua * f * (half + 0.45))
@@ -852,12 +948,62 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
     const [x, z] = world(a, l)
     box(acc, x, z, tx, tz, 1.6, half + 0.1, y + MOUTH_CLEAR_M, lintel, PIER, SURF_PLAIN)
-    // Close the lintel underside soffit from portal front (-1.6 m) to the recessed dark bore face (+0.9 m).
-    const soffitPt = (d: number, f: number): P3 => [a + ua * d - ul * (half + 0.05) * f, l + ul * d + ua * (half + 0.05) * f, y + MOUTH_CLEAR_M]
-    quad([soffitPt(-1.6, 1), soffitPt(-1.6, -1), soffitPt(0.95, -1), soffitPt(0.95, 1)], [0, -1, 0], SOFFIT)
-    const face = (f: number, up: number): P3 => [a + ua * 0.9 - ul * (half + 0.05) * f, l + ul * 0.9 + ua * (half + 0.05) * f, y + up]
-    quad([face(1, -0.4), face(-1, -0.4), face(-1, MOUTH_CLEAR_M + 0.1), face(1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
+    const at = (d: number, f: number, up: number): P3 => [a + ua * d - ul * wide * f, l + ul * d + ua * wide * f, y + up]
+    // The daylight fades within the bore. A row of lamps runs along the ceiling.
+    const dim = (c: [number, number, number], d: number) => c.map((v, i) => DARK[i] + (v - DARK[i]) * Math.exp(-Math.max(0, d) / BORE_FADE_M)) as [number, number, number]
+    for (let d = -1.6; d < deep; ) {
+      const e = Math.min(deep, d + (d < 0 ? 1.6 : BORE_BAY_M)), mid = (d + e) / 2
+      if (d < 0 || !through) quad([at(d, 1, MOUTH_CLEAR_M), at(d, -1, MOUTH_CLEAR_M), at(e, -1, MOUTH_CLEAR_M), at(e, 1, MOUTH_CLEAR_M)], [0, -1, 0], dim(SOFFIT, mid))
+      if (d >= 0 && !through) {
+        quad([at(d, 1, 0.01), at(d, -1, 0.01), at(e, -1, 0.01), at(e, 1, 0.01)], [0, 1, 0], dim(BORE_ROAD, mid))
+        for (const f of [1, -1]) quad([at(d, f * 1.06, -1), at(e, f * 1.06, -1), at(e, f * 1.06, top - y), at(d, f * 1.06, top - y)], normal(-ul * f, ua * f), PIER)
+        for (const f of [1, -1]) quad([at(d, f, 0), at(e, f, 0), at(e, f, MOUTH_CLEAR_M), at(d, f, MOUTH_CLEAR_M)], normal(ul * f, -ua * f), dim(BORE_TILE, mid))
+        for (const f of [0.45, -0.45]) quad([at(d + 0.8, f - 0.03, MOUTH_CLEAR_M - 0.04), at(d + 0.8, f + 0.03, MOUTH_CLEAR_M - 0.04), at(e - 0.8, f + 0.03, MOUTH_CLEAR_M - 0.04), at(e - 0.8, f - 0.03, MOUTH_CLEAR_M - 0.04)], [0, -1, 0], BORE_LAMP)
+      }
+      d = e
+    }
+    // The land over the bore. It goes down under a street.
+    if (deep > 1) for (let d = 1.5; d < deep; d += BORE_BAY_M) for (let f = -1.08; f < 1; f += 0.54) {
+      const e = Math.min(deep, d + BORE_BAY_M), g = f + 0.54, cells = [[d, f], [e, f], [e, g], [d, g], [(d + e) / 2, (f + g) / 2]]
+      const streets = cells.flatMap(([u, s]) => over(a + ua * u - ul * half * s, l + ul * u + ua * half * s, 0.4).filter((c) => Math.abs(c.y - top) < 1).map((c) => c.y))
+      const up = Math.min(top, ...streets.map((v) => v - 0.35)) - y
+      quad([at(d, g, up), at(d, f, up), at(e, f, up), at(e, g, up)], [0, 1, 0], LAND[0])
+    }
+    if (!through) quad([at(deep, 1, -0.4), at(deep, -1, -0.4), at(deep, -1, MOUTH_CLEAR_M + 0.1), at(deep, 1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
   }
+}
+
+interface Bore { mouth: number[]; ua: number; ul: number; deep: number; plot: [number, number][] | null }
+/** How far a road can go on behind its tunnel mouth before the land gets too low or another road or a track crosses. */
+/** The roads go on in their bores, so that no pier stands on a lane behind a mouth. */
+function boreIndex(bores: readonly Bore[], roads: readonly Road[]): ReturnType<typeof roadIndex> {
+  const runs = bores.flatMap((bore) => {
+    if (!bore.plot) return []
+    const [a, l] = bore.mouth
+    return roads.flatMap((road) => [0, road.pts.length - 1].filter((i) => Math.hypot(road.pts[i][0] - a, road.pts[i][1] - l) < 2).map((i) => ({ ...bore, road, segment: Math.max(1, i) }))).slice(0, 1)
+  })
+  return (a, l, reach) => runs.flatMap(({ mouth, ua, ul, deep, road, segment }) => {
+    const da = a - mouth[0], dl = l - mouth[1], along = da * ua + dl * ul, off = Math.abs(dl * ua - da * ul) - mouth[3]
+    return along > 0 && along < deep && off < reach ? [{ road, segment, y: mouth[4], off, ua, ul }] : []
+  })
+}
+
+function boreOf(mouth: number[], levels: LevelGround, over: ReturnType<typeof roadIndex>, rails: ReturnType<typeof trackIndex>): Bore {
+  const [a, l, deg, half, y, top] = mouth, ua = Math.cos((deg * Math.PI) / 180), ul = Math.sin((deg * Math.PI) / 180)
+  // The survey smears the slope behind the mouth over some 12 m: the roof of the bore takes its place.
+  const free = (d: number) => {
+    const row = [-1, -0.5, 0, 0.5, 1].map((f): [number, number] => [a + ua * d - ul * half * f, l + ul * d + ua * half * f])
+    const land = row.map(([pa, pl]) => levelAt(levels, pa, pl) ?? top).sort((p, q) => p - q)[2]
+    return (d < 3 * BORE_BAY_M || land > top - 2.5) && row.every(([pa, pl]) => {
+      const rail = rails(pa, pl, TRACK_HALF_M)
+      return (rail === null || rail > top + 1 || rail < y - 7) && over(pa, pl, -0.2).every((c) => c.y > y + MOUTH_CLEAR_M + 0.8 || c.y < y - 6 || (d < 3 * BORE_BAY_M && Math.abs(c.y - y) < 0.6))
+    })
+  }
+  let deep = 0
+  while (deep < BORE_MOST_M && free(deep + BORE_BAY_M / 2) && free(deep + BORE_BAY_M)) deep += BORE_BAY_M
+  if (deep < 2 * BORE_BAY_M || top < y + MOUTH_CLEAR_M - 1.5) return { mouth, ua, ul, deep: 0.9, plot: null }
+  const corner = (d: number, f: number): [number, number] => [a + ua * d - ul * (half + 0.4) * f, l + ul * d + ua * (half + 0.4) * f]
+  return { mouth, ua, ul, deep, plot: [corner(-1.4, 1), corner(-1.4, -1), corner(deep, -1), corner(deep, 1)] }
 }
 
 /** Lowest rendered ground-mesh height at `(a, l)` from the post-`SouthBayCut` triangles, else null. */
@@ -991,21 +1137,44 @@ function* land({ ground: { v, t, k } }: RoadLevels, world: (a: number, l: number
     flat.push(n.map((c) => c / len) as [number, number, number])
     for (const id of [t[i], t[i + 1], t[i + 2]]) n.forEach((c, u) => { sum[id][u] += c })
   }
+  const kinds = landKinds(t, k), paint = at.map(() => [0, 0, 0, 0])
+  for (let i = 0; i < t.length; i += 3) {
+    for (const id of [t[i], t[i + 1], t[i + 2]]) {
+      LAND[kinds[i / 3]].forEach((c, u) => { paint[id][u] += c })
+      paint[id][3]++
+    }
+  }
   const known = new Map<number, number>()
   for (let i = 0; i < t.length; i += 3) {
     if (i % 6000 === 0) yield
-    const kind = Number(k[i / 3])
     const ids = [0, 1, 2].map((c) => {
-      const id = t[i + c], key = id * 8 + kind
-      if (known.has(key)) return known.get(key)!
+      const id = t[i + c]
+      if (known.has(id)) return known.get(id)!
       const s = sum[id], len = Math.hypot(...s) || 1, n = s.map((x) => x / len) as [number, number, number]
       const shade = STEEP_SHADE + (1 - STEEP_SHADE) * Math.min(1, Math.max(0, (n[1] - 0.6) / 0.35))
-      const made = pushSkirtVert(acc, at[id][0], at[id][1], at[id][2], n[0], n[1], n[2], LAND[kind].map((c) => c * shade) as [number, number, number])
-      known.set(key, made)
+      const made = pushSkirtVert(acc, at[id][0], at[id][1], at[id][2], n[0], n[1], n[2], paint[id].slice(0, 3).map((c) => c / paint[id][3] * shade) as [number, number, number])
+      known.set(id, made)
       return made
     })
     orientTri(acc, ids[0], ids[1], ids[2], flat[i / 3])
   }
+}
+
+/** The kind of each land triangle. One under a street takes the kind of the land beside it, or it shows as teeth along the kerb. */
+function landKinds(t: number[], k: string): number[] {
+  const UNDER_STREET = 2, kinds = Array.from(k, Number), at = new Map<number, number[]>()
+  t.forEach((id, i) => { const list = at.get(id); if (list) list.push(Math.floor(i / 3)); else at.set(id, [Math.floor(i / 3)]) })
+  let edge = kinds.flatMap((kind, i) => kind === UNDER_STREET ? [] : [i])
+  while (edge.length) {
+    const next: number[] = []
+    for (const i of edge) for (const id of t.slice(i * 3, i * 3 + 3)) for (const j of at.get(id)!) {
+      if (kinds[j] !== UNDER_STREET) continue
+      kinds[j] = kinds[i]
+      next.push(j)
+    }
+    edge = next
+  }
+  return kinds
 }
 
 /** Parts of the flat streets of a kit that lie outside the surveyed levels. */

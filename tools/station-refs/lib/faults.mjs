@@ -54,6 +54,11 @@ export const FAULTS = [
   { id: 'Missing landmark model', check: 'Windowed suspects', stop: 'gate', by: 'verifyPass1.mjs', from: '#667', always: 'P1' },
   { id: 'Line data in the first download', check: 'Lazy line imports', stop: 'gate', by: 'verifyPass1.mjs', from: '#605', always: 'P1' },
   { id: 'Rail at an invented height', check: 'Rail heights', stop: 'gate', by: 'check-heights.mjs', from: '#590', always: 'P0' },
+  { id: 'Wall or fence through a road', check: 'Wall through a road', stop: 'gate', by: 'portland/checkWest.mjs', from: '#885', always: 'P0' },
+  { id: 'Ramp or deck that ends in the grass', check: 'Ramp without a street', stop: 'gate', by: 'portland/checkWest.mjs', from: '#885', always: 'P0' },
+  { id: 'Street that ends before the map does', check: 'Street ends too early', stop: 'gate', by: 'portland/checkWest.mjs', from: '#885', always: 'P0' },
+  { id: 'Road that stops behind its tunnel mouth', check: 'Road stops in a tunnel', stop: 'gate', by: 'portland/checkWest.mjs', from: '#885', always: 'P0' },
+  { id: 'Street in the cut of a motorway', check: 'Street or house in the cut', stop: 'gate', by: 'portland/checkWest.mjs', from: '#885', always: 'P0' },
   { id: 'Side, level or thing that the map data does not have', stop: 'text', by: 'round 5: a second source', from: '#574 #666 #668' },
   { id: 'House in a house', stop: 'text', by: 'by eye', from: '#667' },
   { id: 'Colour, material, light, paint, trees, masts and models', stop: 'text', by: 'by eye, at noon and at low sun', from: '#639 #668' }

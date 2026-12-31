@@ -1811,6 +1811,7 @@ export class ForestLodSystem {
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && insideStationKitYard(wx, wz)) continue
+      if (route && hash2D(seed * 1.61 + i * 2.23, 17.9) > this.surface.treeShare(wx, wz)) continue
       const townCover = legHouses?.cover?.(wx, wz) ?? 0, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)
       // Coarse built-up tiles thin the forest, but only local house footprints
       // identify garden trees. Shrinking a whole tile also shortens near shadows.

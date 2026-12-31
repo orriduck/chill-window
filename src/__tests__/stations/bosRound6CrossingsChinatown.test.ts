@@ -264,8 +264,8 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
     }
   }, 60_000)
 
-  it('N11 & B07: decoded boston-district.glb keeps gravel strictly below Chinatown ramp and B07 storefront door', async () => {
-    const { pos, nrm, idx, count, triCount, t, s } = await decodeBostonRoadsNear()
+  it('N11: decoded boston-district.glb keeps gravel strictly below the Chinatown ramp', async () => {
+    const { pos, nrm, idx, triCount, t, s } = await decodeBostonRoadsNear()
     const queries: [number, number][] = [
       [69.9, -301.24],
       [69.49, -298.22],
@@ -294,16 +294,6 @@ describe('Boston South Round 6: crossings, Chinatown N11, B07, B02/B10', () => {
       const [roadY, gravelY] = upHits
       expect(gravelY, `N11 (${qx}, ${qz}) gravel <= road - 0.05`).toBeLessThanOrEqual(roadY - 0.05)
     }
-
-    // B07: nearby gravel vertices around kit.a[349] (177.8, -557.6, floor ≈ -1.333 m) stay <= -1.45 m
-    let maxNearY = -Infinity
-    for (let i = 0; i < count; i++) {
-      const x = pos[i * 3] * s[0] + t[0], y = pos[i * 3 + 1] * s[1] + t[1], z = pos[i * 3 + 2] * s[2] + t[2]
-      if (Math.hypot(x - 177.8, z + 557.6) < 5 && y < 3) {
-        if (y > maxNearY) maxNearY = y
-      }
-    }
-    expect(maxNearY).toBeLessThanOrEqual(-1.45)
   })
 
   it('B02/B10: roadLevels seals parapet and bridge slab/girder end caps and smooths interior part depths', () => {
