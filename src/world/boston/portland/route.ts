@@ -11,7 +11,7 @@ import { cityPaved, cityPavedShare } from './cityGround'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
-import { westColumns, westLand, westLandShare } from './westLand'
+import { WEST_LAND_M, westColumns, westLand, westLandShare } from './westLand'
 
 function stationPad(offset: number): number {
   const f = Math.min(1, (430 - Math.abs(offset)) / 155)
@@ -172,6 +172,9 @@ export class PortlandRoute {
   /** The stop draws the walls and the roof here. */
   hall(s: number): boolean { return this.inside(s, 'hall') > 0 }
 
+  /** From here on the land lies on the roof of the hall and of the cover. */
+  coverLand(s: number): boolean { return this.westArm(SOUTH_S - s) && SOUTH_S - s > WEST_LAND_M + 3 }
+
   tunnel(s: number): number {
     if (this.inside(s, 'cover') > 0) return 1
     return this.alignment === 'north' || SOUTH_S - s > split ? 0 : bostonTunnel(s)
@@ -262,7 +265,7 @@ export class PortlandRoute {
   private westArm(d: number): boolean { return !this.atPortlandFork && (this.alignment === 'west' || d >= rail.toe) }
 
   /** Clear height of the cover between Back Bay and its west mouth, where the streets lie close over the rail. */
-  coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_180 ? 5.6 : undefined }
+  coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_090 ? 5.6 : undefined }
 
   /** Whether a place of the survey is paved city ground. */
   paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }

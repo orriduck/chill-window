@@ -4,9 +4,10 @@ import { TERRAIN_LATERAL_OFFSETS } from '../../terrainColumns'
 type Edge = readonly [off: number, foot: number, top: number] | 0
 const { from, step, offsets, ground } = survey
 const cut = survey.cut as unknown as Record<'-1' | '1', Edge[]>
+export const WEST_LAND_M = from
 const end = from + (ground.length - 1) * step
-/** The survey takes over from the kit of Boston South, and gives way to the yard at Allston and to the far land. */
-const START_FADE_M = 60, END_FADE_M = 150, SIDE_FADE_M = 90
+/** The survey takes over from the kit of Boston South in one row, which is open over the tracks, and gives way to the yard at Allston and to the far land. */
+const START_FADE_M = 6, END_FADE_M = 150, SIDE_FADE_M = 90
 const reach = offsets.at(-1)!
 /** The last column in front of a wall and the first one behind it. */
 const FOOT_M = 0.1, TOP_M = 0.4

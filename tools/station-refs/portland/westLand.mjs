@@ -71,9 +71,12 @@ for (const side of [-1, 1]) {
 const MOUTH_D = 2846.4, CLEAR_M = 5.6, over = lateral => westLand(2840, lateral)
 const PIERS = [[-54, -33.2], [-18.2, -16.9], [-6, -3.4], [7.7, 12.5]]
 const [left, right] = [12.5, -54]
+/** Here the beams of the Dalton Street deck are the lintel. */
+const DECK_OVER_MOUTH = [-55, -10]
 for (const [p, q] of PIERS) bar(MOUTH_D, beside(MOUTH_D, p), beside(MOUTH_D, q), CLEAR_M, CLEAR_M, 1.4, 0, WALL[0], -1)
 for (let l = right; l < left; l += (left - right) / 8) {
   const l2 = l + (left - right) / 8, y = [Math.max(CLEAR_M + 1.2, over(l) + CURB_M), Math.max(CLEAR_M + 1.2, over(l2) + CURB_M)]
+  if (l > DECK_OVER_MOUTH[0] && l2 < DECK_OVER_MOUTH[1]) continue
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), ...y, 1.6, 0, WALL[1], CLEAR_M)
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), y[0] + .1, y[1] + .1, 1.8, .2, COPING)
 }
@@ -150,20 +153,35 @@ function open(tile, row, inside) {
 
 // A street that the map carries onto a baked deck: a slab from the deck down to the street, and a gap in the parapet for it.
 // `deck` lies inside the deck, `street` on the surface street, [journey, lateral]. `shift` moves the slab to its right.
-const JOINS = [{ name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25 }]
+// `plain`: no parapet. `base`: the fill below it goes down to here.
+const JOINS = [
+  { name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25, base: 4 },
+  { name: 'Massachusetts Avenue, east deck', deck: [3022.5, 51], street: [3010.5, 65], deckY: 4.98, width: 12.4, shift: 0, base: 3, plain: true },
+  { name: 'Massachusetts Avenue, west deck', deck: [3008.7, 53], street: [3004.5, 66], deckY: 4.84, width: 12.4, shift: 0, base: 3, plain: true },
+  { name: 'Charlesgate ramp', deck: [3414, -43], street: [3435.5, -74], deckY: 8.2, width: 4.4, shift: 0, base: 2 },
+  { name: 'Bowker Overpass, north end', deck: [3408, -145.5], street: [3409, -165], deckY: 0.98, width: 17.4, shift: 0, base: -1, plain: true },
+  { name: 'Massachusetts Avenue ramp to the Pike', deck: [3322, -29], street: [3236, -38], deckY: -0.1, width: 4.2, shift: 0, base: -1, plain: true }
+]
 const PARAPET = '#a09e97', RAIL_TOP = '#c4c0b6'
 // Streets that cross the cut beside the west mouth on decks of their own: [journey, lateral, top of the road] from OSM and the
 // surveyed land at both ends. `open`: sides without a parapet from one share of the length to another, where a street comes in.
+const DECK_LAP_M = [6, 1.5]
 const DECKS = [
   { name: 'Boylston Street', width: 20, points: [[2849, -43.5, 6.1], [2864, -40, 6.2], [2914, -24.5, 6.3], [2953, -10.5, 6.3], [2984, 1, 6.2], [3003, 9.5, 5.6], [3016, 15.5, 5.35]], open: { left: [[0, 24], [98, 116]], right: [] } },
   { name: 'Dalton Street', width: 11, points: [[2834.5, 11, 7.15], [2840, -8, 7.2], [2845.5, -27, 6.8], [2850, -39, 6.15]], open: { left: [], right: [] } },
   { name: 'Saint Cecilia Street', width: 8, points: [[2940.5, 14.2, 5.25], [2944, 4, 5.9], [2947.5, -6, 6.3]], open: { left: [], right: [] } }
 ]
+function deckOver(d, footY, width, at, from, to) {
+  const home = plans.reduce((s, t) => Math.abs(t.d - d) < Math.abs(s.d - d) ? t : s)
+  ramps.push({ d: home.d, yFootMm: Math.round(footY * 1000), quad: [at(from, -width / 2), at(from, width / 2), at(to, width / 2), at(to, -width / 2)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
+}
 for (const { name, width, points, open: gaps } of DECKS) {
   let along = 0
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]], p = beside(a[0], a[1]), q = beside(b[0], b[1]), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
     const at = (u, across) => [p[0] + dir[0] * u - dir[1] * across, p[1] + dir[1] * u + dir[0] * across], top = u => a[2] + (b[2] - a[2]) * u / n
+    // The mapped street under the deck goes away. It laps over each end of the deck.
+    deckOver(a[0], b[2], width, at, i === 1 ? DECK_LAP_M[0] : 0, n - (i === points.length - 1 ? DECK_LAP_M[1] : 0))
     bar(a[0], at(-.3, 0), at(n + .3, 0), top(0) - .23, top(n) - .23, width, .46, ASPHALT)
     bar(a[0], at(0, 0), at(n, 0), top(0) - .75, top(n) - .75, width - 1.2, .6, WALL[1])
     for (const [side, key] of [[1, 'left'], [-1, 'right']]) {
@@ -179,7 +197,7 @@ for (const { name, width, points, open: gaps } of DECKS) {
   }
   console.log(name, 'on a deck of', along.toFixed(0), 'm')
 }
-for (const { name, deck, street, deckY, width, shift } of JOINS) {
+for (const { name, deck, street, deckY, width, shift, base, plain } of JOINS) {
   const p = beside(...deck), q = beside(...street), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
   const at = (along, across) => [p[0] + dir[0] * along - dir[1] * (across + shift), p[1] + dir[1] * along + dir[0] * (across + shift)]
   const foot = westLand(...street) + .12, y = along => deckY + (foot - deckY) * along / n
@@ -192,12 +210,13 @@ for (const { name, deck, street, deckY, width, shift } of JOINS) {
     tile.rows = tile.rows.flatMap(row => open(tile, row, onSlab))
   }
   bar(deck[0], at(0, 0), at(n, 0), deckY, foot, width, .46, ASPHALT)
-  for (const side of [-1, 1]) {
+  if (base !== 4) deckOver(deck[0], foot, width, at, 0, n - DECK_LAP_M[1])
+  if (!plain) for (const side of [-1, 1]) {
     const edge = side * (width / 2 - .2)
     bar(deck[0], at(3, edge), at(n, edge), y(3) + .85, foot + .5, .4, 1.4, PARAPET)
     bar(deck[0], at(3, edge), at(n, edge), y(3) + .95, foot + .6, .52, .12, RAIL_TOP)
   }
-  bar(deck[0], at(12, 0), at(n, 0), y(12) - .4, foot - .4, width - .6, 0, WALL[1], 4)
+  bar(deck[0], at(12, 0), at(n, 0), y(12) - .4, foot - .4, width - .6, 0, WALL[1], base)
   console.log(name, 'joined over', n.toFixed(1), 'm,', deckY, 'to', foot.toFixed(2))
 }
 

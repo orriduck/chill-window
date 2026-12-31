@@ -15,6 +15,7 @@ const toGame = (m: number) => m + LEAD_M
 /** The open cut of the Pike runs from the mouth of the cover to the viaduct at Allston. */
 const MOUTH_M = 2_842
 const VIADUCT_M = 5_200
+const STUB_M = 25
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
   gradedCuts?: readonly number[]
@@ -135,7 +136,10 @@ const LINES: Record<Leg | 'coast', TownLine> = {
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
         if (!(overlapsBand && nearCorridor)) kept.push(road)
       }
-      return { ...town, roads: kept }
+      // What a bridge leaves of its ramp when a baked deck takes its place.
+      const gone = new Set(town.roads.filter(r => r.bridge && !kept.includes(r)).flatMap(r => [r.points[0], r.points.at(-1)!]).map(String))
+      const stub = (r: typeof kept[number]) => !r.bridge && r.cls === 5 && r.to - r.from < STUB_M && r.points.length < 4 && Math.hypot(r.points[0][0] - r.points.at(-1)![0], r.points[0][1] - r.points.at(-1)![1]) < STUB_M && [r.points[0], r.points.at(-1)!].some(p => gone.has(String(p)))
+      return { ...town, roads: kept.filter(r => !stub(r)) }
     },
     filterHouses(houses, place) {
       // Remove west buildings whose rotated footprint intersects any baked Pike ramp (B15, B22).

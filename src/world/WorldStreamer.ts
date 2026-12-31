@@ -3030,7 +3030,7 @@ export class WorldStreamer {
         // so the row immediately outside the portal stays solid right up to the stone headwall (zero ground void).
         const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
         const openPortal = city
-          ? route ? (tfA >= 0.45) !== (tfB >= 0.45) : isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
+          ? route ? (tfA >= 0.45) !== (tfB >= 0.45) || route.coverLand(samples[r].s) !== route.coverLand(samples[r + 1].s) : isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
           : ((tfA < 0.45 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.45)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]

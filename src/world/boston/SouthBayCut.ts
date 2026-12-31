@@ -1,4 +1,5 @@
 import { box, rgb, SURF_PLAIN, type Acc } from '../stations/StationKitGeometry'
+import { cutStep } from '../stations/groundCut'
 import type { RoadLevels } from '../stations/roadLevels'
 
 type Point = [number, number, number]
@@ -86,6 +87,8 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
           const t = Math.max(0, Math.min(1, tRaw))
           const side = (da - t * u) * w[j + 4] + (dl - t * z) * w[j + 5]
           if (side < minSide || side > maxSide) continue
+          // The land behind the wall keeps its height: cutStep parts it at the wall.
+          if (pike && side > 0.15) continue
           const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
           result[i + 2] = Math.min(result[i + 2], foot - 0.12)
         }
@@ -254,7 +257,8 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       }
     }
   }
-  return { ...data, roads, walls, ground: { ...data.ground, v: result } }
+  const cutWalls = walls.filter((w) => w[1] > 250 && w[1] < 1295 && w[0] < -500 && w[0] > -785)
+  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), { ...data.ground, v: result }) }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the

@@ -78,8 +78,12 @@ const NEAR_M = 300, NEAR_AREA_M2 = 45, FAR_AREA_M2 = 90
 const CLEAR_M = { left: 9, right: 13 }
 /** At most this many houses per km. The nearest and the largest ones stay. */
 const MAX_PER_KM = 420
-const UNIT = { alongM: 1.25, sideM: 0.25, sizeM: 0.5, heightM: 0.5 }
-const SKIP = /^(no|roof|greenhouse|carport|bridge|ruins|construction|shed|garage|garages|hut)$/
+/** The Prudential Tower is the highest house near the line. */
+const MOST_HIGH_M = 229
+const UNIT = { alongM: 1.25, sideM: 0.25, sizeM: 0.5, heightM: 0.5, highM: 0.9 }
+/** A garage with floors is a car park. */
+const SMALL = /^(garage|garages)$/, CAR_PARK_M2 = 600
+const SKIP = /^(no|roof|greenhouse|carport|bridge|ruins|construction|shed|hut)$/
 
 const HOUSE_TYPES = /^(house|detached|semidetached_house|residential|bungalow|farm|cabin)$/
 const MULTI_TYPES = /^(apartments|terrace|dormitory|hotel)$/
@@ -106,14 +110,14 @@ function buildingFlags(tags) {
 
 function height(tags, area) {
   const own = Number.parseFloat(tags.height) || Number.parseFloat(tags['building:levels']) * 3 + 2.5
-  if (own > 0) return Math.max(2.5, Math.min(120, own))
+  if (own > 0) return Math.max(2.5, Math.min(MOST_HIGH_M, own))
   const b = String(tags.building ?? 'yes').toLowerCase()
   if (/church|cathedral|chapel/.test(b)) return 14
   if (/apartments|office|hospital|dormitory|hotel/.test(b)) return 13.5
   if (HOUSE_TYPES.test(b)) return area < 75 ? 6 : area < 160 ? 7.5 : 8.5
   if (/industrial|warehouse|retail|supermarket|commercial/.test(b)) return area < 400 ? 7 : 8.5
   if (/school|university|public|civic/.test(b)) return 10.5
-  return area < 45 ? 3.5 : area < 90 ? 6.5 : area < 260 ? 8 : area < 900 ? 9.5 : 9
+  return area < 45 ? 3.5 : area < 90 ? 6.5 : area < 260 ? 8 : area < 900 ? 9.5 : area < 10_000 ? 9 : 18
 }
 
 /** Smallest box around an outline, narrowed to the area of the outline. */
@@ -164,7 +168,11 @@ const SAME_STREET_M = 1.6, LAP_M = 4
 /** A street that the bed covers by less than this moves off it. */
 const BESIDE_BED_M = 7, BESIDE_LEVEL_M = 30
 /** Streets lie over the rail here, between Back Bay and the west mouth of its cover: metres from Boston South. */
-const OVER_COVER = [2_200, 2_849]
+const OVER_COVER = [2_045, 2_849]
+/** Houses stand over the bed from the mouth at Dartmouth Street to the one at Dalton Street. */
+const HOUSES_OVER = [1_890, 2_838]
+/** Back Bay Station, 145 Dartmouth Street: the map has it as a stop only. Metres along and beside the line, turn, length, width, height, area, flags. */
+const STATION_HOUSES = { west: [[-1_980, -7.5, 0, 150, 42, 11.5, 6_300, buildingFlags({ building: 'civic', 'building:material': 'brick', 'roof:shape': 'flat' })]] }
 // Road-aware building clipping/shifting (ported from tools/station-refs/legtowns.py).
 const STREET_STEP_M = 1, STREET_CELL_M = 16, STREET_CLEAR_M = 0.3
 const TRIM_MOST = 0.35, TRIM_KEEP_M = 3, TRIMS = 12
@@ -219,6 +227,21 @@ function coveredByCrossing(along, side, streets) {
     if (bestD < SAME_STREET_M && bestAt > LAP_M && bestAt < st.total - LAP_M) return true
   }
   return false
+}
+
+const survey = ([lon, lat]) => { const e = (lon - SURVEY.lon) * SURVEY.m * Math.cos(SURVEY.lat * Math.PI / 180), n = (lat - SURVEY.lat) * SURVEY.m; return [n * SURVEY.sin - e * SURVEY.cos, n * SURVEY.cos + e * SURVEY.sin] }
+
+/** The streets or the outlines of the buildings of a station plan on the west arm, in the frame of the survey. */
+function planLines(site, of) {
+  const { x, z } = portlandGeometry.position('west', site.d)
+  return JSON.parse(readFileSync(join(ROOT, `src/world/boston/portland/stationPlans/${site.pack}.json`)))[of].map(({ p }) => ({ p: Array.from({ length: p.length / 2 }, (_, i) => {
+    const u = p[2 * i], v = p[2 * i + 1]
+    return [x + u * SURVEY.cos + v * SURVEY.sin, z - u * SURVEY.sin + v * SURVEY.cos]
+  }) }))
+}
+
+function inside(ring, [x, y]) {
+  return ring.reduce((odd, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]; return ay > y !== by > y && x < ax + (y - ay) / (by - ay) * (bx - ax) ? !odd : odd }, false)
 }
 
 /** Whether the plan of a station draws the street at a place. `plan` holds its streets in the frame of the survey. */
@@ -300,15 +323,8 @@ function bakeRoads(leg, north, s) {
     const rail = piece.points.map(p => [...local([p.lon, p.lat]), p.journey])
     const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
     const sitesHere = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly)
-    const survey = ([lon, lat]) => { const e = (lon - SURVEY.lon) * SURVEY.m * Math.cos(SURVEY.lat * Math.PI / 180), n = (lat - SURVEY.lat) * SURVEY.m; return [n * SURVEY.sin - e * SURVEY.cos, n * SURVEY.cos + e * SURVEY.sin] }
     // On the west arm the plan of a station gives way street by street. Elsewhere its whole box is its own.
-    const plans = north ? [] : sitesHere.map(site => {
-      const { x, z } = portlandGeometry.position('west', site.d)
-      return JSON.parse(readFileSync(join(ROOT, `src/world/boston/portland/stationPlans/${site.pack}.json`))).roads.map(({ p }) => ({ p: Array.from({ length: p.length / 2 }, (_, i) => {
-        const u = p[2 * i], v = p[2 * i + 1]
-        return [x + u * SURVEY.cos + v * SURVEY.sin, z - u * SURVEY.sin + v * SURVEY.cos]
-      }) }))
-    })
+    const plans = north ? [] : sitesHere.map(site => planLines(site, 'roads'))
     const pieceWays = JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))
     if (leg === 'north' && piece.i === 0) memorialFlyover(pieceWays, local)
     const arms = new Map(), widest = new Map()
@@ -567,7 +583,7 @@ mkdirSync(OUT, { recursive: true })
 const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf('--leg') + 1] : null
 for (const [leg, line] of Object.entries(legs)) {
   if (only && leg !== only) continue
-  const north = leg !== 'west', seen = new Set(), rows = []
+  const north = leg !== 'west', seen = new Set(), rows = [...STATION_HOUSES[leg] ?? []]
   let adjusted = 0
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
@@ -575,6 +591,7 @@ for (const [leg, line] of Object.entries(legs)) {
   const roadParts = writeRoads(leg, roadRows)
   if (process.argv.includes('--roads')) continue
   const streetGrid = buildStreetGrid(roadParts, held)
+  const planned = leg === 'west' ? sites.filter(site => site.leg !== 'north' && !site.coast).flatMap(site => planLines(site, 'buildings')) : []
   for (const piece of pieces.filter(p => p.leg === leg)) {
     if (!existsSync(file(piece))) throw new Error(`Run with --fetch first: ${file(piece)} is missing`)
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
@@ -583,19 +600,21 @@ for (const [leg, line] of Object.entries(legs)) {
     for (const { id, tags = {}, geometry } of JSON.parse(readFileSync(file(piece))).elements) {
       if (seen.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
       const ring = geometry.slice(0, -1).map(local), b = box(ring)
-      if (!b) continue
+      if (!b || SMALL.test(tags.building) && b.area < CAR_PARK_M2) continue
       const at = place(rail, b.x, b.y, north)
       if (at.off > REACH_M || at.end || b.area < (at.off < NEAR_M ? NEAR_AREA_M2 : FAR_AREA_M2)) continue
       const drawn = stations.some(([x, y, d, fit]) => ring.some(p => Math.hypot(p[0] - x, p[1] - y) < (fit ? STATION_M : HALL_M)) &&
         (!fit || ring.every(p => { const q = place(rail, ...p, north); return q.off < STRIP_M && Math.abs(s(q.journey) + d) < STRIP_ALONG_M })))
-      if (drawn) continue
+      const covered = leg === 'west' && ring.every(p => { const { journey } = place(rail, ...p, north); return journey > HOUSES_OVER[0] && journey < HOUSES_OVER[1] })
+      if (covered ? planned.some(({ p }) => geometry.some(({ lon, lat }) => inside(p, survey([lon, lat]))) || p.some(q => inside(geometry.map(({ lon, lat }) => survey([lon, lat])), q))) : drawn) continue
       seen.add(id)
       let lateral = at.dx * at.ty - at.dy * at.tx, along = s(at.journey)
       // Clockwise from the heading of the line, seen from above.
       let turn = (((Math.atan2(at.ty, at.tx) - Math.atan2(b.uy, b.ux)) % Math.PI) + Math.PI) % Math.PI
       let lu = b.lu, lv = b.lv
       let half = Math.abs(Math.sin(turn)) * lu / 2 + Math.abs(Math.cos(turn)) * lv / 2
-      if (Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)) continue
+      const onBed = () => !covered && Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)
+      if (onBed()) continue
       if (Math.abs(lateral) < STREET_CHECK_WITHIN_M) {
         let changed = false
         ;[along, lateral, lu, lv, changed] = offStreets(streetGrid, along, lateral, turn, lu, lv)
@@ -605,7 +624,7 @@ for (const [leg, line] of Object.entries(legs)) {
         }
         if (changed) adjusted++
         half = Math.abs(Math.sin(turn)) * lu / 2 + Math.abs(Math.cos(turn)) * lv / 2
-        if (Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)) continue
+        if (onBed()) continue
       }
       rows.push([along, lateral, turn, lu, lv, height(tags, b.area), b.area, buildingFlags(tags)])
     }
@@ -615,6 +634,7 @@ for (const [leg, line] of Object.entries(legs)) {
   kept.sort((a, b) => a[0] - b[0])
   console.log(leg, rows.length, 'houses,', kept.length, 'kept,', adjusted, 'clipped/shifted off streets;', 'most per km', Math.max(...[...byKm.values()].map(list => list.length)))
   if (process.argv.includes('--count')) { console.log([...byKm].sort((a, b) => a[0] - b[0]).map(([km, l]) => `${km}:${l.length}`).join(' ')); continue }
+  const heightM = kept.some(row => row[5] > 255 * UNIT.heightM) ? UNIT.highM : UNIT.heightM
   const byte = (v, unit) => Math.max(1, Math.min(255, Math.round(v / unit)))
   const steps = [], firstM = kept[0][0]
   let last = 0
@@ -627,9 +647,9 @@ for (const [leg, line] of Object.entries(legs)) {
   }
   const side = out.map(row => (row ? Math.round(row[1] / UNIT.sideM) : 0) & 0xffff)
   const data = Buffer.from([...steps, ...side.map(v => v & 255), ...side.map(v => v >> 8), ...out.map(row => row ? Math.min(255, Math.floor(row[2] / Math.PI * 256)) : 0),
-    ...out.map(row => row ? byte(row[3], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[4], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[5], UNIT.heightM) : 0)]).toString('base64')
+    ...out.map(row => row ? byte(row[3], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[4], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[5], heightM) : 0)]).toString('base64')
   const flags = Buffer.from(out.map(row => row ? row[7] : 0)).toString('base64')
-  const text = `// Generated by tools/station-refs/portland/towns.mjs. Buildings: © OpenStreetMap contributors, ODbL 1.0.\nexport const TOWNS = {\n  firstM: ${firstM.toFixed(2)}, alongM: ${UNIT.alongM}, sideM: ${UNIT.sideM}, sizeM: ${UNIT.sizeM}, heightM: ${UNIT.heightM}, count: ${out.length},\n  flags: '${flags}',\n  data: '${data}'\n} as const\n`
+  const text = `// Generated by tools/station-refs/portland/towns.mjs. Buildings: © OpenStreetMap contributors, ODbL 1.0.\nexport const TOWNS = {\n  firstM: ${firstM.toFixed(2)}, alongM: ${UNIT.alongM}, sideM: ${UNIT.sideM}, sizeM: ${UNIT.sizeM}, heightM: ${heightM}, count: ${out.length},\n  flags: '${flags}',\n  data: '${data}'\n} as const\n`
   writeFileSync(join(OUT, `${leg}.ts`), text)
   console.log(leg, (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
 }
