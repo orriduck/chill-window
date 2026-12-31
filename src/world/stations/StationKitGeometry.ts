@@ -6627,6 +6627,52 @@ export function synthesizeVergeStreetTrees(
 
   const out: number[] = []
   let placed = 0
+
+  // 1. Prioritize deterministic park tree clusters inside OSM `green` polygons (class 0 = park/forest/cemetery only,
+  // excluding sports pitches and playgrounds), keeping strictly clear of roads/paths, water, buildings, and rails.
+  const green = kit.green ?? []
+  const greenClasses = kit.greenClasses ?? []
+  if (green.length) {
+    const parks: { idx: number; ring: [number, number][]; a0: number; a1: number; l0: number; l1: number; dist: number }[] = []
+    for (let gi = 0; gi < green.length; gi++) {
+      if ((greenClasses[gi] ?? 0) !== 0) continue
+      const ring = outlineFromFlat(green[gi], 0, 0.1)
+      if (ring.length < 3) continue
+      let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+      for (const [a, l] of ring) {
+        if (a < a0) a0 = a; if (a > a1) a1 = a
+        if (l < l0) l0 = l; if (l > l1) l1 = l
+      }
+      if (a1 - a0 < 6 || l1 - l0 < 6) continue
+      const dist = Math.hypot((a0 + a1) * 0.5, (l0 + l1) * 0.5)
+      if (dist > VERGE_TREE_MAX_RADIUS_M + 120) continue
+      parks.push({ idx: gi, ring, a0, a1, l0, l1, dist })
+    }
+    parks.sort((u, v) => u.dist - v.dist || u.idx - v.idx)
+    const parkCap = Math.min(PARK_TREE_MAX_COUNT, VERGE_TREE_MAX_COUNT)
+    for (const park of parks) {
+      if (placed >= parkCap) break
+      const ga0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.a0 + PARK_TREE_EDGE_MARGIN_M)
+      const ga1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.a1 - PARK_TREE_EDGE_MARGIN_M)
+      const gl0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.l0 + PARK_TREE_EDGE_MARGIN_M)
+      const gl1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.l1 - PARK_TREE_EDGE_MARGIN_M)
+      for (let a = ga0; a <= ga1 && placed < parkCap; a += PARK_TREE_STEP_M) {
+        for (let l = gl0; l <= gl1 && placed < parkCap; l += PARK_TREE_STEP_M) {
+          const seed = park.idx * 131.7 + Math.round(a) * 11.3 + Math.round(l) * 7.9
+          if (hash(seed) > 0.82) continue
+          const ca = a + (hash(seed + 2.1) - 0.5) * PARK_TREE_STEP_M * 0.76
+          const cl = l + (hash(seed + 5.7) - 0.5) * PARK_TREE_STEP_M * 0.76
+          if (!ringContains(park.ring, ca, cl) || ringMinEdgeDist(park.ring, ca, cl) < PARK_TREE_EDGE_MARGIN_M) continue
+          if (!canPlace(ca, cl, PARK_TREE_MIN_SPACING_M)) continue
+          registerTree(ca, cl)
+          out.push(Math.round(ca * 10), Math.round(cl * 10))
+          placed++
+        }
+      }
+    }
+  }
+
+  // 2. Fill remaining budget up to VERGE_TREE_MAX_COUNT with verge trees along eligible residential/collector roads.
   for (const road of eligibleRoads) {
     if (placed >= VERGE_TREE_MAX_COUNT) break
     let accum = hash(road.idx * 13.7 + 2.3) * VERGE_TREE_STEP_M
@@ -6656,50 +6702,6 @@ export function synthesizeVergeStreetTrees(
       }
       accum = segLen - (s - VERGE_TREE_STEP_M)
       if (accum < 0 || accum > VERGE_TREE_STEP_M) accum = 0
-    }
-  }
-
-  // Deterministic park tree clusters inside OSM `green` polygons (class 0 = park/forest/cemetery only,
-  // excluding sports pitches and playgrounds), keeping strictly clear of roads/paths, water, buildings, and rails.
-  const green = kit.green ?? []
-  const greenClasses = kit.greenClasses ?? []
-  if (green.length) {
-    const parks: { idx: number; ring: [number, number][]; a0: number; a1: number; l0: number; l1: number; dist: number }[] = []
-    for (let gi = 0; gi < green.length; gi++) {
-      if ((greenClasses[gi] ?? 0) !== 0) continue
-      const ring = outlineFromFlat(green[gi], 0, 0.1)
-      if (ring.length < 3) continue
-      let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
-      for (const [a, l] of ring) {
-        if (a < a0) a0 = a; if (a > a1) a1 = a
-        if (l < l0) l0 = l; if (l > l1) l1 = l
-      }
-      if (a1 - a0 < 6 || l1 - l0 < 6) continue
-      const dist = Math.hypot((a0 + a1) * 0.5, (l0 + l1) * 0.5)
-      if (dist > VERGE_TREE_MAX_RADIUS_M + 120) continue
-      parks.push({ idx: gi, ring, a0, a1, l0, l1, dist })
-    }
-    parks.sort((u, v) => u.dist - v.dist || u.idx - v.idx)
-    let parkPlaced = 0
-    for (const park of parks) {
-      if (parkPlaced >= PARK_TREE_MAX_COUNT) break
-      const ga0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.a0 + PARK_TREE_EDGE_MARGIN_M)
-      const ga1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.a1 - PARK_TREE_EDGE_MARGIN_M)
-      const gl0 = Math.max(-VERGE_TREE_MAX_RADIUS_M, park.l0 + PARK_TREE_EDGE_MARGIN_M)
-      const gl1 = Math.min(VERGE_TREE_MAX_RADIUS_M, park.l1 - PARK_TREE_EDGE_MARGIN_M)
-      for (let a = ga0; a <= ga1 && parkPlaced < PARK_TREE_MAX_COUNT; a += PARK_TREE_STEP_M) {
-        for (let l = gl0; l <= gl1 && parkPlaced < PARK_TREE_MAX_COUNT; l += PARK_TREE_STEP_M) {
-          const seed = park.idx * 131.7 + Math.round(a) * 11.3 + Math.round(l) * 7.9
-          if (hash(seed) > 0.82) continue
-          const ca = a + (hash(seed + 2.1) - 0.5) * PARK_TREE_STEP_M * 0.76
-          const cl = l + (hash(seed + 5.7) - 0.5) * PARK_TREE_STEP_M * 0.76
-          if (!ringContains(park.ring, ca, cl) || ringMinEdgeDist(park.ring, ca, cl) < PARK_TREE_EDGE_MARGIN_M) continue
-          if (!canPlace(ca, cl, PARK_TREE_MIN_SPACING_M)) continue
-          registerTree(ca, cl)
-          out.push(Math.round(ca * 10), Math.round(cl * 10))
-          parkPlaced++
-        }
-      }
     }
   }
   return out
