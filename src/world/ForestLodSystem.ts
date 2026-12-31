@@ -1589,7 +1589,12 @@ export class ForestLodSystem {
     const route = this.spline.portland, sl = sliceNumber(key)
     if (!route) return yield* this.plantSlice(sl)
     const leg = key !== sl ? 'north' : route.nearFork() ? 'west' : route.leg
-    return route.onLeg(leg, () => finishSteps(this.plantSlice(sl)))
+    const steps = this.plantSlice(sl)
+    for (;;) {
+      const next = route.onLeg(leg, () => steps.next())
+      if (next.done) return next.value
+      yield
+    }
   }
 
   private *plantSlice(sl: number): Steps<CachedTreeSlice> {
