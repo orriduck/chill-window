@@ -51,7 +51,7 @@ const STRADDLE_CAP_HU = 1.05
 const STRADDLE_MAX_HALF_M = 28
 /** A beam sticks out of the deck no more than this, unless the span without it is longer than a steel girder carries. */
 const STRADDLE_OUT_M = 2.5
-const GIRDER_SPAN_M = 55
+const GIRDER_SPAN_M = 45
 const SKEW_LEAST = 0.35
 /** Service roads. Ends at the height of the plain are the edge of the survey. */
 const YARD_CLASS = 6
@@ -961,7 +961,13 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       }
       d = e
     }
-    if (deep > 1) quad([at(1.5, 1.08, top - y), at(1.5, -1.08, top - y), at(deep, -1.08, top - y), at(deep, 1.08, top - y)], [0, 1, 0], LAND[0])
+    // The land over the bore. It goes down under a street.
+    if (deep > 1) for (let d = 1.5; d < deep; d += BORE_BAY_M) for (let f = -1.08; f < 1; f += 0.54) {
+      const e = Math.min(deep, d + BORE_BAY_M), g = f + 0.54, cells = [[d, f], [e, f], [e, g], [d, g], [(d + e) / 2, (f + g) / 2]]
+      const streets = cells.flatMap(([u, s]) => over(a + ua * u - ul * half * s, l + ul * u + ua * half * s, 0.4).filter((c) => Math.abs(c.y - top) < 1).map((c) => c.y))
+      const up = Math.min(top, ...streets.map((v) => v - 0.35)) - y
+      quad([at(d, g, up), at(d, f, up), at(e, f, up), at(e, g, up)], [0, 1, 0], LAND[0])
+    }
     quad([at(deep, 1, -0.4), at(deep, -1, -0.4), at(deep, -1, MOUTH_CLEAR_M + 0.1), at(deep, 1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
   }
 }

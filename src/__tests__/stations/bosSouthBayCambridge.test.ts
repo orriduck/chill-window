@@ -45,7 +45,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     }
     expect(frontSpikes).toBe(0)
 
-    // Check Wall 113 back-side verge vertices (previously unclamped at side 1.6..2.45)
+    // The land behind wall 113 stays under its top.
     const w113 = wallNear(raw, -775.63, 1262.02)
     let vergeSpikes = 0
     for (let j = 6; j + 5 < w113.length; j += 6) {
@@ -59,8 +59,8 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
         const t = (u * da + z * dl) / lenSq
         if (t < 0 || t > 1) continue
         const side = (da - t * u) * w113[j + 4] + (dl - t * z) * w113[j + 5]
-        const foot = w113[j - 4] + t * (w113[j + 2] - w113[j - 4])
-        if (side >= -0.3 && side <= 2.4 && v[i + 2] > foot + 0.5) vergeSpikes++
+        const top = w113[j - 3] + t * (w113[j + 3] - w113[j - 3])
+        if (side >= 0.3 && side <= 2.4 && v[i + 2] > top + 0.5) vergeSpikes++
       }
     }
     expect(vergeSpikes).toBe(0)
@@ -70,10 +70,13 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     const raw = loadBostonSouthLevels()
     const cut = southBayCut(raw)
     const v = cut.ground.v
+    // Where a wall parts the land, its foot and its top share one place.
+    const onWall = (a: number, l: number) => cut.walls.some(w => { for (let j = 6; j + 5 < w.length; j += 6) { const u = w[j] - w[j - 6], z = w[j + 1] - w[j - 5], t = Math.max(0, Math.min(1, ((a - w[j - 6]) * u + (l - w[j - 5]) * z) / (u * u + z * z || 1))); if (Math.hypot(a - w[j - 6] - t * u, l - w[j - 5] - t * z) < 0.05) return true } return false })
     let maxPocketY = -Infinity
     let maxRampY = -Infinity
     for (let i = 0; i < v.length; i += 3) {
       const a = v[i], l = v[i + 1]
+      if (onWall(a, l)) continue
       if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705) {
         if (v[i + 2] > maxPocketY) maxPocketY = v[i + 2]
       }

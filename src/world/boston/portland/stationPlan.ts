@@ -53,7 +53,7 @@ export const PLATFORM_LOW_M = 0.2
 const GROUND = -0.2
 /** Inside faces of the covered cut. They meet the cover on the open line. */
 /** Before `land`, in metres along the line, the ground and Dartmouth Street lie on a lower roof (`coverLand` in route.ts). */
-const HALL = { north: 3.45, south: -12.2, height: 6.8, land: 39.2, landHeight: 5.3 }
+const HALL = { north: 3.45, south: -12.2, height: 6.8, land: 39.2, landHeight: 5.45 }
 const REACH_M = 138
 const NEAR_M = 70
 const TRACK_STEP_M = 8
@@ -816,7 +816,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     for (let i = 0; i < n; i++) {
       yield
       const a = from + (to - from) * i / n, mid = a + (to - from) / n / 2, u = direction(mid), across: Point = [u[1], -u[0]]
-      const low = mid < HALL.land, [height, thick, beam] = low ? [HALL.landHeight, 0.3, 0.3] : [HALL.height, 0.5, 0.75]
+      const low = mid < HALL.land, [height, thick, beam] = low ? [HALL.landHeight, 0.2, 0] : [HALL.height, 0.5, 0.75]
       both(N[i], N[i + 1], GROUND - 0.6, height, '#8b8880')
       both(S[i], S[i + 1], GROUND - 0.6, height, '#8b8880')
       m.wall('paint', band[i], band[i + 1], 1.9, 2.5, '#6b2f2c')
@@ -833,7 +833,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       m.cap('paint', [roofN[i], roofN[i + 1], roofS[i + 1], roofS[i]], height + thick, '#8d8a82')
       for (const [p, q] of [[roofN[i], roofN[i + 1]], [roofS[i + 1], roofS[i]]]) m.wall('paint', p, q, height, height + thick, '#8d8a82')
       const [bx, bz] = fromRail(mid, (north + south) / 2)
-      m.box('paint', bx, height - beam, bz, across, north - south, beam, 0.7, '#6d6a64')
+      if (beam) m.box('paint', bx, height - beam, bz, across, north - south, beam, 0.7, '#6d6a64')
       if (deck && mid > deck.from + 2 && mid < deck.to - 2) {
         const [cx, cz] = fromRail(mid, (deck.inner + deck.outer) / 2 - 0.4)
         m.box('paint', cx, top, cz, u, 0.75, height - top - beam + 0.05, 0.75, '#77736b')

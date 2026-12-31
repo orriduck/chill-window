@@ -156,11 +156,11 @@ function open(tile, row, inside) {
 // `plain`: no parapet. `base`: the fill below it goes down to here.
 const JOINS = [
   { name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25, base: 4 },
-  { name: 'Massachusetts Avenue, east deck', deck: [3022.5, 51], street: [3010.5, 65], deckY: 4.98, width: 12.4, shift: 0, base: 3, plain: true },
-  { name: 'Massachusetts Avenue, west deck', deck: [3008.7, 53], street: [3004.5, 66], deckY: 4.84, width: 12.4, shift: 0, base: 3, plain: true },
-  { name: 'Charlesgate ramp', deck: [3414, -43], street: [3435.5, -74], deckY: 8.2, width: 4.4, shift: 0, base: 2 },
-  { name: 'Bowker Overpass, north end', deck: [3408, -145.5], street: [3409, -165], deckY: 0.98, width: 17.4, shift: 0, base: -1, plain: true },
-  { name: 'Massachusetts Avenue ramp to the Pike', deck: [3322, -29], street: [3236, -38], deckY: -0.1, width: 4.2, shift: 0, base: -1, plain: true }
+  { name: 'Massachusetts Avenue, east deck', deck: [3022.5, 51], street: [3010.5, 65], deckY: 4.75, width: 12.4, shift: 0, plain: true },
+  { name: 'Massachusetts Avenue, west deck', deck: [3008.7, 53], street: [3004.5, 66], deckY: 4.61, width: 12.4, shift: 0, plain: true },
+  { name: 'Charlesgate ramp', deck: [3414, -43], street: [3435.5, -74], deckY: 7.97, width: 4.4, shift: 0, base: 2 },
+  { name: 'Bowker Overpass, north end', deck: [3408, -145.5], street: [3409, -165], deckY: 0.71, width: 17.4, shift: 0, plain: true },
+  { name: 'Massachusetts Avenue ramp to the Pike', deck: [3322, -29], street: [3236, -38], deckY: -0.33, width: 4.2, shift: 0, plain: true }
 ]
 const PARAPET = '#a09e97', RAIL_TOP = '#c4c0b6'
 // Streets that cross the cut beside the west mouth on decks of their own: [journey, lateral, top of the road] from OSM and the
@@ -173,7 +173,7 @@ const DECKS = [
 ]
 function deckOver(d, footY, width, at, from, to) {
   const home = plans.reduce((s, t) => Math.abs(t.d - d) < Math.abs(s.d - d) ? t : s)
-  ramps.push({ d: home.d, yFootMm: Math.round(footY * 1000), quad: [at(from, -width / 2), at(from, width / 2), at(to, width / 2), at(to, -width / 2)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
+  ramps.push({ d: home.d, yFootMm: Math.round(footY * 1000), deck: true, quad: [at(from, -width / 2), at(from, width / 2), at(to, width / 2), at(to, -width / 2)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
 }
 for (const { name, width, points, open: gaps } of DECKS) {
   let along = 0
@@ -200,13 +200,14 @@ for (const { name, width, points, open: gaps } of DECKS) {
 for (const { name, deck, street, deckY, width, shift, base, plain } of JOINS) {
   const p = beside(...deck), q = beside(...street), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
   const at = (along, across) => [p[0] + dir[0] * along - dir[1] * (across + shift), p[1] + dir[1] * along + dir[0] * (across + shift)]
-  const foot = westLand(...street) + .12, y = along => deckY + (foot - deckY) * along / n
+  const foot = westLand(...street) + (base === 4 ? .12 : -.11), y = along => deckY + (foot - deckY) * along / n
   const onSlab = (x, z, top) => {
     const dx = x - p[0], dz = z - p[1], along = dx * dir[0] + dz * dir[1], across = dz * dir[0] - dx * dir[1] - shift
     return along > -1 && along < n && Math.abs(across) < width / 2 && top > y(Math.max(0, along)) + .1
   }
   for (const tile of plans) if (Math.abs(tile.d - deck[0]) < 400) {
-    tile.plan.beams = tile.plan.beams.flatMap(row => open(tile, row, onSlab))
+    // The slabs of the deck and their fill stay whole.
+    tile.plan.beams = tile.plan.beams.flatMap(row => row[8] === 460 || row.length === 14 ? [row] : open(tile, row, onSlab))
     tile.rows = tile.rows.flatMap(row => open(tile, row, onSlab))
   }
   bar(deck[0], at(0, 0), at(n, 0), deckY, foot, width, .46, ASPHALT)
@@ -216,7 +217,8 @@ for (const { name, deck, street, deckY, width, shift, base, plain } of JOINS) {
     bar(deck[0], at(3, edge), at(n, edge), y(3) + .85, foot + .5, .4, 1.4, PARAPET)
     bar(deck[0], at(3, edge), at(n, edge), y(3) + .95, foot + .6, .52, .12, RAIL_TOP)
   }
-  bar(deck[0], at(12, 0), at(n, 0), y(12) - .4, foot - .4, width - .6, 0, WALL[1], base)
+  if (plain) bar(deck[0], at(0, 0), at(n, 0), deckY - .23, foot - .23, width, 0, WALL[1], -.5)
+  else bar(deck[0], at(12, 0), at(n, 0), y(12) - .4, foot - .4, width - .6, 0, WALL[1], base)
   console.log(name, 'joined over', n.toFixed(1), 'm,', deckY, 'to', foot.toFixed(2))
 }
 
