@@ -64,6 +64,8 @@ export interface StationKitData {
   gardenCover?: number
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
   trees?: number[]
+  /** Zero-based point indices in trees that overlap baked pavement or water. */
+  excludedTreeIndices?: number[]
   /** Trees on the rim of a surveyed cutting, added by the pack bake (railEdges.ts); same form as `trees`. */
   rimTrees?: number[]
   /** Deterministic verge street trees precomputed at bake time when OSM `trees` has < 40 entries; same form as `trees`. */
@@ -6507,7 +6509,10 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
     }
     return false
   }
-  const pts = [...(kit.trees ?? []), ...(kit.rimTrees ?? []), ...synth]
+  const excluded = kit.excludedTreeIndices?.length ? new Set(kit.excludedTreeIndices) : null
+  const trees = kit.trees ?? []
+  const visible = excluded ? trees.filter((_, i) => !excluded.has(i >> 1)) : trees
+  const pts = [...visible, ...(kit.rimTrees ?? []), ...synth]
   for (let i = 0; i + 1 < pts.length; i += 2) {
     if ((i & 127) === 126) yield
     const a = pts[i] / 10, l = pts[i + 1] / 10

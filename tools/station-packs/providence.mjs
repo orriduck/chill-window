@@ -60,10 +60,10 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
     }
     return false
   }
-  const trees = []
+  const excludedTreeIndices = []
   for (let i = 0; i < kit.trees.length; i += 2) {
     const a = kit.trees[i] / 10, l = kit.trees[i + 1] / 10
-    if (!blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)) trees.push(kit.trees[i], kit.trees[i + 1])
+    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)) excludedTreeIndices.push(i / 2)
   }
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
@@ -72,5 +72,5 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
     }
     props[kind] = clear
   }
-  return trees
+  return excludedTreeIndices
 }

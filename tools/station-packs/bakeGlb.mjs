@@ -735,9 +735,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
-  if (id === 'providence') {
-    kit = { ...kit, trees: clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE) }
-  }
+  // Keep the source tree coordinates intact so the pack can be checked against the survey.
+  const excludedTreeIndices = id === 'providence'
+    ? clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
+    : []
   await MeshoptEncoder.ready
   await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
 
@@ -860,6 +861,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.lc ? { lc: kit.lc } : {}),
     ...(kit.green ? { green: kit.green } : {}),
     ...(kit.trees ? { trees: kit.trees } : {}),
+    ...(excludedTreeIndices.length ? { excludedTreeIndices } : {}),
     ...(kit.rimTrees ? { rimTrees: kit.rimTrees } : {}),
     ...(vergeTrees.length ? { vergeTrees } : {}),
     c: kit.c ?? [],
