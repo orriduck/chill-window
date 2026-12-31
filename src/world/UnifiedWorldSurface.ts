@@ -310,11 +310,11 @@ const BORE_FROM = 0.45
  */
 export class UnifiedWorldSurface {
   private readonly spline: WorldSpline
-  private stopWorldPosVersion = -1
+  private stopWorldPosVersion = ''
   private stopWorldPosFn?: StopWorldPos
-  /** Refreshes the closure identity on spline rebase so stationKits.ts WeakMap stopPosCaches never holds pre-rebase poses. */
+  /** Refreshes the closure identity on spline rebase or auto-rebase frame change so stationKits.ts WeakMap stopPosCaches never holds stale poses. */
   public getStopWorldPos(): StopWorldPos {
-    const v = this.spline.getRebaseVersion()
+    const v = `${this.spline.getRebaseVersion()}:${this.spline.getFrameVersion()}`
     if (!this.stopWorldPosFn || v !== this.stopWorldPosVersion) {
       this.stopWorldPosVersion = v
       this.stopWorldPosFn = (stopS) => {
@@ -396,7 +396,7 @@ export class UnifiedWorldSurface {
     if (!river.broadChannel && (!this.cache || sampleS < this.cache.minS || sampleS > this.cache.maxS)) {
       this.ensureCacheAround(sampleS)
     }
-    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg ?? ''}:${this.cacheGen}:${stationKitTerrainVersion()}`
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.getFrameVersion()}:${this.spline.portland?.leg ?? ''}:${this.cacheGen}:${stationKitTerrainVersion()}`
     if (frame !== this.riverFrame) {
       this.riverFrame = frame
       this.riverLevels.clear()
@@ -1047,7 +1047,7 @@ export class UnifiedWorldSurface {
     memo?: Map<number, number>
   ): { y: number; slope: number; dhdx: number; dhdz: number } {
     this.syncTerrainMemo(memo)
-    const frame=`${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}`
+    const frame=`${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.getFrameVersion()}`
     if(frame!==this.shoreTopologyFrame) {this.shoreLeaves=shoreLeafCache();this.shoreTopologyFrame=frame}
     const shore = hasStationKitTerrainSourceWater() ? stationKitTerrainShore(this.other ? this.evaluateWorldSurface(wx,wz).nearestS : this.projectWorldXZToSpline(wx,wz).s,this.getStopWorldPos()) : null
     const refined = shore && sampleShoreGridTriangle(wx,wz,gridStep,this.shoreHeight(memo),shore.nearBoundary,this.shoreLeaves)

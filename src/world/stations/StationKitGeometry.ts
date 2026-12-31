@@ -2772,6 +2772,40 @@ export function junctionPaintGaps<T extends { pts: readonly (readonly number[])[
 }
 
 /** Zebra strips + stop lines on each street arm at a junction with a busier street, set back cleanly outside acute-angle aprons. */
+const ZEBRA_DEDUPE_IDS = new Set([
+  'boston-south',
+  'quebec-city',
+  'waterville-me',
+  'saint-georges-qc',
+  'jackman-me',
+  'chicago-union',
+  'galesburg',
+  'osceola',
+  'omaha',
+  'lincoln-ne',
+  'hastings-ne',
+  'mccook',
+  'fort-morgan'
+])
+
+const ZEPHYR_ZEBRA_DEDUPE_IDS = new Set([
+  'chicago-union',
+  'galesburg',
+  'osceola',
+  'omaha',
+  'lincoln-ne',
+  'hastings-ne',
+  'mccook',
+  'fort-morgan'
+])
+
+function sameArmCloseCrosswalk(a: CrosswalkBox, b: CrosswalkBox, maxDistM = 15): boolean {
+  const dx = b.mx - a.mx, dy = b.my - a.my
+  const parallel = Math.abs(a.ux * b.ux + a.uy * b.uy) > 0.96
+  const sameArm = Math.abs(dx * a.uy - dy * a.ux) < Math.min(a.halfW, b.halfW)
+  return parallel && sameArm && Math.hypot(dx, dy) < maxDistM
+}
+
 export function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): RibbonPath[] {
   interface Candidate extends CrosswalkBox {
     cls: number
@@ -2863,11 +2897,8 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
     if (kept.some(e => {
       // A short link can put a second zebra directly behind the
       // first, or a few isolated bars beside the wider crossing.
-      if (kit.id === 'boston-south' || kit.id === 'quebec-city' || kit.id === 'waterville-me' || kit.id === 'saint-georges-qc' || kit.id === 'jackman-me' || ALPINE_OPEN_STATIONS.has(kit.id)) {
-        const dx = cand.mx - e.mx, dy = cand.my - e.my
-        const parallel = Math.abs(e.ux * cand.ux + e.uy * cand.uy) > 0.96
-        const sameArm = Math.abs(dx * e.uy - dy * e.ux) < Math.min(cand.halfW, e.halfW)
-        if (parallel && sameArm && Math.hypot(dx, dy) < 15) return true
+      if (ZEBRA_DEDUPE_IDS.has(kit.id) || ALPINE_OPEN_STATIONS.has(kit.id)) {
+        if (sameArmCloseCrosswalk(e, cand, 15)) return true
         if (cand.halfW < 2 && crosswalkBoxesOverlap(e, cand, 3)) return true
       }
       return crosswalkBoxesOverlap(e, cand, 0.5)
@@ -3448,7 +3479,7 @@ function emitJunctionPolygons(
 }
 
 /** Zebra crossing strips + crisp stop lines from Road Stage B1 setback & mid-block anchors (`[xDm, yDm, angleDeg, halfWidthDm, kindCode]`). */
-export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number): RibbonPath[] {
+export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number, stationId = ''): RibbonPath[] {
   const out: RibbonPath[] = []
   const capDistM = Math.min(maxDistM, ZEBRA_MAX_DIST_M)
 
@@ -3589,7 +3620,8 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
       bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway, stopBar }],
       mark: ROAD_ZEBRA_CODE
     }
-    const dup = kept.find((k) => crosswalkBoxesOverlap(k, box, 0.5))
+    const dedupeSameArm = ZEPHYR_ZEBRA_DEDUPE_IDS.has(stationId)
+    const dup = kept.find((k) => crosswalkBoxesOverlap(k, box, 0.5) || (dedupeSameArm && sameArmCloseCrosswalk(k, box, 10)))
     if (dup) {
       // Prefer explicit OSM crossing tags (kind === 1) over generated junction setbacks (kind === 4).
       if (kind === 1 && dup.kind !== 1) {
@@ -5472,7 +5504,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   openRoadParapets(acc, parapets ?? [], ROAD_MARK_CODE)
 
   // 4. Exact setback & mid-block crossings from roadGraph.crossings.
-  yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
+  yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM, kit.id), maxDistM, ROAD_STEP_NEAR_M, { inYard })
 
   // 5. Subtle tunnel portal headwalls / recessed mouths, plus continuous connectors across flat-grade portal pairs.
   const flatConnectors = flatPortalConnectorPaths(rg, placer, maxDistM)
@@ -5748,7 +5780,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     }
   })
   yield
-  const crossings = rg ? roadGraphCrossingPaths(rg, SIGNAL_MAX_DIST_M) : crossingPaths(kit, junctions)
+  const crossings = rg ? roadGraphCrossingPaths(rg, SIGNAL_MAX_DIST_M, kit.id) : crossingPaths(kit, junctions)
   yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings, opts?.poleBlocked)
 }
 

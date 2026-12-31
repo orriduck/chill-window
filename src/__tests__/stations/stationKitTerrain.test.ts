@@ -134,4 +134,30 @@ describe('station kit terrain grid', () => {
       setStationKitTerrain('erie', null)
     }
   })
+
+  it('invalidates cached stopPos poses when ensureCoverage auto-rebases WorldSpline', async () => {
+    await loadScapes()
+    const chiStopS = getStationStopS(getStationIndexById('chicago-union'))
+    const chiTerrain = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/chicago-union.terrain.json', 'utf8')))
+    try {
+      setStationKitTerrain('chicago-union', chiTerrain)
+      const spline = new WorldSpline(0)
+      const surface = new UnifiedWorldSurface(spline)
+      // Populate stopPosCaches before auto-rebase moves the spline frame >100 km.
+      const before = surface.getStopWorldPos()(chiStopS)
+      expect(Math.hypot(before.x, before.z)).toBeGreaterThanOrEqual(0)
+      spline.ensureCoverage(chiStopS - 1_400, chiStopS + 4_200)
+      surface.ensureCacheAround(chiStopS)
+      const stop = spline.sampleLocal(chiStopS)
+      const after = surface.getStopWorldPos()(chiStopS)
+      expect(Math.hypot(after.x - stop.worldPos.x, after.z - stop.worldPos.z)).toBeLessThan(0.01)
+      // Confirm downtown Chicago stays flattened to station ground rather than reverting to macroY.
+      for (const left of [-180, -100, 0, 100, 180]) {
+        const y = surface.sampleTerrainHeight(stop.worldPos.x + stop.flatLeft.x * left, stop.worldPos.z + stop.flatLeft.z * left)
+        expect(Math.abs(y - (stop.worldPos.y - STATION_KIT_GROUND_BELOW_RAIL_M))).toBeLessThan(0.1)
+      }
+    } finally {
+      setStationKitTerrain('chicago-union', null)
+    }
+  }, 30_000)
 })

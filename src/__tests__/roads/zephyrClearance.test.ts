@@ -111,4 +111,18 @@ describe('California Zephyr street/water pack clearing', () => {
     const kept = dropOmahaYardCrossSlabs(roads)
     expect(kept).toEqual([roads[2], roads[3]])
   })
+
+  it('clears kerb-clipping lamps within lampMargin while preserving curbside signals', () => {
+    const { scene } = makeMockScene()
+    const placer = { fx: 1, fz: 0, lx: 0, lz: 1 }
+    const props = {
+      lamps: [10.3, 0, 5, 0, 40, 0, 5, 0],
+      signals: [10.3, 0, 5, 0],
+      signalMasts: [10.3, 0, 5, 0]
+    }
+    clearStationStreets(scene, { trees: [] }, placer, props, ROAD_CODE, { propMargin: 0, lampMargin: 0.85, id: 'chicago-union' })
+    expect(props.lamps.length).toBe(4) // kerb-clipping lamp at x=10.3 removed
+    expect(props.signals.length).toBe(4) // curbside signal preserved
+    expect(props.signalMasts.length).toBe(4) // curbside signal mast preserved
+  })
 })

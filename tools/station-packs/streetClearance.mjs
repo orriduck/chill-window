@@ -123,13 +123,14 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
   return clearStationStreets(scene, kit, placer, props, roadCode, { propMargin: MARGIN })
 }
 
-export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, id = '' } = {}) {
+export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, lampMargin = propMargin, id = '' } = {}) {
   const blocked = streetClearance(scene, roadCode, id)
   const excludedTreeIndices = blockedTrees(kit.trees, placer, blocked)
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
+    const margin = kind === 'lamps' ? lampMargin : propMargin
     for (let i = 0; i < all.length; i += 4) {
-      if (!blocked(all[i], all[i + 2], all[i + 1], propMargin)) clear.push(...all.slice(i, i + 4))
+      if (!blocked(all[i], all[i + 2], all[i + 1], margin)) clear.push(...all.slice(i, i + 4))
     }
     props[kind] = clear
   }
