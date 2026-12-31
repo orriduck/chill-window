@@ -361,10 +361,18 @@ def on_deck(p, h):
     return not (np.abs(near[np.isfinite(near)] - h) < 0.8).sum() > 3
 
 
+DECK_NODES = {ref for r in solid if r["bridge"] for ref in (r["refs"][0], r["refs"][-1])}
+
+
 def spans(r):
     if r["bridge"] or r["cls"] > 4: return [r]
     up = np.array([on_deck(p, h) for p, h in zip(r["p"], r["h"])])
     up = ndimage.binary_closing(np.pad(up, 2), iterations=2)[2:-2]
+    # The few metres between two decks are deck too: decks above hide them from the survey.
+    if up.any():
+        first, last = np.argmax(up), len(up) - 1 - np.argmax(up[::-1])
+        if r["refs"][0] in DECK_NODES and r["s"][first] < DECK_RUN_M: up[:first] = True
+        if r["refs"][-1] in DECK_NODES and r["s"][-1] - r["s"][last] < DECK_RUN_M: up[last:] = True
     cuts, k = [], 0
     while k < len(up):
         e = k
@@ -419,6 +427,10 @@ for r in roads:
         first = gap.argmin(-1)
         hidden[sl] |= (first > 1) & (gap.min(-1) < half + 3) & ~seen[sl]
 land = fill(raw, seen & (beside_road > CUT_EDGE_M))
+# Only up to the common level of the area: the bank at the end of a deck does not go on below it.
+common = ndimage.median_filter(land[::8, ::8], size=15)
+common = ndimage.zoom(common, (NA / common.shape[0], NL / common.shape[1]), order=1, mode="nearest", grid_mode=True)[:NA, :NL]
+land = np.minimum(land, common)
 ground = np.where(hidden & (land > ground + 1.5), land, ground)
 
 # --- heights of the game: against the drawn rail, flat at the rim
@@ -560,48 +572,6 @@ def stand(drawn, walls, foot=0.0):
 
 
 drawn = stand(drawn, walls)
-
-
-# --- the other faces of a deep cut: a cliff of the land that no road carries gets a wall on its middle line
-def cliffs(drawn, walls):
-    hi, lo = ndimage.maximum_filter(drawn, 5), ndimage.minimum_filter(drawn, 5)
-    near = np.ones((NA, NL), bool)
-    for w in walls:
-        for p, q in zip(w[:-1], w[1:]):
-            for f in np.linspace(0, 1, 4):
-                x, z = int(round(p[0] + (q[0] - p[0]) * f - A0)), int(round(p[1] + (q[1] - p[1]) * f - L0))
-                if 0 <= x < NA and 0 <= z < NL: near[x, z] = False
-    face = (hi - lo > DEEP_M) & (ndimage.distance_transform_edt(near) > 4) & (road_w > 0.4) & (inset > RIM_M)
-    level = ndimage.gaussian_filter(drawn - (ndimage.maximum_filter(drawn, 9) + ndimage.minimum_filter(drawn, 9)) / 2, 1.0)
-    found = []
-    for line in contour_generator(z=level.T).lines(0.0):
-        ok = grid(face.astype(float), line[:, 0] + A0, line[:, 1] + L0) > 0.5
-        k = 0
-        while k < len(ok):
-            if not ok[k]: k += 1; continue
-            e = k
-            while e + 1 < len(ok) and ok[e + 1:e + 4].any(): e += 1
-            run = line[k:e + 1]
-            k = e + 1
-            if len(run) < 4: continue
-            s = np.r_[0, np.cumsum(np.hypot(*np.diff(run, axis=0).T))]
-            if s[-1] < 8: continue
-            t = np.linspace(0, s[-1], max(3, int(s[-1] / 2)))
-            pts = np.c_[[ndimage.gaussian_filter1d(np.interp(t, s, run[:, c]), 2.0, mode="nearest") for c in (0, 1)]].T + [A0, L0]
-            u = np.gradient(pts, axis=0)
-            u /= np.hypot(*u.T)[:, None] + 1e-9
-            out = np.c_[-u[:, 1], u[:, 0]]
-            if np.median(grid(drawn, *(pts + out * 3).T) - grid(drawn, *(pts - out * 3).T)) < 0: out = -out
-            top = ndimage.gaussian_filter1d(np.median([grid(drawn, *(pts + out * o).T) for o in (3, 4, 5)], axis=0), 1.0, mode="nearest")
-            base = ndimage.gaussian_filter1d(np.median([grid(drawn, *(pts - out * o).T) for o in (2, 3, 4)], axis=0), 1.0, mode="nearest")
-            if np.median(top - base) > DEEP_M: found.append([[*pts[m], base[m], max(top[m], base[m] + 0.3), *out[m]] for m in range(len(pts))])
-    return found
-
-
-faces = cliffs(drawn, walls)
-print(f"faces {len(faces)}:", [(tuple(rnd(v, 0) for v in w[len(w) // 2][:2]), rnd(w[len(w) // 2][3] - w[len(w) // 2][2], 1), 2 * len(w)) for w in faces][:24])
-drawn = stand(drawn, faces)
-walls += faces
 # A steep face without a wall is a slope: no cliffs of single cells.
 walled = np.zeros((NA, NL), bool)
 for w in walls:
@@ -668,6 +638,53 @@ for t in LINES:
 drawn = stand(drawn, beside, 0.05)
 walls += beside
 
+# --- the other faces of a deep cut: a cliff of the land that no road carries gets a wall on its middle line
+def cliffs(drawn, walls):
+    hi, lo = ndimage.maximum_filter(drawn, 5), ndimage.minimum_filter(drawn, 5)
+    near = np.ones((NA, NL), bool)
+    for w in walls:
+        for p, q in zip(w[:-1], w[1:]):
+            for f in np.linspace(0, 1, 4):
+                x, z = int(round(p[0] + (q[0] - p[0]) * f - A0)), int(round(p[1] + (q[1] - p[1]) * f - L0))
+                if 0 <= x < NA and 0 <= z < NL: near[x, z] = False
+    face = (hi - lo > DEEP_M) & (ndimage.distance_transform_edt(near) > 4) & (road_w > 0.4) & (inset > RIM_M) & (d > TRACK_CLEAR_M)
+    level = ndimage.gaussian_filter(drawn - (ndimage.maximum_filter(drawn, 9) + ndimage.minimum_filter(drawn, 9)) / 2, 1.0)
+    found = []
+    for line in contour_generator(z=level.T).lines(0.0):
+        ok = grid(face.astype(float), line[:, 0] + A0, line[:, 1] + L0) > 0.5
+        k = 0
+        while k < len(ok):
+            if not ok[k]: k += 1; continue
+            e = k
+            while e + 1 < len(ok) and ok[e + 1:e + 4].any(): e += 1
+            run = line[k:e + 1]
+            k = e + 1
+            if len(run) < 4: continue
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(run, axis=0).T))]
+            if s[-1] < 8: continue
+            t = np.linspace(0, s[-1], max(3, int(s[-1] / 2)))
+            pts = np.c_[[ndimage.gaussian_filter1d(np.interp(t, s, run[:, c]), 2.0, mode="nearest") for c in (0, 1)]].T + [A0, L0]
+            u = np.gradient(pts, axis=0)
+            u /= np.hypot(*u.T)[:, None] + 1e-9
+            out = np.c_[-u[:, 1], u[:, 0]]
+            if np.median(grid(drawn, *(pts + out * 3).T) - grid(drawn, *(pts - out * 3).T)) < 0: out = -out
+            top = ndimage.gaussian_filter1d(np.median([grid(drawn, *(pts + out * o).T) for o in (3, 4, 5)], axis=0), 1.0, mode="nearest")
+            base = ndimage.gaussian_filter1d(np.median([grid(drawn, *(pts - out * o).T) for o in (2, 3, 4)], axis=0), 1.0, mode="nearest")
+            # A short piece only fills the gap between two walls. An end near a wall meets it.
+            ends = [min(((np.hypot(q[0] - e[0], q[1] - e[1]), q) for w in walls for q in (w[0], w[-1])), key=lambda c: c[0]) for e in (pts[0], pts[-1])]
+            if s[-1] < 18 and max(e[0] for e in ends) > 9: continue
+            if s[-1] < 18 and np.hypot(*(pts[-1] - pts[0])) < s[-1] / 2: continue
+            for m, (far, q) in ((0, ends[0]), (-1, ends[1])):
+                if far < 9: pts[m], top[m], base[m] = q[:2], q[3], q[2]
+            if np.median(top - base) > DEEP_M: found.append([[*pts[m], base[m], max(top[m], base[m] + 0.3), *out[m]] for m in range(len(pts))])
+    return found
+
+
+faces = cliffs(drawn, walls)
+print(f"faces {len(faces)}:", [(tuple(rnd(v, 0) for v in w[len(w) // 2][:2]), rnd(w[len(w) // 2][3] - w[len(w) // 2][2], 1), 2 * len(w)) for w in faces][:24])
+drawn = stand(drawn, faces)
+walls += faces
+
 # --- a cover: the land over a line lies on a roof. Below it the bed goes on, with a wall behind and an arcade towards the open side
 roofs, roofed_at = [], np.zeros((NA, NL), bool)
 for run in covers:
@@ -702,6 +719,10 @@ for hall in CFG.get("halls", []):
         m = (along > -1) & (along < 6.5) & (across < hall["left"]) & (across > -hall["right"])
         drawn[sl] = np.where(m, np.minimum(drawn[sl], t[q, 2] + TRACK_BED), drawn[sl])
 drawn -= np.where(inset < RIM_M, 0.35 * (1 - np.clip(inset / RIM_M, 0, 1)) + 0.05, 0.0)
+
+# A ridge of one or two metres is what two cuts leave of the survey between them, never land.
+flat = ndimage.grey_opening(drawn, size=3)
+drawn = np.where(drawn - flat > 0.8, flat, drawn)
 
 # --- classes of ground: 0 land, 1 grass, 2 road edge, 3 track bed
 kind = np.zeros((NA, NL), np.uint8)
@@ -823,12 +844,22 @@ for r in roads:
 print(f"roads {len(out)}, mouths {len(mouths)}, walls {len(walls)}, covers {[len(r) for r in roofs]}")
 
 
-# No wall stands on a track.
+# No wall stands on a track, and none floats where the bed of a line took the land behind it away.
+road_top = np.where(road_w < 2, road_at, -np.inf)
+
+
+def carries(p):
+    side = np.array(p[4:]) * (1 if p[3] > p[2] else -1)
+    at = np.array(p[:2]) + side * np.arange(1, 7)[:, None]
+    x, z = np.clip(np.rint(at - [A0, L0]).astype(int), 0, [NA - 1, NL - 1]).T
+    return max(drawn[x, z].max(), road_top[x, z].max()) > max(p[2], p[3]) - 1.5
+
+
 clear = []
 for w in walls:
     run = []
     for p in [*w, None]:
-        if p is not None and grid(d, p[0], p[1]) > 2.6: run.append(p); continue
+        if p is not None and grid(d, p[0], p[1]) > 2.6 and carries(p): run.append(p); continue
         if len(run) > 1: clear.append(run)
         run = []
 walls = clear

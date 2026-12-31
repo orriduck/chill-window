@@ -36,47 +36,13 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     else walls.push(w)
   }
   const strand = (a: number, l: number) => walls.find(w => near(w, a, l))
-  const join = (first: Wall | undefined, last: Wall | undefined, bend: number[][]) => {
-    if (!first || !last) return
-    const p = first.slice(-7, -1), q = last.slice(0, 6)
-    const path = [p, ...bend, q], run = [0]
-    for (let i = 1; i < path.length; i++) run.push(run[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
-    const rows = bend.flatMap(([a, l], i) => {
-      const t = run[i + 1] / run[run.length - 1]
-      const u = path[i + 2][0] - path[i][0], v = path[i + 2][1] - path[i][1], len = Math.hypot(u, v)
-      const sign = v * p[4] - u * p[5] < 0 ? -1 : 1
-      return [a, l, p[2] + t * (q[2] - p[2]), p[3] + t * (q[3] - p[3]), sign * v / len, -sign * u / len]
-    })
-    walls.splice(walls.indexOf(first), 1)
-    walls.splice(walls.indexOf(last), 1)
-    walls.push([...first.slice(0, -1), ...rows, ...last])
-  }
-  // The class-2 returns break under the elevated spans. Follow the open
-  // ramp outside the travelled lanes. Interpolate only between measured ends.
-  join(strand(-391.61, 51.36), strand(-452.61, 96.87), [[-429.3, 72.1], [-438.9, 80.5], [-446.8, 89]])
-  join(strand(-434.69, 65.5), strand(-467.46, 104.73), [[-449, 78.6], [-457.4, 88.7], [-463, 97]])
   // Follow the one-metre ground break round the three ramp noses.
   // The upper return on the east ramp is a separate tier above the cut.
   const ramp = strand(-420.25, 69.82)
   if (ramp) walls.splice(walls.indexOf(ramp), 1, [-429.5, 88, 0, 3.55, 1, 0, -429, 80, -1, 3.68, 1, 0.1,
     -426.7, 74, -3.6, 3.74, 0.86, 0.51, -424, 71, -4.4, 3.69, 0.48, 0.88, ...ramp])
-  const fork = strand(-449.16, 67.63)
-  if (fork) walls.splice(walls.indexOf(fork), 1, [-460.5, 79, -3.6, -1.12, 0.72, 0.69,
-    -455, 72.6, -3.8, -0.1, 0.66, 0.75, ...fork])
   walls.push([-483.3, 105.2, -1.9, 0.3, 0.7, 0.71, -479.5, 103.8, -2.7, 0.61, 0.4, 0.92,
     -474.3, 101, -4.5, 0.56, 0.34, 0.94, -468, 100, -5, 0.42, 0.13, 0.99, 0])
-  // The street decks interrupt the survey at the lip, but their bearing
-  // faces continue below the street. Join only across the mapped spans.
-  join(strand(-677.78, 1126.82), strand(-705.62, 1201.85), [])
-  join(strand(-631.32, 1028.23), strand(-677.78, 1126.82), [[-673.25, 1119.52]])
-  const overlap = strand(-673.25, 1119.52)
-  if (overlap && !strand(-677.78, 1126.82)) walls.splice(walls.indexOf(overlap), 1)
-  join(strand(-775.63, 1262.02), strand(-704.34, 1070.09), [])
-  join(strand(-556.19, 660.79), strand(-589.02, 855.04), [])
-  join(strand(-556.19, 660.79), strand(-610.8, 943.27), [])
-  join(strand(-551.4, 551.56), strand(-556.19, 660.79), [])
-  join(strand(-550.16, 472.43), strand(-551.4, 551.56), [])
-  join(strand(-537.68, 387.21), strand(-550.16, 472.43), [[-546.7, 431], [-549.2, 448]])
   // On the other side of the railway, follow the class-2 break where
   // the street shields it from above. Keep the setback at the abutment.
   const bank = strand(-642.73, 806.08)
@@ -89,17 +55,6 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     -731, 1046, 2.6, 5.25, -0.96, 0.28, -728, 1054, 2.1, 5.87, -0.97, 0.26,
     ...abutment.slice(0, -1), -722.9, 1069, 0.5, 7.56, -0.98, -0.18,
     -726, 1076, 0.5, 7.18, -0.91, -0.42, -730, 1085, 0.6, 5.8, -0.91, -0.42, 0])
-  // The gore between the entrance ramp and the Pike narrows to a point.
-  // Turn the wall back along the slip lane instead of spanning its mouth.
-  const gore = strand(-538.13, 329.69)
-  if (gore) {
-    walls.splice(walls.indexOf(gore), 1, [...gore.slice(0, -1), -541.7, 358, -0.05, 2.36, 1, 0, -542.3, 366, -0.1, 1.6, 1, 0,
-      -542.7, 371, -0.15, 0.05, 1, 0, 0])
-  }
-  const slip = strand(-537.68, 387.21)
-  if (slip) walls.splice(walls.indexOf(slip), 1, [-511.9, 343, 0.5, 0.85, 0.73, 0.68, -521, 354, 0.23, 2.35, 0.81, 0.59,
-    -528.8, 366, -0.04, 3.3, 0.9, 0.44, -534, 377, -0.18, 3.82, 0.94, 0.34, ...slip])
-
   // A coarse ground triangle can reach through a vertical face. Set
   // back the break in slope under the verge, keeping the original high
   // side beyond it. Only touch vertices immediately beside this cut.

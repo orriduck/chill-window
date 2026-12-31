@@ -374,7 +374,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   // meet under the viaduct, with different headings and slopes. Paint the
   // crosswalks in their own ribbons so a flat overlay cannot cut the slope.
   const atLanding = (r: Road, p: P3) => boston && r.cls === 2 && r.half === 8 && Math.hypot(p[0] + 815.1, p[1] - 129) < 0.1
-  const landing = roads.find(r => r.bridge && atLanding(r, r.pts[0]))
+  const landing = roads.find(r => atLanding(r, r.pts[0]))
   for (const r of roads) {
     const lift = roadLift(r), surface = joined.has(r) ? decks : acc
     const half = Math.min(16, r.half)

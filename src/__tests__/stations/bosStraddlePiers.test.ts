@@ -1,3 +1,4 @@
+import { bostonRoad } from './bostonRoads'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
@@ -124,7 +125,7 @@ describe('Boston South straddle bents & unsupported elevated spans', () => {
     ]
 
     for (const target of mustSupport) {
-      const r = roads[target.id]
+      const r = roads[bostonRoad(roads, target.id)]
       expect(r.bridge, target.label).toBe(true)
       const total = r.run[r.run.length - 1]
       const supports = [0]
