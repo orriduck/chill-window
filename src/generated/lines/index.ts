@@ -27,7 +27,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'portland-me',
     openSide: 0,
     leadM: 0,
-    legM: 193927
+    legM: 193927,
+    landmarks: () => import('./boston-portland/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'brunswick-waterville-me',
@@ -169,7 +170,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'brunswick',
     openSide: 0,
     leadM: 0,
-    legM: 13854
+    legM: 13854,
+    landmarks: () => import('./freeport-brunswick/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'galesburg-chicago-union',
@@ -367,7 +369,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'freeport',
     openSide: 0,
     leadM: 0,
-    legM: 32287
+    legM: 32287,
+    landmarks: () => import('./portland-freeport/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'poughkeepsie-penn',

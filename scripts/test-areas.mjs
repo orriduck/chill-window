@@ -33,13 +33,27 @@ const EVERYTHING = /^(package(-lock)?\.json|vite\.config\.ts|tsconfig\.json|src\
 /** Source that only `core` covers. */
 const CORE_ONLY = /^src\/(core|audio|__tests__\/(core|baselines))\/|^src\/(main\.tsx|[\w-]+\.(css|d\.ts))$/
 
+/** Recursively lists test source files inside `dir`, skipping fixture subdirectories and data files. */
+function testFilesIn(dir) {
+  const out = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name)
+    if (entry.isDirectory()) out.push(...testFilesIn(full))
+    else if (entry.isFile() && /\.(tsx?|mjs|js)$/.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
 /** The groups whose tests import this file by name. */
 function importersOf(file) {
   const wanted = resolve(ROOT, file).replace(/(\/index)?\.(tsx?|mjs|json)$/, '')
   return Object.keys(AREAS).filter((area) => {
     const folder = resolve(ROOT, 'src/__tests__', area)
-    return readdirSync(folder).some((name) => [...readFileSync(resolve(folder, name), 'utf8').matchAll(/from '(\.[^']+)'/g)]
-      .some(([, spec]) => resolve(folder, spec).replace(/(\/index)?\.(tsx?|mjs|json)$/, '') === wanted))
+    return testFilesIn(folder).some((testFile) => {
+      const fromDir = dirname(testFile)
+      return [...readFileSync(testFile, 'utf8').matchAll(/from '(\.[^']+)'/g)]
+        .some(([, spec]) => resolve(fromDir, spec).replace(/(\/index)?\.(tsx?|mjs|json)$/, '') === wanted)
+    })
   })
 }
 
