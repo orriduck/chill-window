@@ -1,7 +1,9 @@
+import { emitRailJoint, type RailJoint } from './railJoints'
 import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, GAUGE_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M, STEEL_PLATE, TRACK_BED_Y, TRACK_FOOT_HALF_M, TRACK_SLEEPER_TOP_Y, type SleeperPoses, type TrackNode, type TrackSink, emitTrackRails } from './trackSection'
 
 /**
- * All tracks of one place as one surface. Each track lays only the ground that is nearer to it than to another track,
+ * All tracks of one place as one surface. The phase of a track counts sleepers: one is `SLEEPER_PITCH_M` in it, whatever the track's own pitch is.
+ * Each track lays only the ground that is nearer to it than to another track,
  * and both sides give the border the same height, so beds never overlap or leave a gap. Where two tracks are too near
  * for two rows of sleepers, the track of the higher rank carries both on long ones. `fixed` tracks are drawn elsewhere
  * (the running lines); the others join them. Rules and sources: `.agents/skills/track-tool/SKILL.md`.
@@ -13,6 +15,12 @@ export interface NetTrack {
   rank?: number
   /** The track goes on past both ends, with sleepers at the multiples of the pitch. */
   anchored?: boolean
+  /** Distance of the sleepers, by default `SLEEPER_PITCH_M`. */
+  pitchM?: number
+  /** Distance along the whole line where `along` is 0: the sleepers stand at the multiples of the pitch from the start of the line. */
+  fromS?: number
+  /** Places where two lengths of rail meet, in order along each rail. */
+  joints?: readonly RailJoint[]
   /** A track drawn elsewhere shares the sleepers here: no raised shoulder on this side. */
   flat?(along: number, left: boolean): boolean
 }
@@ -47,6 +55,8 @@ const LEVEL_LOOK_M = 5
 const LEVEL_FADE_M = 24
 const LEVEL_GRADE = 0.015
 const RAIL_CLEAR_M = 0.078
+/** Half the length of a joint. */
+const JOINT_CLEAR_M = 0.6
 const EPS_M = 0.01
 /** Steel plate under a rail on a long sleeper. */
 const PLATE_M = 0.01
@@ -59,6 +69,7 @@ interface Hit { track: number; a: number; d: number; along: number; y: number; c
 
 const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 const cellKey = (i: number, j: number): number => (i + 65_536) * 131_072 + (j + 65_536)
+const stretch = ({ pitchM = SLEEPER_PITCH_M }: NetTrack): number => SLEEPER_PITCH_M / pitchM
 const lerpNode = (p: TrackNode, q: TrackNode, t: number): TrackNode => {
   const m = (a: number, b: number) => a + (b - a) * t, px = m(p.px, q.px), pz = m(p.pz, q.pz), l = Math.hypot(px, pz) || 1
   return { x: m(p.x, q.x), y: m(p.y, q.y), z: m(p.z, q.z), px: px / l, pz: pz / l, along: m(p.along, q.along), toeY: m(p.toeY, q.toeY), cant: m(p.cant ?? 0, q.cant ?? 0) }
@@ -82,7 +93,7 @@ export class TrackNetwork {
     const order = tracks.map((_, i) => i).sort((a, b) => Number(!!tracks[b].fixed) - Number(!!tracks[a].fixed) || (tracks[a].rank ?? 0) - (tracks[b].rank ?? 0) || length(tracks[b]) - length(tracks[a]) || a - b)
     this.rank = []
     order.forEach((t, r) => { this.rank[t] = r })
-    this.phases = tracks.map((t) => [{ from: t.nodes[0].along, at: t.nodes[0].along, scale: 1 }])
+    this.phases = tracks.map((t) => [{ from: t.nodes[0].along, at: this.start(t, t.nodes[0].along), scale: stretch(t) }])
     tracks.forEach((t, track) => {
       for (let i = 1; i < t.nodes.length; i++) {
         const p = t.nodes[i - 1], q = t.nodes[i], id = this.segs.push({ track, i }) - 1
@@ -99,6 +110,8 @@ export class TrackNetwork {
       }
     })
   }
+
+  private start(t: NetTrack, along: number): number { return (along + (t.fromS ?? 0)) * stretch(t) }
 
   /** True when track `a` carries the shared sleepers of the two. */
   above(a: number, b: number): boolean { return this.rank[a] < this.rank[b] }
@@ -275,14 +288,14 @@ export class TrackNetwork {
     }
     if (free.length) {
       const first = free[0], last = free[free.length - 1]
-      if (first.from === nodes[0].along) first.a ??= this.joint(track, nodes[0], false) ?? (this.tracks[track].anchored ? first.from : undefined)
-      if (last.to === nodes[nodes.length - 1].along) last.b ??= this.joint(track, nodes[nodes.length - 1], true) ?? (this.tracks[track].anchored ? last.to : undefined)
+      if (first.from === nodes[0].along) first.a ??= this.joint(track, nodes[0], false) ?? (this.tracks[track].anchored ? this.start(this.tracks[track], first.from) : undefined)
+      if (last.to === nodes[nodes.length - 1].along) last.b ??= this.joint(track, nodes[nodes.length - 1], true) ?? (this.tracks[track].anchored ? this.start(this.tracks[track], last.to) : undefined)
     }
     if (free.length) this.phases[track] = free.map(({ from, to, a, b }) => {
-      const len = to - from
-      if (a === undefined) return { from, at: b === undefined ? from : b - len, scale: 1 }
+      const k = stretch(this.tracks[track]), len = (to - from) * k
+      if (a === undefined) return { from, at: b === undefined ? this.start(this.tracks[track], from) : b - len, scale: k }
       const rest = b === undefined || len < 12 ? 0 : b - a - len, turn = rest - Math.round(rest / SLEEPER_PITCH_M) * SLEEPER_PITCH_M
-      return { from, at: a, scale: len > 0 ? 1 + turn / len : 1 }
+      return { from, at: a, scale: len > 0 ? k * (1 + turn / len) : k }
     })
   }
 
@@ -498,7 +511,7 @@ export class TrackNetwork {
     const owner = this.owner(track, mid), on = (n: TrackNode): Hit => (owner.track === track ? owner : (this.group(track, n, this.seen(track, n)).all.find((o) => o.track === owner.track) ?? { ...owner, along: owner.along + owner.dir * (n.along - mid.along) })), hp = on(p1), hq = on(q1), along = (n: TrackNode, at: TrackNode, c: number): number => {
       if (owner.track === track) return this.phase(track, n === p ? n.along : n.along - 1e-6)
       const h = at === p1 ? hp : hq
-      return this.phase(owner.track, h.along) + h.dir * c * h.turn
+      return this.phase(owner.track, h.along) + h.dir * c * h.turn * stretch(this.tracks[owner.track])
     }
     const at = (n: TrackNode, [c, y]: [number, number]): [number, number, number] => [n.x + n.px * c, n.y + y, n.z + n.pz * c]
     const run = (cols: [number, number][]): number[] => {
@@ -540,6 +553,10 @@ export class TrackNetwork {
         }
       }
       for (const [x, y] of keep) emitTrackRails(x ? lerpNode(p, q, x) : p, y < 1 ? lerpNode(p, q, y) : q, sink, [c])
+      if (!sink.coarse) for (const joint of this.tracks[track].joints ?? []) {
+        const at = (joint.along - p.along) / len
+        if (joint.rail * c > 0 && at >= 0 && at < 1 && keep.some(([x, y]) => (at - x) * len > JOINT_CLEAR_M && (y - at) * len > JOINT_CLEAR_M || (x === 0 && y === 1))) emitRailJoint(lerpNode(p, q, at), joint, sink)
+      }
     }
   }
 }

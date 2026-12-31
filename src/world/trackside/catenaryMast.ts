@@ -4,6 +4,7 @@ import { roomForMast } from '../crossings'
 import { evaluateCurvature, type SplineSample } from '../WorldSpline'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { mastLegsClear, underStationKitOverpass, underYardGantry } from '../stations/stationKits'
+import { beamSites } from './catenaryBeamSites'
 import { box, cyl, insulator, tube } from './paintedParts'
 
 /** Overhead line masts of the open line: one steel mast with a hinged cantilever beside each track. */
@@ -76,8 +77,9 @@ export function secondWireLat(line: CatenaryLine, s: number): number | null {
   return lat < SINGLE_TRACK_M || surveyedSecondTrackDrop(s) > 0 ? null : lat
 }
 
-function siteAt(line: CatenaryLine, s: number): CatenarySite | null {
-  if (line.hasOverhead?.(s) === false || line.isTerminusReturn?.(s) || underYardGantry(s) || !roomForMast(s) || !mastLegsClear(s, line.track2LateralM(s))) return null
+/** A place where the overhead line may have a support, on masts or on a beam. */
+export function openPlace(line: CatenaryLine, s: number): CatenarySite | null {
+  if (line.hasOverhead?.(s) === false || line.isTerminusReturn?.(s) || underYardGantry(s) || !roomForMast(s)) return null
   const smp = line.sampleLocal(s)
   if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) return null
   if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) return null
@@ -88,15 +90,19 @@ function siteAt(line: CatenaryLine, s: number): CatenarySite | null {
   return { s, smp, right }
 }
 
+/** Masts keep this far from a beam, so they stand only where the beams leave a gap. */
+const BEAM_CLEAR_M = 50
+
 /** Places of the masts in [minS, maxS], in order. */
 export function catenarySites(line: CatenaryLine, minS: number, maxS: number): CatenarySite[] {
-  const out: CatenarySite[] = []
+  const out: CatenarySite[] = [], beams = beamSites(line, minS - BEAM_CLEAR_M, maxS + BEAM_CLEAR_M)
   for (let slot = Math.floor(minS / MAST_SLOT_M) * MAST_SLOT_M; slot <= maxS; slot += MAST_SLOT_M) {
     let placed = false
     for (const phase of MAST_PHASES_M) {
       const s = slot + phase
       if (s < minS || s > maxS || (placed && Math.abs(evaluateCurvature(s)) < TIGHT_CURVE)) continue
-      const site = siteAt(line, s)
+      if (!mastLegsClear(s, line.track2LateralM(s)) || beams.some((b) => Math.abs(b.s - s) < BEAM_CLEAR_M)) continue
+      const site = openPlace(line, s)
       if (!site) continue
       out.push(site)
       placed = true

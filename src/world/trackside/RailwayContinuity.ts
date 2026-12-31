@@ -20,6 +20,7 @@ import { DOUBLE_TRACK_CENTER_LAT_M, getLegAtDistance, sceneryFloor } from '../Gl
 import { roadBlocksFence } from '../roadClearance'
 import { trackGrassShare } from '../trackClearance'
 import { clearOfTracks, onStationKitViaduct, underStationKitOverpass, underYardGantry } from '../stations/stationKits'
+import { beamSites } from './catenaryBeamSites'
 import { CONTACT_Y, MAST_SLOT_M, MESSENGER_Y, catenarySites } from './catenaryMast'
 import { onGreatBridge } from '../regions/LegStructures'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
@@ -85,6 +86,9 @@ export interface RailwayContinuityContext {
 
 /** Sag of the upper wire in a span of 60 m; it grows with the square of the span. */
 const SAG_60_M = 0.95
+/** Between beams the wire is pulled tighter. */
+const SAG_MAX_M = 1.1
+const BEAM_SPAN_M = 92
 /** Droppers hang the contact wire on the upper wire. They are thinner than both. */
 const DROPPER_PITCH_M = 8
 const DROPPER_SHARE = 0.4
@@ -300,6 +304,7 @@ export class RailwayContinuitySystem {
     const startS = Math.floor((centerS - WIRE_GEOM_BACK_M) / stepM) * stepM
     const endS = Math.ceil((centerS + WIRE_GEOM_AHEAD_M) / stepM) * stepM
     const supports = catenarySites(ctx, startS - MAST_SLOT_M, endS + MAST_SLOT_M).map((site) => site.s)
+    for (const { s } of beamSites(ctx, startS - BEAM_SPAN_M, endS + BEAM_SPAN_M)) supports.push(s)
     for (let s = Math.floor(startS / 30) * 30 + 15; s <= endS; s += 30) if (underYardGantry(s)) supports.push(s)
     supports.sort((a, b) => a - b)
     const decks: number[] = []
@@ -314,8 +319,8 @@ export class RailwayContinuitySystem {
       while (next < supports.length && supports[next] < s) next++
       while (next > 0 && supports[next - 1] >= s) next--
       const before = supports[next - 1] ?? -Infinity, after = supports[next] ?? Infinity
-      const half = Math.min(MAST_SLOT_M / 2, (after - before) / 2), d = Math.min(half, s - before, after - s)
-      const free = MESSENGER_Y - SAG_60_M * (half / (MAST_SLOT_M / 2)) ** 2 * (1 - (1 - d / half) ** 2)
+      const span = after - before, half = Math.min(span > BEAM_SPAN_M ? MAST_SLOT_M / 2 : Infinity, span / 2), d = Math.min(half, s - before, after - s)
+      const free = MESSENGER_Y - Math.min(SAG_MAX_M, SAG_60_M * (half / (MAST_SLOT_M / 2)) ** 2) * (1 - (1 - d / half) ** 2)
       let deck = deckOverLine(s)
       for (const at of decks) deck = Math.min(deck, Math.abs(at - s))
       return baseY + Math.min(free, UNDER_DECK_MESSENGER_M + (deck / UNDER_DECK_RAMP_M) * (MESSENGER_Y - UNDER_DECK_MESSENGER_M))

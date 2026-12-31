@@ -4,7 +4,7 @@ import { tslNoise2D } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
 import { SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, uTrackWet } from './trackBedPattern'
 import { isLongSleeper, sleeperGeometry } from './sleeperGeometry'
-import { SLEEPER_BOX_H_M, STEEL_FOOT, STEEL_PAINTED, STEEL_PLATE, SLEEPER_POSE as POSE, SLEEPER_CELL_M, sleeperGrid, type SleeperGrid, type SleeperPoses } from './trackSection'
+import { SLEEPER_BOX_H_M, STEEL_FOOT, STEEL_GAP, STEEL_PAINTED, STEEL_PLATE, STEEL_RED, STEEL_WHITE, SLEEPER_POSE as POSE, SLEEPER_CELL_M, sleeperGrid, type SleeperGrid, type SleeperPoses } from './trackSection'
 import { trainWindowSpillNode } from './trainWindowSpill'
 import type { SleeperKind } from './trackside/sleepers'
 
@@ -117,6 +117,9 @@ function createRailMaterial(steel: any): THREE.MeshStandardNodeMaterial {
     rust.assign(mix(rust, color('#5b5049'), head))
     rust.assign(mix(rust, color('#d3d4d1').mul(mix(float(0.88), float(1.03), wear)), band))
     rust.assign(mix(rust, color('#8b9090').mul(mix(float(0.82), float(1.02), grain)), painted))
+    rust.assign(mix(rust, color('#0d0b0a'), from(STEEL_GAP)))
+    rust.assign(mix(rust, color('#a3271d'), from(STEEL_RED)))
+    rust.assign(mix(rust, color('#e2e0d8'), from(STEEL_WHITE)))
     return rust
   })()
   rail.roughnessNode = mix(mix(mix(float(0.78), float(0.92), grain), float(0.55), painted), mix(float(0.3), float(0.1), uTrackWet.mul(0.88)), band)

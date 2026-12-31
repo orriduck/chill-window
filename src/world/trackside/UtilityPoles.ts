@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { countryAtS, getLegAtDistance } from '../GlobalRailNetwork'
+import { GLOBAL_STATIONS, countryAtS, getLegAtDistance, getStationStopS } from '../GlobalRailNetwork'
 import { legScapeCover, legWaterY } from '../legScape'
 import { roadBlocksFence } from '../roadClearance'
 import { legHousesNear } from '../stations/houseFootprints'
@@ -79,8 +79,29 @@ export function buildUtilityPoleGeometry(): THREE.BufferGeometry {
   return geometry
 }
 
+/**
+ * Boston to Portland has no pole line along the track. The map shows wires beside it in these places only: metres of route from and to,
+ * and metres to the right of the track (docs/research/trackside-by-country.md).
+ */
+const DOWNEASTER_FROM_M = 5_455
+const DOWNEASTER_POLES: readonly (readonly [number, number, number])[] = [
+  [38_787, 39_041, 19.6], [39_693, 40_050, -20.4], [53_149, 53_352, -17], [63_558, 65_112, -11.3], [101_816, 102_016, 19.5], [102_097, 102_581, -11.3], [122_293, 122_638, 23.8]
+]
+let downeaster: readonly [number, number] | null = null
+
+/** Offset of the mapped poles at `s`: null where the map has none, undefined on every other line. */
+export function mappedPoleLat(s: number): number | null | undefined {
+  downeaster ??= [stopOf('boston-south'), stopOf('portland-me')]
+  if (s < downeaster[0] || s > downeaster[1]) return undefined
+  const from = s - downeaster[0] + DOWNEASTER_FROM_M
+  return DOWNEASTER_POLES.find(([a, b]) => from >= a && from <= b)?.[2] ?? null
+}
+const stopOf = (id: string): number => getStationStopS(GLOBAL_STATIONS.findIndex((st) => st.id === id) + 1)
+
 /** North America and the former Soviet railways keep a pole line beside the track; elsewhere the cables lie in a duct. */
 export function hasPoleLine(s: number): boolean {
+  const mapped = mappedPoleLat(s)
+  if (mapped !== undefined) return mapped !== null
   const family = signalFamilyForCountry(countryAtS(s))
   return family === 'us' || family === 'ca' || family === 'osjd'
 }
@@ -110,8 +131,9 @@ export class UtilityPoles {
   private site(s: number, ctx: UtilityPoleContext): { x: number; y: number; z: number; rx: number; rz: number } | null {
     if (!hasPoleLine(s) || ctx.hasOverhead?.(s) || ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s)) return null
     const smp = ctx.sampleLocal(s)
-    if (ctx.skip(s, smp) || smp.tunnelFactor > 0.05 || smp.viaductFactor > 0.05 || smp.stationFactor > 0.08) return null
-    const side = sideOf(s), lat = side < 0 ? -POLE_LAT_M : ctx.track2LateralM(s) + POLE_LAT_M
+    const mapped = mappedPoleLat(s)
+    if ((mapped === undefined && ctx.skip(s, smp)) || smp.tunnelFactor > 0.05 || smp.viaductFactor > 0.05 || smp.stationFactor > 0.08) return null
+    const side = sideOf(s), lat = mapped ?? (side < 0 ? -POLE_LAT_M : ctx.track2LateralM(s) + POLE_LAT_M)
     if (clearOfTracks(s, lat, TRACK_CLEAR_M) !== lat) return null
     const cover = legScapeCover(s, lat)
     if (cover && (cover.lake || cover.built > BUILT_MAX)) return null

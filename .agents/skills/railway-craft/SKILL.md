@@ -102,11 +102,14 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 
 ## 6. Open Gaps
 
-- **Country sleeper pitch, fasteners and trackside detail:** regional sleeper pitch (US ties stand 0.495 m apart), clip shapes per country, tension weights of the overhead line, insulated rail joints, hand levers in yards, noise barriers near dense cities, abutments between viaduct and bank.
+- **Country sleeper pitch, fasteners and trackside detail:** sleeper pitch of Russia, Japan and the UK, clip shapes per country, tension weights of the overhead line, hand levers in Austrian side tracks (a third of them), noise barriers near dense cities, abutments between viaduct and bank.
 - **Border neutral section (not built):** where the current changes at a country border, the train would coast at 40 to 50 km/h, with a sign (`microDetailSitesInRange()` in `TracksideSigns.ts`) and sound. No message on the screen.
 
 Kept lessons:
 
+- Ask first whether a part stands on this line at all. Boston to Portland has almost no poles, and the old New Haven beams end at New Haven. Mapped counts and sources: `docs/research/trackside-by-country.md`.
+- A beam takes the place of the masts within 50 m (`catenarySites` leaves them out), and the wires must read both `catenarySites` and `beamSites`.
+- The land beside the line is level for 8 to 12 m. A test for a cutting must look 15 m past the drain.
 - Far things need no second mast or wire builder: masts and wires read `catenarySites`, or a wire hangs beside its mast.
 - A signal lamp of 10 cm is smaller than a pixel past about 150 m. The glow keeps it visible at night; more gain on the lens only turns it white.
 - The half-cylinder hood of a signal turns by −π/2 about X to stand above the lens. The mast ends below the glass (`signalStyles.ts`).
