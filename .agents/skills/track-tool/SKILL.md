@@ -22,6 +22,7 @@ Status: the tool lays every track of the game: the running lines, the station ki
 | `src/world/secondTrack.ts` | Where the running line has a second track, and how far it lies from the first |
 | `src/world/lineJoins.ts` | Places where a track joins a running line |
 | `src/world/trackBedPattern.ts` | Look of ballast and sleepers, near and far |
+| `src/world/sleeperGeometry.ts` | Solid sleepers with plates, clips and spikes, one shape per kind |
 | `src/world/stations/kitTrackLay.ts`, `kitTrackWorker.ts`, `kitTrackJob.ts` | Lays the tracks of one kit in a web worker |
 | `src/world/stations/yardGround.ts`, `yardGroundMap.ts` | Railway ground between and beside the tracks |
 | `tools/station-packs/trackCuts.mjs` | Cuts the measured ground under low tracks |
@@ -45,6 +46,8 @@ The running lines are edges too. The game line keeps its own position: other tra
 | --- | --- | --- |
 | Gauge | 1.435 m | Standard gauge |
 | Sleeper pitch | 0.60 m | [St. Pölten thesis, 4.1.3](https://phaidra.ustp.at/api/object/o:3903/download); US 19.5 in (0.495 m): [UP drawing 5015](https://www.up.com/emp/engineering/mapcontent/standards/track%20standard%20drawings/5015.pdf) |
+| Rail | 172 mm high, head 72 mm, foot 150 mm, web 19 mm wide in the model (a 60E1 rail has 16.5 mm) | EN 13674-1, profile 60E1 |
+| Sleeper top, stones between sleepers | 185 mm and 225 mm below the rail top | Photos: a sleeper lies in the stones, only its top 4 cm show |
 | Ballast past the sleeper end, Austria | 0.45 to 0.50 m | [St. Pölten thesis, 4.1.3](https://phaidra.ustp.at/api/object/o:3903/download) |
 | Ballast past the tie end, USA | 6 to 12 in (0.15 to 0.30 m) | [TxDOT rail manual](https://www.txdot.gov/manuals/rrd/rho/exhibit_a_and_pse_design/track_design-i1005639/ballast-i1005789.html) |
 | Ballast below the sleeper | 0.30 m, 0.40 m on fast lines; USA 9 to 12 in | The two sources above |
@@ -70,6 +73,10 @@ A measured centre line always wins over a table value.
 **Sleepers.** One sleeper per place. In a switch, one long sleeper carries both tracks from the points until two normal sleepers fit side by side (centre lines 2.7 m apart). Then two rows start. The first pair stands at the pitch of the long ones.
 
 **Switch.** Blades, frog, wing rails, check rails and a drive. A rail never passes through the opposite rail without a gap at the frog.
+
+**Steel.** `uv[0]` of every rail and switch face says what it is (`STEEL_*` in `trackSection.ts`). Below 1 it is the running surface, and the wheels polish its middle; the web, the foot, plates and painted boxes have their own code. A new steel part must set it, or it shines like a rail head.
+
+**Sleeper kind.** `sleeperKindAtS` decides for the running lines, the yard and the kit: timber in North America, concrete elsewhere and on the electric Northeast Corridor. Do not take it from the country alone, or one switch gets two kinds in one row.
 
 **Ends.** Slab, tunnel, bridge and platform edge each have a square end piece. A dead end has a buffer stop. An edge that leaves the data must be out of view or covered.
 
@@ -98,7 +105,7 @@ Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The
 | --- | --- |
 | Crossed sleepers | Two sleepers cross |
 | Step, hole | The bed has a step above 12 cm or a hole |
-| Bed over sleepers | A bed stands over the sleepers of a track |
+| Bed over sleepers | A bed stands higher than 8 cm below the rail top of a track |
 | In the ground | The land stands more than 0.42 m over the base of a track |
 | End in the air | A dead end hangs more than 1.5 m over the land |
 
@@ -108,6 +115,7 @@ A fault that is not in `tools/station-packs/trackKnown.json` stops the bake. The
 
 Causes of the rows that are left:
 
+- **Step at Ankara** (404 m left): the foot of one slope lies under the bed of the next track. The upper bed covers it.
 - **Hole**: a gap of a few centimetres where three or more borders meet in a crossing of two tracks. No picture shows one.
 - **Step, bed over sleepers**: tracks that cross at different heights (Zürich: flyovers), or a track that the map holds twice.
 - **Crossed sleepers**: one place at Zürich: a branch starts beside its parent in the map, so one sleeper of each stands at the start.
@@ -130,6 +138,9 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 
 ## 8. Known traps
 
+- A sleeper that stands on the bed looks like a plank on a slab. Keep `TRACK_BED_Y` 4 cm below `TRACK_SLEEPER_TOP_Y`, and leave the painted pattern out where solid sleepers stand (`paintedSleeperShare`).
+- Metal of 0.85 on a rail head turns black in the shade of the train: little light comes from the sky map. The heads use 0.5 and a light colour.
+- Fastened sleepers have about 200 triangles. The running lines use them within 190 m of the middle of the train, and the plain shape past that.
 - Two beds over each other flicker. Lifting one by 1 cm only hides it from far away.
 - On a reversing station the line has two branches. Ask for the branch, not only for the nearest point.
 - Boston track is canted. A bed without the cant cuts the lower sleeper ends.

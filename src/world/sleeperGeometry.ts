@@ -4,7 +4,7 @@ import type { SleeperKind } from './trackside/sleepers'
 
 /**
  * Solid sleepers with their plates and clips. x lies across the track, z along it, and the rail seat is the top of a box
- * of `SLEEPER_BOX_H_M`. `aPart`: 0 the sleeper, 1 rusty plate or spike, 2 clip or screw, 3 rail pad.
+ * of `SLEEPER_BOX_H_M`. `aPart`: 0 the sleeper, 1 rusty plate or spike, 2 clip or screw, 3 plastic guide plate.
  */
 type V3 = [number, number, number]
 const TOP = SLEEPER_BOX_H_M / 2
@@ -69,7 +69,6 @@ function build(kind: SleeperKind, long: boolean): THREE.BufferGeometry {
       for (const [u, z] of [[-0.09, 0.05], [0.09, -0.05], [-0.09, -0.055], [0.09, 0.055]]) b.box(seat + u - 0.017, seat + u + 0.017, TOP + 0.013, TOP + 0.043, z - 0.013, z + 0.013, RUST, 0.004)
       continue
     }
-    b.box(seat - 0.078, seat + 0.078, TOP, TOP + 0.013, -0.085, 0.085, PAD)
     for (const u of [-1, 1]) {
       const near = seat + u * 0.078, far = seat + u * 0.165, clip = seat + u * 0.052, bolt = seat + u * 0.118
       b.box(Math.min(near, far), Math.max(near, far), TOP, TOP + 0.026, -0.062, 0.062, PAD, 0.006)

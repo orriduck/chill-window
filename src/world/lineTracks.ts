@@ -43,7 +43,9 @@ export const LINE_AHEAD_M = 2_460
 const SLEEPERS_M = 320
 const HALF_TRAIN_M = 140
 const MAX_SLEEPERS = 4_800
-const MAX_LONG_SLEEPERS = 1_600
+const MAX_PLAIN_SLEEPERS = 4_000
+/** Plates and clips are smaller than a pixel past this from the middle of the train, for the cameras at both ends too. */
+const FASTENINGS_M = 190
 const STEP_M = 2
 const END_M = 0.01
 /** A centre line may leave its true place by this much between two nodes. */
@@ -398,7 +400,7 @@ export class LineTracks {
     this.bed = new QuadPool('LineTrackBallast', mats.bed, BED_SLOTS, BED_FLOATS, [['position', 3, 0], ['normal', 3, 3], ['uv', 2, 6], ['aConcrete', 1, 8]])
     this.rail = new QuadPool('LineTrackRails', mats.rail, RAIL_SLOTS, RAIL_FLOATS, [['position', 3, 0], ['normal', 3, 3], ['aSteel', 1, 6]])
     const field = (name: string, kind: SleeperKind, long: boolean, material: THREE.Material) => {
-      const mesh = new THREE.InstancedMesh(sleeperGeometry(kind, long), material, long ? MAX_LONG_SLEEPERS : MAX_SLEEPERS)
+      const mesh = new THREE.InstancedMesh(sleeperGeometry(kind, long), material, long ? MAX_PLAIN_SLEEPERS : MAX_SLEEPERS)
       mesh.name = name
       mesh.count = 0
       mesh.visible = false
@@ -522,13 +524,13 @@ export class LineTracks {
     const near = [...this.laid.values()].filter((p) => p.tile.near < 2 * SLEEPERS_M), reach = SLEEPERS_M ** 2
     for (const { mesh, kind, long } of this.sleepers) {
       const out = mesh.instanceMatrix.array as Float32Array
-      const most = long ? MAX_LONG_SLEEPERS : MAX_SLEEPERS
+      const most = long ? MAX_PLAIN_SLEEPERS : MAX_SLEEPERS
       let n = 0
       for (const p of near) {
         const dx = p.origin[0] - this.middle[0], dz = p.origin[2] - this.middle[1], src = p[kind]
         for (let o = 0; o < src.length && n < most; o += SLEEPER_POSE) {
-          if (isLongSleeper(src, o) !== long) continue
-          if ((src[o] + dx) ** 2 + (src[o + 2] + dz) ** 2 > reach) continue
+          const away = (src[o] + dx) ** 2 + (src[o + 2] + dz) ** 2
+          if (away > reach || (away > FASTENINGS_M ** 2 || isLongSleeper(src, o)) !== long) continue
           writeSleeper(src, o, out, n++ * 16, p.origin[0] - this.anchor[0], p.origin[1] - this.anchor[1], p.origin[2] - this.anchor[2])
         }
       }

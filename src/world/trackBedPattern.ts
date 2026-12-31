@@ -62,7 +62,7 @@ export function sleeper3dOpacity(cameraDistM: FloatNode): FloatNode {
 
 /**
  * 3D sleeper material that dithers out by camera distance onto the bed pattern. Concrete is cast and pale with rust below
- * the rails; timber is grey-brown creosoted wood with cracks along its grain. No map: the noise is shared.
+ * the rails; timber is dark creosoted wood with cracks along its grain. No map: the noise is shared.
  */
 export function createSleeperMaterial(kind: SleeperKind): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ alphaTest: 0.5 })
@@ -79,7 +79,7 @@ export function createSleeperMaterial(kind: SleeperKind): THREE.MeshStandardNode
   const blotch = tslNoise2D(own.mul(timber ? vec2(2.2, 9) : vec2(5, 5)))
   mat.colorNode = Fn(() => {
     const col = (timber
-      ? mix(mix(color('#4a3c32'), color('#7b7067'), blotch), color('#2c241f'), smoothstep(0.62, 0.86, grain).mul(0.75))
+      ? mix(mix(color('#3a302a'), color('#625850'), blotch), color('#211b18'), smoothstep(0.62, 0.86, grain).mul(0.75))
       : mix(color('#8f8b83'), color('#b3aea4'), blotch).mul(mix(float(0.84), float(1.08), grain))).toVar()
     col.assign(col.mul(mix(float(0.78), float(1.16), tie)))
     col.assign(mix(col, col.mul(vec3(0.55, 0.52, 0.5)), smoothstep(0.6, 0.1, absX).mul(blotch).mul(0.75)))
