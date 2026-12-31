@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
-import { emitTurnoutHardware, turnoutSteel } from '../stations/turnoutHardware'
+import { emitTurnoutHardware, switchGear, turnoutSteel } from '../stations/turnoutHardware'
 import { trackJoints, type RailJoint } from './railJoints'
 import { networkSwitches } from '../stations/trackSwitches'
 import { countryAtS } from './GlobalRailNetwork'
 import type { PortlandRoute } from './boston/portland/route'
+import { hasOverheadLine } from './electrification'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
 import { setLineSwitches, type LineSwitch } from './lineSwitches'
 import { APART_M, ONE_TRACK_M, SHARED_WAY_M, besideBranch, levelledAt, secondTrackAt, sharedWay } from './secondTrack'
@@ -339,7 +340,7 @@ export class LineLayer {
       return sink
     }
     yield* net.lay({ sink: at, rails: at, sleepers: (track, n) => (!own(track, n.along) ? scrap : concreteSleeperWeightAtS(sAt(track, n.along)) > 0.5 ? concrete : timber) })
-    if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along))) {
+    if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along), (on) => { const s = sAt(on, 0); return switchGear(countryAtS(s), hasOverheadLine(s), true) })) {
       for (const [track, along] of [[site.on, site.onAlong], [site.track, site.trackAlong]]) if (!second(track)) switches.push({ s: sAt(track, along), side: site.branchSign })
       emitTurnoutHardware(site, { quad: (a, b, c, d, n, part) => { const steel = turnoutSteel(part, n[1]); push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[steel, 0], [steel, 0], [steel, 0], [steel, 0]]) } })
       yield

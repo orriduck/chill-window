@@ -1565,7 +1565,7 @@ export class StationSurroundingsSystem {
     const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }, joins = new LineJoins()
     yield* buildKitTrackGraph(data.rails ?? [], placer, ex, data.railM ?? ROAD_MAX_DIST_M, graph, data.railMouths, data.railDecks, data.railGuide, data.railMain, data.railJoins)
     const bedCells = baked.has('streets') ? { chunkM: KIT_RAIL_CHUNK_M, far: KIT_RAIL_FAR } : { chunkM: KIT_ROAD_OUTER_CHUNK_M }
-    const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: true, paint: true, bedCells, railCells: { chunkM: KIT_RAIL_3D_CHUNK_M } }), laidTracks = startKitTracks({ ...tracks.input, kind: kit.sleeperKind, fromS: tracks.lines[0]?.s0 ?? 0 })
+    const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: true, paint: true, bedCells, railCells: { chunkM: KIT_RAIL_3D_CHUNK_M } }), laidTracks = startKitTracks({ ...tracks.input, kind: kit.sleeperKind, fromS: tracks.lines[0]?.s0 ?? 0, country: kit.country })
     yield
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     const rooftops = newRooftopProps()

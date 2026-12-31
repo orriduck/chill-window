@@ -1,5 +1,5 @@
 import { networkSwitches } from '../../stations/trackSwitches'
-import { emitTurnoutHardware } from '../../stations/turnoutHardware'
+import { emitTurnoutHardware, switchGear } from '../../stations/turnoutHardware'
 import { STEEL_GAP, STEEL_PLATE, SleeperPoses, facesNormal, sleeperGrid, sleeperPitch, type SleeperGrid, type TrackNode, type TrackSink } from '../trackSection'
 import { TrackNetwork, type NetTrack } from '../trackNetwork'
 import { trackJoints } from '../railJoints'
@@ -29,6 +29,9 @@ const BOX_LID = 0x9fa6a9
 const ROD = 0x6b6f74
 const PLATE = 0x4a3f38
 const GAP = 0x14110f
+const TIE = 0x4a4039
+const RED = 0xa3271d
+const WHITE = 0xdedcd4
 const NODE = 8
 
 /** All tracks of a kit as flat numbers, so that a worker can lay them. The first `fixed` tracks are drawn elsewhere. */
@@ -44,6 +47,7 @@ export interface KitTrackInput {
   kind?: SleeperKind
   /** Route distance where the fixed tracks count from. */
   fromS?: number
+  country?: string
   /** For every node: 1 where the track lies on the ground. Then the result holds the map of the ground around the tracks. */
   onGround?: Uint8Array
   /** Width of the pieces of the beds and of the rails; no width: one piece. */
@@ -190,7 +194,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
     },
     sleepers: input.sleepers ? (track) => (track < fixed || lineM < SLEEPER_3D_MAX_M ? poses : null) : undefined
   })
-  const sites = networkSwitches(net, (track, n) => beside[first[track] + (n === tracks[track].nodes[0] ? 0 : tracks[track].nodes.length - 1)] < SWITCH_MAX_M)
+  const sites = networkSwitches(net, (track, n) => beside[first[track] + (n === tracks[track].nodes[0] ? 0 : tracks[track].nodes.length - 1)] < SWITCH_MAX_M, input.country ? (on) => switchGear(input.country!, input.kind === 'concrete', on < fixed) : undefined)
   const switches = Float64Array.from(sites.filter((site) => site.on < fixed).flatMap((site) => [site.on, site.onAlong, site.branchSign]))
   let siteTris = 0
   for (const site of sites) {
@@ -198,8 +202,8 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
     siteTris += emitTurnoutHardware(site, {
       quad(a, b, c, d, n, part) {
         const top = n[1] > 0.5, v = [a, b, c, d], up: V3 = top ? [0, 1, 0] : n
-        const colour = part === 'box' ? BOX_BODY : part === 'box-lid' ? BOX_LID : part === 'rod' ? ROD : part === 'plate' ? PLATE : top ? RAIL_HEAD : RAIL_RUST
-        beds.for(v).quad(v, () => up, colour, part === 'box' ? PLAIN_CODE : RAIL_STEEL_CODE, (k) => [v[k][1], v[k][1]], top)
+        const colour = part === 'box' ? BOX_BODY : part === 'box-lid' ? BOX_LID : part === 'rod' ? ROD : part === 'timber' ? TIE : part === 'red' ? RED : part === 'white' ? WHITE : part === 'plate' ? PLATE : top ? RAIL_HEAD : RAIL_RUST
+        beds.for(v).quad(v, () => up, colour, part === 'box' || part === 'timber' || part === 'red' || part === 'white' ? PLAIN_CODE : RAIL_STEEL_CODE, (k) => [v[k][1], v[k][1]], top)
       }
     })
   }
