@@ -938,38 +938,39 @@ export function createStationKitMaterials(
   const lotCol = mix(lotTarmac, color('#b8b4a6'), stallStripe)
 
   // 4. Lawns / gardens / parks: color-matched to BladeGrassField/GroundCoverRing (linear Y ~ 0.064–0.070)
-  //    with anti-CLT high-contrast multi-scale turf/blade/clover/soil-fleck detail and macro mottling
-  //    so neither trackside window views nor aerial park overviews wash out into a flat monochrome carpet.
+  //    with restrained organic variation (no cloudy camouflage blotches) and extended mid-field blade/thatch grain.
   //    `rTint` stores raw sRGB bytes, so square it before mixing in linear space (fixes chalky blue/luma lift).
   const rawGrassLin = rTint.xyz.mul(rTint.xyz).clamp(0.0, 1.0)
   const kitMicroMottle = texture(noiseTex, wXZ.mul(0.11 / 16)).rgba
   const kitBladeTap = texture(noiseTex, wXZ.mul(2.8 / 16)).rgba
-  const bladeGrain = mix(float(0.5), kitBladeTap.g.mul(0.55).add(kitBladeTap.a.mul(0.45)), microFade)
+  const grassGrainFade = float(1.0).sub(smoothstep(0.35, 1.6, groundPx))
+  const bladeGrain = mix(float(0.5), kitBladeTap.g.mul(0.55).add(kitBladeTap.a.mul(0.45)), grassGrainFade)
+  const thatchSpeck = mix(float(0.5), kitSpeckle.g.mul(0.55).add(kitSpeckle.r.mul(0.45)), grassGrainFade)
   const grassToneCore = mix(rawGrassLin.mul(0.52), color('#2f4a1c'), float(0.86)).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
-  const grassMacroZone = smoothstep(0.32, 0.68, kitMacro.g)
-  const grassMesoPatch = smoothstep(0.30, 0.70, kitMicroMottle.g.mul(0.62).add(kitMid.a.mul(0.38)))
-  const grassMeadow = mix(color('#162b12'), color('#566b28'), grassMacroZone.mul(0.50).add(grassMesoPatch.mul(0.50))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
-  const grassCloverHollow = smoothstep(0.44, 0.72, kitAggr.b.mul(0.55).add(kitMicroMottle.a.mul(0.45))).mul(0.42)
-  const grassSoilPatch = smoothstep(0.54, 0.80, kitMid.b.mul(0.62).add(kitMacro.a.mul(0.38))).mul(0.36)
+  const grassMacroZone = smoothstep(0.22, 0.78, kitMacro.g)
+  const grassMesoPatch = smoothstep(0.22, 0.78, kitMicroMottle.g.mul(0.62).add(kitMid.a.mul(0.38)))
+  const grassMeadow = mix(color('#2a3f1d'), color('#4d5e2b'), grassMacroZone.mul(0.50).add(grassMesoPatch.mul(0.50))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+  const grassCloverHollow = smoothstep(0.48, 0.80, kitAggr.b.mul(0.55).add(kitMicroMottle.a.mul(0.45))).mul(0.18)
+  const grassSoilPatch = smoothstep(0.62, 0.88, kitMid.b.mul(0.62).add(kitMacro.a.mul(0.38))).mul(0.18)
   const grassWarmDry = mix(color('#4e4c2a'), color('#786c3e'), kitMid.g)
-  const mowBand = sin(wXZ.x.mul(0.55).add(wXZ.y.mul(0.18))).mul(0.032).mul(aggrFade).add(1.0)
+  const mowBand = sin(wXZ.x.mul(0.55).add(wXZ.y.mul(0.18))).mul(0.024).mul(aggrFade).add(1.0)
   const grassLushBase = mix(
-    mix(mix(grassToneCore, grassMeadow, float(0.82)), color('#152610'), grassCloverHollow),
+    mix(mix(grassToneCore, grassMeadow, float(0.82)), color('#1f3216'), grassCloverHollow),
     color('#4d3f25'),
     grassSoilPatch
   )
   const grassSummerBase = mix(grassLushBase, grassWarmDry, SEASON_UNIFORMS.uDry.mul(0.78)).mul(mowBand)
-  const grassMicroFleck = float(0.68).add(bladeGrain.mul(0.64)).mul(float(0.80).add(aggrG.mul(0.42)))
-  const grassMesoContrast = pow(grassMesoDetail, vec3(1.65, 1.65, 1.65)).clamp(0.42, 1.85)
-  const grassAerialMottle = mix(float(0.72), float(1.30), smoothstep(0.28, 0.72, kitMid.g))
+  const grassMicroFleck = float(0.76).add(bladeGrain.mul(0.48)).mul(float(0.86).add(thatchSpeck.mul(0.28))).mul(float(0.92).add(aggrG.mul(0.16)))
+  const grassMesoContrast = pow(grassMesoDetail, vec3(1.18, 1.18, 1.18)).clamp(0.72, 1.32)
+  const grassAerialMottle = mix(float(0.88), float(1.12), smoothstep(0.22, 0.78, kitMid.g))
   const grassSummer = grassScan
     ? mix(
         grassSummerBase,
         grassScan.albedo.mul(grassMeanTint).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
         float(0.48).mul(float(1).sub(SEASON_UNIFORMS.uDry.mul(0.7)))
       )
-        .mul(pow(grassScan.detail.clamp(0.28, 2.5), vec3(1.85, 1.85, 1.85)))
-        .mul(mix(vec3(1, 1, 1), grassMesoContrast, float(0.72)))
+        .mul(pow(grassScan.detail.clamp(0.36, 2.2), vec3(1.52, 1.52, 1.52)))
+        .mul(mix(vec3(1, 1, 1), grassMesoContrast, float(0.38)))
         .mul(grassAerialMottle)
         .mul(grassMicroFleck)
     : grassSummerBase.mul(grassAerialMottle).mul(grassMicroFleck)

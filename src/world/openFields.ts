@@ -96,9 +96,9 @@ export function openFieldColor(ground: Node, share: Node, camDist: Node): Node {
   // Organic multi-scale meadow variation (shared by non-crop open ground and pasture plots; zero stripes or square seams).
   const lushMix = smoothstep(float(0.22), float(0.76), patchMacro.mul(0.60).add(patchMid.mul(0.40))).toVar()
   const warmSun = smoothstep(float(0.34), float(0.82), patchMid.mul(0.52).add(patchFine.mul(0.48))).toVar()
-  const coolTone = mix(vec3(0.68, 0.80, 0.62), vec3(1.16, 1.12, 0.80), lushMix).toVar()
-  const organicTint = mix(coolTone, mix(vec3(1.10, 1.04, 0.78), vec3(1.02, 1.01, 0.96), uDormant), warmSun.mul(0.48)).toVar()
-  const organicMeadow = ground.mul(organicTint).mul(float(0.78).add(patchFine.mul(0.44))).toVar()
+  const coolTone = mix(vec3(0.86, 0.91, 0.82), vec3(1.09, 1.07, 0.91), lushMix).toVar()
+  const organicTint = mix(coolTone, mix(vec3(1.06, 1.03, 0.90), vec3(1.01, 1.01, 0.98), uDormant), warmSun.mul(0.32)).toVar()
+  const organicMeadow = ground.mul(organicTint).mul(float(0.86).add(patchFine.mul(0.28))).toVar()
 
   // Crop regions (`share > 0`) use domain-warped coordinates with softly feathered borders and gentle drill rows.
   const near = (from: number, to: number) => float(1).sub(smoothstep(float(from), float(to), camDist))

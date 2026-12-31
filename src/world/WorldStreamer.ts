@@ -1196,25 +1196,27 @@ export class WorldStreamer {
       groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(duffDetailMod), planarOk.mul(0.55)))
 
       if (nearScan) {
-        const baseDetail = pow(nearScan.detail.clamp(0.24, 2.6), vec3(1.88, 1.88, 1.88))
-        // Blend meso-scale (5.7 m) clump variation right into the near band so meadows show both crisp 2.4 m blades AND natural tuft/hollow breakup!
+        const baseDetail = pow(nearScan.detail.clamp(0.32, 2.2), vec3(1.52, 1.52, 1.52))
+        // Subtle meso-scale (5.7 m) turf variation — avoids cloudy camouflage blotches while breaking exact tiling.
         const mesoClump = meadowScan
-          ? pow(meadowScan.detail.clamp(0.28, 2.4), vec3(1.72, 1.72, 1.72))
+          ? pow(meadowScan.detail.clamp(0.60, 1.55), vec3(1.18, 1.18, 1.18))
           : vec3(1.0, 1.0, 1.0)
-        // High-contrast organic micro-blade/tuft grain (reuses already-computed microFleck/litterSpeck; 0 extra fetches/slots).
-        const microContrast = mix(float(0.64), float(1.36), smoothstep(float(0.32), float(0.68), fleck)).toVar()
-        const speckContrast = mix(float(0.76), float(1.24), smoothstep(float(0.34), float(0.66), speck)).toVar()
+        // Carry crisp organic blade/thatch grain further into the mid-field so foreground turf never smears into flat paint.
+        const thatchFade = float(1.0).sub(smoothstep(float(95.0), float(310.0), camDist)).toVar()
+        const microContrast = mix(float(0.78), float(1.22), smoothstep(float(0.24), float(0.76), fleck)).toVar()
+        const speckContrast = mix(float(0.80), float(1.20), smoothstep(float(0.22), float(0.78), speck)).toVar()
+        const thatchGrain = mix(float(1.0), microContrast.mul(speckContrast), thatchFade).toVar()
         // Color-matched to BladeGrassField/GroundCoverRing (linear Y ~ 0.065–0.070, deep chlorophyll blue).
         const nearGain = arrays.hasGrassScan ? vec3(0.92, 0.96, 0.82) : NEAR_GROUND_GAIN
-        const nearDetail = baseDetail.mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.72))).mul(microContrast).mul(speckContrast).mul(nearGain).clamp(0.22, 2.6).toVar()
+        const nearDetail = baseDetail.mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.38))).mul(thatchGrain).mul(nearGain).clamp(0.38, 2.1).toVar()
         const grassTarget = arrays.hasGrassScan
           ? mix(
               groundVegetated.mul(nearDetail),
-              nearScan.albedo.mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(vec3(0.68, 0.72, 0.56)).mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.68))).mul(microContrast),
+              nearScan.albedo.mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(vec3(0.68, 0.72, 0.56)).mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.35))).mul(thatchGrain),
               float(0.48).mul(float(1.0).sub(autumnWeight)).mul(float(1.0).sub(uDormant))
             )
           : groundVegetated.mul(nearDetail)
-        groundVegetated.assign(mix(groundVegetated, grassTarget, nearFade.mul(planarOk).mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
+        groundVegetated.assign(mix(groundVegetated, grassTarget, nearFade.max(thatchFade.mul(0.55)).mul(planarOk).mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
       }
 
       const soilDetail = arrays.hasGroundScan
@@ -1224,17 +1226,17 @@ export class WorldStreamer {
             .clamp(0.45, 1.75)
         : vec3(1.0, 1.0, 1.0)
       if (meadowScan && meadowWide) {
-        const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(2.45).add(1.0).clamp(0.35, 2.05).toVar()
+        const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.35).add(1.0).clamp(0.72, 1.34).toVar()
         groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar.mul(planarOk)))
       }
-      const dryPatch = smoothstep(float(0.38), float(0.70), macroHue).mul(midFar).toVar()
-      const lushPatch = float(1.0).sub(smoothstep(float(0.24), float(0.52), macroHue)).mul(midFar).toVar()
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.20, 1.08, 0.74)), dryPatch.mul(0.72)))
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.62, 0.84, 0.64)), lushPatch.mul(0.68)))
-      // Anti-CLT high-contrast botanical tuft/hollow breakup across open meadows so hills never read as airbrushed putty
-      const tuftHollow = smoothstep(float(0.30), float(0.70), midN).toVar()
-      const tuftMod = mix(vec3(0.58, 0.72, 0.56), vec3(1.24, 1.18, 0.86), tuftHollow).toVar()
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(tuftMod), planarOk.mul(float(1.0).sub(farCont.mul(0.48))).mul(0.66)))
+      const dryPatch = smoothstep(float(0.34), float(0.74), macroHue).mul(midFar).toVar()
+      const lushPatch = float(1.0).sub(smoothstep(float(0.22), float(0.58), macroHue)).mul(midFar).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.10, 1.05, 0.88)), dryPatch.mul(0.42)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.84, 0.92, 0.84)), lushPatch.mul(0.38)))
+      // Subtle botanical tuft/hollow breakup (restrained range avoids cloudy camouflage blobs on flat slopes).
+      const tuftHollow = smoothstep(float(0.20), float(0.82), midN.mul(0.55).add(detailN.mul(0.45))).toVar()
+      const tuftMod = mix(vec3(0.86, 0.90, 0.85), vec3(1.10, 1.07, 0.96), tuftHollow).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(tuftMod), planarOk.mul(float(1.0).sub(farCont.mul(0.48))).mul(0.38)))
       // Broad 100 m – 3 km world-space mineral/botanical tonal breakup so vast hills & plains never read flat
       const broadWave = macroHue.mul(0.58).add(macroTone.mul(0.42)).toVar()
       const broadFade = smoothstep(float(100.0), float(420.0), camDist).toVar()
@@ -1333,7 +1335,7 @@ export class WorldStreamer {
       const nearOpenGround = nearFade.mul(planarNMask).mul(float(1.0).sub(snowM)).mul(float(1.0).sub(cliffM))
       const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize().toVar()
       const perturbedWorld = (nearScan
-        ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(arrays.hasGrassScan ? 1.95 : 1.0)), nearOpenGround).normalize()
+        ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(arrays.hasGrassScan ? 1.58 : 1.0)), nearOpenGround).normalize()
         : reliefWorld
       ).toVar()
       const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize().toVar()
