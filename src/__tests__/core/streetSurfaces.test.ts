@@ -17,7 +17,6 @@ import {
   PITCH_TURF_LIFT_M,
   PLAYGROUND_TURF,
   ROAD_LIFT_M,
-  STREET_TREE_SYNTH_MAX_OSM,
   SURF_PLAIN,
   accToGeometry,
   buildFootways,
@@ -299,8 +298,7 @@ describe('StationKitGeometry parking priority, footways, pitch/playground accent
     expect(roadAcc.idx.length).toBeGreaterThan(acc.idx.length)
   })
 
-  it('synthesizes deterministic verge street trees along cls 4..6 roads when OSM trees < 40 and respects all clearances', () => {
-    expect(STREET_TREE_SYNTH_MAX_OSM).toBe(40)
+  it('synthesizes deterministic verge street trees along cls 4..6 roads on sparsely mapped blocks and respects all clearances', () => {
     const kit = {
       id: 'synth-test',
       trees: [],
@@ -346,7 +344,7 @@ describe('StationKitGeometry parking priority, footways, pitch/playground accent
       }
     }
 
-    // collectStreetTrees emits the synthesized trees when OSM < 40, and skips synthesis when OSM >= 40
+    // collectStreetTrees emits the synthesized trees and leaves an already well-mapped short street alone
     const outSparse: number[] = []
     drain(collectStreetTrees(kit, flatPlacer, emptyEx, { x: 0, z: 0 }, 1000, outSparse))
     expect(outSparse.length / 4).toBe(synthA.length / 2)
@@ -372,7 +370,7 @@ describe('StationKitGeometry parking priority, footways, pitch/playground accent
 
       const verge = synthesizeVergeStreetTrees(kit, flatPlacer, emptyEx)
       expect(verge.length / 2, `${id} verge trees`).toBeGreaterThan(50)
-      expect(verge.length / 2, `${id} verge trees capped`).toBeLessThanOrEqual(360)
+      expect(verge.some((a, i) => i % 2 === 0 && Math.hypot(a, verge[i + 1]) > 9_000), `${id} outer blocks`).toBe(true)
     }
   })
 
