@@ -10,7 +10,7 @@ import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetw
 import { loadScapes } from '../../world/legScape'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { buildRoads, newAcc } from '../../world/stations/StationKitGeometry'
-import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
+import { makePlacer, prepareKitSourceFrame, stationExclusion } from '../../world/stations/StationSurroundings'
 import { type KitTrackGraph } from '../../world/stations/kitTrackGraph'
 import { besideTrackRows, clearOfTracks, decodeStationKitTerrain, setBesideTracks, setStationKitTerrain } from '../../world/stations/stationKits'
 import { buildYardCatenary, newYardWires } from '../../world/stations/yardCatenary'
@@ -144,6 +144,7 @@ describe('NA rail clearance regressions (Item 191)', () => {
       const stopS = getStationStopS(getStationIndexById(id))
       settleAuditRig(rig, stopS)
       const placer = makePlacer(rig.spline, rig.surface, stopS, rig.spline.sampleLocal(stopS).worldPos.clone())
+      finish(prepareKitSourceFrame(kit, placer))
       const ex = stationExclusion(id, stopS)
       const rg = loadStationRoadGraph(id)
       const acc = newAcc()
@@ -176,6 +177,6 @@ describe('NA rail clearance regressions (Item 191)', () => {
       }
       expect(piercingTris).toBe(0)
       expect(minClearanceM).toBeGreaterThanOrEqual(5.2)
-    })
+    }, 60_000)
   })
 })

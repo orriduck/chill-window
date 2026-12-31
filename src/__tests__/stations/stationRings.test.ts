@@ -218,14 +218,13 @@ describe('steep-hillside Ring B grounding and diagonal reserve-box clipping', ()
   it('grounds reversing-terminus buildings on the lower branch when inbound and outbound tracks overlap (SE-QC-SKY-001)', async () => {
     const { readFileSync } = await import('node:fs')
     const { loadScapes } = await import('../../world/legScape')
-    const { setStationKitTerrain } = await import('../../world/stations/stationKits')
+    const { decodeStationKitTerrain, setStationKitTerrain } = await import('../../world/stations/stationKits')
     const { makePlacer } = await import('../../world/stations/StationSurroundings')
     const { WorldSpline } = await import('../../world/WorldSpline')
     const { UnifiedWorldSurface } = await import('../../world/UnifiedWorldSurface')
     await loadScapes()
-    const raw = readFileSync('public/packs/stations/quebec-city/44c1335f63a0/terrain.bin')
-    const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
-    setStationKitTerrain('quebec-city', { cellM: 150, n: 121, h: new Int16Array(ab) })
+    const terrain = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/quebec-city.terrain.json', 'utf8')))
+    setStationKitTerrain('quebec-city', terrain)
     try {
       const stopS = 36355434
       // 110 km inbound: localXZ=[1729, -3406.7] previously snapped to outbound (+6182) at 28.08 m instead of inbound (~17.99 m).
