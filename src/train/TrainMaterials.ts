@@ -206,9 +206,9 @@ function cabinWindowGhost(shared: TrainSharedUniforms, palette: InteriorPaletteS
     const interfaceReflectance = pow(float(1).sub(facing), 5).mul(0.96).add(0.04).toVar()
     const cabinLight = shared.uDaylight.clamp(0, 1).toVar()
     const grazing = pow(float(1).sub(facing), 2).toVar()
-    // Bright outdoor transmission dominates by day. Keep head-on day ghosts below one percent;
+    // Bright outdoor transmission dominates by day. Keep head-on day ghosts around one percent;
     // grazing views and a lit cabin after dark can reveal the reflection without a tinted sheet.
-    const visibility = mix(shared.uInteriorGlow.mul(0.65), grazing.mul(0.24).add(0.06), cabinLight).toVar()
+    const visibility = mix(shared.uInteriorGlow.mul(0.65), grazing.mul(0.28).add(0.15), cabinLight).toVar()
     const reflectance = interfaceReflectance.mul(2).div(interfaceReflectance.add(1)).min(0.14)
       .mul(visibility)
       .mul(shared.uIsInteriorView).toVar()
