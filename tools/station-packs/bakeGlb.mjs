@@ -442,6 +442,18 @@ function trackLocal(xz, { fx, fz, lx, lz }) {
   return local
 }
 
+const DETAILED_DECK_ROAD_STATIONS = new Set(['boston-south', 'quebec-city', 'saint-georges-qc', 'jackman-me'])
+
+/** Selects compact road centre-line rows retained in packed `trimmedKit.deckRoads` for runtime greenery clearance. */
+export function selectDeckRoads(id, roads, decodeKitRoad) {
+  if (!Array.isArray(roads) || !roads.length) return []
+  const maxSurfaceCls = DETAILED_DECK_ROAD_STATIONS.has(id) ? 4 : 1
+  return roads.filter((row) => {
+    const road = decodeKitRoad(row)
+    return road.layer > 0 || (road.layer === 0 && (road.bridge || road.cls <= maxSurfaceCls))
+  })
+}
+
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, landmarkBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
   const bostonDeparture = id === 'boston-south'
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
@@ -456,13 +468,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const side = terrain?.trackside, beside = side ? kitsMod.makeTrackside(side.meta, side.h) : null
   const levelGround = terrain?.levels ? kitsMod.makeLevelGround(terrain.levels.meta, terrain.levels.h) : null
   if (Boolean(levels) !== Boolean(levelGround)) throw new Error(`${id}: run tools/station-refs/roadlevels.py, the levels and their ground grid belong together`)
-  // Keep the compact centre lines before surveyed pavement replaces the source
-  // roads. Boston's forest needs deck heights and at-grade arterial footprints.
-  const keepDeckRoads = bostonDeparture || id === 'quebec-city' || id === 'saint-georges-qc' || id === 'jackman-me'
-  const deckRoads = keepDeckRoads ? kit.roads.filter(row => {
-    const road = geomMod.decodeKitRoad(row)
-    return road.layer > 0 || (road.layer === 0 && (road.bridge || road.cls <= 4))
-  }) : []
+  // Keep compact centre lines before surveyed pavement replaces the source roads
+  // and `trimmedKit.roads` is cleared so runtime forest clearance blocks trees on
+  // elevated/bridge decks and major arterials across all stations.
+  const deckRoads = selectDeckRoads(id, kit.roads, geomMod.decodeKitRoad)
   // The flat streets stop where the surveyed ones begin.
   if (levels) kit = { ...kit, roads: levelsMod.streetsOutside(kit.roads, levelGround) }
   kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(beside ? { trackside: beside } : {}), ...(levelGround ? { levels: levelGround } : {}) } : null)
