@@ -18,6 +18,7 @@ Status: the tool lays every track of the game: the running lines, the station ki
 | `src/world/trackNetwork.ts` | The graph: shared bed, borders, heights at joints, sleepers |
 | `src/world/trackSection.ts`, `trackMeshes.ts` | Dimensions; meshes from the laid pieces |
 | `src/stations/trackSwitches.ts`, `turnoutHardware.ts` | Where a switch lies; blades, frog, check rails, drive |
+| `src/world/railJoints.ts` | Joints and welds of the rails |
 | `src/world/lineTracks.ts` | The running lines around the train, in tiles of 60 m |
 | `src/world/secondTrack.ts` | Where the running line has a second track, and how far it lies from the first |
 | `src/world/lineJoins.ts` | Places where a track joins a running line |
@@ -45,7 +46,7 @@ The running lines are edges too. The game line keeps its own position: other tra
 | Part | Value | Source |
 | --- | --- | --- |
 | Gauge | 1.435 m | Standard gauge |
-| Sleeper pitch | 0.60 m | [St. Pölten thesis, 4.1.3](https://phaidra.ustp.at/api/object/o:3903/download); US 19.5 in (0.495 m): [UP drawing 5015](https://www.up.com/emp/engineering/mapcontent/standards/track%20standard%20drawings/5015.pdf) |
+| Sleeper pitch | 0.60 m; timber ties in North America 0.496 m (`TIMBER_PITCH_M`) | [St. Pölten thesis, 4.1.3](https://phaidra.ustp.at/api/object/o:3903/download); US 19.5 in (0.495 m): [UP drawing 5015](https://www.up.com/emp/engineering/mapcontent/standards/track%20standard%20drawings/5015.pdf) |
 | Rail | 172 mm high, head 72 mm, foot 150 mm, web 19 mm wide in the model (a 60E1 rail has 16.5 mm) | EN 13674-1, profile 60E1 |
 | Sleeper top, stones between sleepers | 185 mm and 225 mm below the rail top | Photos: a sleeper lies in the stones, only its top 4 cm show |
 | Ballast past the sleeper end, Austria | 0.45 to 0.50 m | [St. Pölten thesis, 4.1.3](https://phaidra.ustp.at/api/object/o:3903/download) |
@@ -77,6 +78,12 @@ A measured centre line always wins over a table value.
 **Steel.** `uv[0]` of every rail and switch face says what it is (`STEEL_*` in `trackSection.ts`). Below 1 it is the running surface, and the wheels polish its middle; the web, the foot, plates and painted boxes have their own code. A new steel part must set it, or it shines like a rail head.
 
 **Sleeper kind.** `sleeperKindAtS` decides for the running lines, the yard and the kit: timber in North America, concrete elsewhere and on the electric Northeast Corridor. Do not take it from the country alone, or one switch gets two kinds in one row.
+
+**Sleeper pitch.** The phase of a track counts sleepers, and one sleeper is always `SLEEPER_PITCH_M` in it, so the bed pattern needs no second value. A track gives its real pitch in `NetTrack.pitchM`. A new pitch must fit a whole number of times in 60 m, or the pieces of the line do not meet.
+
+**Joints.** `railJoints.ts` places bolted, insulated and welded joints from `NetTrack.joints`. Coarse rails take none.
+
+**Switch gear.** `switchGear` tells how a switch is worked and heated. A part that no wheel touches must not use the steel code of the kit (`DULL` in `kitTrackLay.ts`), or its top shines like a rail.
 
 **Ends.** Slab, tunnel, bridge and platform edge each have a square end piece. A dead end has a buffer stop. An edge that leaves the data must be out of view or covered.
 
