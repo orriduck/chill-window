@@ -58,9 +58,10 @@ const EXCLUDED_KIT_WAY_IDS = new Set([
   1253674252, 769227360,
 ])
 // Surface streets that run cleanly parallel just outside the track rails without crossing them,
-// where ex.ballast padding would otherwise chop a dead-end square stump before an intersection.
+// or cross tracks at grade where ballast cuts would leave a dead-end gap:
 // - Omaha Pacific Street (187884259) approaching South 6th Street
-const NO_BALLAST_CUT_WAY_IDS = new Set([187884259, 14085422, 757073821])
+// - South Bend Bendix Dr at-grade railroad crossing (17545315, 129768972, 147776194, 129768978)
+const NO_BALLAST_CUT_WAY_IDS = new Set([187884259, 14085422, 757073821, 17545315, 129768972, 147776194, 129768978])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0

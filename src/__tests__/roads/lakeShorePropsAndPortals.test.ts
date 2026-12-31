@@ -181,4 +181,27 @@ describe('Lake Shore Line streetlamp orientation and flat-grade tunnel portals',
     expect(parkTrees).toBeGreaterThanOrEqual(20)
     expect(pitchTrees).toBe(0)
   })
+
+  it('skips cul-de-sac turnaround pads at roadGraph junction-connected service endpoints', () => {
+    const graph: SerializedRoadGraph = {
+      v: 1,
+      edges: [
+        // Two perpendicular arterial/service edges meeting a shared junction at (100, 100) with setback gap.
+        [4, 0, 40, 800, 1000, 940, 1000],
+        [9, 0, 20, 1000, 1060, 1000, 1400]
+      ],
+      junctions: [[4, 0, 940, 960, 1040, 960, 1040, 1060, 940, 1060]],
+      crossings: [], bridges: [], portals: [], duals: []
+    }
+    const acc = newAcc()
+    for (const _ of buildRoads(emptyKit(), flatPlacer(() => 0), emptyEx, acc, 1000, { roadGraph: graph })) { /* drain */ }
+    // The junction-connected end at (100, 106) must not grow a circular turnaround pad inside/over the junction (l < 105.5).
+    let padInsideJunction = 0
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      const a = acc.pos[i * 3], l = acc.pos[i * 3 + 2]
+      if (Math.hypot(a - 100, l - 106) < 4.5 && l < 105.0 && acc.nrm[i * 3 + 1] > 0.9) padInsideJunction++
+    }
+    // Note: junction fill itself exists inside the box, while a true stub disc would protrude past (100 +/- 6, 106).
+    expect(padInsideJunction).toBeLessThanOrEqual(12)
+  })
 })

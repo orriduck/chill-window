@@ -64,4 +64,13 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     // Relative displacement between points along the spline is strictly invariant
     expect(relAfter.distanceTo(relBefore)).toBeLessThan(1e-5)
   })
+
+  it('bumps rebaseVersion when ensureCoverage auto-rebases across a >120 km jump', () => {
+    const spline = new WorldSpline(0)
+    const vBefore = spline.getRebaseVersion()
+    const fBefore = spline.getFrameVersion()
+    spline.ensureCoverage(160_000, 161_000)
+    expect(spline.getFrameVersion()).toBeGreaterThan(fBefore)
+    expect(spline.getRebaseVersion()).toBeGreaterThan(vBefore)
+  })
 })

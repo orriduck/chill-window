@@ -18,7 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
-import { ALPINE_CLEAR_STATIONS, blockedTrees, clearProvidenceStreets, clearStationStreets, MEQC_CLEAR_STATIONS, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
+import { ALPINE_CLEAR_STATIONS, blockedTrees, clearProvidenceStreets, clearStationStreets, LAKE_SHORE_CLEAR_STATIONS, MEQC_CLEAR_STATIONS, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
@@ -449,7 +449,7 @@ function trackLocal(xz, { fx, fz, lx, lz }) {
   return local
 }
 
-const DETAILED_DECK_ROAD_STATIONS = new Set(['boston-south', 'quebec-city', 'saint-georges-qc', 'jackman-me'])
+const DETAILED_DECK_ROAD_STATIONS = new Set(['boston-south', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'syracuse', 'cleveland', 'toledo', 'south-bend'])
 
 /** Selects compact road centre-line rows retained in packed `trimmedKit.deckRoads` for runtime greenery clearance. */
 export function selectDeckRoads(id, roads, decodeKitRoad) {
@@ -757,7 +757,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   let excludedTreeIndices = []
   if (blocked) excludedTreeIndices = blockedTrees(kit.trees ?? [], placer, blocked)
   else if (id === 'providence') excludedTreeIndices = clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
-  else if (ZEPHYR_CLEAR_STATIONS.has(id) || MEQC_CLEAR_STATIONS.has(id)) {
+  else if (ZEPHYR_CLEAR_STATIONS.has(id) || MEQC_CLEAR_STATIONS.has(id) || LAKE_SHORE_CLEAR_STATIONS.has(id)) {
     excludedTreeIndices = clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, {
       propMargin: 0,
       lampMargin: ZEPHYR_CLEAR_STATIONS.has(id) ? 0.85 : 0,

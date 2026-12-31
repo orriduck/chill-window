@@ -24,7 +24,8 @@ export const ZEPHYR_CLEAR_STATIONS = new Set([
 export const NEC_CLEAR_STATIONS = new Set(['new-york-penn', 'new-haven-union', 'poughkeepsie', 'albany-rensselaer', 'boston-south'])
 export const MEQC_CLEAR_STATIONS = new Set(['waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city'])
 export const ALPINE_CLEAR_STATIONS = new Set(['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'])
-export const streetClearanceStations = new Set(['providence', ...ZEPHYR_CLEAR_STATIONS, ...NEC_CLEAR_STATIONS, ...MEQC_CLEAR_STATIONS, ...ALPINE_CLEAR_STATIONS])
+export const LAKE_SHORE_CLEAR_STATIONS = new Set(['syracuse', 'cleveland', 'toledo', 'south-bend'])
+export const streetClearanceStations = new Set(['providence', ...ZEPHYR_CLEAR_STATIONS, ...NEC_CLEAR_STATIONS, ...MEQC_CLEAR_STATIONS, ...ALPINE_CLEAR_STATIONS, ...LAKE_SHORE_CLEAR_STATIONS])
 
 /**
  * Omaha's kit.roads includes two parallel oneway cls=4 underpass slabs (a=246.5..300.5 m,
