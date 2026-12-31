@@ -47,6 +47,7 @@
     "verify:stability": "node scripts/probe-shadows.mjs --full-frame --freeze-wind --max-spike 2 --label stability",
     "refs:stations": "node tools/station-refs/cli.mjs",
     "audit:loop": "node scripts/audit-loop.mjs",
+    "audit:scene": "node scripts/audit/scene-check.mjs",
     "assets:hashes": "node scripts/generate-asset-hashes.mjs",
     "assets:build": "node tools/asset-studio/build-assets.mjs",
     "assets:optimize": "node tools/asset-studio/optimize-assets.mjs --all",

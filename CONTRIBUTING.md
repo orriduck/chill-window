@@ -90,6 +90,7 @@ npm run probe:shadows           # Shadow flicker probe: frame-to-frame shadow ch
 npm run verify:stability        # Fixed-view temporal stability gate: full-frame flicker on fixed stretches with wind frozen, including a multi-track station; fails above a 2% spike (local GPU)
 npm run refs:stations           # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)
 npm run audit:loop              # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
+npm run audit:scene             # Programmatic scene defect & curb-anchor audit across station kits and 3D road levels (--station <id> | --all)
 npm run assets:hashes           # Regenerate src/generated/assetHashes.ts
 npm run assets:build            # Rebuild Blender GLBs, KTX2 PBR maps and foliage textures
 npm run assets:optimize         # Meshopt / dedup / prune every GLB
