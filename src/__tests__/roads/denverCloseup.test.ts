@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { buildServiceBuildingGuard, newAcc } from '../../world/stations/StationKitGeometry'
 import { buildYardCatenary, newYardWires } from '../../world/stations/yardCatenary'
+import {
+  DENVER_20TH_UNDERPASS_CENTER_L,
+  DENVER_20TH_UNDERPASS_DROP_M,
+  DENVER_20TH_UNDERPASS_RAMP_END_L,
+  DENVER_20TH_UNDERPASS_TROUGH_HALF_L,
+  denver20thUnderpassDrop
+} from '../../world/stations/stationKits'
 import type { KitExclusion, KitPlacer } from '../../world/stations/StationKitGeometry'
 import type { KitTrackGraph } from '../../world/stations/kitTrackGraph'
 
@@ -70,5 +77,19 @@ describe('Denver closeup fixes', () => {
     const gen1 = buildYardCatenary(graph, placer, emptyEx, blocked, newYardWires(), new Set(), undefined, undefined, overpass)
     while (!gen1.next().done) {}
     expect(blocked.idx.length).toBeLessThan(unblocked.idx.length)
+  })
+
+  it('denver20thUnderpassDrop stays <= 8.0% grade and provides >= 4.6 m clearance under bridge soffit', () => {
+    const rampLen = DENVER_20TH_UNDERPASS_RAMP_END_L - DENVER_20TH_UNDERPASS_TROUGH_HALF_L
+    expect(DENVER_20TH_UNDERPASS_DROP_M / rampLen).toBeLessThanOrEqual(0.08)
+    // Trough floor under the rail corridor (centered at l = DENVER_20TH_UNDERPASS_CENTER_L)
+    expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L)).toBe(-DENVER_20TH_UNDERPASS_DROP_M)
+    // Road clearance below railway deck soffit (-1.25 m vs rail top; ground is -0.35 m below rail top)
+    expect(DENVER_20TH_UNDERPASS_DROP_M - 0.9).toBeGreaterThanOrEqual(4.6)
+    // Street level smoothly restored at ramp ends
+    expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L + DENVER_20TH_UNDERPASS_RAMP_END_L)).toBeCloseTo(0, 6)
+    expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L - DENVER_20TH_UNDERPASS_RAMP_END_L)).toBeCloseTo(0, 6)
+    expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L + DENVER_20TH_UNDERPASS_RAMP_END_L + 1)).toBeNull()
+    expect(denver20thUnderpassDrop(430, DENVER_20TH_UNDERPASS_CENTER_L)).toBeNull()
   })
 })
