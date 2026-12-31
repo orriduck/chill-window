@@ -98,6 +98,8 @@ road = sh.contains_xy(pike, *place(S, O)) & ~covered[:, None]
 floor = road | ((O > BED[0]) & (O < BED[1]) & ~covered[:, None])
 
 cut = {-1: [], 1: []}
+# Outer edge of the roadway and the bed on each side. No house stands inside it.
+clear = {k: [round(float((k * O[i][floor[i] & (k * O[i] > 0)]).max(initial=0)) + 1, 1) if not covered[i] else 0 for i in range(len(s))] for k in (-1, 1)}
 for side in (-1, 1):
     off = fine if side > 0 else fine[::-1]
     col = land if side > 0 else land[:, ::-1]
@@ -141,7 +143,7 @@ for side in (-1, 1):
 rows = np.where(under, FLOOR_M, rows)
 over = np.median([height(S + a, O) for a in (-3, 0, 3)], axis=0) - rail[:, None]
 rows = np.where(covered[:, None], np.maximum(over, ROOF_M - np.maximum(0, abs(O - 2.1) - 8) * .12), rows)
-out = dict(from_=START, step=STEP, offsets=OFFSETS, ground=np.rint(rows * 10).astype(int).tolist(), cut={'-1': cut[-1], '1': cut[1]})
+out = dict(from_=START, step=STEP, offsets=OFFSETS, ground=np.rint(rows * 10).astype(int).tolist(), cut={'-1': cut[-1], '1': cut[1]}, clear={'-1': clear[-1], '1': clear[1]})
 out['from'] = out.pop('from_')
 (ROOT / 'westLand.json').write_text(json.dumps(out, separators=(',', ':')) + '\n')
 print('rail', rail.min().round(1), rail.max().round(1), 'walls', {k: sum(1 for c in v if c) * STEP for k, v in cut.items()})

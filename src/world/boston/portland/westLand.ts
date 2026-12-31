@@ -38,6 +38,12 @@ export function westLand(d: number, lateralM: number): number {
   return u < 1e-6 ? a : a + (across(row + 1, lateralM) - a) * u
 }
 
+/** Whether a box at `lateralM`, `halfM` wide to each side, stands on the roadway or the tracks of the cut. */
+export function onCutFloor(d: number, lateralM: number, halfM: number): boolean {
+  const edge = survey.clear[lateralM < 0 ? '-1' : '1'][Math.round((d - from) / step)] ?? 0
+  return edge > 0 && Math.abs(lateralM) - halfM < edge
+}
+
 const rows = new Map<number, readonly number[]>()
 /** The columns of the terrain mesh in the row at `d`. At a wall two of them stand on its foot and its top. */
 export function westColumns(d: number): readonly number[] {

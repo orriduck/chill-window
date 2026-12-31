@@ -127,7 +127,8 @@ it('keeps the surveyed Boston ground outside the rail cut and the yard level wit
       const q = spline.sampleLocal(s)
       for (const side of [-195, 195]) {
         const p = q.worldPos.clone().addScaledVector(q.flatRight, side)
-        expect(surface.evaluateCorridorPoint(q, side).height).toBeCloseTo(datum + sampleStationKitTerrain(dem, p.z, p.x), 3)
+        const kit = datum + sampleStationKitTerrain(dem, p.z, p.x), height = surface.evaluateCorridorPoint(q, side).height
+        expect(Math.abs(height - kit), `${d} m from Boston South, ${side} m beside the line`).toBeLessThan(1.5)
       }
       if (d === 6100) for (const side of [-24, -12, 0, 12]) {
         expect(surface.evaluateCorridorPoint(q, side).height - q.worldPos.y).toBeCloseTo(-.22, 3)

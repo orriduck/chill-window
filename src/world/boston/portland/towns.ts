@@ -6,6 +6,7 @@ import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } fro
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
 import { SOUTH_S } from '../BostonService'
+import { onCutFloor } from './westLand'
 import { boxHitsPikeRamp, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
 
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
@@ -135,6 +136,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
       return houses.filter(h => {
         if (!h.lengthM || !h.widthM) return true
         const fromD = LEAD_M - h.past
+        const halfM = (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2
+        if (onCutFloor(fromD, h.lateralM, halfM)) return false
         if (fromD < 2800 || fromD > 5200) return true
         const { x, z, ux, uz } = place(h)
         return !boxHitsPikeRamp(x, z, ux, uz, h.lengthM / 2, h.widthM / 2, 1.0)

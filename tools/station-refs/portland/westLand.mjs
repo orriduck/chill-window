@@ -85,14 +85,29 @@ function landAt(x, z) {
   const [ox, oz] = beside(near.d, 1)
   return westLand(near.d, (x - near.x) * (ox - near.x) + (z - near.z) * (oz - near.z))
 }
+// The surveyed walls take the place of the mapped ones, which had one height for all.
+const STONE = '#68635e'
+for (const tile of plans) {
+  const stone = tile.plan.colours.indexOf(STONE), cement = tile.plan.colours.indexOf('#a09e97')
+  tile.plan.beams = tile.plan.beams.filter(b => !(b[0] === stone && b[7] === 450 && b[8] === 2800 || b[0] === cement && b[7] === 590 && b[8] === 180 && b[5] === 2550))
+}
 const ramps = [], quads = JSON.parse(readFileSync(join(ROOT, 'pikeRampsData.json')))
 for (const tile of plans) {
   const { beams } = tile.plan, asphalt = tile.plan.colours.indexOf(ASPHALT)
   const world = (x, z) => [tile.x + (x * COS + z * SIN) / 1000, tile.z + (-x * SIN + z * COS) / 1000]
+  // A ramp that ends on the level landing of another street stays as it is: the landing carries it on.
+  const landings = beams.filter(b => b[0] === asphalt && b[8] === 460 && b[5] === b[6])
+  const onLanding = ([, x, z, u, v, , , w], px, pz) => {
+    const n = Math.hypot(u - x, v - z), along = ((px - x) * (u - x) + (pz - z) * (v - z)) / n, across = ((px - x) * (v - z) - (pz - z) * (u - x)) / n
+    return along > -200 && along < n + 200 && Math.abs(across) < w / 2 + 1000
+  }
   for (let i = 0; i + 3 < beams.length; i++) {
     const slab = beams[i], fill = beams[i + 3]
     if (slab[0] !== asphalt || slab.length !== 13 || fill.length !== 14 || slab[5] < 5000 || slab[1] !== fill[1] || slab[2] !== fill[2]) continue
     const [, x, z, u, v, top] = slab, n = Math.hypot(u - x, v - z), dir = [(u - x) / n, (v - z) / n]
+    const [ex, ez] = [slab[9] - x, slab[10] - z], m = value => Math.round(value) / 1000
+    const keep = () => ramps.push({ d: tile.d, yFootMm: slab[6], quad: [x - ex, z - ez, x + ex, z + ez, slab[3] + ex, slab[4] + ez, slab[3] - ex, slab[4] - ez].map(m) })
+    if (landings.some(l => onLanding(l, u, v))) { keep(); continue }
     let length = 8, end
     for (; length <= LONGEST_M; length++) {
       end = landAt(...world(x + dir[0] * length * 1000, z + dir[1] * length * 1000)) + .05
@@ -105,8 +120,7 @@ for (const tile of plans) {
       if (half) { row[11] = row[3] + half[0]; row[12] = row[4] + half[1] }
     }
     fill[13] = Math.min(-440, low - 1500)
-    const [ex, ez] = [slab[9] - x, slab[10] - z], m = value => Math.round(value) / 1000
-    ramps.push({ d: tile.d, yFootMm: low, quad: [x - ex, z - ez, x + ex, z + ez, slab[3] + ex, slab[4] + ez, slab[3] - ex, slab[4] - ez].map(m) })
+    keep()
     console.log(tile.d, 'ramp', length, 'm down to', end.toFixed(1), quads.length)
   }
   tile.plan.cut = tile.rows
