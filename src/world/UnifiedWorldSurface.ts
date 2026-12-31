@@ -1,5 +1,5 @@
 import { sampleShoreGridTriangle, shoreLeafCache } from './stations/shoreTerrainGrid'
-import { hasStationKitTerrainSourceWater, insideLegWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
+import { hasStationKitTerrainSourceWater, legWaterDepth, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
@@ -33,8 +33,12 @@ import {
 } from './WorldSpline'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleLandformWeightsInto, sampleSettlementDensity } from './TerrainPatchField'
+import { BANK_REACH_M } from './stations/houseFootprints'
 
 export const WATER_LEVEL_Y = 0.0
+/** Water of the Charles at Boston, and the fall of its bank. */
+const CHARLES_Y = 5.142
+const BANK_SLOPE = 0.4
 export const RING0_MAX_LATERAL_M = 220.0
 export const RING0_ROW_STEP_S_M = 6.0
 export const RING1_GRID_STEP_M = 32.0
@@ -336,6 +340,8 @@ export class UnifiedWorldSurface {
     return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
+  public coverM(s: number): number { return this.spline.portland?.coverCeiling(s) === undefined ? 7.5 : 6.5 }
+
   /** How far the land of the region rises with a measured rail. */
   private landLift(s: number, trackElev: number): number {
     if (this.spline.portland) return this.spline.portland.lift(trackElev)
@@ -355,19 +361,19 @@ export class UnifiedWorldSurface {
       const dem = d < 9_900 && route.inYard(d) ? stationKitTerrain('boston-south') : null
       let land = y
       if (dem) {
-        const blend = Math.min(1, (d - 1_250) / 200, (9_900 - d) / 1_300)
+        const blend = Math.min(1, (9_900 - d) / 1_300)
         const at = this.spline.toSurvey(wx, wz)
         const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, at.z, at.x)
         land += (ground - y) * blend
       }
       const surface = route.stationSurface(s, lateralM, trackElev, land)
       // Depress corridor terrain bed cleanly beneath the unified Charles River Basin water plane
-      // (north-161..163 & StationKit_boston-south_roads_water at y=5.142 m) so neither corridor mesh
+      // (north-161..163 & StationKit_boston-south_roads_water) so neither corridor mesh
       // nor TerrainRing1_MidField pokes above or forms a jagged seam (B27).
       // The river leaves the line between 4,700 m and the bend beyond Allston.
-      if (!route.coast && d >= 4_700 && d <= 7_200 && insideLegWater(wx, wz)) {
-        return Math.min(surface, 3.642)
-      }
+      // One even slope through the water line: a mesh of any cell size then crosses the water at the mapped bank.
+      const depth = !route.coast && d >= 4_700 && d <= 7_200 ? legWaterDepth(wx, wz) : -Infinity
+      if (depth >= 0 || (depth > -BANK_REACH_M && Math.abs(lateralM) > 9)) return Math.min(surface, CHARLES_Y - Math.min(1.5, depth * BANK_SLOPE))
       return surface
     }
     // Distances on the Portland branch overlap the measured line from Providence.

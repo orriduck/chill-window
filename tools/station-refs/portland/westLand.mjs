@@ -69,7 +69,7 @@ for (const side of [-1, 1]) {
 
 // The west mouth of the cover: a lintel over the railway and the Pike, piers between them, and the dark behind.
 const MOUTH_D = 2846.4, CLEAR_M = 5.6, over = lateral => westLand(2840, lateral)
-const PIERS = [[-54, -48.5], [-28.5, -26.5], [-7.6, -3.6], [7.7, 12.5]]
+const PIERS = [[-54, -33.2], [-18.2, -16.9], [-6, -3.4], [7.7, 12.5]]
 const [left, right] = [12.5, -54]
 for (const [p, q] of PIERS) bar(MOUTH_D, beside(MOUTH_D, p), beside(MOUTH_D, q), CLEAR_M, CLEAR_M, 1.4, 0, WALL[0], -1)
 for (let l = right; l < left; l += (left - right) / 8) {
@@ -77,7 +77,7 @@ for (let l = right; l < left; l += (left - right) / 8) {
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), ...y, 1.6, 0, WALL[1], CLEAR_M)
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), y[0] + .1, y[1] + .1, 1.8, .2, COPING)
 }
-bar(MOUTH_D, beside(MOUTH_D - .6, -48.5), beside(MOUTH_D - .6, -7.6), CLEAR_M, CLEAR_M, .1, 0, '#0d0e10', -1)
+bar(MOUTH_D, beside(MOUTH_D - .6, -33.2), beside(MOUTH_D - .6, -6), CLEAR_M, CLEAR_M, .1, 0, '#0d0e10', -1)
 
 // A bridge comes down to the real street, not to the level of the rail.
 const ASPHALT = '#47494a', GRADE = .08, LONGEST_M = 113

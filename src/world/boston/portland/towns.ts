@@ -12,6 +12,9 @@ import { boxHitsPikeRamp, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRam
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
 const LEAD_M = 8_000
 const toGame = (m: number) => m + LEAD_M
+/** The open cut of the Pike runs from the mouth of the cover to the viaduct at Allston. */
+const MOUTH_M = 2_842
+const VIADUCT_M = 5_200
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
   gradedCuts?: readonly number[]
@@ -59,6 +62,9 @@ const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
 
+/** Dalton Street over the west mouth of the cover, [metres from Boston South, lateral]: the map file stops it at the bed. */
+const DALTON_STREET: readonly (readonly [number, number])[] = [[2830, 25.5], [2829, -20], [2824, -51.5]]
+
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -81,12 +87,18 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     roads: () => import('./towns/westRoads').then(m => m.ROADS),
     filterRoads(town, world) {
       const kept: typeof town.roads = []
+      // Only the Pike runs on the floor of the cut.
+      const onFloor = (past: number, lat: number) => { const d = LEAD_M - past; return d > MOUTH_M && d < VIADUCT_M && onCutFloor(d, lat, 1) }
       for (const road of town.roads) {
         if (!road.bridge) {
           // Split/clip non-motorway local streets that cut across solid Pike approach ramp
           // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
           if (world && road.cls !== 0 && road.points.length >= 2) {
-            const covered = (p: number, lat: number) => { const w = world(p, lat); return pointInPikeRamp(w.x, w.z, 0.25) }
+            const covered = (p: number, lat: number) => onFloor(p, lat) || (w => pointInPikeRamp(w.x, w.z, 0.25))(world(p, lat))
+            const floorBetween = ([p0, l0]: readonly [number, number], [p1, l1]: readonly [number, number]) => {
+              const n = Math.ceil(Math.hypot(p1 - p0, l1 - l0) / 4) || 1
+              return Array.from({ length: n + 1 }, (_, k) => k / n).some(u => onFloor(p0 + (p1 - p0) * u, l0 + (l1 - l0) * u))
+            }
             const flush = () => {
               if (run.length >= 2) {
                 const ps = run.map(([p]) => p)
@@ -99,7 +111,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
             for (let i = 1; i < road.points.length; i++) {
               const [p0, l0] = road.points[i - 1], [p1, l1] = road.points[i]
               const a = world(p0, l0), b = world(p1, l1)
-              if (!segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25)) {
+              if (!segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25) && !floorBetween(road.points[i - 1], road.points[i])) {
                 if (run.length === 0) run.push(road.points[i - 1])
                 run.push(road.points[i])
                 continue
@@ -126,6 +138,9 @@ const LINES: Record<Leg | 'coast', TownLine> = {
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
         if (!(overlapsBand && nearCorridor)) kept.push(road)
       }
+      const points = DALTON_STREET.map(([d, lat]): [number, number] => [LEAD_M - d, lat]), pasts = points.map(([p]) => p)
+      const from = Math.min(...pasts), to = Math.max(...pasts), like = town.roads.find(r => r.cls === 3 && !r.oneway && !r.bridge)
+      if (like) kept.push({ ...like, points, from, to })
       return { ...town, roads: kept }
     },
     filterHouses(houses, place) {

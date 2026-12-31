@@ -19,8 +19,8 @@ from shapely.geometry import shape
 
 LAT0, LON0, AZ = 42.3502374973, -71.0559364384, math.radians(20.321733)
 METRE = math.radians(6371008.8)
-# The end of north-163 with 3 m of overlap, and as far up the river as the train can look.
-EDGE, TIP = sh.LineString([(4676.5, -1390), (4641, -1240)]), (5600, 260)
+# The end of north-163 with 8 m of overlap, and as far up the river as the train can look.
+EDGE, TIP = sh.LineString([(4671.6, -1391), (4636.1, -1241)]), (5600, 260)
 
 
 def local(q):

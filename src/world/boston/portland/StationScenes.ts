@@ -2,7 +2,7 @@ import { InstancedMesh, Mesh, Vector3, type Group, type Object3D } from 'three/w
 import { portlandHasCrossing } from '../../crossings'
 import { GLOBAL_STATIONS, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import type { WorldSpline } from '../../WorldSpline'
-import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
+import { BANK_REACH_M, HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { insideStationKitWater, setLegTreeWater } from '../../stations/stationKits'
 import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
@@ -124,7 +124,7 @@ function inWorldAxes(flat: number[], turn: number): [number, number][] {
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
 function clearings(site: Site, spline: WorldSpline) {
-  const houses = new HouseFootprints(), ground = new HouseFootprints(1), turn = modelTurn(spline), c = Math.cos(turn), s = Math.sin(turn)
+  const houses = new HouseFootprints(site.feature?.water ? BANK_REACH_M : undefined), ground = new HouseFootprints(1), turn = modelTurn(spline), c = Math.cos(turn), s = Math.sin(turn)
   // Share the model's survey anchor even when the active rail doubles back.
   const origin = siteAnchor(site, spline.portland!, spline).add(spline.originOffset)
   const add = (ring: number[], trees: boolean) => {
