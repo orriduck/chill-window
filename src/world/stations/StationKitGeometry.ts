@@ -3548,6 +3548,75 @@ const PORTAL_HEADWALL_H_M = 4.4
 const PORTAL_LINTEL_H_M = 0.85
 const PORTAL_JAMB_W_M = 0.55
 
+/** Pairs opposite-facing flat-grade tunnel portals across a rail corridor so chopped approaches continue as level asphalt instead of dead-end stubs. */
+function flatPortalConnectorPaths(roadGraph: SerializedRoadGraph, placer: KitPlacer, maxDistM: number): RibbonPath[] {
+  const portals = roadGraph.portals.filter((r) => (r[4] ?? 5) <= PORTAL_ROAD_CLASS_MAX)
+  const used = new Set<number>()
+  const out: RibbonPath[] = []
+  const asphalt = rgb(ASPHALT)
+  const isFlat = (ca: number, cl: number, ua: number, ul: number, cls: number) => {
+    const wx = placer.fx * ca + placer.lx * cl
+    const wz = placer.fz * ca + placer.lz * cl
+    const fx = placer.fx * ua + placer.lx * ul
+    const fz = placer.fz * ua + placer.lz * ul
+    const [, gl] = placer.track(wx, wz)
+    const y0 = kitFlatY(placer.ground(wx, wz), gl) + roadLiftM(cls)
+    const g10 = placer.ground(wx + fx * 10, wz + fz * 10)
+    const g20 = placer.ground(wx + fx * 20, wz + fz * 20)
+    return Math.max(g10.high, g20.high) - y0 < 2.5
+  }
+  for (let i = 0; i < portals.length; i++) {
+    if (used.has(i)) continue
+    const a = portals[i]
+    const ax = a[0] / 10, ay = a[1] / 10, ar = (a[2] * Math.PI) / 180, ac = a[4] ?? 5
+    const ahw = Math.max(1.8, a[3] / 10)
+    if (Math.hypot(ax, ay) > maxDistM) continue
+    const uax = Math.cos(ar), uay = Math.sin(ar)
+    if (!isFlat(ax, ay, uax, uay, ac)) continue
+    let best = -1, bestD = Infinity
+    for (let j = i + 1; j < portals.length; j++) {
+      if (used.has(j)) continue
+      const b = portals[j]
+      const bx = b[0] / 10, by = b[1] / 10, br = (b[2] * Math.PI) / 180, bc = b[4] ?? 5
+      if (Math.abs(ac - bc) > 1 || Math.hypot(bx, by) > maxDistM) continue
+      const dx = bx - ax, dy = by - ay, dist = Math.hypot(dx, dy)
+      if (dist < 4 || dist > 220) continue
+      const ubx = Math.cos(br), uby = Math.sin(br)
+      const fwd = dx * uax + dy * uay
+      const lat = Math.abs(-dx * uay + dy * uax)
+      const opp = uax * ubx + uay * uby
+      if (fwd > 2 && lat <= Math.max(15, dist * 0.12) && opp < -0.9 && dist < bestD && isFlat(bx, by, ubx, uby, bc)) {
+        best = j; bestD = dist
+      }
+    }
+    if (best < 0) continue
+    const b = portals[best]
+    const bx = b[0] / 10, by = b[1] / 10, bhw = Math.max(1.8, b[3] / 10)
+    used.add(i); used.add(best)
+    const half = Math.max(ahw, bhw)
+    // Sample midpoint height too so a real ridge/hill crossing stays skipped.
+    const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5
+    const wx = placer.fx * mx + placer.lx * my, wz = placer.fz * mx + placer.lz * my
+    const [, gl] = placer.track(wx, wz)
+    const gMid = placer.ground(wx, wz)
+    if (gMid.high - (kitFlatY(gMid, gl) + roadLiftM(ac)) >= 2.5) continue
+    // Subdivide smoothly across long crossings so ribbon conforms to ground.
+    const steps = Math.max(2, Math.ceil(bestD / 25))
+    const pts: [number, number][] = []
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps
+      pts.push([ax + (bx - ax) * t, ay + (by - ay) * t])
+    }
+    out.push({
+      pts,
+      bands: [{ half, colour: asphalt, lift: roadLiftM(ac), oneway: false }],
+      mark: ROAD_MARK_CODE + ac,
+      noBallastCut: true
+    })
+  }
+  return out
+}
+
 /** Subtle concrete tunnel portal headwall + recessed dark mouth where drivable surface roads enter tunnels. */
 function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): void {
   const wallCol = rgb(PORTAL_HEADWALL_COLOUR)
@@ -3574,6 +3643,10 @@ function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex
     const half = Math.max(1.8, row[3] / 10)
     const g = placer.ground(wx, wz)
     const y0 = kitFlatY(g, gl) + roadLiftM(cls)
+    const g10 = placer.ground(wx + fx * 10, wz + fz * 10)
+    const g20 = placer.ground(wx + fx * 20, wz + fz * 20)
+    // Skip freestanding headwall billboards where terrain behind the portal stays flat (no hillside/embankment to enter).
+    if (Math.max(g10.high, g20.high) - y0 < 2.5) continue
     const yBot = g.low - 0.3
 
     const emitQuad = (
@@ -4923,7 +4996,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   // 4. Exact setback & mid-block crossings from roadGraph.crossings.
   yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
 
-  // 5. Subtle tunnel portal headwalls / recessed mouths.
+  // 5. Subtle tunnel portal headwalls / recessed mouths, plus continuous connectors across flat-grade portal pairs.
+  yield* ribbons(placer, ex, acc, flatPortalConnectorPaths(rg, placer, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
@@ -5150,10 +5224,11 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
           const both = half >= 5 && medianSide === 0
           if (medianSide !== 0) {
             const outerSign = -medianSide
-            place(d, outerSign * (half + 0.9), out.lamps, outerSign < 0, 0.4)
+            // Local +x is the luminaire arm (road side); +left kerb needs Math.PI rotation so +x faces back toward the road.
+            place(d, outerSign * (half + 0.9), out.lamps, outerSign > 0, 0.4)
           } else {
-            if (both || side > 0) place(d, half + 0.9, out.lamps, false, 0.4)
-            if (both || side < 0) place(d, -(half + 0.9), out.lamps, true, 0.4)
+            if (both || side > 0) place(d, half + 0.9, out.lamps, true, 0.4)
+            if (both || side < 0) place(d, -(half + 0.9), out.lamps, false, 0.4)
             side = -side
           }
         }
