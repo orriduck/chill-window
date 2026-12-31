@@ -377,6 +377,10 @@ def main(name, profile, roads, windows=None):
     reach = np.interp(at, *zip(*cfg["reachM"]))
 
     skip_service = SERVICE_SKIP | (DRIVEWAY_SKIP if cfg.get("skipDriveways") else set())
+    # Some imported widths include the entire right of way. Match the reviewed
+    # end node as well as the name so another street never inherits the section.
+    pavement = {(street, lon, lat): width for street, lon, lat, width in cfg.get("pavementWidths", [])}
+    matched = set()
     separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly")) and not cfg.get("hardShoulders")
     ways, seen, crossings, screens, exits = [], set(), [], [], []
     for row in open(roads):
@@ -431,6 +435,14 @@ def main(name, profile, roads, windows=None):
         # Some MassGIS widths describe both carriageways on each one-way way.
         if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
             ways[-1]["own"] = cfg["dividedWidths"][tags["name"]]
+        if pavement:
+            for end in (c[0], c[-1]):
+                control = (tags.get("name"), *end)
+                if control in pavement:
+                    if control in matched or not 1.5 <= pavement[control] <= 25:
+                        raise ValueError(f"Ambiguous or invalid pavement width at {control}")
+                    ways[-1]["own"] = pavement[control]
+                    matched.add(control)
 
         if ways[-1]["own"] and cls <= 1 and ways[-1]["oneway"]:
             ways[-1]["lanes"] = int(number(tags.get("lanes", 0))) or 2
@@ -446,6 +458,8 @@ def main(name, profile, roads, windows=None):
         for i, c in enumerate(w["ll"]):
             arms[key(c)] += 1 if i in (0, len(w["ll"]) - 1) else 2
             widest[key(c)].append(w)
+    if missing := pavement.keys() - matched:
+        raise ValueError(f"Unmatched pavement widths: {missing}")
     # A short unsized continuation carries the full viaduct width to the fork.
     # Leave tagged widths and the individual branches beyond the fork alone.
     bridge_forks = set()
@@ -658,7 +672,13 @@ def main(name, profile, roads, windows=None):
 
     parts, direct = [], []
     for head, pts in rows:
-        if line.get("sceneryRegistration") and any(max(abs(b[k] - a[k]) for k in (0, 1)) > JUMP_M / UNIT_M for a, b in zip(pts, pts[1:])):
+        # On the inside of the Pawtucket bend, two adjacent OSM points on
+        # I-95 project to rail arms over 190 m apart. Keep the original chord.
+        direct_link = head & ONEWAY and head & 15 in (0, 5) and any(
+            lo <= min(a[0], b[0]) * UNIT_M and max(a[0], b[0]) * UNIT_M <= hi
+            and abs(b[0] - a[0]) * UNIT_M > KEEP_M
+            for lo, hi in cfg.get("directLinkWindows", []) for a, b in zip(pts, pts[1:]))
+        if direct_link or (line.get("sceneryRegistration") and any(max(abs(b[k] - a[k]) for k in (0, 1)) > JUMP_M / UNIT_M for a, b in zip(pts, pts[1:]))):
             # The closest arm of a curved railway can change by hundreds of
             # route metres across a four-metre street segment. Preserve its
             # world-space chord: inserting line-coordinate deltas would take
