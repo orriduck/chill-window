@@ -1,5 +1,5 @@
 import { cabinLayout, DEFAULT_PLAYER_TRAIN_ID } from '../rolling-stock/playerFleet'
-import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId, InteriorPaletteSpec } from '../rolling-stock/TrainModelSpec'
 import { getTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import * as THREE from 'three/webgpu'
 import {
@@ -9,8 +9,10 @@ import {
   cos,
   diffuseColor,
   float,
+  Fn,
   fract,
   mix,
+  modelWorldMatrixInverse,
   normalView,
   normalWorld,
   positionLocal,
@@ -26,6 +28,7 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
   vertexColor
 } from 'three/tsl'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
@@ -139,7 +142,7 @@ export function applyCutawayOpacityState(
  * Pure TSL tactile cabin window glazing shader:
  * - Physical Fresnel reflection of sky horizon
  * - Delicate crystalline frost tucked strictly into window corners & tight perimeter (central 82% crystal clear!)
- * - Faint warm brass-lamp internal reflection ghosting near glass edges
+ * - View-dependent cabin seat/pillar ghosts and faint warm lamp reflection near glass edges
  * - Tiny glinting exterior snow/rain flecks drifting gently across the outer pane
  * - Warm amber interior emissive glow visible from exterior at dusk/night
  * - Smooth cutaway opacity gating
@@ -167,10 +170,48 @@ export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, share
   mat.aoNode = float(0.65)
 }
 
+function cabinWindowGhost(shared: TrainSharedUniforms, palette: InteriorPaletteSpec) {
+  const centre = new THREE.Vector3()
+  const paneCentre = uniform(centre).onObjectUpdate(({ object }) => {
+    const geometry = (object as THREE.Mesh).geometry
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    return geometry.boundingBox?.getCenter(centre) ?? centre.set(0, 0, 0)
+  })
+  return Fn(() => {
+    const view = cameraPosition.sub(positionWorld).normalize().toVar()
+    const facing = abs(normalWorld.dot(view)).clamp(0, 1).toVar()
+    // Assets.dequantizeLoadedScene bakes the leaf transform: glazing vertices are carriage-local metres.
+    const ray = reflect(view.negate(), normalWorld).transformDirection(modelWorldMatrixInverse).toVar()
+    const pane = positionLocal.yz.sub(paneCentre.yz).toVar()
+    const across = abs(ray.x).max(0.08).toVar()
+    // Intersect approximate cabin planes at the nearest seat row and opposite wall.
+    // The intersection glides with the rider's head; the frit stays on the pane UVs.
+    const seat = pane.add(ray.yz.mul(float(0.51).div(across))).toVar()
+    const seatBay = abs(fract(seat.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2).toVar()
+    const seatSide = float(1).sub(smoothstep(0.13, 0.23, abs(seatBay.sub(0.82)))).toVar()
+    const headrest = smoothstep(-0.38, -0.30, seat.x)
+      .mul(float(1).sub(smoothstep(-0.12, -0.04, seat.x))).mul(seatSide).toVar()
+    const seatBack = smoothstep(-1.0, -0.85, seat.x)
+      .mul(float(1).sub(smoothstep(-0.42, -0.30, seat.x))).mul(seatSide).toVar()
+    const wall = pane.add(ray.yz.mul(float(2.65).div(across))).toVar()
+    const pillar = smoothstep(0.85, 1.02, abs(fract(wall.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2)).toVar()
+    const radiance = color(palette.headrestAccentHex).mul(headrest.mul(0.9))
+      .add(color(palette.upholsteryHex).mul(seatBack.mul(0.55)))
+      .add(color(palette.wallHex).mul(pillar.mul(0.7))).toVar()
+    // Two glass-air faces (n ~= 1.5): Schlick Fresnel with internal bounces, capped to preserve the view.
+    const interfaceReflectance = pow(float(1).sub(facing), 5).mul(0.96).add(0.04).toVar()
+    const reflectance = interfaceReflectance.mul(2).div(interfaceReflectance.add(1)).min(0.18)
+      .mul(shared.uDaylight.mul(0.75).add(shared.uInteriorGlow.mul(0.35)).clamp(0, 1))
+      .mul(shared.uIsInteriorView).toVar()
+    return vec4(radiance.mul(reflectance), headrest.max(seatBack).max(pillar).mul(reflectance))
+  })()
+}
+
 export function createWindowGlazingMaterial(
   shared: TrainSharedUniforms,
   uPartOpacity: THREE.UniformNode<'float', number>,
-  isSkylight = false
+  isSkylight = false,
+  palette = getTrainModelSpec(DEFAULT_PLAYER_TRAIN_ID).interiorPalette
 ): THREE.MeshPhysicalNodeMaterial {
   const mat = new THREE.MeshPhysicalNodeMaterial({
     color: '#1e2e3b',
@@ -234,8 +275,8 @@ export function createWindowGlazingMaterial(
   const condensation = buildWindowCondensationEffect(shared.uWindowCondensation, isSkylight)
 
   // Separate interior (`window`) vs exterior (`exterior` / `platform` / `cabin`) optical behavior:
-  // Inside `window` view, center glass stays crystal-clear (`alpha <= 0.04`, `warmGlowStrength = 0`)
-  // with only delicate corner frost & faint edge-only warm lamp reflection (`<= 0.07`)!
+  // Inside `window` view, keep the centre clear; reflected cabin silhouettes add local attenuation below.
+  // Warm lamp reflection remains faint and restricted to the edges.
   const isInterior = shared.uIsInteriorView.clamp(0.0, 1.0)
   const isExterior = float(1.0).sub(isInterior)
 
@@ -329,7 +370,7 @@ export function createWindowGlazingMaterial(
     .add(color('#ffffff').mul(ceilingStrip.mul(1.2)))
     .mul(wallBands)
   const dayRefl = daylight.mul(isInterior).mul(fresnel.mul(0.9).add(0.15)).mul(isSkylight ? 0.3 : 1.0).mul(float(1.0).sub(frit))
-  mat.emissiveNode = color('#ffc476')
+  const glazingEmission = color('#ffc476')
     .mul(warmGlowStrength.mul(0.74))
     .add(extSkyRefl)
     .add(interiorEdgeCol)
@@ -338,8 +379,13 @@ export function createWindowGlazingMaterial(
     .add(dayReflCol.mul(dayRefl.mul(3.0)))
     .mul(float(1.0).sub(frit))
 
-  // Crystal-clear central window from inside (`baseAlpha = 0.015`, total center alpha <= 0.04 at midnight!)
-  // while exterior panes keep rich Fresnel + warm golden cabin glow!
+  // Cabin ghosts replace a little transmission, as dielectric glass does, without a render pass.
+  const ghost = isSkylight ? vec4(0) : cabinWindowGhost(shared, palette)
+  const clearGlass = float(1).sub(frit)
+  const fritRim = frit.mul(clearGlass).mul(4)
+  const fritSheen = color(palette.wallHex).mul(fritRim.mul(fresnel.mul(0.025).add(0.012)))
+    .mul(shared.uDaylight.add(shared.uInteriorGlow).clamp(0, 1)).mul(isInterior)
+  // Clear central glazing; only the reflected silhouettes attenuate the exterior a little more.
   const baseAlpha = mix(float(isSkylight ? 0.14 : 0.34), mix(float(isSkylight ? 0.04 : 0.014), float(isSkylight ? 0.05 : 0.035), daylight), isInterior)
   const fresnelAlpha = fresnel.mul(mix(float(0.32), float(0.022), isInterior))
   const frostAlpha = frostRing.mul(mix(float(0.52), float(0.34), isInterior))
@@ -355,9 +401,15 @@ export function createWindowGlazingMaterial(
     .add(warmGlowStrength.mul(0.34))
     .add(cabinRefl.mul(fresnel.mul(0.25).add(0.13)))
     .add(dayRefl.mul(0.04))
+    .add(ghost.a.mul(clearGlass))
     .clamp(0.0, 0.88)
     .max(frit.mul(0.96))
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
+  // Normal alpha blending already multiplies emission by paneAlpha. Divide out that factor
+  // so a 4% Fresnel reflection is not accidentally reduced to 4% of 4% again.
+  mat.emissiveNode = glazingEmission
+    .add(ghost.rgb.mul(mix(float(0.08), float(1), clearGlass)).div(paneAlpha.max(0.02)))
+    .add(fritSheen)
 
   return mat
 }
@@ -1168,8 +1220,8 @@ export class TrainMaterialPalette {
       interactiveKind?: 'lamp' | 'stove' | 'curtain' | 'tea'
     }
   ): void {
-    const windowGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), false)
-    const skyGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), true)
+    const windowGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), false, this.spec.interiorPalette)
+    const skyGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), true, this.spec.interiorPalette)
 
     if (options?.interactiveKind) {
       root.userData.interactiveKind = options.interactiveKind
@@ -1394,8 +1446,8 @@ export class TrainMaterialPalette {
       interactiveKind?: 'curtain'
     }
   ): void {
-    const winMat = createWindowGlazingMaterial(this.shared, uOpacity, false)
-    const skyMat = createWindowGlazingMaterial(this.shared, uOpacity, true)
+    const winMat = createWindowGlazingMaterial(this.shared, uOpacity, false, this.spec.interiorPalette)
+    const skyMat = createWindowGlazingMaterial(this.shared, uOpacity, true, this.spec.interiorPalette)
     const cache = new Map<string, THREE.MeshStandardNodeMaterial>()
 
     if (options?.interactiveKind) {
