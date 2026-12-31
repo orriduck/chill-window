@@ -930,8 +930,10 @@ export function createStationKitMaterials(
   const lotWear = smoothstep(0.48, 0.80, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.28)
   const tarCrack = float(1).sub(smoothstep(0.0, 0.022, abs(aggrB.sub(0.5)))).mul(aggrFade).mul(0.18)
   const lotBayVis = float(1).sub(smoothstep(0.12, 0.55, groundPx)).mul(float(1).sub(farFade))
-  const lotRowF = fract(wXZ.y.div(16.5))
-  const lotBayF = fract(wXZ.x.div(2.75))
+  // A mapped car park beside the open line brings the frame of its own stalls (cityLots.ts).
+  const lotXZ = mix(wXZ, span, step(1_000, span.x))
+  const lotRowF = fract(lotXZ.y.div(16.5))
+  const lotBayF = fract(lotXZ.x.div(2.75))
   const inStallBand = step(0.16, lotRowF).mul(step(lotRowF, 0.84))
   const stallDivider = step(lotBayF, float(0.045).add(groundPx.div(2.75))).mul(inStallBand)
   const stallSpine = step(abs(lotRowF.sub(0.5)), float(0.008).add(groundPx.div(16.5)))

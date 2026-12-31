@@ -1,0 +1,105 @@
+import * as THREE from 'three/webgpu'
+import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pick, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
+
+const WALK = 0, DRIVE = 1, LOT = 2, TURF = 4, COURT = 5
+/** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
+export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
+export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
+
+/** Street class of a drive: plain asphalt without marks. */
+const DRIVE_CLS = 9
+const KERB_M = 0.11, SKIRT_M = 0.4
+const LIFT_M: Record<number, number> = { [WALK]: roadLiftM(6) + KERB_M, [DRIVE]: 0.15, [LOT]: 0.13 }
+const LIFT_ELSE_M = 0.11
+const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
+/** Longer edges are split, so that an area follows the ground. */
+const EDGE_M = 9
+/** The lot material reads the frame of the stalls from the span of a corner beyond this number. */
+export const STALL_SPAN_M = 2_013
+const LOTS_PER_CLOCK_CHECK = 24
+const CAR_CELL_M = 300
+
+export function decodeCityLots(rows: readonly CityLotRow[], pastOf: (d: number) => number): CityLot[] {
+  return rows.map(([kind, at, rings, frame, cars]) => ({
+    kind, past: pastOf(at), frame, cars,
+    rings: rings.map((r) => {
+      const out: THREE.Vector2[] = []
+      let x = 0, z = 0
+      for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2((x += r[i]) / 10, (z += r[i + 1]) / 10))
+      return out
+    })
+  }))
+}
+
+/** Footways with kerbs, drives, car parks and pitches on the land beside the line, in the mesh of the streets. */
+export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number): Generator<void, void, void> {
+  for (const [n, { kind, rings, frame }] of lots.entries()) {
+    if (n % LOTS_PER_CLOCK_CHECK === 0) yield
+    const lift = LIFT_M[kind] ?? LIFT_ELSE_M, seen = new Map<string, number>(), heights = new Map<string, number>()
+    const key = (p: THREE.Vector2) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
+    const y = (p: THREE.Vector2) => { const k = key(p); let h = heights.get(k); if (h === undefined) heights.set(k, h = ground(p.x, p.y)); return h }
+    const drive = kind === DRIVE || kind === COURT
+    const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : PAVING, n * 23 + 5))
+    const surf = drive ? ROAD_MARK_CODE + DRIVE_CLS : SURF_PLAIN, [fx, fz, turn] = frame ?? [0, 0, 0], c = Math.cos(turn), s = Math.sin(turn)
+    const vert = (p: THREE.Vector2) => {
+      const k = key(p)
+      let v = seen.get(k)
+      if (v === undefined) {
+        const dx = p.x - fx, dz = p.y - fz
+        seen.set(k, v = pushVert(acc, p.x - anchor.x, y(p) + lift - anchor.y, p.y - anchor.z, 0, 1, 0, tint, surf, frame ? STALL_SPAN_M + dx * c + dz * s : 0, frame ? STALL_SPAN_M + dz * c - dx * s : 0))
+      }
+      return v
+    }
+    const half = (a: THREE.Vector2, b: THREE.Vector2): THREE.Vector2 | null => a.distanceTo(b) > EDGE_M ? new THREE.Vector2((a.x + b.x) / 2, (a.y + b.y) / 2) : null
+    const lay = (a: THREE.Vector2, b: THREE.Vector2, e: THREE.Vector2): void => {
+      const ab = half(a, b), be = half(b, e), ea = half(e, a)
+      if (ab && be && ea) { lay(a, ab, ea); lay(ab, b, be); lay(ea, be, e); lay(ab, be, ea) }
+      else if (ab) { lay(a, ab, e); lay(ab, b, e) }
+      else if (be) { lay(b, be, a); lay(be, e, a) }
+      else if (ea) { lay(e, ea, b); lay(ea, a, b) }
+      else if ([a, b, e].every((p) => y(p) >= dryM)) upTri(acc, vert(a), vert(b), vert(e))
+    }
+    const flat = rings.flat()
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) lay(flat[i], flat[j], flat[k])
+    if (kind !== WALK) continue
+    for (const [r, ring] of rings.entries()) {
+      const way = THREE.ShapeUtils.isClockWise(ring) === (r === 0) ? 1 : -1
+      const edge = (a: THREE.Vector2, b: THREE.Vector2): void => {
+        const m = half(a, b)
+        if (m) { edge(a, m); edge(m, b); return }
+        const l = a.distanceTo(b)
+        if (l < 0.02 || y(a) < dryM || y(b) < dryM) return
+        const ox = -(b.y - a.y) / l * way, oz = (b.x - a.x) / l * way
+        const [p, q, u, v] = ([[a, 0], [b, 0], [b, SKIRT_M], [a, SKIRT_M]] as const).map(([at, down]) => pushVert(acc, at.x - anchor.x, y(at) + lift - down - anchor.y, at.y - anchor.z, ox, 0, oz, KERB, SURF_PLAIN, 0, 0))
+        orientTri(acc, p, q, u, [ox, 0, oz])
+        orientTri(acc, p, u, v, [ox, 0, oz])
+      }
+      ring.forEach((a, i) => edge(a, ring[(i + 1) % ring.length]))
+    }
+  }
+}
+
+/** The cars on the car parks, one mesh of a kind for each piece of the line. */
+export function parkedCars(lots: readonly CityLot[], ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, geos: StreetPropGeometries, material: THREE.Material): THREE.InstancedMesh[] {
+  const cells = new Map<string, number[]>()
+  for (const { cars = [], past } of lots) for (let i = 0; i < cars.length; i += 3) {
+    const h = Math.abs(Math.sin(cars[i] * 7.13 + cars[i + 1] * 3.71) * 43758.5453) % 1, kind = h < 0.5 ? 'car' : 'suv', key = `${Math.floor(past / CAR_CELL_M)},${kind}`
+    cells.set(key, [...cells.get(key) ?? [], cars[i], cars[i + 1], cars[i + 2] + (h * 10 % 1 < 0.3 ? Math.PI : 0)])
+  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color()
+  return [...cells].map(([key, list]) => {
+    const mesh = new THREE.InstancedMesh(key.endsWith('car') ? geos.car : geos.suv, material, list.length / 3)
+    mesh.name = `CityLotCars_${key}`
+    for (let i = 0; i < mesh.count; i++) {
+      const [x, z, turn] = list.slice(3 * i, 3 * i + 3)
+      mesh.setMatrixAt(i, m.compose(at.set(x - anchor.x, ground(x, z) + LIFT_M[LOT] - anchor.y, z - anchor.z), q.setFromAxisAngle(up, turn), one))
+      mesh.setColorAt(i, colour.setHex(streetPropColourHex('cars', Math.round(x * 3 + z * 7))))
+    }
+    mesh.computeBoundingSphere()
+    mesh.matrixAutoUpdate = false
+    mesh.userData.sharedGeo = true
+    mesh.userData.kitReveal = 0
+    return mesh
+  })
+}

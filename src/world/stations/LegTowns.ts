@@ -24,6 +24,8 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
+import { layCityLots, parkedCars, type CityLot } from './cityLots'
+import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
 import { nearStationKitTrack, setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
@@ -121,6 +123,8 @@ export interface TownLine {
   roofStreet?: (past: number) => number | undefined
   /** Outlines in the world of baked streets between two places on the leg. No tree or grass stands on them. */
   paved?: (fromPast: number, toPast: number) => readonly (readonly number[])[]
+  /** Footways, car parks, drives and pitches between the streets (cityLots.ts). */
+  lots?: () => Promise<CityLot[]>
 }
 
 function lineCountry(line: TownLine | null): string | undefined {
@@ -682,6 +686,7 @@ export class LegTowns {
   private gradeSeen = new WeakMap<TownRoad, GradeSample[]>()
   private groundPolys: GroundPolyEntry[] = []
   private groundPolyMaterial: THREE.Material | null = null
+  private cityLots: CityLot[] = []
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -691,7 +696,8 @@ export class LegTowns {
     /** null for the world loop, and `false` while the route has no use for these houses. */
     private readonly ownLeg: () => TownLeg | false | null = () => null,
     private readonly layer: 'line' | 'fork' = 'line',
-    private readonly uDaylight?: THREE.Node<'float'>
+    private readonly uDaylight?: THREE.Node<'float'>,
+    private readonly cars?: () => { geos: StreetPropGeometries; material: THREE.Material }
   ) {
     this.group.name = 'LegTowns'
   }
@@ -857,12 +863,14 @@ export class LegTowns {
       (line.crossings || line.loadCrossings) && import('./legCrossings'),
       line.landmarks?.(),
       lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
-      loadLegGroundPolys(line.id).catch(() => [])
+      loadLegGroundPolys(line.id).catch(() => []),
+      line.lots?.()
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa, groundPolys]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, cityLots]) => {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
+        this.cityLots = cityLots ?? []
         const own = this.ownLeg()
         const runInLeg = <T>(fn: () => T): T => (own ? own.on(fn) : fn())
         // world(), placeHouse() and tile anchors already use absolute worldPos.
@@ -912,6 +920,7 @@ export class LegTowns {
     this.usa = undefined
     this.line = null
     this.houses = null
+    this.cityLots = []
     this.roads = null
     this.signs?.dispose()
     this.signs = undefined
@@ -957,6 +966,7 @@ export class LegTowns {
     }
     if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, world)) out.add(ring)
     for (const ring of this.line?.paved?.(...reach) ?? []) out.add([...ring])
+    for (const { past: at, rings } of this.cityLots) if (at > reach[0] && at < reach[1]) out.add(rings[0].flatMap((p) => [p.x, p.y]))
     return out
   }
 
@@ -976,6 +986,7 @@ export class LegTowns {
     const out = new HouseFootprints(1), from = (k - 0.5) * GRASS_PIECE_M, to = (k + 1.5) * GRASS_PIECE_M
     for (const road of roadsBetween(roads, from, to)) for (const ring of roadRings(road, from, to, GRASS_REACH_M, this.world(s - past))) out.add(ring)
     for (const ring of this.line?.paved?.(from, to) ?? []) out.add([...ring])
+    for (const { past: at, rings } of this.cityLots) if (at > from - GRASS_PIECE_M && at < to + GRASS_PIECE_M) out.add(rings[0].flatMap((p) => [p.x, p.y]))
     if (this.grassPieces.size >= GRASS_PIECES) this.grassPieces.delete(this.grassPieces.keys().next().value!)
     this.grassPieces.set(k, out)
     return out
@@ -1352,6 +1363,12 @@ export class LegTowns {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
       yield
       this.builder?.buildMouth(streets, m, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + m.past)) })
+    }
+    const areas = this.cityLots.filter(({ past }) => past >= from && past < from + TILE_M)
+    if (areas.length) {
+      yield* layCityLots(streets, areas, offBed, anchor, tileDryM)
+      const cars = this.cars?.()
+      if (cars) for (const mesh of parkedCars(areas, ground, anchor, cars.geos, cars.material)) tile.group.add(mesh)
     }
     if (streets.idx.length === 0) return
     yield

@@ -1,4 +1,5 @@
 import type { TownLeg, TownLine, TownPlace } from '../../stations/LegTowns'
+import type { CityLotRow } from '../../stations/cityLots'
 import type { ProfiledCrossing } from '../../stations/legCrossings'
 import type { PortlandRoute } from './route'
 import type { Leg } from './track'
@@ -64,6 +65,7 @@ const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
 
+const lots = (leg: Leg) => () => Promise.all([import('./cityLots.json'), import('../../stations/cityLots')]).then(([rows, { decodeCityLots }]) => decodeCityLots(rows.default[leg] as unknown as CityLotRow[], d => LEAD_M - d))
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -161,6 +163,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     // The land of Boston South lies on the roof of the Pike tunnel here (RIM in SouthBayCut.ts).
     roofStreet: (past) => { const d = LEAD_M - past; return d > 1_880 && d < 2_060 ? 6.9 - 1.2 * Math.max(0, Math.min(1, (d - 1_900) / 101)) : undefined },
     paved: (from, to) => pikeRampWorldQuads().filter(({ d }) => LEAD_M - d > from - 200 && LEAD_M - d < to + 200).map(({ poly }) => poly),
+    lots: lots('west'),
     look, dryM, roadPaint, brickShare: 1
   },
   north: {
@@ -184,6 +187,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,
+    lots: lots('north'),
     look, dryM, roadPaint, brickShare: 1
   }
 }

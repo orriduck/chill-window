@@ -887,8 +887,9 @@ export class StationSurroundingsSystem {
     this.vehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, false)
     this.lotVehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, true)
     this.rooftopMat = createRooftopMaterial(uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal)
-    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight)
-    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight)
+    const townCars = () => ({ geos: this.getVehicleGeos(), material: this.lotVehicleMat })
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight, townCars)
+    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight, townCars)
     this.bindHero = bindHero
   }
 
