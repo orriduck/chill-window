@@ -389,11 +389,30 @@ function drawSignAtlas(seatLabels: string[]): { canvas: HTMLCanvasElement; cells
   return { canvas, cells, exit, noSmoking }
 }
 
-function signQuad(w: number, h: number, c: SignCell): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(w, h)
+function signQuad(w: number, h: number, c: SignCell, radius = 0): THREE.BufferGeometry {
+  let g: THREE.BufferGeometry
+  if (radius > 0) {
+    const shape = new THREE.Shape()
+    const x = w / 2, y = h / 2, r = radius
+    shape.moveTo(-x + r, -y)
+    shape.lineTo(x - r, -y)
+    shape.quadraticCurveTo(x, -y, x, -y + r)
+    shape.lineTo(x, y - r)
+    shape.quadraticCurveTo(x, y, x - r, y)
+    shape.lineTo(-x + r, y)
+    shape.quadraticCurveTo(-x, y, -x, y - r)
+    shape.lineTo(-x, -y + r)
+    shape.quadraticCurveTo(-x, -y, -x + r, -y)
+    g = new THREE.ShapeGeometry(shape, 4)
+    const pos = g.getAttribute('position')
+    const uv = g.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + .5, pos.getY(i) / h + .5)
+  } else {
+    g = new THREE.PlaneGeometry(w, h)
+  }
   const uv = g.getAttribute('uv')
   for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, uv.getX(i) ? c.u1 : c.u0, uv.getY(i) ? c.v1 : c.v0)
+    uv.setXY(i, THREE.MathUtils.lerp(c.u0, c.u1, uv.getX(i)), THREE.MathUtils.lerp(c.v0, c.v1, uv.getY(i)))
   }
   return g
 }
@@ -411,7 +430,7 @@ export function buildCabinSigns(palette: TrainMaterialPalette, bayCenters: reado
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
   tex.generateMipmaps = true
-  const mat = new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.4, metalness: 0.0 })
+  const mat = new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.68, metalness: 0.0 })
   mat.name = 'CabinSignage'
   applyCabinCeilingFill(mat, palette.shared)
 
@@ -435,8 +454,8 @@ export function buildCabinSigns(palette: TrainMaterialPalette, bayCenters: reado
   }
   for (const side of [1, -1] as const) {
     for (const pz of [-3.3, -1.1, 1.1, 3.3]) {
-      const sticker = new THREE.Mesh(signQuad(0.07, 0.07, atlas.noSmoking), mat)
-      sticker.position.set(side * PIER_FACE_ABS_X, 1.34, pz)
+      const sticker = new THREE.Mesh(signQuad(0.07, 0.07, atlas.noSmoking, .003), mat)
+      sticker.position.set(side * (PIER_FACE_ABS_X - .00015), 1.34, pz)
       sticker.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
       group.add(sticker)
     }

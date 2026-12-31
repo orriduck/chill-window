@@ -100,21 +100,68 @@ function loftAroundPane(pane: THREE.Box3, rings: Ring[], rTop: number, rBot: num
 function sillGrille(pane: THREE.Box3, yShift: number): THREE.BufferGeometry {
   const c = pane.getCenter(new THREE.Vector3())
   const side = Math.sign(c.x) || 1
-  const paneX = Math.abs(c.x)
   const width = pane.max.z - pane.min.z - 0.12
-  const inner = paneX - REVEAL_DEPTH_M - 0.016
+  const inner = Math.abs(c.x) - REVEAL_DEPTH_M - 0.016
   const depth = 0.052
-  const g = new THREE.PlaneGeometry(width, depth)
-  g.rotateX(-Math.PI / 2)
-  g.rotateY(Math.PI / 2)
-  g.translate(side * (inner - depth / 2), pane.min.y + 0.0012 + yShift, c.z)
+  const top = pane.min.y + 0.0122 + yShift
+  const pieces: THREE.BufferGeometry[] = []
+  const anodizedFaces = (g: THREE.BufferGeometry) => {
+    const normals = g.getAttribute('normal')
+    const shades = new Float32Array(normals.count * 3)
+    for (let i = 0; i < normals.count; i++) {
+      // Dark anodized flanks and a bright cut lip remain legible at a grazing eye.
+      const shade = .10 + .90 * Math.max(0, normals.getY(i))
+      shades.fill(shade, i * 3, i * 3 + 3)
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(shades, 3))
+    return g
+  }
+  const box = (w: number, h: number, length: number, x: number, y: number, z: number) => {
+    const indexed = new THREE.BoxGeometry(w, h, length)
+    const g = indexed.toNonIndexed()
+    indexed.dispose()
+    g.translate(x, y, z)
+    pieces.push(anodizedFaces(g))
+  }
+  // Eleven real folded fins, 8 mm high, with open slots over a dark plenum.
+  // Two sloping shoulders catch light independently of the recessed channel.
+  const pitch = depth / 11
+  for (let i = 0; i < 11; i++) {
+    const x = side * (inner - (i + 0.5) * pitch)
+    const shape = new THREE.Shape()
+    shape.moveTo(-0.00085, -0.008)
+    shape.lineTo(-0.00085, -0.0006)
+    shape.lineTo(-0.00055, 0)
+    shape.lineTo(0.00055, 0)
+    shape.lineTo(0.00085, -0.0006)
+    shape.lineTo(0.00085, -0.008)
+    shape.closePath()
+    const fin = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 1 })
+    fin.translate(x, top, c.z - width / 2)
+    pieces.push(anodizedFaces(fin))
+  }
+  for (const z of [c.z - width / 2, c.z + width / 2]) {
+    box(depth, 0.009, 0.002, side * (inner - depth / 2), top - 0.0045, z)
+  }
+  const merged = mergeGeometries(pieces)!
+  pieces.forEach((g) => g.dispose())
+  return merged
+}
+
+function sillPlenum(pane: THREE.Box3, yShift: number): THREE.BufferGeometry {
+  const c = pane.getCenter(new THREE.Vector3())
+  const side = Math.sign(c.x) || 1
+  const inner = Math.abs(c.x) - REVEAL_DEPTH_M - 0.016
+  // Keep the dark tray above the existing opaque sill, with the fins above it.
+  const g = new THREE.BoxGeometry(0.052, 0.001, pane.max.z - pane.min.z - 0.12)
+  g.translate(side * (inner - 0.026), pane.min.y + yShift + 0.0027, c.z)
   return g
 }
 
 /**
  * Inner window surround for every pane: a rounded reveal liner from the wall face to the glass (darker toward the
  * glass for the contact shade), a rounded rubber gasket bead on the glass edge, and the slotted sill air grille.
- * Three merged meshes for the whole car.
+ * Four merged meshes for the whole car, including the recessed grille plenum.
  */
 export function buildWindowSurrounds(panes: THREE.Box3[], palette: TrainMaterialPalette, yShift: number): THREE.Group {
   const group = new THREE.Group()
@@ -122,10 +169,12 @@ export function buildWindowSurrounds(panes: THREE.Box3[], palette: TrainMaterial
   const liner = mergeGeometries(panes.map((p) => loftAroundPane(p, LINER_RINGS, 0.07, 0.02, yShift)))
   const gasket = mergeGeometries(panes.map((p) => loftAroundPane(p, GASKET_RINGS, 0.07, 0.02, yShift)))
   const grille = mergeGeometries(panes.map((p) => sillGrille(p, yShift)))
+  const plenum = mergeGeometries(panes.map((p) => sillPlenum(p, yShift)))
   const parts: Array<[string, THREE.BufferGeometry | null, THREE.Material]> = [
     ['window_reveal_liner', liner, palette.windowLiner],
     ['window_gasket', gasket, palette.windowGasket],
-    ['window_sill_grille', grille, palette.sillGrille]
+    ['window_sill_grille', grille, palette.sillGrille],
+    ['window_sill_plenum', plenum, palette.sillPlenum]
   ]
   for (const [name, geom, mat] of parts) {
     if (!geom) continue

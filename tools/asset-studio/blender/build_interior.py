@@ -46,9 +46,55 @@ from foundry_common import (
     export_glb,
     get_foundry_materials,
     make_group,
+    make_pbr_material,
     make_socket,
     reset_scene,
 )
+
+
+def wrap_bolster_uv(obj, center, half_height, half_depth, tilt=0.0):
+    """Continuous metre-scale cloth around X, with the seam under the cushion.
+
+    Project the evaluated bevel, not the six cube faces before beveling. The
+    old face UVs collapsed across the crown and doubled the yarn size on caps.
+    End caps are separate cut pieces, as on an upholstered bolster.
+    """
+    from foundry_common import M_G2B
+    inv = M_G2B.inverted()
+    cp, sp = math.cos(tilt), math.sin(tilt)
+    perimeter = math.pi * (3 * (half_height + half_depth) - math.sqrt(
+        (3 * half_height + half_depth) * (half_height + 3 * half_depth)))
+    uv = obj.data.uv_layers.active.data
+    for face in obj.data.polygons:
+        coords = []
+        for li in face.loop_indices:
+            v = inv @ obj.data.vertices[obj.data.loops[li].vertex_index].co
+            x, dy, dz = v.x - center[0], v.y - center[1], v.z - center[2]
+            y, z = dy * cp + dz * sp, -dy * sp + dz * cp
+            angle = math.atan2(z / half_depth, y / half_height)
+            coords.append((li, x, y, z, angle))
+        # Keep a triangle crossing the hidden underside seam in one UV tile.
+        seam = max(c[4] for c in coords) - min(c[4] for c in coords) > math.pi
+        cap = abs((inv.to_3x3() @ face.normal).x) > 0.95
+        for li, x, y, z, angle in coords:
+            if cap:
+                uv[li].uv = (z, y)
+            else:
+                if seam and angle < 0:
+                    angle += 2 * math.pi
+                uv[li].uv = (x, angle * perimeter / (2 * math.pi))
+
+
+def rounded_grip_path(points, radius_fraction=0.28):
+    """Fillet the bend in a grab rail without changing its mounting ends."""
+    result = [points[0]]
+    for prev, corner, following in zip(points, points[1:], points[2:]):
+        a = tuple(c + (p - c) * radius_fraction for p, c in zip(prev, corner))
+        b = tuple(c + (n - c) * radius_fraction for n, c in zip(following, corner))
+        for i in range(7):
+            t = i / 6
+            result.append(tuple((1-t)**2*x + 2*(1-t)*t*c + t*t*y for x, c, y in zip(a, corner, b)))
+    return result + [points[-1]]
 
 
 def build_armchair(out_dir, style='giruno'):
@@ -60,7 +106,7 @@ def build_armchair(out_dir, style='giruno'):
       - Dark padded charcoal leather-top armrests (`matte_slate`) on satin-silver chamfered lower bars (`theme_brass`)
       - Recessed dual Swiss Type J power socket block (`ext_swiss_white` / `matte_slate` + cyan status LED) tucked directly beneath the armrest!
       - Brushed satin-aluminum D-shaped shoulder grab handles (`theme_brass`) & matte light composite rear shell (`theme_wood`)
-      - Ultra-lean triangle budget (~1,250 tris) so 7x (2+1) bays stay locked at 60 FPS!
+      - Rounded upholstery and handles share one instanced seat mesh across the saloon.
     """
     reset_scene()
     mats = get_foundry_materials()
@@ -84,13 +130,14 @@ def build_armchair(out_dir, style='giruno'):
     # 2. Contoured Tall SBB 1st Class Matte Light Composite Rear Shell (100% NON-WOOD!)
     back_tilt = -0.16
     add_box('seat_back_shell_main', (0.47, 0.68, 0.038), (0, 0.69, -0.202), rot=(back_tilt, 0, 0), material=shell_comp, parent=root, bevel=0.012, bevel_segments=1)
-    add_box('seat_head_shell', (0.47, 0.21, 0.112), (0, 1.075, -0.228), rot=(back_tilt * 0.60, 0, 0), material=uph, parent=root, bevel=0.022, bevel_segments=1)
+    head_shell = add_box('seat_head_shell', (0.47, 0.21, 0.112), (0, 1.075, -0.228), rot=(back_tilt * 0.60, 0, 0), material=uph, parent=root, bevel=0.022, bevel_segments=8, smooth_angle_deg=180)
+    wrap_bolster_uv(head_shell, (0, 1.075, -0.228), .105, .056, back_tilt * .60)
     for sx in (-1, 1):
         add_box(f'seat_back_spine_{sx:+.0f}', (0.032, 0.60, 0.056), (sx * 0.236, 0.66, -0.180), rot=(back_tilt, 0, 0), material=shell_comp, parent=root, bevel=0.007, bevel_segments=1)
 
     # 3. Plush Contoured Dotted-Grey Wool Seat Cushion (top y=0.43m) & Tall Ergonomic Backrest (`01` & `02`!)
-    add_box('seat_cushion_pan', (0.47, 0.112, 0.48), (0, 0.382, 0.042), rot=(-0.04, 0, 0), material=uph, parent=root, bevel=0.030, bevel_segments=2)
-    add_box('seat_cushion_front_roll', (0.46, 0.095, 0.11), (0, 0.372, 0.258), rot=(0.14, 0, 0), material=uph, parent=root, bevel=0.032, bevel_segments=2)
+    add_box('seat_cushion_pan', (0.47, 0.112, 0.48), (0, 0.382, 0.042), rot=(-0.04, 0, 0), material=uph, parent=root, bevel=0.030, bevel_segments=6)
+    add_box('seat_cushion_front_roll', (0.46, 0.095, 0.11), (0, 0.372, 0.258), rot=(0.14, 0, 0), material=uph, parent=root, bevel=0.032, bevel_segments=6)
     # The lumbar crown projects beyond the sides, then recedes below the
     # headrest. First class has a broader shoulder and split side bolsters.
     from fleet_furniture import fittings
@@ -107,7 +154,7 @@ def build_armchair(out_dir, style='giruno'):
                          (side*(width-.034),.83,-.127),(side*(width-.019),.944,-.144)],.004,'matte_slate')
     if style != 'giruno':
         add_box('padded_headrest',(.30,.185,.092),(0,1.063,-.145),
-                rot=(-.09,0,0),material=headrest_red,parent=root,bevel=.043,bevel_segments=3)
+                rot=(-.09,0,0),material=headrest_red,parent=root,bevel=.043,bevel_segments=8,smooth_angle_deg=180)
         if style == 'quiet':
             for side in (-1,1):
                 add_box('wraparound_wing',(.064,.29,.245),(side*.204,1.036,-.083),
@@ -146,21 +193,40 @@ def build_armchair(out_dir, style='giruno'):
                 ring.append((sx_l, hy0 + sy_l * cp - lz * sp, hz0 + sy_l * sp + lz * cp))
             return ring
 
+        # Upholstery backing follows the flap all the way down to its tapered
+        # corners and overlaps both the crown shell and the lumbar cushion.
+        backing_rings = []
+        for depth in (-.075, -.010):
+            backing_rings.append([(x * 1.055, hy0 + y * 1.06 * cp - depth * sp,
+                                   hz0 + y * 1.06 * sp + depth * cp) for x, y in trap_xy])
+        backing = add_loft('headrest_contact_pad', backing_rings, material=uph,
+                           parent=root, bevel=.004, bevel_segments=4, smooth_angle_deg=180)
+        wrap_bolster_uv(backing, (0, hy0, hz0), .098, .038, head_pitch)
+
         headrest_secs = [
             _headrest_ring(-0.016, 0.004),
             _headrest_ring(-0.011, 0.000),
             _headrest_ring(0.011, 0.000),
             _headrest_ring(0.016, 0.006),
         ]
-        add_loft(
+        antimacassar = add_loft(
             'headrest_antimacassar_trap', headrest_secs, closed_ring=True, cap_start=True, cap_end=True,
-            material=headrest_red, parent=root, smooth=False
+            material=headrest_red, parent=root, bevel=.004, bevel_segments=4, smooth=True, smooth_angle_deg=180
         )
-        add_box('headrest_antimacassar_top', (0.38, 0.024, 0.104), (0, 1.168, -0.220), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.006, bevel_segments=1)
-        # Crisp white SBB 1st Class "1" numeral (viewer's top-left -> -X!) + subtle white SBB emblem bar (viewer's bottom-right -> +X)!
-        add_box('headrest_class1_stem', (0.011, 0.048, 0.008), (-0.118, 1.116, -0.150), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
-        add_box('headrest_class1_serif', (0.020, 0.010, 0.008), (-0.125, 1.132, -0.148), rot=(back_tilt * 0.55, 0, 0.42), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
-        add_box('headrest_sbb_bar', (0.072, 0.010, 0.006), (0.056, 1.012, -0.146), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        wrap_bolster_uv(antimacassar, (0, hy0, hz0), .092, .016, head_pitch)
+        crown = add_box('headrest_antimacassar_top', (0.38, 0.024, 0.104), (0, 1.168, -0.220), rot=(head_pitch, 0, 0), material=headrest_red, parent=root, bevel=0.010, bevel_segments=8, smooth_angle_deg=180)
+        wrap_bolster_uv(crown, (0, 1.168, -0.220), .012, .052, head_pitch)
+        # Embroidered marks follow the textile face, rather than floating
+        # 8 mm extruded lacquer bars in front of it.
+        thread = make_pbr_material('headrest_embroidery', '#e6e8ea', roughness=.52)
+        def stitch_mark(name, size, lx, ly, roll=0.0):
+            lz = .0170
+            pos = (lx, hy0 + ly * cp - lz * sp, hz0 + ly * sp + lz * cp)
+            add_box(name, (*size, .0016), pos, rot=(head_pitch, 0, roll),
+                    material=thread, parent=root, bevel=.00035, bevel_segments=3)
+        stitch_mark('headrest_class1_stem', (.011, .048), -.118, .044)
+        stitch_mark('headrest_class1_serif', (.020, .010), -.125, .060, .42)
+        stitch_mark('headrest_sbb_bar', (.072, .010), .056, -.060)
 
     # 5. ICONIC BRUSHED SATIN-ALUMINUM D-SHAPED AISLE SHOULDER GRAB HANDLES (`02` & `03-seat-giruno-1st-class.jpg`!)
     for sx in (-1, 1):
@@ -170,7 +236,7 @@ def build_armchair(out_dir, style='giruno'):
             (sx * 0.282, 0.74, -0.156),
             (sx * 0.232, 0.74, -0.174),
         ]
-        add_tube(f'sbb_grab_handle_{sx:+.0f}', handle_pts, radius=0.010, radial_segments=7, material=trim_alu, parent=root)
+        add_tube(f'sbb_grab_handle_{sx:+.0f}', rounded_grip_path(handle_pts), radius=0.010, radial_segments=12, material=trim_alu, parent=root)
 
     # 6. PADDED CHARCOAL LEATHER-TOP ARMRESTS ON SATIN-SILVER LOWER BARS (`01` & `02`!)
     for sx in (-1, 1):

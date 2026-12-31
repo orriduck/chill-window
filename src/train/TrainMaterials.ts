@@ -410,6 +410,7 @@ export class TrainMaterialPalette {
   public readonly seatVeneer: THREE.MeshStandardNodeMaterial
   public readonly windowLiner: THREE.MeshStandardNodeMaterial
   public readonly windowGasket: THREE.MeshStandardNodeMaterial
+  public readonly sillPlenum: THREE.MeshStandardNodeMaterial
   public readonly sillGrille: THREE.MeshStandardNodeMaterial
   public readonly oakFloor: THREE.MeshStandardNodeMaterial
   public readonly creamCeiling: THREE.MeshStandardNodeMaterial
@@ -503,7 +504,9 @@ export class TrainMaterialPalette {
     const mineralPbr = clonePbrSetWithRepeat(pbr?.mineralComposite, 1.0, 1.0)
     const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
     const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
-    const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 3.4, 3.4)
+    // Metre UVs: 96 yarns × 6 repeats = 1.7 mm yarn pitch.
+    const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 6.0, 6.0)
+    const moquettePbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 12.0, 12.0)
     const shadePbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 2.2, 2.2)
     const privacyLinenPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 4.2, 4.2)
 
@@ -616,16 +619,15 @@ export class TrainMaterialPalette {
       metalness: 0.0,
       side: THREE.DoubleSide
     })
+    this.sillPlenum = new THREE.MeshStandardNodeMaterial({ color: '#040507', roughness: 1.0, metalness: 0.0 })
     this.sillGrille = new THREE.MeshStandardNodeMaterial({
-      color: '#b8bdc3',
-      roughness: 0.45,
-      metalness: 0.55
+      color: '#9ca8b0',
+      roughness: 0.30,
+      metalness: 0.72
     })
-    const slot = fract(uv().y.mul(11.0))
-    const bar = smoothstep(float(0.18), float(0.3), slot).mul(float(1.0).sub(smoothstep(float(0.62), float(0.74), slot)))
-    this.sillGrille.colorNode = mix(color('#121416'), color('#b8bdc3'), bar)
-    this.sillGrille.metalnessNode = bar.mul(0.55)
-    this.sillGrille.roughnessNode = mix(float(0.9), float(0.42), bar)
+
+
+    this.sillGrille.colorNode = color('#9ca8b0').mul(vertexColor().r)
 
     // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
     const carpetPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 6.0, 6.0)
@@ -690,7 +692,7 @@ export class TrainMaterialPalette {
       color: CANONICAL_CABIN_STYLE.upholsteryPrimary,
       map: sbbDotPbr.albedo ?? woolPbr.albedo,
       normalMap: sbbDotPbr.normal ?? woolPbr.normal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: sbbDotPbr.roughness ?? woolPbr.roughness,
       roughness: sbbDotPbr.roughness ? 1.0 : 0.88,
       metalness: 0.0
@@ -699,18 +701,18 @@ export class TrainMaterialPalette {
       color: CANONICAL_CABIN_STYLE.upholsterySecondary,
       map: sbbDotPbr.albedo ?? woolPbr.albedo,
       normalMap: sbbDotPbr.normal ?? woolPbr.normal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: sbbDotPbr.roughness ?? woolPbr.roughness,
       roughness: sbbDotPbr.roughness ? 1.0 : 0.88,
       metalness: 0.0
     })
     this.headrestAccent = new THREE.MeshStandardNodeMaterial({
       color: '#d60b22',
-      map: woolPbr.albedo,
-      normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 0.94 : 0.82,
+      map: moquettePbr.albedo,
+      normalMap: moquettePbr.normal,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      roughnessMap: moquettePbr.roughness,
+      roughness: moquettePbr.roughness ? 1.0 : 0.90,
       metalness: 0.0
     })
     this.linenCream = new THREE.MeshStandardNodeMaterial({
@@ -1338,7 +1340,7 @@ export class TrainMaterialPalette {
       } else if (key === 'glass_clear') {
         obj.material = this.clearPartitionGlass
         obj.castShadow = false
-      } else if (key.startsWith('endwall_')) {
+      } else if (key.startsWith('endwall_') || key === 'headrest_embroidery') {
         obj.material = this.trimOf(src as THREE.MeshStandardMaterial, key)
         obj.castShadow = false
       } else {
