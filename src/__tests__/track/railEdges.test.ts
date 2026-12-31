@@ -40,6 +40,9 @@ describe('edges along a line', () => {
       const nx = ab[1] * ac[2] - ab[2] * ac[1], nz = ab[0] * ac[1] - ab[1] * ac[0]
       directions.add(Math.floor((Math.atan2(nz, nx) + Math.PI) * 6 / Math.PI) % 12)
     }
+    const core = vertices.map((kind, i) => kind === EDGE_HEDGE_CODE ? acc.pos[i * 3 + 1] : null).filter((y): y is number => y !== null)
+    // On this flat 7 m bank the opaque core must stay deep inside the outer foliage.
+    expect(Math.max(...core) - 7).toBeLessThan((Math.max(...shoots) - 7) * 0.4)
     expect(directions.size).toBeGreaterThan(8)
     expect(hedgeTris).toBeLessThan(500 * 3.5)
     expect(shoots.length).toBeGreaterThan(30)

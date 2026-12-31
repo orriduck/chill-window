@@ -416,13 +416,13 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
         orientTri(acc, v[0], v[2], v[3], face)
       }
       // Dense interlocking branch masses sit behind the small outer leaf sprays.
-      const core = rgb(0x26301e), stagger = (hash(seed + 71) - 0.5) * 0.22
+      const core = rgb(0x172219), stagger = (hash(seed + 71) - 0.5) * 0.22
       const body: P3[] = [
         [-pitch * 0.6, h * (0.62 + hash(seed + 72) * 0.14), width * (-0.1 + stagger)],
         [pitch * 0.6, h * (0.61 + hash(seed + 73) * 0.15), width * (0.1 + stagger)],
         [-pitch * 0.67, -0.12, width * (0.25 + stagger)],
         [pitch * 0.67, -0.12, width * (-0.25 + stagger)]
-      ]
+      ].map(([along, up, left]) => [along * 0.8, up > 0 ? up * 0.725 : up, left * 0.625] as P3)
       const bodyVert = body.map(([along, up, left], j) => {
         const n: P3 = [tx * along / pitch + nx * left / width, j < 2 ? 0.8 : -0.12, tz * along / pitch + nz * left / width], size = Math.hypot(...n)
         return pushVert(acc, ...pos(along, left, up), ...n.map((v) => v / size) as P3, core, EDGE_HEDGE_CODE, u + along, up)
@@ -436,7 +436,7 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
       for (let puff = 0; puff < 2; puff++) {
         const key = seed + puff * 53, yaw = hash(key + 2) * Math.PI * 2
         const centre: P3 = [(puff - 0.5) * pitch * 0.92 + (hash(key + 3) - 0.5) * 0.3, h * (0.38 + hash(key + 4) * 0.1), (hash(key + 5) - 0.5) * 0.3]
-        const radii: P3 = [pitch * (0.35 + hash(key + 6) * 0.08), h * (0.66 + hash(key + 7) * 0.12), width * (0.38 + hash(key + 8) * 0.12)]
+        const radii = [pitch * (0.35 + hash(key + 6) * 0.08), h * (0.66 + hash(key + 7) * 0.12), width * (0.38 + hash(key + 8) * 0.12)].map((v) => v * 1.2) as P3
         for (let face = 0; face < (puff === 0 || hash(seed + 20) > 0.5 ? 2 : 1); face++) {
           const f = key + face * 19
           card(centre, radii, yaw + face * (Math.PI / 2 + (hash(f + 10) - 0.5) * 0.5), (hash(f + 11) - 0.5) * Math.PI * 50 / 180, (hash(f + 12) - 0.5) * Math.PI * 40 / 180, f)

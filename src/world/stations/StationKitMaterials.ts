@@ -1440,7 +1440,8 @@ export function createStationKitMaterials(
   const twigDetail = twig.rgb.div(vec3(0.574, 0.480, 0.202)).clamp(0.25, 2)
   const twigCol = twigDetail.mul(color('#415a30')).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.6).add(rTint.y.mul(1.3)))
   const coreCol = color('#35472a').mul(float(0.55).add(rTint.y.mul(1.2))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
-  hedge.colorNode = mix(road.colorNode, mix(coreCol, twigCol, twig.a), isHedge)
+  const hedgeAlbedo = mix(coreCol, twigCol, twig.a).mul(mix(float(0.35), float(1), isShoot))
+  hedge.colorNode = mix(road.colorNode, hedgeAlbedo, isHedge)
   // Cheap thin-leaf sky transmission; keep the inset woody cores dark and leaves unlit at night.
   hedge.emissiveNode = (road.emissiveNode as Node).add(twigCol.mul(float(1).sub(night)).mul(isShoot).mul(frontFacing.select(0.025, 0.11)))
   hedge.opacityNode = mix(float(1), twig.a, isShoot)
