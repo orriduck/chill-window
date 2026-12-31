@@ -1,6 +1,14 @@
 import type { StationKitData } from './StationKitGeometry'
 import { stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
 
+type PanoramaCanvas = HTMLCanvasElement | OffscreenCanvas
+const terrainLayers = new WeakMap<PanoramaCanvas, PanoramaCanvas>()
+
+/** Terrain before city paint: elevated views use measured hills and the existing 3D buildings. */
+export function stationPanoramaTerrainLayer(albedo: PanoramaCanvas): PanoramaCanvas | null {
+  return terrainLayers.get(albedo) ?? null
+}
+
 /** Columns and rows of the city ring image: square pixels of 360/4096 degrees. */
 export const PANORAMA_WIDTH = 4096
 export const PANORAMA_HEIGHT = 128
@@ -21,7 +29,7 @@ const PANORAMA_MIN_DIST_M = 1100
  */
 const TWICE_SEEN = 0.025
 const RING_STANDS_M = 4600
-const EYE_M = 4
+export const PANORAMA_EYE_M = 4
 const TERRAIN_BIN_DEG = 2
 const TERRAIN_BIN_COUNT = Math.round(360 / TERRAIN_BIN_DEG)
 const TILE_BUILDINGS_MAX = 10
@@ -94,7 +102,7 @@ function pushShape(shapes: PanoramaShape[], f: PanoramaFrame, a: number, l: numb
   if (d < PANORAMA_MIN_DIST_M) return
   const mid = col(bearingOf(f, a, l))
   const half = Math.max(0.6, (Math.atan2(halfW, d) / TAU) * PANORAMA_WIDTH)
-  shapes.push({ c0: mid - half, c1: mid + half, topDeg: (Math.atan2(h - EYE_M, d) * 180) / Math.PI, distM: d, wall, roof, windows: h > 9 })
+  shapes.push({ c0: mid - half, c1: mid + half, topDeg: (Math.atan2(h - PANORAMA_EYE_M, d) * 180) / Math.PI, distM: d, wall, roof, windows: h > 9 })
 }
 
 function clamp01(v: number): number {
@@ -191,7 +199,7 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
       const d = Math.hypot(along, left)
       if (d < 500 || d > 10_000) continue
       const elev = dem.h[i * dem.n + j] / 10
-      const ang = (Math.atan2(elev - EYE_M, d) * 180) / Math.PI
+      const ang = (Math.atan2(elev - PANORAMA_EYE_M, d) * 180) / Math.PI
       const b = Math.floor((bearingOf(f, along, left) / TAU) * TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT
       if (ang > bestAng[b]) {
         bestAng[b] = ang
@@ -284,7 +292,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
   })
   const ridgeTopElevM = new Float32Array(PANORAMA_WIDTH)
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
-    ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + EYE_M) : 0
+    ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + PANORAMA_EYE_M) : 0
   }
   const profile = Float32Array.from(terrain)
   for (const s of shapes) {
@@ -369,6 +377,18 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
     }
   }
   yield
+  const source = albedo.canvas
+  if (source && typeof source.width === 'number') {
+    const terrain = typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(W, H)
+      : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : null
+    const ctx = terrain?.getContext('2d') as Ctx2D | null | undefined
+    if (terrain && ctx) {
+      ctx.drawImage(source, 0, 0)
+      terrainLayers.set(source, terrain)
+    }
+  }
+
   for (let i = 0; i < data.shapes.length; i++) {
     if ((i & 255) === 255) yield
     const s = data.shapes[i]

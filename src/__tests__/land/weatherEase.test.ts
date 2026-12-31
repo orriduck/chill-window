@@ -36,4 +36,14 @@ describe('weather easing', () => {
     expect(at(0.5)).toBeCloseTo((clear + mist) / 2, 9)
     expect(Math.abs(at(0.51) - at(0.49))).toBeLessThan((mist - clear) * 0.05)
   })
+
+  it('preserves nearby city contrast in clear air while distant paths accumulate haze', () => {
+    const clear = computeAtmosphereLightingProfile({ timeOfDay: 12.5, latDeg: 47.4, weather: 'clear' })
+    // Conservative ground-level ray: the humid layer is at its densest here.
+    const extinction = clear.fogDensity + clear.heightFogDensity
+    expect(Math.exp(-extinction * 500)).toBeGreaterThan(0.90)
+    expect(1 - Math.exp(-clear.fogDensity * 5_000)).toBeGreaterThan(0.15)
+    const mist = computeAtmosphereLightingProfile({ timeOfDay: 12.5, latDeg: 47.4, weather: 'mist' })
+    expect(mist.fogDensity).toBeGreaterThan(clear.fogDensity * 10)
+  })
 })
