@@ -21,7 +21,7 @@ export const ZEPHYR_CLEAR_STATIONS = new Set([
   'denver-union'
 ])
 
-export const NEC_CLEAR_STATIONS = new Set(['new-york-penn', 'new-haven-union', 'poughkeepsie', 'albany-rensselaer'])
+export const NEC_CLEAR_STATIONS = new Set(['new-york-penn', 'new-haven-union', 'poughkeepsie', 'albany-rensselaer', 'boston-south'])
 export const streetClearanceStations = new Set(['providence', ...ZEPHYR_CLEAR_STATIONS, ...NEC_CLEAR_STATIONS])
 
 /**

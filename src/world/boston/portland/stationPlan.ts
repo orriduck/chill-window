@@ -1,3 +1,4 @@
+import { buildBusCourt } from './busCourt'
 import { buildPlatformEntry, type PlatformEntry } from './platformEntry'
 import type { Group } from 'three/webgpu'
 import { buildStreetSpan, type StreetSpan } from './streetSpan'
@@ -375,15 +376,20 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
   const inBuilding = (x: number, z: number) => buildings.some(b => b.kind !== 'roof' && b.kind !== 'canopy' && contains(b.ring, x, z))
-  const clearOfRail = (x: number, z: number, spare: number) => {
+  const clearOfRail = (x: number, z: number, spare: number, reach = REACH_M) => {
     const { along, left } = toRail(x, z)
     if (plan.hall && along > plan.hall[0] - 250 && left < HALL.north + spare && left > HALL.south - spare) return false
-    return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > track2) && !onDeck(along, left)
+    return Math.abs(left) < reach && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > track2) && !onDeck(along, left)
   }
 
+  const portland = name === 'r2-portland-transportation-center'
+  if (portland) walks.push(buildBusCourt(m, GROUND))
   for (const lot of lots) {
     yield
-    if (!lot.every(([x, z]) => clearOfRail(x, z, 2.6))) continue
+    // The far edge of the Portland commuter lot is 158 m off the line.
+    // Preserve the whole polygon around the mapped aisles, including the corner.
+    const eastLot = portland && contains(lot, -80, 30)
+    if (!lot.every(([x, z]) => clearOfRail(x, z, 2.6, eastLot ? 160 : REACH_M))) continue
     if (clearRoad && lot.some(([x, z]) => clearRoad(x, z))) continue
     const ring = orient(lot), lotY = GROUND + 0.05
     m.cap('asphalt_platform', ring, lotY)
@@ -404,9 +410,17 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         ring.forEach((q, i) => m.wall('stone', q, ring[(i + 1) % ring.length], lowest, lotY, '#8b867d'))
       }
     }
-    park(ring)
+    park(ring, eastLot)
   }
-  function park(lot: Point[]): void {
+  function park(lot: Point[], eastLot: boolean): void {
+    const aisles = eastLot ? plan.roads.map(r => ({ row: points(r.p), half: r.w / 2 })) : []
+    // Bound a 2.7 x 5 m stall with its circumcircle, including the stripe.
+    const onAisle = (x: number, z: number) => aisles.some(({ row, half }) => row.some(([a, b], i) => {
+      if (!i) return false
+      const [c, d] = row[i - 1], dx = a - c, dz = b - d
+      const t = Math.min(1, Math.max(0, ((x - c) * dx + (z - d) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(c + t * dx - x, d + t * dz - z) < half + 2.85
+    }))
     let u: Point = [1, 0], longest = 0
     lot.forEach(([x, z], i) => { const [a, b] = lot[(i + 1) % lot.length], l = Math.hypot(a - x, b - z); if (l > longest) { longest = l; u = [(a - x) / l, (b - z) / l] } })
     const v: Point = [u[1], -u[0]], us = lot.map(([x, z]) => x * u[0] + z * u[1]), vs = lot.map(([x, z]) => x * v[0] + z * v[1])
@@ -415,6 +429,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       for (let l = Math.min(...us) + 2; l < Math.max(...us) - 1.4; l += 2.7) {
         const at = (a: number, b: number): Point => [u[0] * a + v[0] * b, u[1] * a + v[1] * b], [x, z] = at(l, row)
         if (!contains(lot, ...at(l - 1.4, row - 2.5)) || !contains(lot, ...at(l + 1.4, row + 2.5)) || inBuilding(x, z)) continue
+        if (eastLot && (onAisle(x, z) || !contains(lot, ...at(l + 1.4, row - 2.5)) || !contains(lot, ...at(l - 1.4, row + 2.5)))) continue
         const [sx, sz] = at(l - 1.35, row)
         m.cap('paint', [[-0.05, -2.4], [0.05, -2.4], [0.05, 2.4], [-0.05, 2.4]].map(([a, b]): Point => [sx + u[0] * a + v[0] * b, sz + u[1] * a + v[1] * b]), GROUND + 0.07, '#d8d8d2')
         const seed = hash(x, z)
