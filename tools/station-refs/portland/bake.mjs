@@ -42,7 +42,7 @@ const closed = p => p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(
 const key = ([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`
 
 /** Kind and wall height. Map values win; else an estimate from use and size. */
-function building(tags, sizeM2, id) {
+function building(tags, sizeM2, id, city) {
   const b = tags.building
   const levels = Number.parseFloat(tags['building:levels'])
   const tagged = Number.parseFloat(tags.height) || (levels > 0 ? levels * 3.2 : 0)
@@ -57,8 +57,11 @@ function building(tags, sizeM2, id) {
   else if (/retail|commercial|supermarket|school|civic|public|fire_station|train_station|transportation/.test(b) || tags.shop || tags.amenity) kind = 'shop'
   else if (sizeM2 > 1500) kind = 'plant'
   else if (sizeM2 > 330) kind = tags['addr:housenumber'] ? 'shop' : 'works'
+  // A low yard building between city blocks has a flat roof. It is no cottage.
+  const flat = city && b === 'yes' && kind === 'house'
+  if (flat) kind = 'shop'
   const h = tagged || { house: 5.6, roof: 3.4, shed: 2.6, church: 7.5, plant: 7, office: 13, flats: 9.6, garage: 10, works: [4.4, 5.6, 7.6][id % 3], shop: [4.2, 7.2, 9.9][id % 3] }[kind]
-  return { kind, h: Math.min(60, Math.round(h * 10) / 10) }
+  return { kind, h: Math.min(60, Math.round(h * 10) / 10), ...(flat ? { roof: 'flat' } : {}) }
 }
 
 const ROAD_W = { motorway: 11, trunk: 9, primary: 9, secondary: 8.5, tertiary: 8, residential: 7, unclassified: 6.5, busway: 7, service: 4.5 }
@@ -110,7 +113,7 @@ function bake(site, elements) {
       const ring = p.slice(0, -1), size = Math.abs(area(ring))
       if (size < 8) continue
       const own = spec.buildings?.[e.id]
-      plan.buildings.push({ p: flat(ring), ...building(t, size, e.id), ...(t['building:material'] === 'brick' ? { wall: 'brick' } : {}), ...own })
+      plan.buildings.push({ p: flat(ring), ...building(t, size, e.id, spec.city), ...(t['building:material'] === 'brick' ? { wall: 'brick' } : {}), ...own })
     } else if (t.railway === 'platform') plan.platforms.push({ p: flat(closed(p) ? p.slice(0, -1) : p), ...(closed(p) ? {} : { line: true }) })
     else if (t.railway === 'rail') plan.tracks.push(flat(p))
     else if (t.amenity === 'parking' && closed(p) && !/underground|multi-storey/.test(t.parking ?? '')) plan.parking.push(flat(p.slice(0, -1)))

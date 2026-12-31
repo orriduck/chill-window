@@ -1162,6 +1162,14 @@ export class UnifiedWorldSurface {
     return route.paved(x, z)
   }
 
+  /** Share of the trees of the region that stand here. */
+  public treeShare(wx: number, wz: number): number {
+    const route = this.spline.portland
+    if (!route) return 1
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.treeShare(x, z)
+  }
+
   private pavedShare(wx: number, wz: number): number {
     const route = this.spline.portland
     if (!route) return 0

@@ -82,7 +82,7 @@ const MAX_PER_KM = 420
 const MOST_HIGH_M = 229
 const UNIT = { alongM: 1.25, sideM: 0.25, sizeM: 0.5, heightM: 0.5, highM: 0.9 }
 /** A garage with floors is a car park. */
-const SMALL = /^(garage|garages)$/, CAR_PARK_M2 = 600
+const SMALL = /^(garage|garages)$/, CAR_PARK_M2 = 600, CAR_PARK_FLAGS = 1 | 3 << 2 | 3 << 5
 const SKIP = /^(no|roof|greenhouse|carport|bridge|ruins|construction|shed|hut)$/
 
 const HOUSE_TYPES = /^(house|detached|semidetached_house|residential|bungalow|farm|cabin)$/
@@ -98,8 +98,9 @@ const MAT_BRICK = /^(brick|stone|sandstone|limestone|masonry)$/
 const MAT_WOOD = /^(wood|vinyl|plaster|stucco|clapboard|timber_framing)$/
 const MAT_CONCRETE = /^(concrete|metal|glass|cement_block|steel|panel)$/
 
-function buildingFlags(tags) {
+function buildingFlags(tags, area = 0) {
   const b = String(tags.building ?? 'yes').toLowerCase()
+  if (b === 'parking' || SMALL.test(b) && area >= CAR_PARK_M2) return CAR_PARK_FLAGS
   const rs = String(tags['roof:shape'] ?? '').toLowerCase()
   const bm = String(tags['building:material'] ?? '').toLowerCase()
   const kind = HOUSE_TYPES.test(b) ? 1 : MULTI_TYPES.test(b) ? 2 : COMM_TYPES.test(b) ? 3 : IND_TYPES.test(b) ? 4 : UTIL_TYPES.test(b) ? 5 : CIVIC_TYPES.test(b) ? 6 : 0
@@ -626,7 +627,7 @@ for (const [leg, line] of Object.entries(legs)) {
         half = Math.abs(Math.sin(turn)) * lu / 2 + Math.abs(Math.cos(turn)) * lv / 2
         if (onBed()) continue
       }
-      rows.push([along, lateral, turn, lu, lv, height(tags, b.area), b.area, buildingFlags(tags)])
+      rows.push([along, lateral, turn, lu, lv, height(tags, b.area), b.area, buildingFlags(tags, b.area)])
     }
   }
   const byKm = Map.groupBy(rows, row => Math.floor(row[0] / 1000)), kept = []

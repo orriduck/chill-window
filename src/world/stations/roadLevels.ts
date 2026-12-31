@@ -430,7 +430,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
-  const gaps = junctionPaintGaps(boston ? roads.filter(r => !r.bridge && r.cls <= 4) : [], r => r.half)
+  const gaps = junctionPaintGaps(boston ? roads.filter(r => r.cls <= 4 && (!r.bridge || r.cls >= 2)) : [], r => r.half)
   // Keep a single pavement on the grade. At #117S the two receiving arms
   // meet under the viaduct, with different headings and slopes. Paint the
   // crosswalks in their own ribbons so a flat overlay cannot cut the slope.

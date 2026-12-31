@@ -256,6 +256,29 @@ for (const tile of plans) {
   }
 }
 console.log('paint', painted)
+// The walls of the houses at Lansdowne stand back from the parapets of the decks.
+const HOUSE_GAP_M = 1.5, HOUSE_LOSS = .15
+{
+  const pack = join(PLANS, 'r2-lansdowne.json'), plan = JSON.parse(readFileSync(pack))
+  const site = JSON.parse(readFileSync(join(ROOT, 'sites.json'))).find(s => s.pack === 'r2-lansdowne'), at = rail.position('west', site.d)
+  const area = ring => Math.abs(ring.reduce((sum, [x, z], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * z }, 0)) / 2
+  for (const house of plan.buildings) {
+    let ring = Array.from({ length: house.p.length / 2 }, (_, i) => { const [u, v] = house.p.slice(2 * i, 2 * i + 2); return [at.x + u * COS + v * SIN, at.z - u * SIN + v * COS] })
+    const before = area(ring)
+    let changed = false
+    for (const { p, dir, n, half } of roadway) {
+      const place = ([x, z]) => [(x - p[0]) * dir[0] + (z - p[1]) * dir[1], (x - p[0]) * dir[1] - (z - p[1]) * dir[0]]
+      const side = Math.sign(ring.reduce((sum, q) => sum + place(q)[1], 0)), room = q => place(q)[1] * side - half - HOUSE_GAP_M
+      const beside = ring.some((q, i) => { const r = ring[(i + 1) % ring.length]; return Array.from({ length: 21 }, (_, k) => q.map((c, j) => c + (r[j] - c) * k / 20)).some(s => { const [along] = place(s); return along > 0 && along < n && room(s) < -.08 }) })
+      if (!beside) continue
+      const cut = ring.flatMap((q, i) => { const r = ring[(i + 1) % ring.length], a = room(q), b = room(r); return [...a >= 0 ? [q] : [], ...a >= 0 !== b >= 0 ? [q.map((c, j) => c + (r[j] - c) * a / (a - b))] : []] })
+      if (cut.length < 3 || area(cut) < before * (1 - HOUSE_LOSS)) { console.log('house stays at the deck', house.kind, Math.round(before), 'm2'); continue }
+      ring = cut; changed = true
+    }
+    if (changed) house.p = ring.flatMap(([x, z]) => [(x - at.x) * COS - (z - at.z) * SIN, (x - at.x) * SIN + (z - at.z) * COS]).map(v => Math.round(v * 10) / 10)
+  }
+  writeFileSync(pack, JSON.stringify(plan) + '\n')
+}
 for (const tile of plans) {
   tile.plan.cut = tile.rows
   writeFileSync(tile.file, JSON.stringify(tile.plan) + '\n')

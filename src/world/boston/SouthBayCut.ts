@@ -1,5 +1,5 @@
 import { box, rgb, SURF_PLAIN, type Acc } from '../stations/StationKitGeometry'
-import { cutStep } from '../stations/groundCut'
+import { closeWalls, cutStep, fillBehind, wallUnderDecks } from '../stations/groundCut'
 import type { RoadLevels } from '../stations/roadLevels'
 
 type Point = [number, number, number]
@@ -8,6 +8,21 @@ type Strip = (p: Point[], n: Point, colour: Point) => void
 
 // Survey coordinates, in metres along and left of the South Station frame.
 // Match the physical ends, not the array order of the OSM extract.
+/** Walls stand 5.4 m from the axis of a track. */
+const TRACK_LAND_M = 5.3
+/** From the surface of a deck down to a wall below it: the slab and the coping of the wall. */
+const DECK_M = 1.7
+/** The height of a road at a place, or Infinity beside it. With `cross`, only where the road crosses this direction. */
+function roadAt(r: number[], a: number, l: number, beside: number, cross?: number[]): number {
+  let y = Infinity
+  for (let i = 6; i + 2 < r.length; i += 3) {
+    const u = r[i] - r[i - 3], w = r[i + 1] - r[i - 2], f = Math.max(0, Math.min(1, ((a - r[i - 3]) * u + (l - r[i - 2]) * w) / (u * u + w * w || 1)))
+    if (cross && Math.abs(u * cross[1] - w * cross[0]) < Math.hypot(u, w) / 2) continue
+    if (Math.hypot(a - r[i - 3] - u * f, l - r[i - 2] - w * f) < r[2] + beside) y = Math.min(y, r[i - 1] + (r[i + 2] - r[i - 1]) * f)
+  }
+  return y
+}
+const inWestCut = (a: number, l: number) => l > 250 && l < 1345 && a < -500 && a > -850
 const near = (p: number[], a: number, l: number) => Math.hypot(a - p[0], l - p[1]) < 1
 
 export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readonly number[])[])[] = []) {
@@ -54,6 +69,9 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     -731, 1046, 2.6, 5.25, -0.96, 0.28, -728, 1054, 2.1, 5.87, -0.97, 0.26,
     ...abutment.slice(0, -1), -722.9, 1069, 0.5, 7.56, -0.98, -0.18,
     -726, 1076, 0.5, 7.18, -0.91, -0.42, -730, 1085, 0.6, 5.8, -0.91, -0.42, 0])
+  walls.push(...closeWalls(walls.filter((w) => inWestCut(w[0], w[1]))))
+  const decks = data.roads.filter((r) => r[1] & 2), roof = (a: number, l: number, u: number, w: number) => Math.min(...decks.map((r) => roadAt(r, a, l, 0.3, [u, w]) - DECK_M))
+  walls.forEach((w, i) => { if (inWestCut(w[0], w[1])) walls[i] = wallUnderDecks(w, roof) })
   // A coarse ground triangle can reach through a vertical face. Set
   // back the break in slope under the verge, keeping the original high
   // side beyond it. Only touch vertices immediately beside this cut.
@@ -71,7 +89,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     if (lenSq < 1e-4) continue
     const throat = l < 10 && l > 3 && a > -370 && a < -285
     const ramp = l > 45 && l < 210 && a < -375 && a > -510
-    const pike = l > 250 && l < 1295 && a < -500 && a > -785
+    const pike = inWestCut(a, l)
     if (!throat && !ramp && !pike) continue
     const len = Math.sqrt(lenSq)
     // Allow a small overlap past segment endpoints so curved wall corners never leave unclamped spikes.
@@ -257,8 +275,12 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
       }
     }
   }
-  const cutWalls = walls.filter((w) => w[1] > 250 && w[1] < 1295 && w[0] < -500 && w[0] > -785)
-  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), { ...data.ground, v: result }) }
+  const cutWalls = walls.filter((w) => inWestCut(w[0], w[1]))
+  // A bank must not bury a street or a rail that runs beside the wall.
+  const lines = [...roads.filter((r) => !(r[1] & 2)), ...tracks.map((p) => [0, 0, TRACK_LAND_M - 0.5, ...p.flat()])]
+  const free = (a: number, l: number, y: number) => !lines.some((r) => roadAt(r, a, l, 0.5) < y + 0.05)
+  const filled = cutWalls.reduce((mesh, w) => fillBehind(mesh, w, walls, free), { ...data.ground, v: result })
+  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), filled) }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the

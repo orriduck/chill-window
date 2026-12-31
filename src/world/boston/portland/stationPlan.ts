@@ -607,7 +607,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     const wall: Surface = b.wall ?? (b.kind === 'garage' ? 'paint' : small || b.kind === 'church' ? 'siding' : b.kind === 'plant' || b.kind === 'works' && seed > 0.72 ? 'siding' : seed < 0.5 ? 'brick' : seed < 0.62 ? 'paint' : 'stone')
     const color = b.color ?? pick(small || b.kind === 'church' ? HOUSE : wall === 'brick' ? BRICK : PALE, seed * 5 % 1), trim = small && color === '#f0eee8' ? '#c9cdd0' : '#ece9e1'
     const rects = b.kind === 'plant' || b.kind === 'garage' || b.kind === 'office' || b.kind === 'flats' ? [] : rectangles(b.ring, b.roof !== undefined)
-    const pitched = rects.length > 0 && (small || b.kind === 'depot' || b.kind === 'church' || rects.every(r => r.width < 12) && seed > 0.5)
+    const pitched = rects.length > 0 && b.roof !== 'flat' && (small || b.kind === 'depot' || b.kind === 'church' || rects.every(r => r.width < 12) && seed > 0.5)
     const h = b.h, wallTop = pitched ? h : h + 0.5
     b.ring.forEach((q, i) => m.wall(wall, q, b.ring[(i + 1) % b.ring.length], b.base ?? GROUND - plinth, wallTop, color))
     if (b.base) m.cap('paint', b.ring, b.base, '#77756f', true)

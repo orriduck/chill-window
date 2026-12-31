@@ -7,6 +7,9 @@ const bit = (c: number, r: number): number => {
   const i = r * cols + c
   return paved[i >> 3] >> (7 - (i & 7)) & 1
 }
+/** Whether the city map holds this place. */
+export const cityMapped = (x: number, z: number): boolean => x >= x0 && z >= z0 && x < x0 + cols * cell && z < z0 + rows * cell
+
 const spline = (u: number): readonly number[] => [(1 - u) ** 3 / 6, (3 * u ** 3 - 6 * u * u + 4) / 6, (-3 * u ** 3 + 3 * u * u + 3 * u + 1) / 6, u ** 3 / 6]
 
 /** Whether the city around the two lines out of Boston is paved at a place of the survey. Parks, lawns, banks and water are not. */

@@ -149,6 +149,14 @@ The audit is issue [#881](https://github.com/orriduck/chill-window/issues/881). 
 - **Land of the west cut.** `westLand.py` measures it (3DEP, 1 m), relative to the real rail. `westLand.mjs` puts the walls, the mouth of the cover, the ramps, the lane paint and the slab that joins BU Bridge to Commonwealth Avenue on it. Run it after `boston-entry/west.mjs`.
 - **Charles River.** `charles.py` writes the mapped river west of sheet north-163 (`charlesRiver.json`). The land falls at 0.4 through the water line.
 - **Streets.** `towns.ts` clips a street only where it lies on a ramp or on the floor of the cut. The plan of Lansdowne lies on the measured land.
-- **Check.** `checkWest.mjs` stops a wall in a road, a ramp without a street and a street in the cut. `runLeg.mjs boston-portland` runs it (`planCheck`).
+- **Joins.** Where a mapped street meets a deck of the plan, `JOINS` in `westLand.mjs` lays one slab over both ends (BU Bridge, Massachusetts Avenue, Charlesgate, Bowker Overpass, the ramps to the Pike). The deck clips the mapped street.
+- **Tunnel mouths.** `boreOf` in `roadLevels.ts` gives each mouth of South Bay a bore with walls, a roof and a floor. A pier stands under its own deck; a straddle beam ends at most 2.5 m outside the deck.
+- **The city over the cover.** From 2,045 m to 2,849 m streets and houses stand over the rails (`OVER_COVER`, `HOUSES_OVER` in `towns.mjs`). `LegTowns.ts` puts such a house on the land over the tunnel. This holds only where the line is covered.
+- **Back Bay.** The hall is `HALL` in `stationPlan.ts`. The land over it starts in one row of the terrain, not on a slope through the hall.
+- **Banks of South Bay.** The land stands level with the top of its retaining wall, a wall goes on under a bridge up to the tunnel mouth, and the nose of a bank has an end wall (`groundCut.ts`).
+- **Lansdowne.** A house keeps 1.5 m from the parapet of a deck (`westLand.mjs`). A low yard building has a flat roof (`city` in `specs.json`).
+- **Cambridge.** A building pit of the survey at km 8.7 is filled (`PITS` in `ground.py`). Parks are lawns with single trees.
+- **Car parks.** A garage of 600 m² or more is a car park: flat roof, concrete, floors.
+- **Check.** `checkWest.mjs` stops a wall in a road, a ramp without a street, a street in the cut and a street that ends before the map does. The last one needs the map cache (`.cache/portland-towns/west-0.roads.json`). `runLeg.mjs boston-portland` runs it (`planCheck`).
 
-Still open: streets step in width where the map changes the class of a way (km 8.5). The district has few kinds of façade.
+Still open: the Hynes Convention Center is not a building in the map extract. Some streets more than 120 m from the line end early (Charlesgate, Jersey Street, Munson Street). Streets step in width where the map changes the class of a way (km 8.5). The district has few kinds of façade.

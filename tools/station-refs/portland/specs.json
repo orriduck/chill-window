@@ -29,6 +29,7 @@
   },
   "r2-lansdowne": {
     "high": true,
+    "city": true,
     "drop": [327673958, 1356936247, 1304174747],
     "parts": [
       { "part": "shelter", "side": -1, "from": -60, "to": -8, "width": 3.6, "roof": "flat", "color": "#3f5a55", "post": "#8d9398" },

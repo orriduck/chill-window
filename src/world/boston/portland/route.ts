@@ -7,7 +7,7 @@ import common from './common.json'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
 import coast from './coast.json'
-import { cityPaved, cityPavedShare } from './cityGround'
+import { cityMapped, cityPaved, cityPavedShare } from './cityGround'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
@@ -269,6 +269,9 @@ export class PortlandRoute {
 
   /** Whether a place of the survey is paved city ground. */
   paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }
+
+  /** Share of the trees of the region that stand here. A park in the city is a lawn with single trees. */
+  treeShare(x: number, z: number): number { return this.atPortlandFork || !cityMapped(x, z) ? 1 : cityPaved(x, z) ? 0.1 : 0.25 }
 
   /** Share of paved ground, 0 to 1, for the look of the land. */
   pavedShare(x: number, z: number): number { return this.atPortlandFork ? 0 : cityPavedShare(x, z) }

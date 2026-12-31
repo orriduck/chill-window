@@ -117,6 +117,13 @@ for _ in range(3):
     for r in (rail, rail[::-1]):
         for i in range(1, len(r)):
             r[i] = min(r[i], r[i-1]+STEP*.02)
+# Open building pits on the day of the survey: metres after the start, first and last offset of the pit. The street is level there today.
+PITS = {'north': [(2925, 3075, -80, -7)]}
+for a, b, left, right in PITS.get(name, []):
+    row, col = (s >= a) & (s <= b), (offsets >= left) & (offsets <= right)
+    lo, hi = np.flatnonzero(col)[0]-1, np.flatnonzero(col)[-1]+1
+    f = (offsets[col]-offsets[lo])/(offsets[hi]-offsets[lo])
+    grid[np.ix_(row, col)] = grid[row, lo][:, None]*(1-f)+grid[row, hi][:, None]*f
 dm = lambda z: np.rint(z*10).astype(int).tolist()
 out = dict(step=STEP, every=leg['every'], offsets=offsets.tolist(), rail=dm(rail), ground=dm(grid[::leg['every']]))
 if leg['wide']:
