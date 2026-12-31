@@ -4949,8 +4949,9 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         const a = x * placer.fx + z * placer.fz
         const l = x * placer.lx + z * placer.lz
         if (denver20thTerrainDrop(a, l) === null) return g
+        const floorDrop = denver20thUnderpassDrop(a, l)
         return {
-          low: Math.max(g.low, undroppedY),
+          low: floorDrop !== null ? Math.min(g.low, undroppedY + floorDrop - 0.5) : Math.max(g.low, undroppedY),
           mid: Math.max(g.mid, undroppedY),
           high: Math.max(g.high, undroppedY)
         }
