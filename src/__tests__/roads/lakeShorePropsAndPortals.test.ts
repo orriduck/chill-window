@@ -3,12 +3,15 @@ import {
   buildRoads,
   buildStreetProps,
   newAcc,
+  synthesizeVergeStreetTrees,
   type KitExclusion,
   type KitPlacer,
   type SerializedRoadGraph,
   type StationKitData,
   type StreetProps
 } from '../../world/stations/StationKitGeometry'
+// @ts-expect-error JS tool module without declaration file
+import { compileRoadGraph } from '../../../tools/station-refs/lib/roadGraph.mjs'
 
 function flatPlacer(groundFn: (x: number, z: number) => number = () => 0): KitPlacer {
   return {
@@ -111,5 +114,71 @@ describe('Lake Shore Line streetlamp orientation and flat-grade tunnel portals',
     expect(upVerts).toBeGreaterThanOrEqual(4)
     expect(minZ).toBeLessThan(65)
     expect(maxZ).toBeGreaterThan(210)
+  })
+
+  it('emits grade-crossing deck panels, curb trims, and stop lines where a flat portal connector crosses ballast', () => {
+    const graph: SerializedRoadGraph = {
+      v: 1,
+      edges: [],
+      junctions: [], crossings: [], bridges: [], duals: [],
+      portals: [
+        [1000, -400, 90, 65, 1],
+        [1000, 400, -90, 65, 1]
+      ]
+    }
+    const exWithTrack: KitExclusion = {
+      ...emptyEx,
+      ballast: [{ along0: 0, along1: 200, left0: -6, left1: 6 }],
+      rails: [{ along0: 0, along1: 200, left: -2 }, { along0: 0, along1: 200, left: 2 }]
+    }
+    const acc = newAcc()
+    for (const _ of buildRoads(emptyKit(), flatPlacer(() => 0), exWithTrack, acc, 1000, { roadGraph: graph })) { /* drain */ }
+    // Verify concrete crossing deck panels & white stop lines sit above the bare asphalt ribbon (y = roadLiftM(1) = ~0.04m).
+    let panelVerts = 0, stripeVerts = 0
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      const y = acc.pos[i * 3 + 1]
+      const r = acc.tint[i * 4]
+      if (acc.nrm[i * 3 + 1] > 0.9 && y > 0.04 && r > 0.4 && r < 0.55) panelVerts++
+      if (acc.nrm[i * 3 + 1] > 0.9 && y > 0.05 && r > 0.85) stripeVerts++
+    }
+    expect(panelVerts).toBeGreaterThanOrEqual(4)
+    expect(stripeVerts).toBeGreaterThanOrEqual(8)
+  })
+
+  it('keeps pure cls=9 service parking-aisle junctions tight without bulbous Bezier flares', () => {
+    const graph = compileRoadGraph({
+      ways: [
+        { id: 1, cls: 'service', pts: [[100, 0], [100, 20], [100, 40]] },
+        { id: 2, cls: 'service', pts: [[80, 20], [100, 20], [120, 20]] }
+      ],
+      radiusM: 500
+    })
+    expect(graph.junctions.length).toBe(1)
+    const j = graph.junctions[0]
+    expect(j.dominantCls).toBe('service')
+    // 4-way 2m half-width service aisles should have crisp 8-point corners (no 12-point Bezier fillet bloat) and tight 2.25m setbacks.
+    expect(j.polygon.length).toBeLessThanOrEqual(8)
+    for (const a of j.arms) expect(a.setbackM).toBeCloseTo(2.25, 1)
+  })
+
+  it('synthesizes denser park trees inside green class=0 polygons while keeping pitches and playgrounds clear', () => {
+    const placer = flatPlacer(() => 0)
+    const kit = emptyKit()
+    kit.trees = [200, 200] // < 40 OSM trees -> triggers synthesis
+    // Two 80m x 80m squares: index 0 is park (class 0), index 1 is pitch (class 1).
+    kit.green = [
+      [1000, 1000, 1800, 1000, 1800, 1800, 1000, 1800],
+      [-1800, 1000, -1000, 1000, -1000, 1800, -1800, 1800]
+    ]
+    kit.greenClasses = [0, 1]
+    const synth = synthesizeVergeStreetTrees(kit, placer, emptyEx)
+    let parkTrees = 0, pitchTrees = 0
+    for (let i = 0; i < synth.length; i += 2) {
+      const a = synth[i] / 10, l = synth[i + 1] / 10
+      if (a >= 100 && a <= 180 && l >= 100 && l <= 180) parkTrees++
+      if (a >= -180 && a <= -100 && l >= 100 && l <= 180) pitchTrees++
+    }
+    expect(parkTrees).toBeGreaterThanOrEqual(20)
+    expect(pitchTrees).toBe(0)
   })
 })
