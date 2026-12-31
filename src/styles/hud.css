@@ -320,8 +320,8 @@
 .journey-carousel .solari-text-track { height: 100%; display: grid; align-items: center; }
 .journey-carousel .solari-text-face.is-leaving { inset: auto 0; grid-area: 1 / 1; opacity: 0; }
 .journey-carousel .solari-text-face, .journey-sizer {
-  font: var(--station-type);
-  letter-spacing: var(--station-tracking);
+  font: 400 12px/1.25 var(--font-sans);
+  letter-spacing: 0;
 }
 .journey-carousel .solari-text-face {
   width: var(--sign-text);
@@ -332,10 +332,6 @@
 .journey-sizer { position: absolute; visibility: hidden; pointer-events: none; }
 
 .journey-next { font: 500 10px/1 var(--font-sans); letter-spacing: 0; margin-inline-end: 0.45em; }
-.journey-country { font: 400 12px/1 var(--font-sans); letter-spacing: 0; white-space: nowrap; }
-.journey-station-country { margin-inline-start: 0.35em; }
-.journey-carousel[data-lines="2"] .journey-station-country { margin-inline-start: 0; }
-.journey-sep { font: 400 12px/1 var(--font-sans); opacity: 0.55; }
 
 .journey-carousel:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
@@ -1192,9 +1188,7 @@
   .journey-sign { grid-column: 1 / -1; border-radius: 0; }
   .debug-rail-distance { grid-column: 1 / -1; max-width: none; min-height: 28px; border-bottom: var(--seam); }
   .solari-block-next-station { border: 0; box-shadow: inset 0 -1px color-mix(in srgb, var(--ink) 12%, transparent); }
-  .journey-sizer { font-size: 18px; }
   .journey-next { font-size: 9px; }
-  .journey-country { font-size: 10px; }
   .wayfind-pill-controls .wayfind-icon svg { width: 15px; height: 15px; }
   .solari-block.is-telemetry .wayfind-icon svg,
   .solari-block-next-station .wayfind-icon svg { width: 12px; height: 12px; stroke-width: 1.55; }
@@ -1237,7 +1231,6 @@
 }
 
 @media (max-width: 359px) {
-  .journey-sizer { font-size: 17px; }
   .compact-drawer:not(.menu-drawer) .popover-section-label { padding-block: 6px; font-size: 12px; }
   .compact-drawer :is(.popover-choice-btn, .popover-list-btn) { min-height: 44px; }
   .hud-shell {

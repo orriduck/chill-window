@@ -37,35 +37,15 @@ export function JourneyCarousel({ station, atStation, region, country }: {
   const face = crossing ? 'crossing' : showRegion ? 'region' : 'station'
   const isRegionFace = crossing || showRegion
   const regionParts = resolveRegionParts({ station, region, country, atStation })
-  const regionLabel = regionParts.join(' / ')
   const stationNation = countryPlate(stationCountries.get(station) ?? country).name
-  const hasStationNation = Boolean(stationNation && stationNation !== station)
-  const label = isRegionFace
-    ? regionLabel
-    : hasStationNation
-      ? `${station}, ${stationNation}`
-      : station
+  const stationParts = stationNation && stationNation !== station ? [station, stationNation] : [station]
+  const label = (isRegionFace ? regionParts : stationParts).join(', ')
   const next = face === 'station' && !atStation
   const reading = crossing ? `Entering ${label}` : next ? `Next station ${label}` : label
 
   const { sign, sizer } = useSignWidth(reading)
-  const text = isRegionFace ? (
-    <>
-      {crossing && <span className="journey-next">Entering</span>}
-      {regionParts.map((part, idx) => (
-        <span key={`${idx}:${part}`} className={idx === regionParts.length - 1 && regionParts.length > 1 ? 'journey-country' : undefined}>
-          {idx > 0 && <span className="journey-sep"> / </span>}
-          {part}
-        </span>
-      ))}
-    </>
-  ) : (
-    <>
-      {next && <span className="journey-next">Next</span>}
-      {station}
-      {hasStationNation && <> <span className="journey-country journey-station-country">{stationNation}</span></>}
-    </>
-  )
+  const lead = crossing ? 'Entering' : next ? 'Next' : null
+  const text = <>{lead && <span className="journey-next">{lead}</span>}{label}</>
 
   return (
     <button

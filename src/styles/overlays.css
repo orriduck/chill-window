@@ -583,8 +583,7 @@
     box-shadow: inset 0 1px #0002;
   }
   .departure-board:has(.train-picker) :is(.journey-carousel, .boarding-name) { padding-inline: 9px; }
-  .departure-board:has(.train-picker) .boarding-name,
-  .departure-board:has(.train-picker) .journey-sizer { font-size: clamp(13px, 3.6vw, 17px); }
+  .departure-board:has(.train-picker) .boarding-name { font-size: clamp(13px, 3.6vw, 17px); }
   /* If the country would force a wrap, keep the full reading on the accessible button. */
   .departure-name:has(.departure-short) { position: relative; }
   .departure-name:has(.departure-short) [data-lines="2"] .journey-carousel-name { visibility: hidden; }
