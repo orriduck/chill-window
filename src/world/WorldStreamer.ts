@@ -2672,6 +2672,8 @@ export class WorldStreamer {
             if (land.leg && (land.leg !== leg || Math.abs(land.lateralM) < minLat)) continue
           }
 
+          if (this.unifiedSurface.paved(smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral)) continue
+
           const groundTri = this.unifiedSurface.sampleRing0TriangleHeight(s, lateral)
           const y = groundTri.y
           if (smp.fjordWeight > 0.25 && y < -0.5) continue

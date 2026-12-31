@@ -44,7 +44,8 @@ const SOURCES: Partial<Record<TreeSpeciesId, TreeJsSourceSpec>> = {
   'tundra-pine': { species: spruce, seed: 11, bakeKey: 'spruce' },
   'silver-birch': { species: birch, seed: 41, bakeKey: 'birch' },
   'autumn-maple': { species: maple, seed: 53, bakeKey: 'maple' },
-  'street-linden': { species: elm, seed: 67, bakeKey: 'elm', variants: 2 }
+  'street-linden': { species: elm, seed: 67, bakeKey: 'elm', variants: 2 },
+  'riparian-willow': { species: elm, seed: 67, bakeKey: 'elm', variants: 2 }
 }
 
 export interface TreeJsBakeGroup {
