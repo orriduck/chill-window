@@ -49,7 +49,8 @@ Near every kit station, the continuous spline follows the real OSM main-line tra
 | --- | --- | --- |
 | **Yard Ladder & Kit Rails** | `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts`, `src/world/stations/kitTrackGraph.ts` | See [`track-tool`](../track-tool/SKILL.md). Main ballast envelope `MAIN_BALLAST_LEFT = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]`; road overpasses set `KIT_ROAD_FLAG_NO_BALLAST_CUT = 32` (`RAIL_CLEARANCE_M = 6.5 m`) so bridges do not cut ballast or get cut by it. Kit 3D rails `< 150 m` (`RAIL_3D_MAX_M`) (`metalness = 0.3`), 3D sleepers `< 25 m`. |
 | **Ballast & Sleepers** | `src/world/trackBedPattern.ts`, `src/world/trackside/sleepers.ts`, `src/world/lineTracks.ts` | Ballast from the licensed scan at real stone size, grey granite with rust beside the rails (`ballastSurface`, rules in [`track-tool`](../track-tool/SKILL.md)); flat cess strip `+5 cm` above corridor ground for a clean toe line. `SLEEPER_PITCH_M = 0.6`, `SLEEPER_WIDTH_M = 0.26`, `SLEEPER_HALF_LENGTH_M = 1.3`, `MAX_SLEEPERS = 4_800`; 3D sleepers fade `60–90 m` into `fwidth`-filtered bed pattern. Offset the parallel track horizontally before banking either bed about its own centre. Keep both beds above the bridge deck and preserve sleeper phase through a reversal. North America (`us`) uses timber (`#4e3b2e`), all others concrete (`#aeaeaa`). |
-| **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between `30 m` catenary portals), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`). |
+| **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between the catenary masts), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`) + 1 glow mesh that shares its matrices, shown from dusk. |
+| **Overhead line & poles** | `src/world/electrification.ts`, `src/world/trackside/catenaryMast.ts`, `catenaryWire.ts`, `UtilityPoles.ts` | `hasOverheadLine(s)` decides for the open line, the yard and the kit. One cantilever mast per track (`catenarySites`), wires hang on the same sites, droppers every 8 m. Pole lines only where there is no overhead line (USA, Canada) and on `osjd` lines. |
 | **Bridges, tunnels and crossings of a measured line** (all open legs) | `src/world/regions/LegStructures.ts`, `src/world/crossings.ts`, `src/world/stations/legCrossings.ts` | They come from the map and the survey: `legcrossings.py` writes the data, `crossings.ts` cuts the land, `legCrossings.ts` builds decks, abutments, piers and barriers. No made-up level crossing, viaduct or tunnel stands there (#592). |
 | **The same on every other line** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Made up from the route: animated level-crossing gates (`AnimatedCrossing`), viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain and subsea tunnels, snow sheds. |
 
@@ -101,11 +102,13 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 
 ## 6. Open Gaps
 
-- **Country sleeper pitch, fasteners and trackside detail:** regional sleeper pitch and clip shapes, catenary registration arms and tension weights, noise barriers near dense cities, abutments between viaduct and bank.
+- **Country sleeper pitch, fasteners and trackside detail:** regional sleeper pitch (US ties stand 0.495 m apart), clip shapes per country, tension weights of the overhead line, insulated rail joints, hand levers in yards, noise barriers near dense cities, abutments between viaduct and bank.
 - **Border neutral section (not built):** where the current changes at a country border, the train would coast at 40 to 50 km/h, with a sign (`microDetailSitesInRange()` in `TracksideSigns.ts`) and sound. No message on the screen.
 
 Kept lessons:
 
+- Far things need no second mast or wire builder: masts and wires read `catenarySites`, or a wire hangs beside its mast.
+- A signal lamp of 10 cm is smaller than a pixel past about 150 m. The glow keeps it visible at night; more gain on the lens only turns it white.
 - The half-cylinder hood of a signal turns by −π/2 about X to stand above the lens. The mast ends below the glass (`signalStyles.ts`).
 - The last coach sits far behind the train reference (`TERMINUS_CAR_COUNT`). Keep the fence through its rear fade, and the 4 m shoulder segment on the same post grid as its deck (`RailwayContinuity.ts`).
 - On a reversing station take the rail height of the right branch (`KitTrackPlacer.railY`). The other branch gave a step of up to 3.36 m.

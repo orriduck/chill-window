@@ -1,16 +1,17 @@
 import * as THREE from 'three/webgpu'
-import { emitTurnoutHardware } from '../stations/turnoutHardware'
+import { emitTurnoutHardware, turnoutSteel } from '../stations/turnoutHardware'
 import { networkSwitches } from '../stations/trackSwitches'
 import type { PortlandRoute } from './boston/portland/route'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
 import { setLineSwitches, type LineSwitch } from './lineSwitches'
 import { APART_M, ONE_TRACK_M, SHARED_WAY_M, besideBranch, levelledAt, secondTrackAt, sharedWay } from './secondTrack'
 import { terminusFoldNear, type TerminusFold } from './terminus'
-import { BRIDGE_BED_Y, sharedSleeperGeometry } from './trackBedPattern'
+import { BRIDGE_BED_Y } from './trackBedPattern'
+import { isLongSleeper, sleeperGeometry } from './sleeperGeometry'
 import { SLEEPER_POSE, writeSleeper } from './trackGeometry'
 import { TrackNetwork, type NetTrack } from './trackNetwork'
 import { SleeperPoses, facesNormal, type TrackNode, type TrackSink } from './trackSection'
-import { concreteSleeperWeightAtS } from './trackside/sleepers'
+import { concreteSleeperWeightAtS, type SleeperKind } from './trackside/sleepers'
 import type { WorldSpline } from './WorldSpline'
 
 /**
@@ -42,6 +43,9 @@ export const LINE_AHEAD_M = 2_460
 const SLEEPERS_M = 320
 const HALF_TRAIN_M = 140
 const MAX_SLEEPERS = 4_800
+const MAX_PLAIN_SLEEPERS = 4_000
+/** Plates and clips are smaller than a pixel past this from the middle of the train, for the cameras at both ends too. */
+const FASTENINGS_M = 230
 const STEP_M = 2
 const END_M = 0.01
 /** A centre line may leave its true place by this much between two nodes. */
@@ -56,10 +60,10 @@ const PART_MAX_M = 1_500
 /** The other branch of a folded line shows this far from the train. */
 const BRANCH_M = 1_500
 const BED_FLOATS = 9
-const RAIL_FLOATS = 6
+export const RAIL_FLOATS = 7
 const SLOT_QUADS = 96
 const BED_SLOTS = 340
-const RAIL_SLOTS = 360
+const RAIL_SLOTS = 640
 const REANCHOR_M = 4_000
 const MOVED_M = 0.002
 
@@ -304,7 +308,7 @@ export class LineLayer {
     const push = (part: string, v: V3[], n: V3[], uv: [number, number][]) => {
       const order = facesNormal(v[0], v[1], v[2], n[0]) ? [0, 1, 2, 3] : [0, 3, 2, 1]
       if (part === 'bed' || part === 'shoulder') for (const k of order) bed.push(...v[k], ...n[k], ...uv[k], kind)
-      else for (const k of order) rail.push(...v[k], ...n[k])
+      else for (const k of order) rail.push(...v[k], ...n[k], uv[k][0])
     }
     const sink: TrackSink = { quad: push }
     const at = (span: { track: number; p: TrackNode; q: TrackNode }): TrackSink | null => {
@@ -316,7 +320,7 @@ export class LineLayer {
     yield* net.lay({ sink: at, rails: at, sleepers: (track, n) => (!own(track, n.along) ? scrap : concreteSleeperWeightAtS(sAt(track, n.along)) > 0.5 ? concrete : timber) })
     if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along))) {
       for (const [track, along] of [[site.on, site.onAlong], [site.track, site.trackAlong]]) if (!second(track)) switches.push({ s: sAt(track, along), side: site.branchSign })
-      emitTurnoutHardware(site, { quad: (a, b, c, d, n) => push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[0, 0], [0, 0], [0, 0], [0, 0]]) })
+      emitTurnoutHardware(site, { quad: (a, b, c, d, n, part) => { const steel = turnoutSteel(part, n[1]); push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[steel, 0], [steel, 0], [steel, 0], [steel, 0]]) } })
       yield
     }
     return { origin, bed: Float32Array.from(bed), rail: Float32Array.from(rail), timber: Float32Array.from(timber.data), concrete: Float32Array.from(concrete.data), switches }
@@ -380,8 +384,7 @@ export class LineTracks {
   readonly layer: LineLayer
   private readonly bed: QuadPool
   private readonly rail: QuadPool
-  private readonly timber: THREE.InstancedMesh
-  private readonly concrete: THREE.InstancedMesh
+  private readonly sleepers: { kind: SleeperKind; long: boolean; mesh: THREE.InstancedMesh }[]
   private readonly laid = new Map<string, Laid>()
   private want: Tile[] = []
   private work: { tile: Tile; joins: string; steps: Generator<void, LinePiece, void> } | null = null
@@ -395,9 +398,9 @@ export class LineTracks {
     this.layer = new LineLayer(source)
     this.group.name = 'LineTracks'
     this.bed = new QuadPool('LineTrackBallast', mats.bed, BED_SLOTS, BED_FLOATS, [['position', 3, 0], ['normal', 3, 3], ['uv', 2, 6], ['aConcrete', 1, 8]])
-    this.rail = new QuadPool('LineTrackRails', mats.rail, RAIL_SLOTS, RAIL_FLOATS, [['position', 3, 0], ['normal', 3, 3]])
-    const field = (name: string, material: THREE.Material) => {
-      const mesh = new THREE.InstancedMesh(sharedSleeperGeometry(), material, MAX_SLEEPERS)
+    this.rail = new QuadPool('LineTrackRails', mats.rail, RAIL_SLOTS, RAIL_FLOATS, [['position', 3, 0], ['normal', 3, 3], ['aSteel', 1, 6]])
+    const field = (name: string, kind: SleeperKind, long: boolean, material: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(sleeperGeometry(kind, long), material, long ? MAX_PLAIN_SLEEPERS : MAX_SLEEPERS)
       mesh.name = name
       mesh.count = 0
       mesh.visible = false
@@ -405,9 +408,8 @@ export class LineTracks {
       mesh.receiveShadow = true
       return mesh
     }
-    this.timber = field('LineTrackSleepers', mats.timber)
-    this.concrete = field('LineTrackSleepersConcrete', mats.concrete)
-    this.group.add(this.bed.mesh, this.rail.mesh, this.timber, this.concrete)
+    this.sleepers = (['timber', 'concrete'] as const).flatMap((kind) => [false, true].map((long) => ({ kind, long, mesh: field(`LineTrackSleepers_${kind}${long ? '_long' : ''}`, kind, long, mats[kind]) })))
+    this.group.add(this.bed.mesh, this.rail.mesh, ...this.sleepers.map(({ mesh }) => mesh))
   }
 
   /** Sets the part of the route that needs its tracks. `other`: the leg that the train does not use shows too. */
@@ -520,13 +522,15 @@ export class LineTracks {
     if (!this.sleepersStale) return
     this.sleepersStale = false
     const near = [...this.laid.values()].filter((p) => p.tile.near < 2 * SLEEPERS_M), reach = SLEEPERS_M ** 2
-    for (const [mesh, kind] of [[this.timber, 'timber'], [this.concrete, 'concrete']] as const) {
+    for (const { mesh, kind, long } of this.sleepers) {
       const out = mesh.instanceMatrix.array as Float32Array
+      const most = long ? MAX_PLAIN_SLEEPERS : MAX_SLEEPERS
       let n = 0
       for (const p of near) {
         const dx = p.origin[0] - this.middle[0], dz = p.origin[2] - this.middle[1], src = p[kind]
-        for (let o = 0; o < src.length && n < MAX_SLEEPERS; o += SLEEPER_POSE) {
-          if ((src[o] + dx) ** 2 + (src[o + 2] + dz) ** 2 > reach) continue
+        for (let o = 0; o < src.length && n < most; o += SLEEPER_POSE) {
+          const away = (src[o] + dx) ** 2 + (src[o + 2] + dz) ** 2
+          if (away > reach || (away > FASTENINGS_M ** 2 || isLongSleeper(src, o)) !== long) continue
           writeSleeper(src, o, out, n++ * 16, p.origin[0] - this.anchor[0], p.origin[1] - this.anchor[1], p.origin[2] - this.anchor[2])
         }
       }
@@ -539,7 +543,6 @@ export class LineTracks {
   dispose(): void {
     this.dropAll()
     for (const { mesh } of [this.bed, this.rail]) mesh.geometry.dispose()
-    this.timber.dispose()
-    this.concrete.dispose()
+    for (const { mesh } of this.sleepers) mesh.dispose()
   }
 }

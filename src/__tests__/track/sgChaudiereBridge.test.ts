@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { LANDMARKS as SG_LANDMARKS } from '../../generated/lines/jackman-me-saint-georges-qc/landmarks'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { legLineAt, loadScapes } from '../../world/legScape'
-import { LineLayer } from '../../world/lineTracks'
+import { LineLayer, RAIL_FLOATS } from '../../world/lineTracks'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { curveLandmarkAlongSpline } from '../../world/stations/LegTowns'
 import { WorldSpline } from '../../world/WorldSpline'
@@ -144,9 +144,9 @@ function countIntersections(
 
   for (const [ip, p] of pieces.entries()) {
     const origin = new THREE.Vector3(p.origin[0] - anchor.x, p.origin[1] - anchor.y, p.origin[2] - anchor.z)
-    for (let q = 0; q < p.rail.length; q += 24) {
+    for (let q = 0; q < p.rail.length; q += 4 * RAIL_FLOATS) {
       const vs = [0, 1, 2, 3].map((j) =>
-        new THREE.Vector3(p.rail[q + j * 6], p.rail[q + j * 6 + 1], p.rail[q + j * 6 + 2]).add(origin)
+        new THREE.Vector3(p.rail[q + j * RAIL_FLOATS], p.rail[q + j * RAIL_FLOATS + 1], p.rail[q + j * RAIL_FLOATS + 2]).add(origin)
       )
       for (const ids of [[0, 1, 2], [0, 2, 3]] as const) {
         const tri = ids.map((i) => vs[i])

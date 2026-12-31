@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   abs,
   attribute,
@@ -16,29 +15,22 @@ import {
   uniform,
   uv
 } from 'three/tsl'
-import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
-import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
+import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale, WireRibbon } from './catenaryWire'
+import { DOUBLE_TRACK_CENTER_LAT_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
 import { roadBlocksFence } from '../roadClearance'
 import { trackGrassShare } from '../trackClearance'
-import { clearOfTracks, mastLegsClear, onStationKitViaduct, underYardGantry } from '../stations/stationKits'
+import { clearOfTracks, onStationKitViaduct, underStationKitOverpass, underYardGantry } from '../stations/stationKits'
+import { CONTACT_Y, MAST_SLOT_M, MESSENGER_Y, catenarySites } from './catenaryMast'
 import { onGreatBridge } from '../regions/LegStructures'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
-import { deckOverLine, roomForMast } from '../crossings'
+import { deckOverLine } from '../crossings'
 import { computeViaductFactor, isCityCover, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M }
 
 // ── Shared Near-Ground Railway Continuity Contracts ────────────────────────────────────────────
-
-/** Near hero catenary band: full sculpted 27-box Warren lattice portals around the train. */
-export const CATENARY_NEAR_AHEAD_M = 270
-
-/** Maximum continuous catenary mast queue reach matching the adaptive rail spine. */
-export const CATENARY_FAR_MAX_AHEAD_M = 2400
-/** Longitudinal spacing between double-track catenary portals (s mod 60 = 15, 45). */
-export const CATENARY_MAST_PITCH_M = 30
 
 /** The upper wire under the ceiling of a covered cutting. */
 const BORE_MESSENGER_M = 6.05
@@ -89,29 +81,15 @@ export interface RailwayContinuityContext {
   hasOverhead?(s: number): boolean
   /** Whether the line fence also runs past the stop at `s`. */
   stationFence?(s: number, side: -1 | 1): boolean
-  catenarySteelMat?: THREE.Material
 }
 
-const MAST_LEFT_X = 2.85
-const MAST_RIGHT_X = -DOUBLE_TRACK_SPACING_M - 2.85
-const MAX_FAR_MASTS = 128
-
-function buildFarLowPolyMastGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = []
-  const midX = (MAST_LEFT_X + MAST_RIGHT_X) * 0.5
-  const spanW = MAST_LEFT_X - MAST_RIGHT_X + 0.36
-  for (const cx of [MAST_LEFT_X, MAST_RIGHT_X]) {
-    const col = new THREE.BoxGeometry(0.28, 8.15, 0.28)
-    col.translate(cx, 3.22, 0)
-    parts.push(col)
-  }
-  const beam = new THREE.BoxGeometry(spanW, 0.28, 0.22)
-  beam.translate(midX, 6.67, 0)
-  parts.push(beam)
-  const merged = mergeGeometries(parts, false)
-  for (const p of parts) p.dispose()
-  return merged ?? new THREE.BoxGeometry(0.28, 8.15, 0.28)
-}
+/** Sag of the upper wire in a span of 60 m; it grows with the square of the span. */
+const SAG_60_M = 0.95
+/** Droppers hang the contact wire on the upper wire. They are thinner than both. */
+const DROPPER_PITCH_M = 8
+const DROPPER_SHARE = 0.4
+/** Below a station bridge the upper wire comes down over this length. */
+const UNDER_DECK_RAMP_M = 40
 
 function createChainLinkFenceMaterial(): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
@@ -215,12 +193,9 @@ interface GuardrailRunPoint {
  */
 export class RailwayContinuitySystem {
   readonly group = new THREE.Group()
-  private readonly fallbackMastMat: THREE.MeshStandardNodeMaterial
-  private readonly farMastGeom: THREE.BufferGeometry
-  private readonly farMastMesh: THREE.InstancedMesh
   private readonly uWirePxScale = uniform(0.00075)
-  private readonly wireMat: THREE.MeshBasicNodeMaterial
-  private readonly wireMesh: THREE.Mesh
+  readonly wireMat: THREE.MeshBasicNodeMaterial
+  private readonly wires: WireRibbon
   private readonly fenceMat: THREE.MeshStandardNodeMaterial
   private readonly handrailMat: THREE.MeshStandardNodeMaterial
   private readonly postsMat: THREE.MeshStandardNodeMaterial
@@ -231,29 +206,13 @@ export class RailwayContinuitySystem {
 
   private readonly maxFenceSegs = Math.ceil((FENCE_BACK_M + FENCE_AHEAD_M) / FENCE_STEP_M) * 2 + 16
   private readonly maxGuardSegs = 2 * (Math.ceil((BRIDGE_BACK_M + BRIDGE_AHEAD_M) / GUARDRAIL_STEP_M) + 1)
-  private readonly maxWireQuads = Math.ceil((WIRE_GEOM_BACK_M + WIRE_GEOM_AHEAD_M) / 4 + 4) * 4
+  private readonly maxWireQuads = Math.ceil((WIRE_GEOM_BACK_M + WIRE_GEOM_AHEAD_M) / 4 + 4) * 5
 
-  private readonly scratchPos = new THREE.Vector3()
-  private readonly scratchFwd = new THREE.Vector3()
-  private readonly scratchLeft = new THREE.Vector3()
-  private readonly scratchUp = new THREE.Vector3(0, 1, 0)
-  private readonly scratchBasis = new THREE.Matrix4()
-  private readonly scratchMat = new THREE.Matrix4()
 
   constructor() {
     this.group.name = 'RailwayContinuity'
-    this.fallbackMastMat = new THREE.MeshStandardNodeMaterial({ color: '#434d58', roughness: 0.55, metalness: 0.65 })
-    this.farMastGeom = buildFarLowPolyMastGeometry()
-    this.farMastMesh = new THREE.InstancedMesh(this.farMastGeom, this.fallbackMastMat, MAX_FAR_MASTS)
-    this.farMastMesh.name = 'PooledCatenaryMastsFar'
-    this.farMastMesh.count = 0
-    this.farMastMesh.visible = false
-    this.farMastMesh.frustumCulled = false
-    this.farMastMesh.castShadow = false
-    this.farMastMesh.receiveShadow = false
-
     this.wireMat = createCatenaryWireMaterial(this.uWirePxScale)
-    this.wireMesh = this.allocateWireRibbonMesh()
+    this.wires = new WireRibbon(this.maxWireQuads, this.wireMat, 'PooledCatenaryWire')
 
     this.fenceMat = createChainLinkFenceMaterial()
     this.handrailMat = createGuardrailHandrailMaterial()
@@ -265,38 +224,7 @@ export class RailwayContinuitySystem {
     this.handrailMesh = this.allocateRibbonMesh(this.maxGuardSegs * 6, this.handrailMat, 'TracksideGuardrailHandrail')
     this.postsMesh = this.allocateRibbonMesh(this.maxGuardSegs, this.postsMat, 'TracksideGuardrailPosts')
 
-    this.group.add(this.farMastMesh, this.wireMesh, this.fenceMesh, this.handrailMesh, this.postsMesh)
-  }
-
-  private allocateWireRibbonMesh(): THREE.Mesh {
-    const maxQuads = this.maxWireQuads
-    const positions = new Float32Array(maxQuads * 4 * 3)
-    const tangents = new Float32Array(maxQuads * 4 * 3)
-    const sides = new Float32Array(maxQuads * 4)
-    const indices = new Uint32Array(maxQuads * 6)
-    for (let q = 0; q < maxQuads; q++) {
-      const v0 = q * 4
-      const i0 = q * 6
-      indices[i0] = v0
-      indices[i0 + 1] = v0 + 1
-      indices[i0 + 2] = v0 + 2
-      indices[i0 + 3] = v0 + 1
-      indices[i0 + 4] = v0 + 3
-      indices[i0 + 5] = v0 + 2
-    }
-    const geom = new THREE.BufferGeometry()
-    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    geom.setAttribute('aWireTangent', new THREE.BufferAttribute(tangents, 3))
-    geom.setAttribute('aWireSide', new THREE.BufferAttribute(sides, 1))
-    geom.setIndex(new THREE.BufferAttribute(indices, 1))
-    geom.setDrawRange(0, 0)
-    const mesh = new THREE.Mesh(geom, this.wireMat)
-    mesh.name = 'PooledCatenaryWire'
-    mesh.visible = false
-    mesh.frustumCulled = false
-    mesh.castShadow = false
-    mesh.receiveShadow = false
-    return mesh
+    this.group.add(this.wires.mesh, this.fenceMesh, this.handrailMesh, this.postsMesh)
   }
 
   updateCamera(camera?: THREE.Camera): void {
@@ -362,79 +290,38 @@ export class RailwayContinuitySystem {
   }
 
   rebuild(centerS: number, ctx: RailwayContinuityContext, minS = centerS - 960): void {
-    this.rebuildFarCatenaryMasts(centerS, minS, ctx)
     this.rebuildOverheadWires(centerS, ctx)
     this.rebuildChainLinkFence(centerS, ctx)
     this.rebuildGuardrails(centerS, ctx, minS)
   }
 
-  private rebuildFarCatenaryMasts(centerS: number, minS: number, ctx: RailwayContinuityContext): void {
-    if (ctx.catenarySteelMat && this.farMastMesh.material !== ctx.catenarySteelMat) {
-      this.farMastMesh.material = ctx.catenarySteelMat
-    }
-    let farCount = 0
-    const firstS = Math.floor(minS / 60) * 60 + 15
-    const endS = centerS + CATENARY_FAR_MAX_AHEAD_M + 17
-    for (let ms = firstS; ms <= endS; ms += CATENARY_MAST_PITCH_M) {
-      if (farCount >= MAX_FAR_MASTS) break
-      if (Math.abs(ms - centerS) <= CATENARY_NEAR_AHEAD_M) continue
-      if (ctx.hasOverhead?.(ms) === false || ctx.isTerminusReturn?.(ms)) continue
-      const smp = ctx.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms) || !mastLegsClear(ms, ctx.track2LateralM(ms))) continue
-      if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
-      this.scratchPos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
-      this.scratchFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
-      this.scratchLeft.crossVectors(this.scratchUp, this.scratchFwd).normalize()
-      this.scratchBasis.makeBasis(this.scratchLeft, this.scratchUp, this.scratchFwd)
-      this.scratchMat.copy(this.scratchBasis).setPosition(this.scratchPos)
-      this.farMastMesh.setMatrixAt(farCount++, this.scratchMat)
-    }
-    this.farMastMesh.count = farCount
-    this.farMastMesh.visible = farCount > 0
-    if (farCount > 0) this.farMastMesh.instanceMatrix.needsUpdate = true
-  }
-
   private rebuildOverheadWires(centerS: number, ctx: RailwayContinuityContext): void {
-    const geom = this.wireMesh.geometry
-    const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
-    const tanAttr = geom.getAttribute('aWireTangent') as THREE.BufferAttribute
-    const sideAttr = geom.getAttribute('aWireSide') as THREE.BufferAttribute
-    const pos = posAttr.array as Float32Array
-    const tan = tanAttr.array as Float32Array
-    const side = sideAttr.array as Float32Array
-    const maxQuads = this.maxWireQuads
-
     const stepM = 4
     const startS = Math.floor((centerS - WIRE_GEOM_BACK_M) / stepM) * stepM
     const endS = Math.ceil((centerS + WIRE_GEOM_AHEAD_M) / stepM) * stepM
+    const supports = catenarySites(ctx, startS - MAST_SLOT_M, endS + MAST_SLOT_M).map((site) => site.s)
+    for (let s = Math.floor(startS / 30) * 30 + 15; s <= endS; s += 30) if (underYardGantry(s)) supports.push(s)
+    supports.sort((a, b) => a - b)
+    const decks: number[] = []
+    for (let s = startS; s <= endS; s += stepM) {
+      const { worldPos } = ctx.sampleLocal(s)
+      if (underStationKitOverpass(worldPos.x, worldPos.z, worldPos.y)) decks.push(s)
+    }
+    let next = 0
+    /** Height of the upper wire. `s` never goes back by more than one step. */
     const messengerY = (s: number, baseY: number, bore: boolean): number => {
       if (bore) return baseY + BORE_MESSENGER_M
-      const spanU = ((((s - 15) % 30) + 30) % 30) / 15 - 1
-      const free = 6.38 - 0.18 * (1 - spanU * spanU)
-      return baseY + Math.min(free, UNDER_DECK_MESSENGER_M + deckOverLine(s) / 40)
+      while (next < supports.length && supports[next] < s) next++
+      while (next > 0 && supports[next - 1] >= s) next--
+      const before = supports[next - 1] ?? -Infinity, after = supports[next] ?? Infinity
+      const half = Math.min(MAST_SLOT_M / 2, (after - before) / 2), d = Math.min(half, s - before, after - s)
+      const free = MESSENGER_Y - SAG_60_M * (half / (MAST_SLOT_M / 2)) ** 2 * (1 - (1 - d / half) ** 2)
+      let deck = deckOverLine(s)
+      for (const at of decks) deck = Math.min(deck, Math.abs(at - s))
+      return baseY + Math.min(free, UNDER_DECK_MESSENGER_M + (deck / UNDER_DECK_RAMP_M) * (MESSENGER_Y - UNDER_DECK_MESSENGER_M))
     }
 
-    let quadCount = 0
-    const pushWireQuad = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
-      if (quadCount >= maxQuads) return
-      const dx = bx - ax, dy = by - ay, dz = bz - az
-      const len = Math.hypot(dx, dy, dz)
-      if (len < 1e-4) return
-      const tx = dx / len, ty = dy / len, tz = dz / len
-      const p = quadCount * 12
-      const sOff = quadCount * 4
-      pos[p] = ax; pos[p + 1] = ay; pos[p + 2] = az
-      pos[p + 3] = bx; pos[p + 4] = by; pos[p + 5] = bz
-      pos[p + 6] = ax; pos[p + 7] = ay; pos[p + 8] = az
-      pos[p + 9] = bx; pos[p + 10] = by; pos[p + 11] = bz
-      for (let k = 0; k < 4; k++) {
-        const tp = p + k * 3
-        tan[tp] = tx; tan[tp + 1] = ty; tan[tp + 2] = tz
-      }
-      side[sOff] = -1; side[sOff + 1] = -1; side[sOff + 2] = 1; side[sOff + 3] = 1
-      quadCount++
-    }
-
+    this.wires.start()
     let prevSmp: SplineSample | null = null
     for (let s = startS; s <= endS; s += stepM) {
       const smp = ctx.sampleLocal(s)
@@ -451,20 +338,17 @@ export class RailwayContinuitySystem {
             const az = prevSmp.pos.z + prevSmp.flatRight.z * latA
             const bx = smp.pos.x + smp.flatRight.x * latB
             const bz = smp.pos.z + smp.flatRight.z * latB
-            pushWireQuad(ax, prevSmp.pos.y + 5.65, az, bx, smp.pos.y + 5.65, bz)
-            pushWireQuad(ax, messengerY(prevSmp.s, prevSmp.pos.y, prevSmp.tunnelFactor > 0.28), az, bx, messengerY(smp.s, smp.pos.y, smp.tunnelFactor > 0.28), bz)
+            const upper = messengerY(smp.s, smp.pos.y, smp.tunnelFactor > 0.28)
+            this.wires.push(ax, prevSmp.pos.y + CONTACT_Y, az, bx, smp.pos.y + CONTACT_Y, bz)
+            this.wires.push(ax, messengerY(prevSmp.s, prevSmp.pos.y, prevSmp.tunnelFactor > 0.28), az, bx, upper, bz)
+            if (s % DROPPER_PITCH_M === 0) this.wires.push(bx, smp.pos.y + CONTACT_Y, bz, bx, upper, bz, DROPPER_SHARE)
           }
         }
       }
       prevSmp = smp
     }
 
-    posAttr.needsUpdate = true
-    tanAttr.needsUpdate = true
-    sideAttr.needsUpdate = true
-    const idxCount = quadCount * 6
-    geom.setDrawRange(0, idxCount)
-    this.wireMesh.visible = idxCount > 0
+    this.wires.finish()
   }
 
   private rebuildChainLinkFence(centerS: number, ctx: RailwayContinuityContext): void {
@@ -751,7 +635,6 @@ export class RailwayContinuitySystem {
   }
 
   getDiagnosticsForTest(): {
-    farMastCount: number
     wireDrawCount: number
     fenceDrawCount: number
     handrailDrawCount: number
@@ -759,8 +642,7 @@ export class RailwayContinuitySystem {
     fenceUsesAlphaTest: boolean
   } {
     return {
-      farMastCount: this.farMastMesh.count,
-      wireDrawCount: this.wireMesh.geometry.drawRange.count,
+      wireDrawCount: this.wires.mesh.geometry.drawRange.count,
       fenceDrawCount: this.fenceMesh.geometry.drawRange.count,
       handrailDrawCount: this.handrailMesh.geometry.drawRange.count,
       postsDrawCount: this.postsMesh.geometry.drawRange.count,
@@ -769,10 +651,7 @@ export class RailwayContinuitySystem {
   }
 
   dispose(): void {
-    this.farMastGeom.dispose()
-    this.farMastMesh.dispose()
-    this.fallbackMastMat.dispose()
-    this.wireMesh.geometry.dispose()
+    this.wires.mesh.geometry.dispose()
     this.wireMat.dispose()
     this.fenceMesh.geometry.dispose()
     this.handrailMesh.geometry.dispose()

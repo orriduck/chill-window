@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, float, mix, normalView, positionViewDirection, pow, uniform, vec3 } from 'three/tsl'
+import { abs, float, mix, normalView, positionViewDirection, pow, uniform, uv, vec3 } from 'three/tsl'
 import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
 import { countryAtS, getNearestStationAtDistance, sceneryMarks, stationZoneCapAtS } from '../GlobalRailNetwork'
 import { isTerminusStationIndex } from '../terminus'
@@ -33,6 +33,10 @@ const MAX_PER_FAMILY = 48
 const MAX_PLACED_SIGNALS = 128
 /** Supports up to 2 lit lamps per signal (e.g. UK/FR double-amber or CH/DE/CN/OSJD/JP green+amber). */
 const MAX_LAMPS = MAX_PER_FAMILY * 4
+/** Radius of the glow in lamp radii. */
+const GLOW_RADII = 5.5
+const GLOW_GAIN = 1.5
+const GLOW_FROM = 0.25
 /** Trailing occupied block held at red behind the locomotive (covers 301 m consist + trailing block). */
 export const BLOCK_PROTECT_BEHIND_M = 1800
 /** Second trailing block showing caution as the train clears ahead. */
@@ -253,6 +257,8 @@ export class TracksideSignals {
   private readonly bodyMat: THREE.MeshStandardNodeMaterial
   private readonly lampMat: THREE.MeshBasicNodeMaterial
   private readonly lampGeom: THREE.SphereGeometry
+  /** Light that the lens spreads: it keeps a lamp visible where the lens itself is smaller than a pixel. */
+  private readonly glow: THREE.InstancedMesh
   private readonly uSignalGain = uniform(1.32)
   private readonly uDuskGlow = uniform(0.16)
 
@@ -324,6 +330,19 @@ export class TracksideSignals {
     this.lamps.frustumCulled = false
     this.lamps.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_LAMPS * 3), 3)
     this.group.add(this.lamps)
+
+    const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+    glowMat.name = 'TracksideSignalGlow'
+    const off = uv().sub(0.5).length().mul(2).clamp(0, 1).oneMinus()
+    glowMat.colorNode = vec3(pow(off, float(3)).mul(this.uDuskGlow.mul(this.uDuskGlow)).mul(GLOW_GAIN))
+    this.glow = new THREE.InstancedMesh(new THREE.CircleGeometry(GLOW_RADII, 16).rotateY(Math.PI).translate(0, 0, -1.2), glowMat, MAX_LAMPS)
+    this.glow.name = 'TracksideSignalGlow'
+    this.glow.count = 0
+    this.glow.visible = false
+    this.glow.frustumCulled = false
+    this.glow.instanceMatrix = this.lamps.instanceMatrix
+    this.glow.instanceColor = this.lamps.instanceColor
+    this.group.add(this.glow)
 
     this.syncFromStoreState(useTrainStore.getState())
     this.unsubStore = useTrainStore.subscribe((state) => this.syncFromStoreState(state))
@@ -397,6 +416,7 @@ export class TracksideSignals {
         dirty = true
       }
     }
+    this.glow.visible = this.lamps.count > 0 && lighting.duskGlow > GLOW_FROM
     if (!dirty) return
 
     let lampCount = 0
@@ -427,6 +447,8 @@ export class TracksideSignals {
 
     this.lamps.count = lampCount
     this.lamps.visible = lampCount > 0
+    this.glow.count = lampCount
+    this.glow.visible = lampCount > 0 && this.uDuskGlow.value > GLOW_FROM
     if (lampCount > 0) {
       this.lamps.instanceMatrix.needsUpdate = true
       this.lamps.instanceColor!.needsUpdate = true
@@ -497,5 +519,8 @@ export class TracksideSignals {
     this.lampGeom.dispose()
     for (const mesh of this.bodies.values()) mesh.dispose()
     this.lamps.dispose()
+    this.glow.geometry.dispose()
+    ;(this.glow.material as THREE.Material).dispose()
+    this.glow.dispose()
   }
 }

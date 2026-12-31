@@ -32,6 +32,7 @@ function makeStubMats(): YardArchitectMaterials {
     yardSleeperMat: m,
     yardTrackBedMat: m,
     yardBallastMat: m,
+    yardRailMat: m,
     cedarSlatMat: m,
     limestoneMat: m,
     concreteArchMat: m,

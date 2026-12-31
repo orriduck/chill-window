@@ -74,7 +74,6 @@ import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATIONS,
   DOUBLE_TRACK_CENTER_LAT_M,
-  DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
   getStationPlatformSideAtS,
   sceneryFloor,
@@ -88,7 +87,9 @@ import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { roadClearanceVersion } from './roadClearance'
 import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS, legWaterY } from './legScape'
-import { crossingBreaksFence, portlandCrossingsVersion, roomForMast } from './crossings'
+import { crossingBreaksFence, portlandCrossingsVersion } from './crossings'
+import { hasOverheadLine } from './electrification'
+import { MAST_LAT_M, buildCatenaryMastGeometry, catenarySites } from './trackside/catenaryMast'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -132,10 +133,7 @@ import {
   stationKitPanorama,
   stationKitTerrainVersion,
   stationPacksIfReady,
-  mastLegsClear,
   stationKitOverpassesVersion,
-  underStationKitOverpass,
-  underYardGantry,
   yardGantriesVersion
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
@@ -199,8 +197,9 @@ const TERMINAL_MARGIN_M = 60
 const LINE_CESS_M = 3.6
 /** Time per frame for the tracks that come into range. */
 const LINE_TRACK_MS = 1
-const MAX_MASTS = 40
-const CATENARY_NEAR_BAND_M = 270
+const MAX_MASTS = 240
+const CATENARY_BACK_M = 960
+const CATENARY_AHEAD_M = 2_400
 /** The track and the land that each leg of the Portland route has past the switch at Allston. */
 const ARM_BUILD_M = 6_000
 const ARM_SHOW_M = 3_500
@@ -245,12 +244,6 @@ interface StreamedChunk {
   isTunnelPortalChunk: boolean
 }
 
-interface CatenaryMastInstance {
-  position: THREE.Vector3
-  baseMatrix: THREE.Matrix4
-  hidden: boolean
-}
-
 function hash2D(a: number, b: number): number {
   const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123
   return n - Math.floor(n)
@@ -270,77 +263,12 @@ function buildFallbackCragGeometry(seed = 1): THREE.BufferGeometry {
   return geom
 }
 
-/**
- * Authentic European Double-Track Steel Lattice Portal Gantry (`localX = +2.85 m` left of Track 1
- * to `localX = -7.05 m` right of Track 2, spanning `4.20 m` double-track centerlines symmetrically
- * with twin contact-wire registration arms at `localX = 0` and `localX = -4.20`).
- */
-const MAST_LEFT_X = 2.85
-const MAST_RIGHT_X = -DOUBLE_TRACK_SPACING_M - 2.85
+/** Column and cantilever of `buildCatenaryMastGeometry`, for the camera boom. */
 const MAST_COLLISION_BOXES: readonly (readonly [number, number, number, number, number, number])[] = [
-  [MAST_LEFT_X - 0.23, -0.2, -0.23, MAST_LEFT_X + 0.23, 7.35, 0.23],
-  [MAST_RIGHT_X - 0.23, -0.2, -0.23, MAST_RIGHT_X + 0.23, 7.35, 0.23],
-  [MAST_RIGHT_X - 0.2, 5.25, -0.1, MAST_LEFT_X + 0.2, 7.05, 0.1]
+  [MAST_LAT_M - 0.2, -0.5, -0.2, MAST_LAT_M + 0.2, 7.8, 0.2],
+  [-0.6, 5.6, -0.1, MAST_LAT_M, 7.15, 0.1]
 ]
-const MAST_COLLISION_REACH_M = Math.hypot(MAST_LEFT_X - MAST_RIGHT_X, 7.35)
-
-function buildMergedMastGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = []
-  const leftX = MAST_LEFT_X
-  const rightX = MAST_RIGHT_X
-  const midX = (leftX + rightX) * 0.5 // -2.10 m
-  const spanW = leftX - rightX + 0.36 // 10.26 m
-
-  // Twin vertical galvanized steel H-columns + concrete footings
-  for (const cx of [leftX, rightX]) {
-    const col = new THREE.BoxGeometry(0.22, 7.45, 0.22)
-    col.translate(cx, 3.62, 0)
-    parts.push(col)
-    const foot = new THREE.BoxGeometry(0.46, 0.45, 0.46)
-    foot.translate(cx, 0.08, 0)
-    parts.push(foot)
-  }
-
-  // Twin horizontal portal truss chords spanning cleanly over BOTH tracks
-  const lowerChord = new THREE.BoxGeometry(spanW, 0.14, 0.16)
-  lowerChord.translate(midX, 6.38, 0)
-  parts.push(lowerChord)
-
-  const upperChord = new THREE.BoxGeometry(spanW, 0.12, 0.14)
-  upperChord.translate(midX, 6.96, 0)
-  parts.push(upperChord)
-
-  // Crisp Warren lattice truss verticals & diagonals along the cross-beam
-  const numBays = 8
-  const bayW = (leftX - rightX) / numBays
-  for (let bi = 0; bi <= numBays; bi++) {
-    const bx = rightX + bi * bayW
-    const vert = new THREE.BoxGeometry(0.06, 0.58, 0.08)
-    vert.translate(bx, 6.67, 0)
-    parts.push(vert)
-    if (bi < numBays) {
-      const diag = new THREE.BoxGeometry(Math.hypot(bayW, 0.58), 0.055, 0.06)
-      diag.rotateZ((bi % 2 === 0 ? 1 : -1) * Math.atan2(0.58, bayW))
-      diag.translate(bx + bayW * 0.5, 6.67, 0)
-      parts.push(diag)
-    }
-  }
-
-  // Twin vertical registration droppers + ceramic insulator stacks over Track 1 (0) and Track 2 (-4.20)
-  for (const tx of [0, -DOUBLE_TRACK_SPACING_M]) {
-    const dropper = new THREE.BoxGeometry(0.07, 0.78, 0.07)
-    dropper.translate(tx, 6.02, 0)
-    parts.push(dropper)
-    const steadyArm = new THREE.BoxGeometry(0.48, 0.055, 0.06)
-    steadyArm.translate(tx, 5.68, 0)
-    parts.push(steadyArm)
-  }
-
-  const merged = mergeGeometries(parts, false)
-  for (const p of parts) p.dispose()
-  if (!merged) return new THREE.BoxGeometry(0.22, 7.45, 0.22)
-  return merged
-}
+const MAST_COLLISION_REACH_M = Math.hypot(MAST_LAT_M, 7.8)
 
 const SNOW_FENCE_BAY_M = CHUNK_LENGTH_M / 6
 const SNOW_FENCE_POSTS_PER_BAY = 4
@@ -474,7 +402,6 @@ export class WorldStreamer {
   // Pooled global InstancedMeshes -> drops ~200+ per-chunk draw calls down to 5!
   private readonly mastGeom: THREE.BufferGeometry
   private readonly mastMesh: THREE.InstancedMesh
-  private readonly mastInstances: CatenaryMastInstance[] = []
   private trackside: Trackside | null = null
   private readonly tracksideCtx = {
     sampleLocal: (s: number) => this.spline.sampleLocal(s),
@@ -490,9 +417,8 @@ export class WorldStreamer {
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
     isTerminusReturn: (s: number) => this.outsideBostonRail(s) || this.besideSwitch(s) || (!this.spline.portland && isTerminusReturnS(s)),
-    hasOverhead: (s: number) => this.spline.portland?.overhead(s) ?? true,
-    stationFence: (s: number, side: -1 | 1) => this.spline.portland?.stationFence(s, side) ?? false,
-    catenarySteelMat: undefined as THREE.Material | undefined
+    hasOverhead: (s: number) => this.spline.portland?.overhead(s) ?? (this.spline.bostonDeparture || hasOverheadLine(s)),
+    stationFence: (s: number, side: -1 | 1) => this.spline.portland?.stationFence(s, side) ?? false
   }
   private tracksideRange: [number, number, number] | null = null
   /** The tracks of a stop arrive after the fence, which may not stand on them. */
@@ -552,7 +478,6 @@ export class WorldStreamer {
   private readonly uTrainSpill = uTrainSpill
   private readonly uTrainSpillShiftM = uTrainSpillShiftM
   private readonly uBridgeShadowActive = uniform(0.0)
-  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
   // Road Stage B2: dedicated 1x1 zero placeholder + scene-space corridor road-splat SDF uniforms (0 extra draw calls)
   private readonly roadSplatPlaceholder = (() => {
     const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat)
@@ -604,7 +529,6 @@ export class WorldStreamer {
   private lastRegionWeights: RegionWeights | null = null
   private lastUpdateElapsed = -1
 
-  private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
   private readonly tmpMastMat = new THREE.Matrix4()
   private readonly tmpBoomSeg = new THREE.Line3()
   private readonly tmpMastCenter = new THREE.Vector3()
@@ -650,7 +574,6 @@ export class WorldStreamer {
     this.spline = spline
     this.assets = assets ?? null
     this.terrainArraySize = options?.terrainArraySize
-    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
     this.pooledPropsGroup.name = 'PooledCorridorProps'
@@ -686,7 +609,6 @@ export class WorldStreamer {
     const buildTrainWindowSpill = trainWindowSpillNode
 
     // 2. Shared KTX2 PBR sets
-    const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
     const sleeperWoodSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.8, 0.8)
     const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
     const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
@@ -775,21 +697,8 @@ export class WorldStreamer {
     })()
     this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(6.5, 0.48)
 
-    this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
-      color: '#434d58',
-      normalMap: railMetalSet.normal,
-      normalScale: new THREE.Vector2(0.4, 0.4),
-      roughnessMap: railMetalSet.roughness,
-      roughness: railMetalSet.roughness ? 0.92 : 0.45,
-      metalness: 0.72
-    })
-    // Gently soften dark gantry steel against bright alpine slopes at far horizon zoom so lattice trusses don't shimmer
-    this.catenarySteelMat.colorNode = mix(
-      color('#434d58'),
-      color('#687482'),
-      this.uAerialHazeBoost.mul(0.45)
-    )
-    this.tracksideCtx.catenarySteelMat = this.catenarySteelMat
+    this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.3 })
+    this.catenarySteelMat.name = 'CatenaryMast'
     this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
       color: '#735a46',
       map: sleeperWoodSet.albedo,
@@ -848,7 +757,7 @@ export class WorldStreamer {
     })
 
     // Global Pooled Corridor InstancedMeshes
-    this.mastGeom = buildMergedMastGeometry()
+    this.mastGeom = buildCatenaryMastGeometry()
     this.mastMesh = new THREE.InstancedMesh(this.mastGeom, this.catenarySteelMat, MAX_MASTS)
     this.mastMesh.name = 'PooledCatenaryMasts'
     this.mastMesh.count = 0
@@ -2110,12 +2019,6 @@ export class WorldStreamer {
       }
     }
 
-    // O(N) Cabin cutaway catenary pole anti-occlusion on the pooled mast InstancedMesh!
-    this.updateCatenaryAntiOcclusion(
-      atmosphereInfo.cameraMode,
-      atmosphereInfo.cameraPos,
-      atmosphereInfo.carriagePos
-    )
 
     const centerChunk = Math.floor(trainS / CHUNK_LENGTH_M)
     if (centerChunk !== this.lastCenterChunk) {
@@ -2348,32 +2251,6 @@ export class WorldStreamer {
     return this.chunks.size
   }
 
-  private updateCatenaryAntiOcclusion(
-    _cameraMode?: string,
-    _camP?: THREE.Vector3,
-    _carP?: THREE.Vector3
-  ): void {
-    const hideOccluding = false
-    let dirty = false
-    const mastWorld = new THREE.Vector3()
-    const poolOff = this.pooledPropsGroup.position
-
-    for (let i = 0; i < this.mastInstances.length; i++) {
-      const inst = this.mastInstances[i]
-      const shouldHide = hideOccluding
-      void mastWorld
-      void poolOff
-      if (shouldHide !== inst.hidden) {
-        inst.hidden = shouldHide
-        this.mastMesh.setMatrixAt(i, shouldHide ? this.zeroMatrix : inst.baseMatrix)
-        dirty = true
-      }
-    }
-    if (dirty && this.mastMesh.count > 0) {
-      this.mastMesh.instanceMatrix.needsUpdate = true
-    }
-  }
-
   /**
    * Populate all global pooled corridor `InstancedMesh`es (sleepers, catenary masts, snow fences,
    * sculpted Blender granite crags A/B) in ONE clean pass whenever the chunk window steps!
@@ -2569,7 +2446,6 @@ export class WorldStreamer {
     camera?: THREE.Camera
   ): void {
     this.pooledPropsGroup.position.set(0, 0, 0)
-    this.mastInstances.length = 0
 
     let mastCount = 0
     let fenceCount = 0
@@ -2597,7 +2473,6 @@ export class WorldStreamer {
       const sEnd = sStart + CHUNK_LENGTH_M
       const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
 
-      // Catenary portals use one near/far pass below.
       const hasTunnel =
         this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
         midSmp.tunnelFactor > 0.32 ||
@@ -2712,31 +2587,20 @@ export class WorldStreamer {
       })
     }
 
-    // Near sculpted catenary portals within ±270 m (far low-poly mast queue & overhead wires live in lazy Trackside)
-    const nearStartS = Math.floor((centerS - CATENARY_NEAR_BAND_M) / 60) * 60 + 15
-    const nearEndS = centerS + CATENARY_NEAR_BAND_M
-    for (let ms = nearStartS; ms <= nearEndS; ms += 30) {
-      if (mastCount >= MAX_MASTS) break
-      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.outsideBostonRail(ms) || (this.spline.portland && !this.spline.portland.overhead(ms))) || isTerminusReturnS(ms)) continue
-      const smp = this.spline.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms) || !mastLegsClear(ms, evaluateTrack2LateralOffset(ms))) continue
-      if (
-        underStationKitOverpass(smp.worldPos.x, smp.worldPos.z, smp.worldPos.y) ||
-        underStationKitOverpass(smp.worldPos.x + smp.flatRight.x * -2.85, smp.worldPos.z + smp.flatRight.z * -2.85, smp.worldPos.y) ||
-        underStationKitOverpass(smp.worldPos.x + smp.flatRight.x * 7.05, smp.worldPos.z + smp.flatRight.z * 7.05, smp.worldPos.y)
-      ) continue
-      if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
-      pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
+    // One mast beside each track; the wires of the lazy trackside chunk hang on the same places.
+    for (const { smp, right } of catenarySites(this.tracksideCtx, centerS - CATENARY_BACK_M, centerS + CATENARY_AHEAD_M)) {
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
       leftFlat.crossVectors(up, fwdFlat).normalize()
-      basis.makeBasis(leftFlat, up, fwdFlat)
-      const mastMat = basis.clone().setPosition(pos)
-      this.mastMesh.setMatrixAt(mastCount++, mastMat)
-      this.mastInstances.push({
-        position: pos.clone().addScaledVector(smp.flatRight, DOUBLE_TRACK_CENTER_LAT_M),
-        baseMatrix: mastMat,
-        hidden: false
-      })
+      for (const side of right === null ? [1] : [1, -1]) {
+        if (mastCount >= MAX_MASTS) break
+        pos.copy(smp.pos)
+        if (side < 0) {
+          pos.addScaledVector(smp.flatRight, right!)
+          leftFlat.negate()
+          fwdFlat.negate()
+        }
+        this.mastMesh.setMatrixAt(mastCount++, basis.makeBasis(leftFlat, up, fwdFlat).setPosition(pos))
+      }
     }
 
     this.mastMesh.count = mastCount
