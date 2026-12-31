@@ -49,20 +49,48 @@ export function addProvidenceCourt(placer, geom, acc) {
   // The mapped walk dips to -0.36 under the plaza and exposes grass through
   // the paving. Join the service loop to the sidewalk above that surface.
   geom.box(acc, placer.fx * -9 - placer.lx * 58.5, placer.fz * -9 - placer.lz * 58.5,
-    placer.fx, placer.fz, 41, 9, -0.55, -0.18, geom.rgb(0x796f63), geom.SURF_PLAIN)
-  const paving = [0xb1a799, 0xb9ae9f, 0xb5a99b, 0xb6ab9c]
+    placer.fx, placer.fz, 41, 9, -0.55, -0.18, geom.rgb(0x3e3933), geom.SURF_PLAIN)
+  const paving = [0x6f665d, 0x837568, 0x766c60, 0x7a7067]
   for (let i = 0; i < 41; i++) for (let j = 0; j < 9; j++) {
     const lane = -50.5 - 2 * j
     const wave = -56 - 4 * Math.sin(Math.abs(i - 20) * Math.PI / 21)
-    const tint = Math.abs(lane - wave) < 2.5 ? 0xcdbfac : paving[(i + j * j) % 4]
-    panel(-49 + 2 * i, lane, 0.983, 0.983, -0.157, tint)
+    const tint = Math.abs(lane - wave) < 2.5 ? 0xa18e79 : paving[(i + j * j) % 4]
+    panel(-49 + 2 * i, lane, 0.972, 0.972, -0.157, tint)
   }
+  // The walks bow around planted strips on both sides of the entrance.
+  // Leave a gap at the centre and at each street corner.
+  function bed(start, length, l, spread, bend) {
+    let previous
+    for (let i = 0; i <= length; i++) {
+      const t = i / length, a = start + i
+      const width = 0.18 + spread * Math.sin(Math.PI * t)
+      const mid = l + bend * Math.sin(2 * Math.PI * t)
+      const height = i === 0 || i === length ? -0.2 : -0.095
+      const edge = point(a, mid - width - 0.14, -0.21, 0x4d3827)
+      point(a, mid - width, height, 0x35451e)
+      point(a, mid + width, height, 0x516325)
+      point(a, mid + width + 0.14, -0.21, 0x4d3827)
+      if (i) for (let k = 0; k < 3; k++) {
+        const p = previous + k, q = edge + k
+        acc.idx.push(p, q, q + 1, p, q + 1, p + 1)
+      }
+      previous = edge
+      if (i > 1 && i < length - 1 && i % 3 !== 0) {
+        const v = Math.sin(i * 4.3)
+        shrub(a, mid + v * width * 0.4, 0.77 + v * 0.16, 0.66 + v * 0.21, i % 2 ? 0x3a591e : 0x5c7629)
+      }
+    }
+  }
+  bed(-48, 29, -53, 2.4, 0.95)
+  bed(1, 29, -53, 2.7, -0.95)
+  bed(-46, 28, -63.4, 2.1, -0.85)
+  bed(0, 28, -63.4, 2.1, 0.85)
   // Circular gathering space on the station entrance axis with a contrasting border.
-  const centre = point(-9, -54, -0.13, 0xd2bfac)
+  const centre = point(-9, -54, -0.13, 0x9d8975)
   for (let i = 0; i <= 32; i++) {
     const t = Math.PI * i / 16
     for (const r of [5.3, 5.9]) point(-9 + r * Math.cos(t), -54 + r * Math.sin(t),
-      -0.13, r < 5.5 ? 0xd2bfac : 0x915f47)
+      -0.13, r < 5.5 ? 0x9d8975 : 0x674433)
     const k = centre + 2 * i + 1
     if (i) acc.idx.push(centre, k - 2, k, k - 2, k - 1, k + 1, k - 2, k + 1, k)
   }
