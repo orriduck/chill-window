@@ -29,6 +29,8 @@ import {
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import { yardGroundColor, yardGroundShare } from './yardGround'
 import { trainWindowSpillNode } from '../trainWindowSpill'
+import { REGION_PALETTE_UNIFORMS } from '../regions/RegionPaletteUniforms'
+import { SEASON_UNIFORMS } from '../SeasonUniforms'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 import {
@@ -787,6 +789,16 @@ export function createStationKitMaterials(
   const scans = getLoadedGroundPbr()
   const asphaltScan = scans ? groundSurfaceNodes(scans.asphalt, worldXZ()) : null
   const grassScan = scans ? groundSurfaceNodes(scans.grass, worldXZ()) : null
+  // Second meso-scale tap of the ALREADY-BOUND grass albedo (rotated 37°, ~11.5 m tile): 0 extra texture slots,
+  // 0 extra draw calls — breaks up flat aerial solid-green washout across parks and gardens.
+  const grassMesoUv = vec2(
+    wXZ.x.mul(0.80).sub(wXZ.y.mul(0.60)),
+    wXZ.x.mul(0.60).add(wXZ.y.mul(0.80))
+  ).mul(0.087)
+  const grassMesoDetail = scans
+    ? texture(scans.grass.albedo, grassMesoUv).rgb.div(vec3(...GROUND_PBR_SPECS.grass.meanLinear)).clamp(0.42, 1.88)
+    : vec3(1, 1, 1)
+  const grassMeanTint = vec3(0.68, 0.72, 0.56)
   const roadNoise = sampleHexRgba(noiseTex, p.xz.mul(0.055))
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
   // Subtle wheel-track polishing, stronger aggregate contrast, and paint wear (real-scan asphalt_02 when loaded, 0 extra textures).
@@ -804,8 +816,12 @@ export function createStationKitMaterials(
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   const rut = float(1).sub(smoothstep(0.3, 0.55, aAbs.sub(0.78).abs().add(roadNoise.b.sub(0.5).mul(0.35))))
   const gravel = mix(color('#8f8778'), color('#6b5a43'), isOneway).mul(float(0.72).add(grit.mul(0.5)))
-  const vergeBase = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
-  const verge = grassScan ? vergeBase.mul(grassScan.detail.clamp(0.52, 1.65)) : vergeBase
+  const vergeBase = mix(
+    mix(color('#2d3f20'), color('#4e5032'), roadNoise.g).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+    color('#5c4f36'),
+    SEASON_UNIFORMS.uDry.mul(0.55)
+  ).mul(float(0.78).add(grit.mul(0.44)))
+  const verge = grassScan ? vergeBase.mul(pow(grassScan.detail.clamp(0.42, 1.95), vec3(1.35, 1.35, 1.35))) : vergeBase
   // Dutch/EU red cycle-track paint (#6e3a33) does not apply to North American paved concrete/asphalt trails (`uDoubleCentre === 1`).
   const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(float(1).sub(uDoubleCentre)).mul(0.8)
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
@@ -921,18 +937,45 @@ export function createStationKitMaterials(
   ).mul(float(1).sub(lotWear).sub(tarCrack).sub(stallOil))
   const lotCol = mix(lotTarmac, color('#b8b4a6'), stallStripe)
 
-  // 4. Lawns / gardens / parks: rich dappled emerald-meadow turf + subtle urban mowing bands in warm seasons, dormant winter stubble under snow.
-  const grassUnified = mix(rawGroundLin, color('#42562a'), float(0.84))
-  const grassMeadow = mix(color('#283d1c'), color('#667136'), kitMacro.g.mul(0.52).add(kitMid.a.mul(0.48)))
-  const grassSoilPatch = smoothstep(0.64, 0.88, kitMid.b.mul(0.65).add(kitMacro.a.mul(0.35))).mul(0.34)
-  const mowBand = sin(wXZ.x.mul(0.55).add(wXZ.y.mul(0.18))).mul(0.045).mul(aggrFade).add(1.0)
-  const grassSummerBase = mix(mix(grassUnified, grassMeadow, float(0.78)), color('#584a34'), grassSoilPatch).mul(mowBand)
+  // 4. Lawns / gardens / parks: color-matched to BladeGrassField/GroundCoverRing (linear Y ~ 0.064–0.070)
+  //    with anti-CLT high-contrast multi-scale turf/blade/clover/soil-fleck detail and macro mottling
+  //    so neither trackside window views nor aerial park overviews wash out into a flat monochrome carpet.
+  //    `rTint` stores raw sRGB bytes, so square it before mixing in linear space (fixes chalky blue/luma lift).
+  const rawGrassLin = rTint.xyz.mul(rTint.xyz).clamp(0.0, 1.0)
+  const kitMicroMottle = texture(noiseTex, wXZ.mul(0.11 / 16)).rgba
+  const kitBladeTap = texture(noiseTex, wXZ.mul(2.8 / 16)).rgba
+  const bladeGrain = mix(float(0.5), kitBladeTap.g.mul(0.55).add(kitBladeTap.a.mul(0.45)), microFade)
+  const grassToneCore = mix(rawGrassLin.mul(0.52), color('#2f4a1c'), float(0.86)).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+  const grassMacroZone = smoothstep(0.32, 0.68, kitMacro.g)
+  const grassMesoPatch = smoothstep(0.30, 0.70, kitMicroMottle.g.mul(0.62).add(kitMid.a.mul(0.38)))
+  const grassMeadow = mix(color('#162b12'), color('#566b28'), grassMacroZone.mul(0.50).add(grassMesoPatch.mul(0.50))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+  const grassCloverHollow = smoothstep(0.44, 0.72, kitAggr.b.mul(0.55).add(kitMicroMottle.a.mul(0.45))).mul(0.42)
+  const grassSoilPatch = smoothstep(0.54, 0.80, kitMid.b.mul(0.62).add(kitMacro.a.mul(0.38))).mul(0.36)
+  const grassWarmDry = mix(color('#4e4c2a'), color('#786c3e'), kitMid.g)
+  const mowBand = sin(wXZ.x.mul(0.55).add(wXZ.y.mul(0.18))).mul(0.032).mul(aggrFade).add(1.0)
+  const grassLushBase = mix(
+    mix(mix(grassToneCore, grassMeadow, float(0.82)), color('#152610'), grassCloverHollow),
+    color('#4d3f25'),
+    grassSoilPatch
+  )
+  const grassSummerBase = mix(grassLushBase, grassWarmDry, SEASON_UNIFORMS.uDry.mul(0.78)).mul(mowBand)
+  const grassMicroFleck = float(0.68).add(bladeGrain.mul(0.64)).mul(float(0.80).add(aggrG.mul(0.42)))
+  const grassMesoContrast = pow(grassMesoDetail, vec3(1.65, 1.65, 1.65)).clamp(0.42, 1.85)
+  const grassAerialMottle = mix(float(0.72), float(1.30), smoothstep(0.28, 0.72, kitMid.g))
   const grassSummer = grassScan
-    ? mix(grassSummerBase, grassScan.albedo.mul(1.36), float(0.44)).mul(pow(grassScan.detail.clamp(0.30, 2.35), vec3(1.52, 1.52, 1.52))).mul(float(0.86).add(aggrG.mul(0.24)))
-    : grassSummerBase.mul(float(0.78).add(aggrG.mul(0.30)).add(speckG.sub(0.5).mul(0.26)))
-  const grassDormant = mix(color('#585440'), color('#6e6850'), kitMid.g)
-  const lawn = mix(grassSummer, grassSummerBase.mul(0.74), terrace.mul(0.65))
-  const grassCol = mix(lawn, grassDormant, activeSnowMask.mul(0.8))
+    ? mix(
+        grassSummerBase,
+        grassScan.albedo.mul(grassMeanTint).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+        float(0.48).mul(float(1).sub(SEASON_UNIFORMS.uDry.mul(0.7)))
+      )
+        .mul(pow(grassScan.detail.clamp(0.28, 2.5), vec3(1.85, 1.85, 1.85)))
+        .mul(mix(vec3(1, 1, 1), grassMesoContrast, float(0.72)))
+        .mul(grassAerialMottle)
+        .mul(grassMicroFleck)
+    : grassSummerBase.mul(grassAerialMottle).mul(grassMicroFleck)
+  const grassDormant = mix(color('#524b36'), color('#6b6146'), kitMid.g)
+  const lawn = mix(grassSummer, grassSummerBase.mul(0.76), terrace.mul(0.55))
+  const grassCol = mix(lawn, grassDormant, activeSnowMask.mul(0.8).max(SEASON_UNIFORMS.uDormant.mul(0.72)))
 
   const dryGroundCol = grassCol
     .mul(isGrassPad)
@@ -1105,7 +1148,8 @@ export function createStationKitMaterials(
     const ribPost = line(fract(span.x.div(4)).sub(0.5).abs().sub(0.5).abs().mul(4), 0.07)
     const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
     const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
-    const hedgeCol = rTint.xyz.mul(vec3(0.42, 0.5, 0.36)).mul(float(0.35).add(leaf.mul(1.3))).mul(float(0.6).add(smoothstep(0, 1.2, span.y).mul(0.5)))
+    const hedgeLin = rTint.xyz.mul(rTint.xyz)
+    const hedgeCol = mix(hedgeLin.mul(vec3(0.40, 0.48, 0.30)), color('#2b3f20'), float(0.55)).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.48).add(leaf.mul(1.15))).mul(float(0.64).add(smoothstep(0, 1.2, span.y).mul(0.46)))
     const foot = smoothstep(1.8, 0.0, span.y).mul(0.28)
     const masonryRaw = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot)).toVar()
     const masonry = buildWallGroundAndEaveAo(masonryRaw, {
@@ -1144,9 +1188,14 @@ export function createStationKitMaterials(
     const asphaltBaseRough = asphaltScan
       ? float(0.56).add(asphaltDetail.dot(luma).mul(0.28)).clamp(0.56, 0.96)
       : float(0.88).add(roadNoise.r.mul(0.08))
+    const groundPadDryRough = mix(
+      float(KIT_PAVING_DRY_ROUGH_MIN).add(aggrG.mul(0.12)),
+      mix(float(0.95), float(0.99), speckG),
+      isGrassPad
+    )
     const groundDryRough = mix(
       mix(
-        float(KIT_PAVING_DRY_ROUGH_MIN).add(aggrG.mul(0.12)),
+        groundPadDryRough,
         asphaltBaseRough,
         isLotPad
       ),
@@ -1217,7 +1266,7 @@ export function createStationKitMaterials(
     }
     if (grassScan) {
       const lawnMask = isGrassPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.85))).toVar()
-      const lawnN = planarXzNormalWorld(grassScan.normalTS, baseN, float(1.35)).toVar()
+      const lawnN = planarXzNormalWorld(grassScan.normalTS, baseN, float(1.68)).toVar()
       baseN.assign(mix(baseN, lawnN, lawnMask).normalize())
     }
     const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5))).toVar()
