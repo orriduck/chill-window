@@ -9,6 +9,7 @@ import {
   RAIL_BED_HALF_M,
   TRACKSIDE_HALF_M,
   TRACKSIDE_STEP_M,
+  denver20thTerrainDrop,
   denver20thUnderpassDrop
 } from './stationKits'
 import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, MAPPED_DECK_DEPTH_M, type MappedDeck } from './mappedDecks'
@@ -4933,6 +4934,29 @@ function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, plac
 }
 
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
+  if (kit.id === 'denver-union') {
+    const origGround = placer.ground
+    const midA = (DENVER_20TH_UNDERPASS_A_MIN + DENVER_20TH_UNDERPASS_A_MAX) * 0.5
+    const lLeft = DENVER_20TH_UNDERPASS_CENTER_L - DENVER_20TH_UNDERPASS_RAMP_END_L - DENVER_20TH_TERRAIN_MARGIN_L_M - 8
+    const lRight = DENVER_20TH_UNDERPASS_CENTER_L + DENVER_20TH_UNDERPASS_RAMP_END_L + DENVER_20TH_TERRAIN_MARGIN_L_M + 8
+    const gL = origGround(placer.fx * midA + placer.lx * lLeft, placer.fz * midA + placer.lz * lLeft)
+    const gR = origGround(placer.fx * midA + placer.lx * lRight, placer.fz * midA + placer.lz * lRight)
+    const undroppedY = (kitFlatY(gL, lLeft) + kitFlatY(gR, lRight)) * 0.5
+    placer = {
+      ...placer,
+      ground: (x, z) => {
+        const g = origGround(x, z)
+        const a = x * placer.fx + z * placer.fz
+        const l = x * placer.lx + z * placer.lz
+        if (denver20thTerrainDrop(a, l) === null) return g
+        return {
+          low: Math.max(g.low, undroppedY),
+          mid: Math.max(g.mid, undroppedY),
+          high: Math.max(g.high, undroppedY)
+        }
+      }
+    }
+  }
   const asphalt = rgb(ASPHALT)
   const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
   let inYard = betweenTracks(kit, placer)
@@ -5275,12 +5299,15 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   }
 
   // Depressed concrete/asphalt trench floor (shoulders + median between road 2529 & road 3458)
-  // plus continuous ground-level turf caps over the lowered coarse-terrain flank margin.
-  const steps = 49
-  for (let i = 0; i < steps; i++) {
-    const l0 = centerL - rampEndL + (2 * rampEndL * i) / steps
-    const l1 = centerL - rampEndL + (2 * rampEndL * (i + 1)) / steps
-    const f0 = floorY(l0) - 0.08, f1 = floorY(l1) - 0.08
+  // built as 3 continuous piecewise-linear quads (left ramp, flat trough, right ramp) sunk 0.14 m
+  // below road surface to eliminate transverse ladder seams and z-fighting.
+  const lSpans: readonly [number, number][] = [
+    [centerL - rampEndL, centerL - troughL],
+    [centerL - troughL, centerL + troughL],
+    [centerL + troughL, centerL + rampEndL]
+  ]
+  for (const [l0, l1] of lSpans) {
+    const f0 = floorY(l0) - 0.14, f1 = floorY(l1) - 0.14
     const p00 = toWorld(aMin, l0), p10 = toWorld(aMax, l0)
     const p11 = toWorld(aMax, l1), p01 = toWorld(aMin, l1)
     emitWallQuad([p00[0], f0, p00[1]], [p10[0], f0, p10[1]], [p11[0], f1, p11[1]], [p01[0], f1, p01[1]], [0, 1, 0], floorCol)
@@ -5295,21 +5322,19 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     emitWallQuad([c00[0], capY, c00[1]], [c10[0], capY, c10[1]], [c11[0], capY, c11[1]], [c01[0], capY, c01[1]], [0, 1, 0], vergeCol)
   }
 
-  // Continuous sloped retaining walls along both trench sides (facing inward into the depressed road)
+  // Continuous sloped retaining walls along both trench sides (3 clean spans, facing inward)
   for (const [a, inward] of [[aMin, 1], [aMax, -1]] as const) {
     const nx = placer.fx * inward, nz = placer.fz * inward
     const tx = placer.lx, tz = placer.lz
-    for (let i = 0; i < steps; i++) {
-      const l0 = centerL - rampEndL + (2 * rampEndL * i) / steps
-      const l1 = centerL - rampEndL + (2 * rampEndL * (i + 1)) / steps
+    const top = groundTop + 0.18
+    for (const [l0, l1] of lSpans) {
       const [x0, z0] = toWorld(a, l0)
       const [x1, z1] = toWorld(a, l1)
       const f0 = floorY(l0) - 0.5, f1 = floorY(l1) - 0.5
-      const top = groundTop + 0.18
       emitWallQuad([x0, f0, z0], [x1, f1, z1], [x1, top, z1], [x0, top, z0], [nx, 0, nz], wallCol)
-      const [cx, cz] = toWorld(a - inward * 0.25, (l0 + l1) * 0.5)
-      box(acc, cx, cz, tx, tz, (l1 - l0) * 0.5 + 0.02, 0.28, groundTop - 0.25, top + 0.04, copingCol, EDGE_STONE_CODE)
     }
+    const [cx, cz] = toWorld(a - inward * 0.25, centerL)
+    box(acc, cx, cz, tx, tz, rampEndL + 0.02, 0.28, groundTop - 0.25, top + 0.04, copingCol, EDGE_STONE_CODE)
   }
 
   // Solid concrete railway bridge deck slab spanning cleanly across the depressed 20th St trough (centered on tracks at centerL)
