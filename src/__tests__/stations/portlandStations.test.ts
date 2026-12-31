@@ -104,8 +104,10 @@ describe('Boston–Portland stations', () => {
     expect(site.hall).toEqual((JSON.parse(readFileSync(new URL('r2-back-bay-7.json', plans), 'utf8')) as StationPlan).hall)
     expect([-810, -800, 0, 170, 180].map(along => route.tunnel(s + along))).toEqual([0, 1, 1, 1, 0])
     expect([-60, 0, 125, 135].map(along => route.hall(s + along))).toEqual([false, true, true, false])
-    // No hill over the cover.
-    expect(route.stationSurface(s - 600, 60, 10, 38)).toBeCloseTo(9.78, 2)
+    // No hill over the cover: the measured streets lie 3 to 6 m over the rail.
+    const street = route.stationSurface(s - 600, 60, 10, 38)
+    expect(street).toBeGreaterThan(13)
+    expect(street).toBeLessThan(16)
     route.leg = 'north'
     expect(route.tunnel(s)).toBe(0)
   })

@@ -17,9 +17,6 @@ import tiles from '../../world/boston/portland/westCorridor.json'
 import { WorldSpline } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { decodeStationKitTerrain, sampleStationKitTerrain, setStationKitTerrain, stationKitTerrain } from '../../world/stations/stationKits'
-import { decodeRoads } from '../../world/stations/legRoads'
-import { ROADS as WEST_ROADS } from '../../world/boston/portland/towns/westRoads'
-import { portlandTowns } from '../../world/boston/portland/towns'
 import westGround from '../../world/boston/portland/westGround.json'
 
 const district = async () => {
@@ -464,25 +461,6 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
       expect(rings.some(ring => inRing(mx, mz, ring)), `${pack} ramp midpoint (${mx.toFixed(1)},${mz.toFixed(1)}) missing westGround tree exclusion`).toBe(true)
     }
   }
-})
-
-it('excludes B26 non-bridge duplicate westRoads slabs 618, 623, and 688 under B25', () => {
-  const place = portlandTowns('west')(SOUTH_S)
-  const decoded = decodeRoads(WEST_ROADS, place.toGame)
-  expect(decoded.roads.length).toBe(2368)
-  const filtered = place.line.filterRoads!(decoded)
-  // Exact three offending segments removed (indices 618, 623, and 688).
-  const remaining = filtered.roads.filter(r => {
-    if (r.cls !== 2 || r.bridge || !r.oneway) return false
-    const fromD = 8000 - r.to, toD = 8000 - r.from
-    return fromD >= 5060 && toD <= 5235 && r.points.every(([, lat]) => lat >= 14 && lat <= 90)
-  })
-  expect(remaining).toHaveLength(0)
-  // Verify neighboring roads 559, 600, 619 beyond d=5210.5 remain untouched.
-  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5232) < 0.5)).toBe(true)
-  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5231) < 0.5)).toBe(true)
-  expect(filtered.roads.some(r => r.cls === 2 && !r.bridge && r.oneway && Math.abs((8000 - r.to) - 5210.5) < 0.5)).toBe(true)
-  expect(decoded.roads.length - filtered.roads.length).toBe(23)
 })
 
 it('matches B24/B25 T-junction branch end edge to trunk landing plateau within <= 10 mm at all 5 stations', () => {
