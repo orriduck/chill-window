@@ -4667,6 +4667,60 @@ function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: nu
  */
 interface ServiceApronPath { pts:[number,number][]; half:number; surface?:(a:number,l:number)=>number }
 
+/**
+ * Spatial-hashed guard returning true when kit-local `(a, l)` lies inside or within `pad` metres of any
+ * Ring A (`kit.a`, offset 5, dm) or Ring B (`kit.b`, offset 1, m) building footprint within the apron radius.
+ */
+export function buildServiceBuildingGuard(
+  kit: Pick<StationKitData, 'a' | 'b'>
+): (a: number, l: number, pad?: number) => boolean {
+  const reach = RING_A_APRON_MAX_DIST_M + 35
+  const cellM = 20
+  type BoxedPoly = { pts: [number, number][]; minA: number; maxA: number; minL: number; maxL: number }
+  const grid = new Map<string, BoxedPoly[]>()
+  const addPoly = (pts: [number, number][]) => {
+    if (pts.length < 3) return
+    let minA = Infinity, maxA = -Infinity, minL = Infinity, maxL = -Infinity
+    for (const [a, l] of pts) {
+      if (a < minA) minA = a; if (a > maxA) maxA = a
+      if (l < minL) minL = l; if (l > maxL) maxL = l
+    }
+    if (maxA < -reach || minA > reach || maxL < -reach || minL > reach) return
+    const bp: BoxedPoly = { pts, minA, maxA, minL, maxL }
+    const c0 = Math.floor(minA / cellM) - 1, c1 = Math.floor(maxA / cellM) + 1
+    const r0 = Math.floor(minL / cellM) - 1, r1 = Math.floor(maxL / cellM) + 1
+    for (let ca = c0; ca <= c1; ca++) {
+      for (let cl = r0; cl <= r1; cl++) {
+        const k = `${ca},${cl}`
+        let list = grid.get(k)
+        if (!list) grid.set(k, (list = []))
+        list.push(bp)
+      }
+    }
+  }
+  for (const row of kit.a ?? []) addPoly(outlineFromFlat(row, 5, 0.1))
+  for (const row of kit.b ?? []) addPoly(outlineFromFlat(row, 1, 1))
+  if (grid.size === 0) return () => false
+  const inPoly = (px: number, py: number, pts: [number, number][]): boolean => {
+    let inside = false
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1]
+      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside
+    }
+    return inside
+  }
+  return (a: number, l: number, pad = 0): boolean => {
+    const list = grid.get(`${Math.floor(a / cellM)},${Math.floor(l / cellM)}`)
+    if (!list) return false
+    for (const bp of list) {
+      if (a < bp.minA - pad || a > bp.maxA + pad || l < bp.minL - pad || l > bp.maxL + pad) continue
+      if (inPoly(a, l, bp.pts)) return true
+      if (pad > 0 && pointToPolyEdgeDist2D(a, l, bp.pts) <= pad) return true
+    }
+    return false
+  }
+}
+
 function* emitRingAServiceAprons(
   servicePaths: readonly ServiceApronPath[],
   allRoadEndpoints: readonly [number, number][],
@@ -4675,7 +4729,8 @@ function* emitRingAServiceAprons(
   water: ReturnType<typeof kitWater>,
   inYard: (x: number, z: number) => boolean,
   acc: Acc,
-  skip?: (a: number, l: number) => boolean
+  skip?: (a: number, l: number) => boolean,
+  inBuilding?: (a: number, l: number, pad?: number) => boolean
 ): Generator<void, void, void> {
   if (!servicePaths.length) return
   yield
@@ -4773,6 +4828,7 @@ function* emitRingAServiceAprons(
       const padR = half + SERVICE_STUB_PAD_EXTRA_M
       const curbR = padR + SERVICE_CURB_WIDTH_M
       if (!clearOfRailAndWater(p[0], p[1], 1.6)) continue
+      if (inBuilding?.(p[0], p[1], curbR + 0.35)) continue
       let clearCircle = true
       for (let k = 0; k < 12; k++) {
         const ang = (k / 12) * Math.PI * 2
@@ -4916,7 +4972,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         serviceApronPaths.push({ pts, half: dec.halfWidthM })
       }
     }
-    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
+    const inServiceBuilding = buildServiceBuildingGuard(kit)
+    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons, inServiceBuilding)
     yield* buildFootways(kit, placer, ex, acc, water, inYard)
     if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, laidFar, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
     return
@@ -5143,7 +5200,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         }}:{}) })
       }
     }
-    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
+    const inServiceBuilding = buildServiceBuildingGuard(kit)
+    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons, inServiceBuilding)
   }
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).

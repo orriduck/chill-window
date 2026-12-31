@@ -298,15 +298,34 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
 
 function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer, overpass?: (x: number, z: number, y: number) => boolean): EmittedSpan | null {
   const { lx, lz } = row
+  const fx = lz, fz = -lx
   const at = (l: number): [number, number] => [row.x + lx * l, row.z + lz * l]
   const y = Math.max(...group.map((h) => h.y))
   const masts = mastOffsets(group.map((h) => h.l))
-  const taken = (m: number) => all.some((h) => Math.abs(h.l - m) < MAST_TRACK_M && (h.y > y - ROOF_FOOT_M || !placer.surveyed?.(...at(h.l))?.cover)) || Boolean(overpass?.(...at(m), y))
+  const nearOverpass = (l: number): boolean => {
+    if (!overpass) return false
+    const [bx, bz] = at(l)
+    for (const d of [-6, -3, 0, 3, 6]) {
+      if (overpass(bx + fx * d, bz + fz * d, y)) return true
+    }
+    return false
+  }
+  const taken = (m: number) => all.some((h) => Math.abs(h.l - m) < MAST_TRACK_M && (h.y > y - ROOF_FOOT_M || !placer.surveyed?.(...at(h.l))?.cover)) || nearOverpass(m)
   masts.forEach((m, i) => {
     for (let d = 0; d <= MAST_SHIFT_M && taken(masts[i]); d += 0.4) masts[i] = i === 0 ? m - d : i === masts.length - 1 || taken(m - d) ? m + d : m - d
   })
   const clearMasts = masts.filter((m) => !taken(m))
   if (clearMasts.length < 2) return null
+  // Skip the entire row if its horizontal ladder beam passes through or tightly hugs an overpass deck.
+  if (overpass) {
+    for (let i = 1; i < clearMasts.length; i++) {
+      const a = clearMasts[i - 1], b = clearMasts[i]
+      const steps = Math.max(2, Math.ceil((b - a) / 2.5))
+      for (let k = 0; k <= steps; k++) {
+        if (nearOverpass(a + ((b - a) * k) / steps)) return null
+      }
+    }
+  }
   for (const m of clearMasts) {
     const [x, z] = at(m)
     const survey = placer.surveyed?.(x, z)
