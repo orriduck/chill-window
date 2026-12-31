@@ -175,6 +175,9 @@ export class PortlandRoute {
   /** From here on the land lies on the roof of the hall and of the cover. */
   coverLand(s: number): boolean { return this.westArm(SOUTH_S - s) && SOUTH_S - s > WEST_LAND_M + 3 }
 
+  /** Metres beside the rail that the Pike tunnel takes where the land steps up onto its roof, at the kit of Boston South and at its west mouth. */
+  roadBore(s: number): readonly [number, number] { return SOUTH_S - s < 2_400 ? [-36.4, -13.1] : [-33.2, -6] }
+
   tunnel(s: number): number {
     if (this.inside(s, 'cover') > 0) return 1
     return this.alignment === 'north' || SOUTH_S - s > split ? 0 : bostonTunnel(s)

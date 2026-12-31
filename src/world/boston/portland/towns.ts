@@ -16,6 +16,7 @@ const toGame = (m: number) => m + LEAD_M
 const MOUTH_M = 2_842
 const VIADUCT_M = 5_200
 const STUB_M = 25
+const LANE_END_M = [4_980, 4_989.5]
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
   gradedCuts?: readonly number[]
@@ -87,7 +88,12 @@ const LINES: Record<Leg | 'coast', TownLine> = {
       const kept: typeof town.roads = []
       // Only the Pike runs on the floor of the cut.
       const onFloor = (past: number, lat: number) => { const d = LEAD_M - past; return d > MOUTH_M && d < VIADUCT_M && onCutFloor(d, lat, 1) }
-      for (const road of town.roads) {
+      for (let road of town.roads) {
+        // The lane beside the cut meets Mountfort Street here. The map lets it run on under the foot of the deck.
+        if (Math.abs(LEAD_M - road.from - LANE_END_M[1]) < 3 && road.points.length > 4) {
+          const points = road.points.filter(([p]) => LEAD_M - p < LANE_END_M[0]), ps = points.map(([p]) => p)
+          road = { ...road, points, from: Math.min(...ps), to: Math.max(...ps) }
+        }
         if (!road.bridge) {
           // Split/clip non-motorway local streets that cut across solid Pike approach ramp
           // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
@@ -155,6 +161,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     },
     // Suppress HighwayCobraPoles/bulbs standing inside or overhanging Pike ramps (B17 #88/#90).
     excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
+    // The land of Boston South lies on the roof of the Pike tunnel here (RIM in SouthBayCut.ts).
+    roofStreet: (past) => { const d = LEAD_M - past; return d > 1_880 && d < 2_060 ? 6.9 - 1.2 * Math.max(0, Math.min(1, (d - 1_900) / 101)) : undefined },
     look, dryM, roadPaint, brickShare: 1
   },
   north: {

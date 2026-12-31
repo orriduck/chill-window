@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 
 const ROOT = 'src/world/boston/portland', LEAD_M = 8_000, AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
-const ASPHALT = '#47494a', SLAB = 460, MEET_M = 4, CUT = [2_842, 5_200], OVER_M = 2_100, END_WITHIN_M = 120, END_DECK_M = 8, json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
+const ASPHALT = '#47494a', SLAB = 460, MEET_M = 4, CUT = [2_842, 5_200], OVER_M = 2_100, END_WITHIN_M = 120, END_DECK_M = 8, TUNNEL_FLOOR = 200, TUNNEL_ROOF = '#4d4c49', json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
 
 const MAP = '.cache/portland-towns/west-0.roads.json', STREET = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$/
 
@@ -22,7 +22,7 @@ function toStrip([x, z], { p, q, half }) {
 }
 
 export async function planCheck() {
-  const { server, modules: [{ portlandGeometry: rail }, { onCutFloor }, { portlandTowns }, { decodeRoads }] } = await loadSourceModules([
+  const { server, modules: [{ portlandGeometry: rail }, { onCutFloor, westLand }, { portlandTowns }, { decodeRoads }] } = await loadSourceModules([
     '/src/world/boston/portland/geometry.ts', '/src/world/boston/portland/westLand.ts', '/src/world/boston/portland/towns.ts', '/src/world/stations/legRoads.ts'
   ])
   try {
@@ -52,6 +52,18 @@ export async function planCheck() {
       }
     }
     for (const [d, list] of through) report('Wall through a road', `${list.length} bars of r2-pike-${d} stand in a carriageway, the first at x ${list[0][0].toFixed(0)}, z ${list[0][1].toFixed(0)}`)
+
+    // The Pike goes on from mouth to mouth under Back Bay, and the land lies over its roof.
+    const floors = rows.filter(r => r.hex === ASPHALT && r.h === TUNNEL_FLOOR), roofs = rows.filter(r => r.hex === TUNNEL_ROOF)
+    for (const [name, lats] of [['inner', [-12, -19]], ['outer', [-27, -30.5]]]) {
+      const at = (d, side) => beside(d, lats[0] + (lats[1] - lats[0]) * Math.max(0, Math.min(1, (d - 1_905) / 70, (2_480 - d) / 190)) * side)
+      const open = Array.from({ length: 194 }, (_, i) => 1_878 + i * 5).filter(d => !floors.some(r => toStrip(at(d, 1), r).off < .1))
+      if (open.length) report('Road stops in a tunnel', `the ${name} carriageway of the Pike has no road at ${open[0]} m and ${open.length - 1} more places`)
+    }
+    for (let d = 2_065; d < 2_835; d += 10) for (const lat of [-14, -20, -26, -32]) {
+      const e = beside(d, lat), under = roofs.map(r => ({ r, s: toStrip(e, r) })).find(({ s }) => s.off < .1)
+      if (under && under.r.y + (under.r.y2 - under.r.y) * under.s.u + under.r.h / 2000 > westLand(d, lat) + .05) report('Road stops in a tunnel', `the roof stands out of the land at ${d} m, ${lat} m beside the line`)
+    }
 
     const line = portlandTowns('west')(0).line, toGame = m => m + LEAD_M
     const mapped = decodeRoads((await line.roads()), toGame), town = line.filterRoads(mapped, (past, lat) => { const [x, z] = beside(LEAD_M - past, lat); return { x, z } })

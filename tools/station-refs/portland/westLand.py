@@ -152,6 +152,11 @@ for side in (-1, 1):
 rows = np.where(under, FLOOR_M, rows)
 over = np.median([height(S + a, O) for a in (-3, 0, 3)], axis=0) - rail[:, None]
 rows = np.where(covered[:, None], np.maximum(over, ROOF_M - np.maximum(0, abs(O - 2.1) - 8) * .12), rows)
+# The survey of the first streets fades towards Boston South, and the roof of the Pike tunnel lies on the right under all of the cover.
+D = START + STEP * np.arange(len(rows))[:, None]
+fade = np.where((np.abs(O) < 60) & (D < 2060), 5.4, 0)
+pike = np.where((O < 0) & (O > -45), np.where(D < 2140, 5.6, 4.2), 0)
+rows = np.where(covered[:, None], np.maximum(rows, np.maximum(fade, pike)), rows)
 out = dict(from_=START, step=STEP, offsets=OFFSETS, ground=np.rint(rows * 10).astype(int).tolist(), cut={'-1': cut[-1], '1': cut[1]}, clear={'-1': clear[-1], '1': clear[1]})
 out['from'] = out.pop('from_')
 (ROOT / 'westLand.json').write_text(json.dumps(out, separators=(',', ':')) + '\n')

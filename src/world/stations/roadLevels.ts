@@ -287,9 +287,10 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   if (boston) data = southBayCut(data, tracks)
   const roads = decodeRoads(closeYardRoads(data.roads))
   clampBridgeElevations(roads)
-  const over = roadIndex(roads)
-  const rails = trackIndex(tracks)
-  const bores = data.mouths.map((mouth) => boreOf(mouth, levels, over, rails))
+  const drawn = roadIndex(roads), rails = trackIndex(tracks)
+  const bores = data.mouths.map((mouth) => boreOf(mouth, levels, drawn, rails))
+  const inBores = boreIndex(bores, roads)
+  const over: typeof drawn = (a, l, reach) => { const all = drawn(a, l, reach); return [...all, ...inBores(a, l, reach).filter((c) => !all.some((o) => o.road === c.road))] }
   data = { ...data, ground: bores.reduce((mesh, { plot }) => plot ? cutHole(mesh, plot) : mesh, data.ground) }
   const meshGround = groundMeshIndex(data.ground)
   yield* land(data, world, acc)
@@ -938,7 +939,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
   }
 
-  for (const { mouth: [a, l, , half, y, top], ua, ul, deep } of bores) {
+  for (const { mouth: [a, l, , half, y, top, through], ua, ul, deep } of bores) {
     const [tx, tz] = world(ua, ul), wide = half + 0.05
     const lintel = Math.max(top + 0.7, y + MOUTH_CLEAR_M + 0.9)
     for (const f of [1, -1]) {
@@ -952,8 +953,8 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const dim = (c: [number, number, number], d: number) => c.map((v, i) => DARK[i] + (v - DARK[i]) * Math.exp(-Math.max(0, d) / BORE_FADE_M)) as [number, number, number]
     for (let d = -1.6; d < deep; ) {
       const e = Math.min(deep, d + (d < 0 ? 1.6 : BORE_BAY_M)), mid = (d + e) / 2
-      quad([at(d, 1, MOUTH_CLEAR_M), at(d, -1, MOUTH_CLEAR_M), at(e, -1, MOUTH_CLEAR_M), at(e, 1, MOUTH_CLEAR_M)], [0, -1, 0], dim(SOFFIT, mid))
-      if (d >= 0) {
+      if (d < 0 || !through) quad([at(d, 1, MOUTH_CLEAR_M), at(d, -1, MOUTH_CLEAR_M), at(e, -1, MOUTH_CLEAR_M), at(e, 1, MOUTH_CLEAR_M)], [0, -1, 0], dim(SOFFIT, mid))
+      if (d >= 0 && !through) {
         quad([at(d, 1, 0.01), at(d, -1, 0.01), at(e, -1, 0.01), at(e, 1, 0.01)], [0, 1, 0], dim(BORE_ROAD, mid))
         for (const f of [1, -1]) quad([at(d, f * 1.06, -1), at(e, f * 1.06, -1), at(e, f * 1.06, top - y), at(d, f * 1.06, top - y)], normal(-ul * f, ua * f), PIER)
         for (const f of [1, -1]) quad([at(d, f, 0), at(e, f, 0), at(e, f, MOUTH_CLEAR_M), at(d, f, MOUTH_CLEAR_M)], normal(ul * f, -ua * f), dim(BORE_TILE, mid))
@@ -968,12 +969,25 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       const up = Math.min(top, ...streets.map((v) => v - 0.35)) - y
       quad([at(d, g, up), at(d, f, up), at(e, f, up), at(e, g, up)], [0, 1, 0], LAND[0])
     }
-    quad([at(deep, 1, -0.4), at(deep, -1, -0.4), at(deep, -1, MOUTH_CLEAR_M + 0.1), at(deep, 1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
+    if (!through) quad([at(deep, 1, -0.4), at(deep, -1, -0.4), at(deep, -1, MOUTH_CLEAR_M + 0.1), at(deep, 1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
   }
 }
 
 interface Bore { mouth: number[]; ua: number; ul: number; deep: number; plot: [number, number][] | null }
 /** How far a road can go on behind its tunnel mouth before the land gets too low or another road or a track crosses. */
+/** The roads go on in their bores, so that no pier stands on a lane behind a mouth. */
+function boreIndex(bores: readonly Bore[], roads: readonly Road[]): ReturnType<typeof roadIndex> {
+  const runs = bores.flatMap((bore) => {
+    if (!bore.plot) return []
+    const [a, l] = bore.mouth
+    return roads.flatMap((road) => [0, road.pts.length - 1].filter((i) => Math.hypot(road.pts[i][0] - a, road.pts[i][1] - l) < 2).map((i) => ({ ...bore, road, segment: Math.max(1, i) }))).slice(0, 1)
+  })
+  return (a, l, reach) => runs.flatMap(({ mouth, ua, ul, deep, road, segment }) => {
+    const da = a - mouth[0], dl = l - mouth[1], along = da * ua + dl * ul, off = Math.abs(dl * ua - da * ul) - mouth[3]
+    return along > 0 && along < deep && off < reach ? [{ road, segment, y: mouth[4], off, ua, ul }] : []
+  })
+}
+
 function boreOf(mouth: number[], levels: LevelGround, over: ReturnType<typeof roadIndex>, rails: ReturnType<typeof trackIndex>): Bore {
   const [a, l, deg, half, y, top] = mouth, ua = Math.cos((deg * Math.PI) / 180), ul = Math.sin((deg * Math.PI) / 180)
   // The survey smears the slope behind the mouth over some 12 m: the roof of the bore takes its place.

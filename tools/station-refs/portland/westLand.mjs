@@ -47,6 +47,15 @@ function bar(d, p, q, y, y2, w, h, hex, base) {
   tile.rows.push([colour(tile.plan, hex), ...row])
 }
 
+/** A slab with any four corners: `a` and `b` at its start, `c` and `e` beyond them at its end. */
+function slab(d, a, b, c, e, y, y2, h, hex) {
+  const tile = plans.reduce((best, t) => Math.abs(t.d - d) < Math.abs(best.d - d) ? t : best)
+  const local = ([x, z]) => [(x - tile.x) * COS - (z - tile.z) * SIN, (x - tile.x) * SIN + (z - tile.z) * COS]
+  const [p, q, r, s] = [a, b, c, e].map(local), mid = (u, v) => u.map((w, k) => (w + v[k]) / 2), from = mid(p, q), to = mid(s, r)
+  tile.rows.push([colour(tile.plan, hex), ...[...from, ...to, y, y2, Math.hypot(p[0] - q[0], p[1] - q[1]), h, ...p, ...s].map(v => Math.round(v * 1000))])
+}
+const WHITE = '#d8d6cd', YELLOW = '#c79a3a'
+
 const WALL = ['#9b958a', '#938d81', '#a09a8e'], COPING = '#b3ada0', KICK = '#6f695f', FENCE = '#414342'
 /** Metres of wall between two joints, and metres that the coping stands over the land. */
 const BAY = 2, CURB_M = .85
@@ -80,7 +89,39 @@ for (let l = right; l < left; l += (left - right) / 8) {
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), ...y, 1.6, 0, WALL[1], CLEAR_M)
   bar(MOUTH_D, beside(MOUTH_D, l), beside(MOUTH_D, l2), y[0] + .1, y[1] + .1, 1.8, .2, COPING)
 }
-bar(MOUTH_D, beside(MOUTH_D - .6, -33.2), beside(MOUTH_D - .6, -6), CLEAR_M, CLEAR_M, .1, 0, '#0d0e10', -1)
+
+// The Pike runs on under the city between its two mouths: two carriageways, each with a floor, walls, a roof and lamps.
+// Rows are [journey, inner edge, outer edge, road, clear height]. The map gives the line; beside Back Bay the platform hall
+// pushes it out. The roof stays under the surveyed land.
+const TUNNEL = [
+  [[1871, -4.2, -19.2, 1.59, 5], [1905, -4.6, -19.2, 1.5, 5], [1940, -8.6, -21.4, 1.1, 4.8], [1974, -13.1, -24.4, .8, 4.5], [2060, -13.1, -24.4, .3, 4.5], [2175, -13.1, -24.4, -.2, 4.7], [2290, -12.6, -24, -.1, 4.8], [2400, -9.6, -21, -.1, 5], [2480, -6.6, -17.4, -.1, 5.2], [2620, -6.2, -17, -.9, 4.8], [2700, -6.2, -16.9, -1.5, 4.7], [2770, -6.2, -16.9, -.9, 4.8], [2845.7, -6, -16.9, -.07, 5.6]],
+  [[1876, -19.8, -34.4, 1.58, 5], [1905, -19.8, -34.4, 1.5, 5], [1940, -22, -35, 1.1, 4.8], [1974, -25, -36.4, .8, 4.5], [2060, -25, -36.4, .3, 4.5], [2175, -25, -36.4, -.2, 4.7], [2290, -24.6, -36, -.1, 4.8], [2400, -21.6, -33, -.1, 5], [2480, -18.2, -32, -.1, 5.2], [2620, -18.2, -32.6, -.9, 4.8], [2700, -18.2, -33, -1.5, 4.7], [2770, -18.2, -33.2, -.9, 4.8], [2845.7, -18.2, -33.2, -.07, 5.6]]
+]
+const TUNNEL_STEP_M = 10, TILE = '#a9a698', TILE_BAND = '#8a877c', ROOF = '#4d4c49', LAMP = '#f1e6c8', ROAD = '#47494a'
+for (const rows of TUNNEL) {
+  const at = d => { const i = Math.max(1, rows.findIndex(r => r[0] >= d)), a = rows[i - 1], b = rows[i], t = (d - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t); return a.map((v, k) => v + (b[k] - v) * (k === 1 || k === 2 ? s : t)) }
+  const [first, last] = [rows[0][0], rows.at(-1)[0]], n = Math.ceil((last - first) / TUNNEL_STEP_M), step = (last - first) / n
+  for (let i = 0; i < n; i++) {
+    const a = at(first + i * step), b = at(first + (i + 1) * step), d = first + (i + .5) * step
+    const strip = (u, v, y, h, hex, from = 0, to = 1) => {
+      const mix = (k, t) => a[k] + (b[k] - a[k]) * t, edge = (t, w) => beside(first + (i + t) * step, mix(1, t) + (mix(2, t) - mix(1, t)) * w)
+      slab(d, edge(from, u), edge(from, v), edge(to, v), edge(to, u), y(from), y(to), h, hex)
+    }
+    const road = t => a[3] + (b[3] - a[3]) * t, roof = t => road(t) + a[4] + (b[4] - a[4]) * t
+    strip(0, 1, t => road(t) - .1, .2, ROAD)
+    strip(-.03, 1.03, t => roof(t) + .15, .3, ROOF)
+    for (const [u, v] of [[-.03, 0], [1, 1.03]]) {
+      const w = u < 0 ? .012 : -.012
+      strip(u, v, t => (road(t) + roof(t)) / 2, a[4] + .3, TILE)
+      strip(Math.min(u, u + w), Math.max(v, v + w), t => road(t) + 1.15, .3, TILE_BAND)
+      strip(Math.min(u, u + w * 2), Math.max(v, v + w * 2), t => road(t) + .3, .6, TILE_BAND)
+    }
+    const lanes = Math.round((a[1] - a[2] - 1.6) / 3.6)
+    for (let l = 1; l < lanes; l++) strip(.05 + .9 * l / lanes - .005, .05 + .9 * l / lanes + .005, t => road(t) + .012, .02, WHITE, .1, .4)
+    for (const [u, hex] of [[.05, YELLOW], [.95, WHITE]]) strip(u - .005, u + .005, t => road(t) + .012, .02, hex)
+    for (const u of [.25, .75]) strip(u - .02, u + .02, t => roof(t) - .05, .1, LAMP, .25, .65)
+  }
+}
 
 // A bridge comes down to the real street, not to the level of the rail.
 const ASPHALT = '#47494a', GRADE = .08, LONGEST_M = 113
@@ -222,8 +263,40 @@ for (const { name, deck, street, deckY, width, shift, base, plain } of JOINS) {
   console.log(name, 'joined over', n.toFixed(1), 'm,', deckY, 'to', foot.toFixed(2))
 }
 
+// Where a deck lands across the line of its street, a bend with kerbs leads from its foot onto the street: [journey, lateral]
+// of the middle of the foot, of the street, and of the point where both directions meet. `kerbs` are the shares with a footway.
+const BENDS = [
+  { name: 'Essex Street onto Mountfort Street', foot: [4992.45, 25.25], bend: [4988, 33], street: [4966, 36.2], width: [14, 11.8], y: [7.05, 6.99], kerbs: { '-1': [0, .5], 1: [.6, .8] },
+    apron: [[4994.5, 38.2], [4987.3, 34.4], [4982.5, 31.5], [4998.4, 28.6]] }
+]
+const BEND_STEPS = 8, FOOTWAY_M = 1.7
+for (const { name, foot, bend, street, width, y, kerbs, apron } of BENDS) {
+  const [a, b, c] = [foot, bend, street].map(q => beside(...q)), home = plans.reduce((u, t) => Math.abs(t.d - foot[0]) < Math.abs(u.d - foot[0]) ? t : u)
+  const row = t => {
+    const at = [0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k]), way = [0, 1].map(k => (1 - t) * (b[k] - a[k]) + t * (c[k] - b[k])), n = Math.hypot(...way)
+    return { y: y[0] + (y[1] - y[0]) * t, half: (width[0] + (width[1] - width[0]) * t) / 2, off: l => [at[0] - way[1] / n * l, at[1] + way[0] / n * l] }
+  }
+  for (let i = 0; i < BEND_STEPS; i++) {
+    const p = row(i / BEND_STEPS), q = row((i + 1) / BEND_STEPS)
+    const piece = (l, m, l2, m2, up, h, hex) => slab(foot[0], p.off(l), p.off(m), q.off(m2), q.off(l2), p.y + up - h / 2, q.y + up - h / 2, h, hex)
+    piece(p.half, -p.half, q.half, -q.half, 0, .46, ASPHALT)
+    for (const side of [-1, 1]) if ((i + .5) / BEND_STEPS > kerbs[side][0] && (i + .5) / BEND_STEPS < kerbs[side][1]) {
+      const [u, v] = [p, q].map(r => [side * r.half, side * (r.half + FOOTWAY_M)].sort((x, y) => y - x))
+      piece(...u, ...v, .13, .8, PARAPET)
+    }
+    // The streets of the map end at the first half of the bend and run on under the rest of it.
+    if (i < BEND_STEPS / 2) ramps.push({ d: home.d, yFootMm: Math.round(q.y * 1000), deck: true, quad: [p.off(-p.half), p.off(p.half), q.off(q.half), q.off(-q.half)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })
+  }
+  // The side street that ends at the bend.
+  const side = apron.map(q => beside(...q)), turn = side.reduce((sum, [x, z], i) => { const [u, w] = side[(i + 1) % 4]; return sum + x * w - u * z }, 0)
+  slab(foot[0], ...(turn > 0 ? side : [side[1], side[0], side[3], side[2]]), y[0] - .24, y[0] - .24, .46, ASPHALT)
+  const stop = row(.06)
+  bar(foot[0], stop.off(.4), stop.off(stop.half - .6), stop.y + .005, stop.y + .005, .5, .02, WHITE)
+  console.log(name, 'on one bend')
+}
+
 // The surveyed wall ends under a deck or a ramp: no part of it comes up through the road. Then the paint of the road.
-const WHITE = '#d8d6cd', YELLOW = '#c79a3a', LANE_M = 3.5
+const LANE_M = 3.5
 let painted = 0
 const slabsOf = tile => [...tile.plan.beams, ...tile.rows].filter(b => b[0] === tile.plan.colours.indexOf(ASPHALT) && b[8] === 460)
 const roadway = plans.flatMap(tile => slabsOf(tile).map(([, ax, az, bx, bz, y, y2, w]) => {

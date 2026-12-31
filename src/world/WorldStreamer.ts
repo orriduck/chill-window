@@ -3013,6 +3013,7 @@ export class WorldStreamer {
       const cCenterRight = cCenterLeft + 1 // 0 -> +4.0
       const cTrack2Right = cCenterLeft + 2 // +4.0 -> +7.5
       const cSubseaRight = cCenterLeft + 3 // +7.5 -> +11.5
+      const besideRail = Array.from({ length: cCenterLeft - 1 }, (_, i) => i + 1)
       const shared = foreign.includes(1)
       if (shared || mesh.userData.shared) {
         for (let i0 = 0, iPtr = 0; i0 < (rows - 1) * cols; i0++) {
@@ -3035,11 +3036,14 @@ export class WorldStreamer {
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
           : [cCenterLeft, cCenterRight, cTrack2Right]
-        for (const c of [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]) {
+        // The columns beside the rail that a road tunnel passes through. They close again when the row moves on.
+        const bore = city && openPortal ? route?.roadBore(samples[r].s) : undefined, columns = bore && this.unifiedSurface.rowColumns(samples[r].s)
+        const inBore = (c: number) => !!bore && !!columns && Math.min(columns[c], bore[1]) - Math.max(columns[c - 1], bore[0]) > 1
+        for (const c of [...(route ? besideRail : []), cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]) {
           const iPtr = (r * quadsPerRow + c) * 6
           const i0 = r * cols + c
           if (shared && foreign[i0] && foreign[i0 + 1] && foreign[i0 + cols] && foreign[i0 + cols + 1]) continue
-          if (openPortal && portalCols.includes(c)) {
+          if ((openPortal && portalCols.includes(c)) || inBore(c)) {
             idxArr[iPtr] = i0
             idxArr[iPtr + 1] = i0
             idxArr[iPtr + 2] = i0

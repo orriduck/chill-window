@@ -117,6 +117,8 @@ export interface TownLine {
   looks?: MeasuredLine['looks']
   /** No house stands on lower ground: water covers it. */
   dryM?: number
+  /** Height of the street over the rail where a house stands on the roof of a road tunnel, by its place on the leg. */
+  roofStreet?: (past: number) => number | undefined
 }
 
 function lineCountry(line: TownLine | null): string | undefined {
@@ -1052,20 +1054,31 @@ export class LegTowns {
       floors = fit.floors
     }
     if (Math.abs(h.lateralM) - (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2 < BED_CLEAR_M && (this.spline.sampleLocal(own.nearestS).tunnelFactor ?? 0) > 0.45) {
+      const street = this.roofStreet(h, own.nearestS)
+      if (street) top = Math.max(top, street(-1), street(1))
       return { x, z, ux, uz, base: top, top, floors, foot: 0.2, overRail: true }
     }
     return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
   }
 
+  /** World height of the street over a road tunnel, by the share of the half length of the house. */
+  private roofStreet(h: TownHouse, nearestS: number): ((share: number) => number) | null {
+    const over = this.line!.roofStreet, halfM = (Math.abs(Math.cos(h.turn)) * h.lengthM + Math.abs(Math.sin(h.turn)) * h.widthM) / 2
+    if (!over || over(h.past) === undefined) return null
+    const railY = this.spline.sampleLocal(nearestS).worldPos.y
+    return (share) => railY + 0.15 + (over(h.past + share * halfM) ?? 0)
+  }
+
   private baseWalls(acc: Acc, h: TownHouse, { x, z, ux, uz, base }: StandingHouse, anchor: THREE.Vector3): void {
-    const hu = h.lengthM / 2, hv = h.widthM / 2
+    const hu = h.lengthM / 2, hv = h.widthM / 2, midS = this.surface.evaluateWorldSurface(x, z).nearestS, street = this.roofStreet(h, midS)
     for (const [du, dv, along] of [[0, -hv, hu], [0, hv, hu], [-hu, 0, hv], [hu, 0, hv]]) {
       const n = Math.ceil(along / 4), [ax, az] = dv ? [ux, uz] : [-uz, ux]
       for (let i = 0; i < n; i++) {
         const t = ((2 * i + 1) / n - 1) * along, wx = x + ux * du - uz * dv + ax * t, wz = z + uz * du + ux * dv + az * t
         const at = this.surface.evaluateWorldSurface(wx, wz)
-        if (Math.abs(at.lateralM) < BED_CLEAR_M + 4 || at.height! > base) continue
-        box(acc, wx - anchor.x, wz - anchor.z, ax, az, along / n, 0.15, at.height! - FOOT_M - anchor.y, base - anchor.y, BASE_WALL, SURF_PLAIN)
+        const foot = street ? street((at.nearestS - midS) / hu) - 0.2 : at.height! - FOOT_M
+        if (Math.abs(at.lateralM) < BED_CLEAR_M + 4 || (street ? foot : at.height!) > base) continue
+        box(acc, wx - anchor.x, wz - anchor.z, ax, az, along / n, 0.15, foot - anchor.y, base - anchor.y, BASE_WALL, SURF_PLAIN)
       }
     }
   }
