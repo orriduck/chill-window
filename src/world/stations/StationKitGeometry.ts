@@ -4817,7 +4817,8 @@ function* emitRingAServiceAprons(
   inYard: (x: number, z: number) => boolean,
   acc: Acc,
   skip?: (a: number, l: number) => boolean,
-  inBuilding?: (a: number, l: number, pad?: number) => boolean
+  inBuilding?: (a: number, l: number, pad?: number) => boolean,
+  junctionConnectedEnds?: ReadonlySet<string>
 ): Generator<void, void, void> {
   if (!servicePaths.length) return
   yield
@@ -4843,6 +4844,7 @@ function* emitRingAServiceAprons(
   }
   const isStubEnd = (p: [number, number]): boolean => {
     if (Math.hypot(p[0], p[1]) > RING_A_APRON_MAX_DIST_M) return false
+    if (junctionConnectedEnds?.has(`${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`)) return false
     const ca = Math.floor(p[0] / endCellM), cl = Math.floor(p[1] / endCellM)
     let matches = 0
     for (let da = -1; da <= 1; da++) {
@@ -5458,11 +5460,14 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   // Shared Ring A concrete sidewalk/curb aprons & stubbed loading turnarounds for ground-level cls:9 service roads.
   if (!kit.frontageSections?.length) {
     const allEndpoints: [number, number][] = []
+    const junctionConnectedEnds = new Set<string>()
     const serviceApronPaths: ServiceApronPath[] = []
     for (let ei = 0; ei < rg.edges.length; ei++) {
       const pts = edgePts[ei]
       if (pts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
       allEndpoints.push(pts[0], pts[pts.length - 1])
+      if ((elev.edgeEndJunc[ei]?.[0] ?? -1) >= 0) junctionConnectedEnds.add(`${Math.round(pts[0][0] * 10)},${Math.round(pts[0][1] * 10)}`)
+      if ((elev.edgeEndJunc[ei]?.[1] ?? -1) >= 0) junctionConnectedEnds.add(`${Math.round(pts[pts.length - 1][0] * 10)},${Math.round(pts[pts.length - 1][1] * 10)}`)
       const dec = edgeDecs[ei]
       if (
         dec.cls === SERVICE_ROAD_CLS &&
@@ -5484,7 +5489,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
       }
     }
     const inServiceBuilding = buildServiceBuildingGuard(kit)
-    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons, inServiceBuilding)
+    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons, inServiceBuilding, junctionConnectedEnds)
   }
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
