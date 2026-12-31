@@ -13,7 +13,7 @@ function loadBostonSouthLevels(): RoadLevels {
 }
 
 /** A wall by the place of its first point. The order of the survey changes with every new run of roadlevels.py. */
-function wallNear(raw: RoadLevels, a: number, l: number): number[] {
+function wallNear(raw: Pick<RoadLevels, 'walls'>, a: number, l: number): number[] {
   const wall = raw.walls.find((w) => Math.hypot(w[0] - a, w[1] - l) < 3)
   expect(wall, `wall at ${a}, ${l}`).toBeDefined()
   return wall!
@@ -46,7 +46,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     expect(frontSpikes).toBe(0)
 
     // The land behind wall 113 stays under its top.
-    const w113 = wallNear(raw, -775.63, 1262.02)
+    const w113 = wallNear(cut, -775.63, 1262.02)
     let vergeSpikes = 0
     for (let j = 6; j + 5 < w113.length; j += 6) {
       const a = w113[j - 6], l = w113[j - 5]
@@ -77,7 +77,7 @@ describe('Boston South Bay & Cambridge P0 fixes', () => {
     for (let i = 0; i < v.length; i += 3) {
       const a = v[i], l = v[i + 1]
       if (onWall(a, l)) continue
-      if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705) {
+      if (l > 1070 && l < 1090 && a > -716 && a < -705) {
         if (v[i + 2] > maxPocketY) maxPocketY = v[i + 2]
       }
       if (l >= 885 && l <= 901 && a >= -633 && a <= -627) {

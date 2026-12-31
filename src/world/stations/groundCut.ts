@@ -8,11 +8,13 @@ const LAND_STEP_M = 0.3
 /** A bridge hides a wall from the survey over this length. */
 const WALL_GAP_M = 16
 const NOSE_M = 11
-/** A lower wall is a kerb: it needs no closing. */
+/** A lower wall is a kerb. It needs no closing, and it holds a bank only where the land behind stands over its top. */
 const BANK_M = 4
 const BEHIND_M = 7
 /** The land beside a wall stays under the top of this wall. */
 const VERGE_M = 3
+/** Land this near a wall belongs to its foot. */
+const WALL_FOOT_M = 0.2
 const EVEN_M = 14
 const BANK_REACH_M = 14
 const SMOOTH_M = 4
@@ -153,7 +155,7 @@ export function fillBehind(mesh: GroundMesh, wall: readonly number[], walls: rea
   const box = [0, 1].map((c) => Math.min(...rows.map((r) => r[c])) - BEHIND_M).concat([0, 1].map((c) => Math.max(...rows.map((r) => r[c])) + BEHIND_M))
   const others = walls.filter((w) => w !== wall).map(wallRows)
   const parted = (a: number, l: number, b: number, m: number) => others.some((r) => crosses(r, a, l, b, m))
-  const land: { i: number; run: number; foot: number; top: number }[] = []
+  const land: { i: number; off: number; run: number; foot: number; top: number }[] = []
   for (let i = 0; i < v.length; i += 3) {
     const [a, l] = [v[i], v[i + 1]]
     if (a < box[0] || a > box[2] || l < box[1] || l > box[3]) continue
@@ -161,8 +163,10 @@ export function fillBehind(mesh: GroundMesh, wall: readonly number[], walls: rea
     if (best && !parted(best.a, best.l, a, l)) land.push({ i, ...best })
   }
   for (const p of land) {
-    const bank = Math.max(...land.filter((q) => Math.abs(q.run - p.run) < 3).map((q) => mesh.v[q.i + 2])), y = Math.min(p.top - 0.05, bank, ...others.flatMap((r) => behind(r, v[p.i], v[p.i + 1], VERGE_M)?.top ?? []))
-    if (p.top - p.foot >= BANK_M && bank > p.foot + (p.top - p.foot) * FLAT_SHARE && y > v[p.i + 2] && free(v[p.i], v[p.i + 1], y)) v[p.i + 2] = y
+    const beside = land.filter((q) => Math.abs(q.run - p.run) < 3), high = (q: { i: number }) => mesh.v[q.i + 2]
+    const holds = p.top - p.foot >= BANK_M || beside.some((q) => q.off > VERGE_M && high(q) > p.top)
+    const bank = Math.max(...beside.map(high)), y = Math.min(p.top - 0.05, bank, ...others.flatMap((r) => behind(r, v[p.i], v[p.i + 1], VERGE_M)?.top ?? []))
+    if (holds && bank > p.foot + (p.top - p.foot) * FLAT_SHARE && y > v[p.i + 2] && free(v[p.i], v[p.i + 1], y)) v[p.i + 2] = y
   }
   return { ...mesh, v }
 }
@@ -201,6 +205,7 @@ export function smoothBank(mesh: GroundMesh, banks: readonly (readonly number[])
   const cells = new Map<string, number[]>(), key = (a: number, l: number) => `${Math.floor(a / SMOOTH_M)},${Math.floor(l / SMOOTH_M)}`
   for (let i = 0; i < v.length; i += 3) {
     if (v[i] < box[0] - SMOOTH_M || v[i] > box[2] + SMOOTH_M || v[i + 1] < box[1] - SMOOTH_M || v[i + 1] > box[3] + SMOOTH_M) continue
+    if (all.some((r) => (behind(r, v[i], v[i + 1], VERGE_M)?.off ?? VERGE_M) < WALL_FOOT_M)) continue
     const k = key(v[i], v[i + 1])
     cells.set(k, [...cells.get(k) ?? [], i])
     if (sides.some((r) => behind(r, v[i], v[i + 1], BANK_REACH_M))) near.push(i)
@@ -211,12 +216,12 @@ export function smoothBank(mesh: GroundMesh, banks: readonly (readonly number[])
       const m = Math.hypot(v[j] - a, v[j + 1] - l)
       if (m < SMOOTH_M && !all.some((r, w) => { const b = boxes[w]; return a > b[0] - SMOOTH_M && a < b[2] + SMOOTH_M && l > b[1] - SMOOTH_M && l < b[3] + SMOOTH_M && crosses(r, a, l, v[j], v[j + 1]) })) out.push([j, (1 - m / SMOOTH_M) ** 2])
     }
-    return { i, out }
+    return { i, out, top: Math.min(...all.map((r) => behind(r, a, l, VERGE_M)?.top ?? Infinity)) }
   })
   for (let pass = 0; pass < 2; pass++) {
     const next = [...v]
-    for (const { i, out } of links) {
-      const y = out.reduce((s, [j, w]) => s + v[j + 2] * w, 0) / out.reduce((s, [, w]) => s + w, 0)
+    for (const { i, out, top } of links) {
+      const y = Math.min(top, out.reduce((s, [j, w]) => s + v[j + 2] * w, 0) / out.reduce((s, [, w]) => s + w, 0))
       if (y < v[i + 2] || free(v[i], v[i + 1], y)) next[i + 2] = y
     }
     v = next

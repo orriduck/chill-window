@@ -279,8 +279,9 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   // A bank must not bury a street or a rail that runs beside the wall.
   const lines = [...roads.filter((r) => !(r[1] & 2)), ...tracks.map((p) => [0, 0, TRACK_LAND_M - 0.5, ...p.flat()])]
   const free = (a: number, l: number, y: number) => !lines.some((r) => roadAt(r, a, l, 0.5) < y + 0.05)
-  const filled = cutWalls.reduce((mesh, w) => fillBehind(mesh, w, walls, free), { ...data.ground, v: result })
-  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), smoothBank(filled, cutWalls.filter((w) => w[3] - w[2] > 4), walls, free)) }
+  const open = (a: number, l: number, y: number) => free(a, l, y) && !decks.some((r) => roadAt(r, a, l, 0.3) < Infinity)
+  const filled = cutWalls.reduce((mesh, w) => fillBehind(mesh, w, walls, open), { ...data.ground, v: result })
+  return { ...data, roads, walls, ground: cutWalls.reduce((mesh, w) => cutStep(mesh, w), smoothBank(filled, cutWalls.filter((w) => w.some((y, i) => i % 6 === 3 && y - w[i - 1] > 2)), walls, open)) }
 }
 
 // The mainline and its ramp meet at the South Bay merge. Model the
