@@ -182,28 +182,33 @@ function cabinWindowGhost(shared: TrainSharedUniforms, palette: InteriorPaletteS
     const facing = abs(normalWorld.dot(view)).clamp(0, 1).toVar()
     // Assets.dequantizeLoadedScene bakes the leaf transform: glazing vertices are carriage-local metres.
     const ray = reflect(view.negate(), normalWorld).transformDirection(modelWorldMatrixInverse).toVar()
-    const pane = positionLocal.yz.sub(paneCentre.yz).toVar()
-    const across = abs(ray.x).max(0.08).toVar()
-    // Intersect approximate cabin planes at the nearest seat row and opposite wall.
-    // The intersection glides with the rider's head; the frit stays on the pane UVs.
-    const seat = pane.add(ray.yz.mul(float(0.51).div(across))).toVar()
-    const seatBay = abs(fract(seat.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2).toVar()
-    const seatSide = float(1).sub(smoothstep(0.13, 0.23, abs(seatBay.sub(0.82)))).toVar()
-    const headrest = smoothstep(-0.38, -0.30, seat.x)
-      .mul(float(1).sub(smoothstep(-0.12, -0.04, seat.x))).mul(seatSide).toVar()
-    const seatBack = smoothstep(-1.0, -0.85, seat.x)
-      .mul(float(1).sub(smoothstep(-0.42, -0.30, seat.x))).mul(seatSide).toVar()
-    const wall = pane.add(ray.yz.mul(float(2.65).div(across))).toVar()
-    const pillar = smoothstep(0.85, 1.02, abs(fract(wall.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2)).toVar()
-    const radiance = color(palette.headrestAccentHex).mul(headrest.mul(0.9))
-      .add(color(palette.upholsteryHex).mul(seatBack.mul(0.55)))
-      .add(color(palette.wallHex).mul(pillar.mul(0.7))).toVar()
+    // Keep Z in the carriage frame: re-centring every pane slides the reflected furniture
+    // to a new origin at each opening. Only Y follows the row's floor/window height.
+    const pane = vec2(positionLocal.y.sub(paneCentre.y), positionLocal.z).toVar()
+    const across = ray.x.negate().max(0.08).toVar()
+    // A single cabin plane keeps seat crowns, bolsters and wall piers at one coherent depth.
+    // Its mirrored image has positive virtual depth behind the glass, never a surface UV offset.
+    const cabin = pane.add(ray.yz.mul(float(0.85).div(across))).toVar()
+    const bay = abs(fract(cabin.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2).toVar()
+    const seatEdge = abs(bay.sub(0.78)).toVar()
+    const crown = smoothstep(-1.04, -0.94, cabin.x)
+      .mul(float(1).sub(smoothstep(-0.14, -0.04, cabin.x))).toVar()
+    const seatWidth = float(1).sub(smoothstep(0.30, 0.42, seatEdge)).toVar()
+    const seat = crown.mul(seatWidth).toVar()
+    const headrest = smoothstep(-0.43, -0.34, cabin.x).toVar()
+    const bolster = smoothstep(0.12, 0.23, seatEdge).toVar()
+    const pillar = smoothstep(0.70, 0.88, bay)
+      .mul(smoothstep(-1.2, -1.08, cabin.x))
+      .mul(float(1).sub(smoothstep(0.55, 0.67, cabin.x))).toVar()
+    const radiance = mix(color(palette.upholsteryHex), color(palette.headrestAccentHex), headrest.max(bolster))
+      .mul(seat.mul(1.15))
+      .add(color(palette.wallHex).mul(pillar.mul(0.8))).toVar()
     // Two glass-air faces (n ~= 1.5): Schlick Fresnel with internal bounces, capped to preserve the view.
     const interfaceReflectance = pow(float(1).sub(facing), 5).mul(0.96).add(0.04).toVar()
     const reflectance = interfaceReflectance.mul(2).div(interfaceReflectance.add(1)).min(0.18)
       .mul(shared.uDaylight.mul(0.75).add(shared.uInteriorGlow.mul(0.35)).clamp(0, 1))
       .mul(shared.uIsInteriorView).toVar()
-    return vec4(radiance.mul(reflectance), headrest.max(seatBack).max(pillar).mul(reflectance))
+    return vec4(radiance.mul(reflectance), seat.max(pillar).mul(reflectance))
   })()
 }
 
