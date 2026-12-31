@@ -54,3 +54,55 @@ export function createCatenaryWireMaterial(uWirePxScale: THREE.UniformNode<'floa
   mat.opacityNode = wireEdgeAA.mul(wireCoverage).mul(wireDistFade)
   return mat
 }
+
+/** A pool of wire pieces in one mesh. Fill it between `start` and `finish`. */
+export class WireRibbon {
+  readonly mesh: THREE.Mesh
+  private readonly pos: THREE.BufferAttribute
+  private readonly tan: THREE.BufferAttribute
+  private readonly side: THREE.BufferAttribute
+  private quads = 0
+
+  constructor(private readonly maxQuads: number, material: THREE.Material, name: string) {
+    const indices = new Uint32Array(maxQuads * 6)
+    for (let q = 0; q < maxQuads; q++) indices.set([0, 1, 2, 1, 3, 2].map((k) => q * 4 + k), q * 6)
+    const geom = new THREE.BufferGeometry()
+    geom.setAttribute('position', (this.pos = new THREE.BufferAttribute(new Float32Array(maxQuads * 12), 3)))
+    geom.setAttribute('aWireTangent', (this.tan = new THREE.BufferAttribute(new Float32Array(maxQuads * 12), 3)))
+    geom.setAttribute('aWireSide', (this.side = new THREE.BufferAttribute(new Float32Array(maxQuads * 4), 1)))
+    geom.setIndex(new THREE.BufferAttribute(indices, 1))
+    geom.setDrawRange(0, 0)
+    this.mesh = new THREE.Mesh(geom, material)
+    this.mesh.name = name
+    this.mesh.visible = false
+    this.mesh.frustumCulled = false
+  }
+
+  start(): void {
+    this.quads = 0
+  }
+
+  /** `share` is the width as a part of the full wire. */
+  push(ax: number, ay: number, az: number, bx: number, by: number, bz: number, share = 1): void {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz)
+    if (this.quads >= this.maxQuads || len < 1e-4) return
+    const pos = this.pos.array as Float32Array, tan = this.tan.array as Float32Array, side = this.side.array as Float32Array
+    const v = this.quads++ * 4
+    for (let k = 0; k < 4; k++) {
+      const o = (v + k) * 3, far = k % 2 === 1
+      pos[o] = far ? bx : ax
+      pos[o + 1] = far ? by : ay
+      pos[o + 2] = far ? bz : az
+      tan[o] = dx / len
+      tan[o + 1] = dy / len
+      tan[o + 2] = dz / len
+      side[v + k] = k < 2 ? -share : share
+    }
+  }
+
+  finish(): void {
+    for (const a of [this.pos, this.tan, this.side]) a.needsUpdate = true
+    this.mesh.geometry.setDrawRange(0, this.quads * 6)
+    this.mesh.visible = this.quads > 0
+  }
+}

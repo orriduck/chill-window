@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { REAL_TRACK_LINE_DELTAS } from '../../generated/realTrackLines'
 import { DOUBLE_TRACK_CENTER_LAT_M, getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { isEarthCover, isFreeCover, loadScapes } from '../../world/legScape'
-import { LineLayer } from '../../world/lineTracks'
+import { LineLayer, RAIL_FLOATS } from '../../world/lineTracks'
 import { setRealTrackLine } from '../../world/realTrack'
 import { COVER_CEILING_M } from '../../world/stations/trackside'
 import { surveyedSecondTrackDrop } from '../../world/surveyedRail'
@@ -135,7 +135,7 @@ describe('tunnel lining clearance', () => {
       const oy = piece.origin[1] - anchor.y
       const oz = piece.origin[2] - anchor.z
       const vs: THREE.Vector3[] = []
-      for (let i = 0; i < piece.rail.length; i += 6) {
+      for (let i = 0; i < piece.rail.length; i += RAIL_FLOATS) {
         vs.push(new THREE.Vector3(piece.rail[i] + ox, piece.rail[i + 1] + oy, piece.rail[i + 2] + oz))
       }
       for (let i = 0; i < vs.length; i += 4) {

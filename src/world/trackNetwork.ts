@@ -1,4 +1,4 @@
-import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, GAUGE_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M, TRACK_BED_Y, TRACK_FOOT_HALF_M, TRACK_SLEEPER_TOP_Y, type SleeperPoses, type TrackNode, type TrackSink, emitTrackRails } from './trackSection'
+import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, GAUGE_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M, STEEL_PLATE, TRACK_BED_Y, TRACK_FOOT_HALF_M, TRACK_SLEEPER_TOP_Y, type SleeperPoses, type TrackNode, type TrackSink, emitTrackRails } from './trackSection'
 
 /**
  * All tracks of one place as one surface. Each track lays only the ground that is nearer to it than to another track,
@@ -48,6 +48,9 @@ const LEVEL_FADE_M = 24
 const LEVEL_GRADE = 0.015
 const RAIL_CLEAR_M = 0.078
 const EPS_M = 0.01
+/** Steel plate under a rail on a long sleeper. */
+const PLATE_M = 0.01
+const PLATE_HALF_M = 0.1
 /** Beds of equal height lap this far at their border, so no crack shows where two bends differ. */
 const LAP_M = 0.015
 
@@ -388,16 +391,16 @@ export class TrackNetwork {
         poses.add(n.x + n.px * mid, base + mid * cant, n.z + n.pz * mid, n.px, n.pz, (b - a) / 2, undefined, cant)
         for (const seat of seats) {
           const rise = seat.top - (base + seat.across * cant)
-          if (rise <= 0.005) continue
-          if (!bearings) continue
-          const point = (across: number, along: number, top: boolean): [number, number, number] => [n.x + n.px * across - n.pz * along, top ? seat.top + (across - seat.across) * seat.cant : base + across * cant - 0.01, n.z + n.pz * across + n.px * along]
-          const a0 = seat.across - 0.18, a1 = seat.across + 0.18, t0 = -SLEEPER_WIDTH_M / 2, t1 = SLEEPER_WIDTH_M / 2
+          // A sleeper of normal length brings its own plates and clips.
+          if (!bearings || (rise <= 0.005 && Math.abs(b - a - 2 * half) < 0.02)) continue
+          const point = (across: number, along: number, top: boolean): [number, number, number] => [n.x + n.px * across - n.pz * along, top ? seat.top + PLATE_M + (across - seat.across) * seat.cant : base + across * cant - 0.01, n.z + n.pz * across + n.px * along]
+          const a0 = seat.across - 0.18, a1 = seat.across + 0.18, t0 = -PLATE_HALF_M, t1 = PLATE_HALF_M
           const bottom = [point(a0, t0, false), point(a1, t0, false), point(a1, t1, false), point(a0, t1, false)]
           const top = [point(a0, t0, true), point(a1, t0, true), point(a1, t1, true), point(a0, t1, true)]
-          const face = (v: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], normal: [number, number, number]) => bearings.quad('railSeat', v, [normal, normal, normal, normal], [[0, 0], [0.36, 0], [0.36, 0.26], [0, 0.26]])
+          const face = (v: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], normal: [number, number, number]) => bearings.quad('railSeat', v, [normal, normal, normal, normal], [[STEEL_PLATE, 0], [STEEL_PLATE, 0], [STEEL_PLATE, 0], [STEEL_PLATE, 0]])
           const length = Math.hypot(1, seat.cant), up: [number, number, number] = [-n.px * seat.cant / length, 1 / length, -n.pz * seat.cant / length]
           face([top[0], top[1], top[2], top[3]], up)
-          for (let e = 0; e < 4; e++) {
+          if (rise > 0.005) for (let e = 0; e < 4; e++) {
             const j = (e + 1) % 4, dx = top[j][0] - top[e][0], dz = top[j][2] - top[e][2], len = Math.hypot(dx, dz)
             face([bottom[e], bottom[j], top[j], top[e]], [dz / len, 0, -dx / len])
           }
@@ -507,12 +510,17 @@ export class TrackNetwork {
       const w = Math.max(a[c][0] - a[c - 1][0], b[c][0] - b[c - 1][0])
       if (w < 1e-3) continue
       const P0 = at(p, a[c - 1]), P1 = at(p, a[c]), Q1 = at(q, b[c]), Q0 = at(q, b[c - 1])
-      const up = (n: TrackNode, u: [number, number], v: [number, number], f: [number, number], g2: [number, number]): [number, number, number] => {
-        const s = v[0] - u[0] > 1e-3 ? (v[1] - u[1]) / (v[0] - u[0]) : (g2[1] - f[1]) / (g2[0] - f[0] || 1), l = Math.hypot(s, 1)
+      const slope = (cols: [number, number][], other: [number, number][], k: number): number => {
+        const [u, v] = [cols[k - 1], cols[k]], [f, g] = [other[k - 1], other[k]]
+        return v[0] - u[0] > 1e-3 ? (v[1] - u[1]) / (v[0] - u[0]) : (g[1] - f[1]) / (g[0] - f[0] || 1)
+      }
+      // Loose stones have no sharp edge: a corner of the section takes the mean slope of its two sides.
+      const up = (n: TrackNode, cols: [number, number][], other: [number, number][], corner: number): [number, number, number] => {
+        const own = slope(cols, other, c), k = corner === c ? c + 1 : c - 1, s = k < 1 || k >= cols.length ? own : (own + slope(cols, other, k)) / 2, l = Math.hypot(s, 1)
         return [(-n.px * s) / l, 1 / l, (-n.pz * s) / l]
       }
-      const np = up(p, a[c - 1], a[c], b[c - 1], b[c]), nq = up(q, b[c - 1], b[c], a[c - 1], a[c])
-      sink.quad(2 * c === a.length ? 'bed' : 'shoulder', [P0, P1, Q1, Q0], [np, np, nq, nq], [[ua[c - 1], along(p, p1, a[c - 1][0])], [ua[c], along(p, p1, a[c][0])], [ub[c], along(q, q1, b[c][0])], [ub[c - 1], along(q, q1, b[c - 1][0])]])
+      const n0 = up(p, a, b, c - 1), n1 = up(p, a, b, c), n2 = up(q, b, a, c), n3 = up(q, b, a, c - 1)
+      sink.quad(2 * c === a.length ? 'bed' : 'shoulder', [P0, P1, Q1, Q0], [n0, n1, n2, n3], [[ua[c - 1], along(p, p1, a[c - 1][0])], [ua[c], along(p, p1, a[c][0])], [ub[c], along(q, q1, b[c][0])], [ub[c - 1], along(q, q1, b[c - 1][0])]])
     }
   }
 

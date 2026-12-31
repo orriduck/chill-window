@@ -5,13 +5,13 @@ export const SLEEPER_HALF_LENGTH_M = 1.3
 export const SLEEPER_FILL = SLEEPER_WIDTH_M / SLEEPER_PITCH_M
 
 /**
- * One ballast section for every track: a flat trough that holds the sleepers, a raised shoulder past their ends, then
- * the slope down. Offsets are metres from the track centre; the shoulder stands level with the sleeper tops.
+ * One ballast section for every track: stones between the sleepers up to 4 cm below their tops, a shoulder past their
+ * ends, then the slope down. Offsets are metres from the track centre; the shoulder stands level with the sleeper tops.
  */
 export const BALLAST_TROUGH_HALF_M = 1.36
 export const BALLAST_SHOULDER_IN_M = 1.55
 export const BALLAST_SHOULDER_OUT_M = 1.95
-export const BALLAST_SHOULDER_RISE_M = 0.08
+export const BALLAST_SHOULDER_RISE_M = 0.045
 
 /**
  * The one shape of every track beside the running lines: station yards, station kits, the stops to Portland and
@@ -19,15 +19,28 @@ export const BALLAST_SHOULDER_RISE_M = 0.08
  * (`trackShape.test.ts`).
  */
 export const GAUGE_HALF_M = 0.7175
-export const TRACK_BED_Y = -0.2
-export const TRACK_SLEEPER_TOP_Y = -0.11
+/** The rail (0.172 m, profile 60E1) stands on a pad of 13 mm. */
+export const TRACK_SLEEPER_TOP_Y = -0.185
+export const TRACK_BED_Y = TRACK_SLEEPER_TOP_Y - 0.04
 /** Half width of the ballast at its foot. */
 export const TRACK_FOOT_HALF_M = 2.6
 const FOOT_Y = -0.55
 export const RAIL_HEAD_HALF_M = 0.036
-const RAIL_HEIGHT_M = 0.16
+const RAIL_HEIGHT_M = 0.172
 const RAIL_FOOT_HALF_M = 0.075
-const RAIL_FOOT_Y = TRACK_SLEEPER_TOP_Y + 0.025
+const RAIL_HEAD_BOTTOM_Y = -0.042
+const RAIL_WEB_HALF_M = 0.0095
+const RAIL_WEB_FOOT_Y = -0.147
+const RAIL_FOOT_EDGE_Y = -0.16
+/**
+ * What a face of steel is: `uv[0]` of every rail and switch part. Below 1 it is the running surface, with the share of the
+ * half head as its value; the wheels polish its middle.
+ */
+export const STEEL_HEAD_SIDE = 1.5
+export const STEEL_WEB = 2
+export const STEEL_FOOT = 3
+export const STEEL_PLATE = 4
+export const STEEL_PAINTED = 5
 export const SLEEPER_BOX_H_M = 0.12
 
 type V3 = [number, number, number]
@@ -39,28 +52,28 @@ export interface TrackNode { x: number; y: number; z: number; px: number; pz: nu
 export type TrackPathPoint = readonly [x: number, y: number, z: number, cant?: number]
 export type TrackPart = 'bed' | 'shoulder' | 'railHead' | 'railFoot' | 'railSide' | 'railSeat'
 /** Takes a face with a normal per corner; `uv` is [across, along] in metres. */
-export interface TrackSink { quad(part: TrackPart, corners: Four<V3>, normals: Four<V3>, uv: Four<[number, number]>): void }
-
-function band(sink: TrackSink, part: TrackPart, p: TrackNode, q: TrackNode, a0: number, y0: number | null, a1: number, y1: number | null): void {
-  const at = (n: TrackNode, a: number, y: number | null): V3 => [n.x + n.px * a, y === null ? n.toeY : n.y + y + a * (n.cant ?? 0), n.z + n.pz * a]
-  const p0 = at(p, a0, y0), p1 = at(p, a1, y1), q1 = at(q, a1, y1), q0 = at(q, a0, y0)
-  const up = (n: TrackNode, lo: V3, hi: V3): V3 => {
-    const slope = (hi[1] - lo[1]) / (a1 - a0), l = Math.hypot(slope, 1)
-    return [(-n.px * slope) / l, 1 / l, (-n.pz * slope) / l]
-  }
-  const np = up(p, p0, p1), nq = up(q, q0, q1)
-  sink.quad(part, [p0, p1, q1, q0], [np, np, nq, nq], [[a0, p.along], [a1, p.along], [a1, q.along], [a0, q.along]])
-}
+export interface TrackSink { /** Rails far from every camera: a box in place of head, web and foot. */ coarse?: boolean; quad(part: TrackPart, corners: Four<V3>, normals: Four<V3>, uv: Four<[number, number]>): void }
 
 /** Both rails between two points: head, web and foot. */
 export function emitTrackRails(p: TrackNode, q: TrackNode, sink: TrackSink, centres: readonly number[] = [-GAUGE_HALF_M, GAUGE_HALF_M]): void {
   for (const c of centres) {
-    band(sink, 'railHead', p, q, c - RAIL_HEAD_HALF_M, 0, c + RAIL_HEAD_HALF_M, 0)
-    band(sink, 'railFoot', p, q, c - RAIL_FOOT_HALF_M, RAIL_FOOT_Y, c + RAIL_FOOT_HALF_M, RAIL_FOOT_Y)
+    const strip = (part: TrackPart, a0: number, y0: number, a1: number, y1: number, n0: readonly [number, number], n1: readonly [number, number], u0: number, u1: number): void => {
+      const at = (n: TrackNode, a: number, y: number): V3 => [n.x + n.px * (c + a), n.y + y + (c + a) * (n.cant ?? 0), n.z + n.pz * (c + a)]
+      const nrm = (n: TrackNode, [across, up]: readonly [number, number]): V3 => [n.px * across, up, n.pz * across]
+      sink.quad(part, [at(p, a0, y0), at(p, a1, y1), at(q, a1, y1), at(q, a0, y0)], [nrm(p, n0), nrm(p, n1), nrm(q, n1), nrm(q, n0)], [[u0, p.along], [u1, p.along], [u1, q.along], [u0, q.along]])
+    }
+    // The normals lean outward at both edges, so the head shines like a round one.
+    strip('railHead', -RAIL_HEAD_HALF_M, 0, RAIL_HEAD_HALF_M, 0, [-0.34, 0.94], [0.34, 0.94], -1, 1)
     for (const s of [-1, 1]) {
-      const at = (n: TrackNode, y: number): V3 => [n.x + n.px * (c + s * RAIL_HEAD_HALF_M), n.y + y + (c + s * RAIL_HEAD_HALF_M) * (n.cant ?? 0), n.z + n.pz * (c + s * RAIL_HEAD_HALF_M)]
-      const np: V3 = [p.px * s, 0, p.pz * s], nq: V3 = [q.px * s, 0, q.pz * s]
-      sink.quad('railSide', [at(p, -RAIL_HEIGHT_M), at(p, 0), at(q, 0), at(q, -RAIL_HEIGHT_M)], [np, np, nq, nq], [[c, p.along], [c, p.along], [c, q.along], [c, q.along]])
+      const side = [s, 0] as const
+      if (sink.coarse) {
+        strip('railSide', s * RAIL_HEAD_HALF_M, -RAIL_HEIGHT_M, s * RAIL_HEAD_HALF_M, 0, side, side, STEEL_WEB, STEEL_WEB)
+        continue
+      }
+      strip('railSide', s * RAIL_HEAD_HALF_M, RAIL_HEAD_BOTTOM_Y, s * RAIL_HEAD_HALF_M, 0, side, side, STEEL_HEAD_SIDE, STEEL_HEAD_SIDE)
+      strip('railSide', s * RAIL_WEB_HALF_M, RAIL_WEB_FOOT_Y, s * RAIL_WEB_HALF_M, RAIL_HEAD_BOTTOM_Y, [s * 0.9, 0.43], [s * 0.9, -0.43], STEEL_WEB, STEEL_WEB)
+      strip('railFoot', s * RAIL_FOOT_HALF_M, RAIL_FOOT_EDGE_Y, s * RAIL_WEB_HALF_M, RAIL_WEB_FOOT_Y, [s * 0.6, 0.8], [s * 0.2, 0.98], STEEL_FOOT, STEEL_FOOT)
+      strip('railFoot', s * RAIL_FOOT_HALF_M, -RAIL_HEIGHT_M, s * RAIL_FOOT_HALF_M, RAIL_FOOT_EDGE_Y, side, side, STEEL_FOOT, STEEL_FOOT)
     }
   }
 }

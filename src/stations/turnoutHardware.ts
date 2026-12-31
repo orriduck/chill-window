@@ -1,8 +1,18 @@
+import { STEEL_HEAD_SIDE, STEEL_PAINTED, STEEL_PLATE } from '../world/trackSection'
+
 /** Standard railway track gauge (m) and half-gauge (m). */
 export const TURNOUT_GAUGE_M = 1.435
 export const TURNOUT_HALF_GAUGE_M = TURNOUT_GAUGE_M * 0.5
 
 export type TurnoutPartKind = 'blade' | 'frog' | 'plate' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid'
+
+/** `uv[0]` of a face for the rail material. Wheels polish blades, frog and wing rails, but no check rail. */
+export function turnoutSteel(part: TurnoutPartKind, normalY: number): number {
+  if (part === 'box' || part === 'box-lid') return STEEL_PAINTED
+  if (part === 'plate' || part === 'rod') return STEEL_PLATE
+  if (normalY < 0.5) return STEEL_HEAD_SIDE
+  return part === 'check' ? STEEL_HEAD_SIDE : 0
+}
 
 export interface TrackFrame {
   x: number
@@ -52,6 +62,9 @@ export interface TurnoutGeometrySink {
   ): void
 }
 
+/** Distance of the two rail centres where the solid nose of the frog ends. */
+const NOSE_GAP_M = 0.09
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
 }
@@ -70,16 +83,15 @@ export function frogDistance(offsetAt: (s: number) => number, maxS: number): num
 }
 
 /**
- * Emit an authentic low-poly turnout hardware assembly (158 triangles) directly into the caller's rail/steel buffer:
+ * Emit a low-poly turnout hardware assembly directly into the caller's rail/steel buffer:
  * - Tapered switch blades (closed through blade + open diverging blade)
  * - Stretcher bars + point-machine drive rod
  * - Precision V-frog (common crossing) + recessed steel baseplate + flared wing rails
  * - Two check rails (guard rails opposite the frog on both outer stock rails)
- * - Grounded trackside point-machine box + motor cap + rodding trunking
+ * - Point machine on two bars, with a sloped cover, its drive and detection rods, and a cable cabinet
  *
  * Uses `site.frameAt(s)` when provided so blades, V-frog, wing rails, and check rails hug curved station throats
- * to millimetre precision with zero tangent drift. All horizontal caps face strictly upward (`[0, 1, 0]`) and all
- * side walls are strictly vertical (`normal.y === 0`), with zero bottom caps (`down === 0`).
+ * to millimetre precision with zero tangent drift. No face looks down.
  */
 export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink): number {
   const { toeX, toeY, toeZ, bedY, fx, fz, lx, lz, branchSign: bs, frogDistM, bladeLenM, offsetAt, frameAt } = site
@@ -161,6 +173,19 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
     emitQuad(b00, b01, t01, t00, [-fm.fx, 0, -fm.fz], part)
   }
 
+  /** Emit a sheet-metal cover: four sloped sides and a smaller top (10 tris). */
+  const emitCover = (s0: number, s1: number, a0: number, a1: number, dyBot: number, dyTop: number, inset: number) => {
+    const fm = frameOf((s0 + s1) * 0.5), l = Math.hypot(dyTop - dyBot, inset), out = (dyTop - dyBot) / l, up = inset / l
+    const corner = (s: number, a: number, top: boolean) => P(s + (top ? (s === s0 ? inset : -inset) : 0), a + (top ? (a === a0 ? inset : -inset) : 0), top ? dyTop : dyBot)
+    const side = (from: [number, number], to: [number, number], x: number, z: number) =>
+      emitQuad(corner(...from, false), corner(...to, false), corner(...to, true), corner(...from, true), [x * out, up, z * out], 'box-lid')
+    emitQuad(corner(s0, a0, true), corner(s0, a1, true), corner(s1, a1, true), corner(s1, a0, true), [0, 1, 0], 'box-lid')
+    side([s0, a1], [s1, a1], fm.lx, fm.lz)
+    side([s1, a0], [s0, a0], -fm.lx, -fm.lz)
+    side([s1, a1], [s1, a0], fm.fx, fm.fz)
+    side([s0, a0], [s0, a1], -fm.fx, -fm.fz)
+  }
+
   /** Emit a slim 3-face lateral bar (top + front wall + back wall, 6 tris). */
   const emitCrossBar = (
     sCenter: number,
@@ -212,8 +237,9 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   // 3. Precision V-frog (common crossing) + recessed steel baseplate + flared wing rails (38 tris)
   const sf = frogDistM
   const fS0 = sf - 0.10
-  const fS1 = sf + 1.85
-  const frogSpan = clamp(offsetAt(fS1) - offsetAt(sf) + 0.04, 0.16, 0.28)
+  // Solid only until the two rails stand free of each other.
+  const fS1 = sf + clamp(NOSE_GAP_M / ((offsetAt(sf + 1.85) - offsetAt(sf)) / 1.85 || 1), 0.5, 2.6)
+  const frogSpan = clamp(offsetAt(sf + 1.85) - offsetAt(sf) + 0.04, 0.16, 0.28)
   const frogTopDy = 0.003
   const frogBotDy = railBotDy
 
@@ -275,14 +301,15 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   ]
   emitRailBeam(chkSs, chkDiv, chkW, railBotDy, chkTopDy, 'check')
 
-  // 5. Trackside point-machine box (Weichenantrieb) + motor cap lid + rodding trunk (30 tris)
+  // 5. Point machine, low beside the sleeper ends, with a cable cabinet behind it
   if (!ms) return tris
-  const boxCenterA = ms * (hg + 1.15)
-  const boxBotDy = bedRelY - 0.06
-  const boxTopDy = 0.04
-  emitBox(0.25, 1.15, boxCenterA - 0.24, boxCenterA + 0.24, boxBotDy, boxTopDy, 'box')
-  emitBox(0.43, 0.97, boxCenterA - 0.16, boxCenterA + 0.16, boxTopDy, boxTopDy + 0.055, 'box-lid')
-  emitBox(0.60, 0.80, ms * (hg + 0.10), ms * (hg + 0.94), bedRelY - 0.03, -0.025, 'box')
+  const boxCenterA = ms * (hg + 1.15), boxBotDy = bedRelY - 0.02, boxTopDy = 0.0
+  for (const s of [0.34, 1.06]) emitBox(s - 0.045, s + 0.045, ms * (hg + 0.1), ms * (hg + 1.42), bedRelY - 0.03, bedRelY + 0.02, 'rod')
+  emitBox(0.25, 1.15, boxCenterA - 0.22, boxCenterA + 0.22, boxBotDy, boxTopDy, 'box')
+  emitCover(0.22, 1.18, boxCenterA - 0.25, boxCenterA + 0.25, boxTopDy, boxTopDy + 0.075, 0.07)
+  emitCrossBar(0.92, 0.018, ms * (hg - 0.04), ms * (hg + 0.94), bedRelY + 0.05, bedRelY + 0.085, 'rod')
+  emitBox(1.95, 2.3, boxCenterA - 0.13, boxCenterA + 0.13, bedRelY - 0.12, 0.42, 'box')
+  emitCover(1.92, 2.33, boxCenterA - 0.17, boxCenterA + 0.17, 0.42, 0.47, 0.06)
 
   return tris
 }

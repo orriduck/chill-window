@@ -4,6 +4,7 @@ import {
   ISLAND_PLATFORM_TRACK2_LAT_M,
   type StationTier
 } from '../world/GlobalRailNetwork'
+import { TRACK_BED_Y } from '../world/trackSection'
 import type { StationDescriptor } from '../world/BiomeRegistry'
 import { buildYardTrackGeometry, rigidYardLine, throughContinuationEndZ, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
 import type { YardTrackGraph } from './yardTrackGraph'
@@ -247,6 +248,7 @@ export interface YardArchitectMaterials {
   yardSleeperMat: THREE.Material
   yardTrackBedMat: THREE.Material
   yardBallastMat: THREE.Material
+  yardRailMat: THREE.Material
   cedarSlatMat: THREE.MeshStandardNodeMaterial
   limestoneMat: THREE.MeshStandardNodeMaterial
   concreteArchMat: THREE.MeshStandardNodeMaterial
@@ -267,7 +269,7 @@ export interface YardArchitectMaterials {
 }
 
 /** The yard pad stays 5 cm under the main-line ballast crown (-0.15 m), so the two never share a plane. */
-export const YARD_PAD_TOP_Y = -0.2
+export const YARD_PAD_TOP_Y = TRACK_BED_Y - 0.03
 
 /**
  * Build extra parallel siding tracks (Tracks 3..6), crushed-granite yard ballast bed,
@@ -366,7 +368,7 @@ export function buildStationYardTracksAndGantries(
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
   line?: YardLineMap,
-  options?: { skipBufferStops?: boolean; isHero?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph; overheadFaces?: YardCeilings }
+  options?: { skipBufferStops?: boolean; isHero?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph; overheadFaces?: YardCeilings; /** No overhead line: no gantries and no wires. */ electric?: boolean }
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
@@ -404,7 +406,7 @@ export function buildStationYardTracksAndGantries(
     throughStartZ !== undefined ? { z0: throughStartZ - 2, z1: throughContinuationEndZ(layout, graph) } : undefined
   buildYardTrackGeometry(staticRoot, graph, map, mats, throughContinuation)
 
-  if (layout.extraTrackLocalXs.length === 0) return
+  if (layout.extraTrackLocalXs.length === 0 || options?.electric === false) return
 
   // 3. Wide European Steel Lattice Catenary Portal Gantries spanning ALL tracks (`01b-zurich-hb-tracks.jpg`!)
   const { gantryMinX, gantryMaxX, gantryZs } = computeYardGantryLayout(layout, { isHero: options?.isHero, endZ })

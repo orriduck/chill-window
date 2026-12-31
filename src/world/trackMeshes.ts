@@ -3,7 +3,7 @@ import { SleeperPoses, createSleeperField, facesNormal, trackNodes, type TrackMa
 import type { LineJoins } from './lineJoins'
 import { SLEEPER_PITCH_M } from './trackBedPattern'
 import { networkSwitches } from '../stations/trackSwitches'
-import { emitTurnoutHardware } from '../stations/turnoutHardware'
+import { emitTurnoutHardware, turnoutSteel } from '../stations/turnoutHardware'
 import { TrackNetwork } from './trackNetwork'
 
 interface Buf { pos: number[]; nrm: number[]; uv: number[]; idx: number[] }
@@ -37,7 +37,7 @@ export function* trackMeshSteps(name: string, paths: readonly (readonly TrackPat
   yield* net.lay({ sink: () => sink, rails: () => (options.rails === false ? null : sink), sleepers: () => poses, joined: (track, along, left) => options.joins?.add(along - phase + (options.fixedFromS ?? 0), track > 0, left) })
   if (options.rails !== false) for (const site of networkSwitches(net)) {
     if (options.fixed?.length && site.on === 0) options.joins?.switches.push({ s: site.onAlong - phase + (options.fixedFromS ?? 0), side: site.branchSign })
-    emitTurnoutHardware(site, { quad: (a, b, c, d, n) => sink.quad('railSide', [a, b, c, d], [n, n, n, n], [[0, 0], [0, 0], [0, 0], [0, 0]]) })
+    emitTurnoutHardware(site, { quad: (a, b, c, d, n, part) => { const steel = turnoutSteel(part, n[1]); sink.quad('railSide', [a, b, c, d], [n, n, n, n], [[steel, 0], [steel, 0], [steel, 0], [steel, 0]]) } })
     yield
   }
   yield
