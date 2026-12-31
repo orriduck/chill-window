@@ -993,7 +993,8 @@ export class UnifiedWorldSurface {
     }
 
     const height = this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
-    const settlementDensity = this.paved(wx, wz) ? PAVED : absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+    const town = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+    const settlementDensity = town + (PAVED - town) * this.pavedShare(wx, wz)
 
     return {
       height,
@@ -1159,6 +1160,13 @@ export class UnifiedWorldSurface {
     if (!route) return false
     const { x, z } = this.spline.toSurvey(wx, wz)
     return route.paved(x, z)
+  }
+
+  private pavedShare(wx: number, wz: number): number {
+    const route = this.spline.portland
+    if (!route) return 0
+    const { x, z } = this.spline.toSurvey(wx, wz)
+    return route.pavedShare(x, z)
   }
 
   /** Offsets of the vertices in one row of the corridor mesh. */

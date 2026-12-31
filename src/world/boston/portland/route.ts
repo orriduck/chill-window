@@ -7,7 +7,7 @@ import common from './common.json'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
 import coast from './coast.json'
-import { cityPaved } from './cityGround'
+import { cityPaved, cityPavedShare } from './cityGround'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
@@ -266,6 +266,9 @@ export class PortlandRoute {
 
   /** Whether a place of the survey is paved city ground. */
   paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }
+
+  /** Share of paved ground, 0 to 1, for the look of the land. */
+  pavedShare(x: number, z: number): number { return this.atPortlandFork ? 0 : cityPavedShare(x, z) }
 
   /** Offsets of the land's vertices in one row: they follow the walls of the open cut. */
   columns(s: number): readonly number[] | undefined {

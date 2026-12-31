@@ -22,7 +22,7 @@ from shapely.geometry import shape
 
 LAT0, LON0, AZ = 42.3502374973, -71.0559364384, math.radians(20.321733)
 METRE = math.radians(6371008.8)
-CELL = 16
+CELL = 8
 BOX = (42.334, -71.136, 42.392, -71.052)
 GREEN = {'landuse': {'grass', 'recreation_ground', 'village_green', 'cemetery', 'forest', 'meadow', 'allotments', 'flowerbed', 'orchard'},
          'leisure': {'park', 'garden', 'pitch', 'common', 'golf_course', 'nature_reserve', 'dog_park', 'playground'},

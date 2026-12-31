@@ -62,9 +62,6 @@ const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
 
-/** Dalton Street over the west mouth of the cover, [metres from Boston South, lateral]: the map file stops it at the bed. */
-const DALTON_STREET: readonly (readonly [number, number])[] = [[2830, 25.5], [2829, -20], [2824, -51.5]]
-
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -138,9 +135,6 @@ const LINES: Record<Leg | 'coast', TownLine> = {
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
         if (!(overlapsBand && nearCorridor)) kept.push(road)
       }
-      const points = DALTON_STREET.map(([d, lat]): [number, number] => [LEAD_M - d, lat]), pasts = points.map(([p]) => p)
-      const from = Math.min(...pasts), to = Math.max(...pasts), like = town.roads.find(r => r.cls === 3 && !r.oneway && !r.bridge)
-      if (like) kept.push({ ...like, points, from, to })
       return { ...town, roads: kept }
     },
     filterHouses(houses, place) {

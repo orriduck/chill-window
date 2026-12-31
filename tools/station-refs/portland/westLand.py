@@ -32,6 +32,7 @@ BED = (-5.4, 9.6)            # both tracks with their ballast
 FLOOR_M = -.22               # the cut floor under the slabs of the Pike (west.py)
 ROOF_M = 6.0                 # the box of the covered line and the earth over it
 WALL_M, WALL_RUN_M = 1.5, 3  # land that rises this much within this run is held by a wall
+BESIDE_M, HIGH_M = 4.5, 4    # from the edge of the roadway or the bed
 FIRST = {-1: 6.0, 1: 7.4}    # no wall nearer to the rail
 LAST = {-1: 76, 1: 44}
 
@@ -121,7 +122,15 @@ for side in (-1, 1):
     held = ndimage.binary_closing(held, np.ones(5)) | held
     held = ndimage.binary_opening(held, np.ones(5)) & ~covered
     edge = np.interp(s, s[np.isfinite(edge)], edge[np.isfinite(edge)])
-    edge = np.where(held, ndimage.median_filter(edge, 5, mode='nearest'), np.nan)
+    edge = ndimage.median_filter(edge, 5, mode='nearest')
+    outer = np.array([dist[flat[i]].max(initial=0) for i in range(len(s))])
+    rise = np.array([np.median([height(s[i], side * (edge[i] + o)) - height(s[i], side * (edge[i] - o)) for o in (1.5, 2.5)]) for i in range(len(s))])
+    # A wall stands beside the roadway, or it is high and straight. A step that wanders off is a bank.
+    straight = ndimage.maximum_filter(edge, 5) - ndimage.minimum_filter(edge, 5) <= 2.5
+    held &= (edge <= outer + BESIDE_M) | ((rise > HIGH_M) & straight)
+    held = ndimage.binary_opening(ndimage.binary_closing(held, np.ones(3)) & np.isfinite(edge) & ~covered, np.ones(5))
+    smooth, weight = (ndimage.gaussian_filter1d(np.where(held, v, 0.), 1.5) for v in (edge, 1.))
+    edge = np.where(held, smooth / np.maximum(weight, 1e-6), np.nan)
     for i in range(len(s)):
         if not np.isfinite(edge[i]): cut[side].append(0); continue
         foot = np.median([height(s[i], side * (edge[i] - o)) for o in (1.5, 2.5)]) - rail[i]

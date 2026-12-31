@@ -152,6 +152,33 @@ function open(tile, row, inside) {
 // `deck` lies inside the deck, `street` on the surface street, [journey, lateral]. `shift` moves the slab to its right.
 const JOINS = [{ name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25 }]
 const PARAPET = '#a09e97', RAIL_TOP = '#c4c0b6'
+// Streets that cross the cut beside the west mouth on decks of their own: [journey, lateral, top of the road] from OSM and the
+// surveyed land at both ends. `open`: sides without a parapet from one share of the length to another, where a street comes in.
+const DECKS = [
+  { name: 'Boylston Street', width: 20, points: [[2849, -43.5, 6.1], [2864, -40, 6.2], [2914, -24.5, 6.3], [2953, -10.5, 6.3], [2984, 1, 6.2], [3003, 9.5, 5.6], [3016, 15.5, 5.35]], open: { left: [[0, 24], [98, 116]], right: [] } },
+  { name: 'Dalton Street', width: 11, points: [[2834.5, 11, 7.15], [2840, -8, 7.2], [2845.5, -27, 6.8], [2850, -39, 6.15]], open: { left: [], right: [] } },
+  { name: 'Saint Cecilia Street', width: 8, points: [[2940.5, 14.2, 5.25], [2944, 4, 5.9], [2947.5, -6, 6.3]], open: { left: [], right: [] } }
+]
+for (const { name, width, points, open: gaps } of DECKS) {
+  let along = 0
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], p = beside(a[0], a[1]), q = beside(b[0], b[1]), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
+    const at = (u, across) => [p[0] + dir[0] * u - dir[1] * across, p[1] + dir[1] * u + dir[0] * across], top = u => a[2] + (b[2] - a[2]) * u / n
+    bar(a[0], at(-.3, 0), at(n + .3, 0), top(0) - .23, top(n) - .23, width, .46, ASPHALT)
+    bar(a[0], at(0, 0), at(n, 0), top(0) - .75, top(n) - .75, width - 1.2, .6, WALL[1])
+    for (const [side, key] of [[1, 'left'], [-1, 'right']]) {
+      const free = u => !gaps[key].some(([g0, g1]) => along + u > g0 && along + u < g1)
+      for (let u = 0; u < n; u += 2) {
+        const v = Math.min(n, u + 2), edge = side * (width / 2 - .2)
+        if (!free((u + v) / 2)) continue
+        bar(a[0], at(u, edge), at(v, edge), top(u) + .1, top(v) + .1, .4, 1.5, PARAPET)
+        bar(a[0], at(u, edge), at(v, edge), top(u) + .92, top(v) + .92, .52, .14, RAIL_TOP)
+      }
+    }
+    along += n
+  }
+  console.log(name, 'on a deck of', along.toFixed(0), 'm')
+}
 for (const { name, deck, street, deckY, width, shift } of JOINS) {
   const p = beside(...deck), q = beside(...street), n = Math.hypot(q[0] - p[0], q[1] - p[1]), dir = [(q[0] - p[0]) / n, (q[1] - p[1]) / n]
   const at = (along, across) => [p[0] + dir[0] * along - dir[1] * (across + shift), p[1] + dir[1] * along + dir[0] * (across + shift)]
@@ -188,7 +215,7 @@ const throughRoad = (x, z, top) => roadway.some(({ p, dir, n, half, y, y2 }) => 
   return along > 0 && along < n && Math.abs(across) < half - .7 && top > road - .1
 })
 for (const tile of plans) {
-  const world = frameOf(tile), slabs = slabsOf(tile), concrete = [...WALL, COPING, FENCE].map(hex => tile.plan.colours.indexOf(hex))
+  const world = frameOf(tile), slabs = slabsOf(tile), concrete = [...WALL, COPING, FENCE, PARAPET, RAIL_TOP].map(hex => tile.plan.colours.indexOf(hex))
   tile.rows = tile.rows.flatMap(row => concrete.includes(row[0]) && row[8] !== 460 ? open(tile, row, throughRoad) : [row])
   for (const [, ax, az, bx, bz, y, y2, w, , ox, oz] of slabs) {
     const width = w / 1000, n = Math.hypot(bx - ax, bz - az) / 1000

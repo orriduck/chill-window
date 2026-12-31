@@ -150,6 +150,9 @@ function place(rail, x, y, north) {
 /** Road classes of the station kits (kit.mjs ROAD_CODES). A ramp is a narrow road in one direction. */
 const ROADS = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, unclassified: 5, residential: 6, living_street: 6, motorway_link: 5, trunk_link: 5, primary_link: 5, secondary_link: 5, tertiary_link: 5 }
 const LANE_M = [3.5, 3.5, 3.5, 3.25, 3.0, 2.75]
+/** Room for parked cars on both sides of the lanes. */
+const KERB_LANES_M = 4.5
+const PLAN_STREET_M = 2.5, SURVEY = { lat: 42.3502374973, lon: -71.0559364384, sin: Math.sin(20.321733 * Math.PI / 180), cos: Math.cos(20.321733 * Math.PI / 180), m: 6371008.8 * Math.PI / 180 }
 const PLAIN_WIDTH_M = { 5: 5, 6: 5.5, 11: 3 }
 const SOFT_SURFACE = new Set(['grass', 'ground', 'dirt', 'earth', 'mud', 'sand'])
 const GRAVEL_SURFACE = new Set(['gravel', 'unpaved', 'compacted', 'fine_gravel', 'pebblestone'])
@@ -158,6 +161,10 @@ const ROAD_REACH_M = 700, ROAD_STEP_M = 60, ROAD_FLAT_M = 0.8, ROAD_UNIT = { alo
 /** The streets of a station plan end here, so both overlap by some metres. */
 const ROAD_STATION = { along: 322, side: 132 }
 const SAME_STREET_M = 1.6, LAP_M = 4
+/** A street that the bed covers by less than this moves off it. */
+const BESIDE_BED_M = 7, BESIDE_LEVEL_M = 30
+/** Streets lie over the rail here, between Back Bay and the west mouth of its cover: metres from Boston South. */
+const OVER_COVER = [2_200, 2_849]
 // Road-aware building clipping/shifting (ported from tools/station-refs/legtowns.py).
 const STREET_STEP_M = 1, STREET_CELL_M = 16, STREET_CLEAR_M = 0.3
 const TRIM_MOST = 0.35, TRIM_KEEP_M = 3, TRIMS = 12
@@ -214,10 +221,20 @@ function coveredByCrossing(along, side, streets) {
   return false
 }
 
+/** Whether the plan of a station draws the street at a place. `plan` holds its streets in the frame of the survey. */
+function drawnByPlan(plan, [x, z], [ux, uz]) {
+  return plan.some(({ p }) => p.some(([bx, bz], i) => {
+    if (!i) return false
+    const [ax, az] = p[i - 1], dx = bx - ax, dz = bz - az, n = Math.hypot(dx, dz) || 1, t = ((x - ax) * dx + (z - az) * dz) / n
+    return t > -1 && t < n + 1 && Math.abs((x - ax) * dz - (z - az) * dx) / n < PLAN_STREET_M && Math.abs(dx * ux + dz * uz) > 0.94 * n
+  }))
+}
+
 function mappedRoadWidth(way, cls) {
   const w = Number.parseFloat(String(way.width ?? '').replace(',', '.'))
-  if (w >= 1.5 && w <= 25 && cls > 0) return w
   const lanes = Math.trunc(Number.parseFloat(String(way.lanes ?? '')) || 0)
+  // Many a mapped width in Boston is that of the plot between the houses, and changes from block to block.
+  if (w >= 1.5 && w <= 25 && cls > 0) return Math.min(w, (lanes || 2) * LANE_M[Math.min(cls, 5)] + KERB_LANES_M)
   if (cls in PLAIN_WIDTH_M && !(lanes > 0 && cls < 9)) return PLAIN_WIDTH_M[cls]
   const ramp = way.highway.endsWith('_link')
   const count = lanes > 0 ? lanes : (ramp ? 1 : 2)
@@ -226,14 +243,14 @@ function mappedRoadWidth(way, cls) {
   return count * LANE_M[Math.min(cls, 5)] + 0.5
 }
 
-/** Drops points that lie on the line between their neighbours, and keeps a point every ROAD_STEP_M. */
+/** Drops points that lie on the line between their neighbours, and keeps a point every ROAD_STEP_M, also in line coordinates: they stretch on the inner side of a bend. */
 function simplify(points) {
   const out = [points[0]]
   for (let i = 0; i < points.length - 1;) {
     let j = i + 1
     for (let k = i + 2; k < points.length; k++) {
       const [a, b] = [points[i], points[k]], n = Math.hypot(b.x - a.x, b.y - a.y)
-      if (n > ROAD_STEP_M || points.slice(i + 1, k).some(p => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) > ROAD_FLAT_M * n)) break
+      if (n > ROAD_STEP_M || Math.max(Math.abs(b.along - a.along), Math.abs(b.side - a.side)) > ROAD_STEP_M || points.slice(i + 1, k).some(p => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) > ROAD_FLAT_M * n)) break
       j = k
     }
     out.push(points[j]); i = j
@@ -283,6 +300,15 @@ function bakeRoads(leg, north, s) {
     const rail = piece.points.map(p => [...local([p.lon, p.lat]), p.journey])
     const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
     const sitesHere = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly)
+    const survey = ([lon, lat]) => { const e = (lon - SURVEY.lon) * SURVEY.m * Math.cos(SURVEY.lat * Math.PI / 180), n = (lat - SURVEY.lat) * SURVEY.m; return [n * SURVEY.sin - e * SURVEY.cos, n * SURVEY.cos + e * SURVEY.sin] }
+    // On the west arm the plan of a station gives way street by street. Elsewhere its whole box is its own.
+    const plans = north ? [] : sitesHere.map(site => {
+      const { x, z } = portlandGeometry.position('west', site.d)
+      return JSON.parse(readFileSync(join(ROOT, `src/world/boston/portland/stationPlans/${site.pack}.json`))).roads.map(({ p }) => ({ p: Array.from({ length: p.length / 2 }, (_, i) => {
+        const u = p[2 * i], v = p[2 * i + 1]
+        return [x + u * SURVEY.cos + v * SURVEY.sin, z - u * SURVEY.sin + v * SURVEY.cos]
+      }) }))
+    })
     const pieceWays = JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))
     if (leg === 'north' && piece.i === 0) memorialFlyover(pieceWays, local)
     const arms = new Map(), widest = new Map()
@@ -312,7 +338,12 @@ function bakeRoads(leg, north, s) {
       const isTrack = cls === TRACK_CLS
       const oneway = isTrack ? SOFT_SURFACE.has(way.surface) : (way.oneway === 'yes' || way.oneway === '1' || way.highway.startsWith('motorway'))
       const bare = way.lane_markings === 'no'
-      const bridge = Boolean(way.bridge && way.bridge !== 'no')
+      // The land beside the bed has no gap for a short bridge of the street next to it.
+      const level = !north && cls > 0 && way.points.every(p => { const at = place(rail, ...local(p), north); return at.off < BESIDE_LEVEL_M && at.off > CLEAR_M.left }) && way.points.length > 1 && (() => {
+        const [a, b] = [way.points[0], way.points.at(-1)].map(p => place(rail, ...local(p), north))
+        return Math.abs(a.off - b.off) < 3 && Math.abs(a.journey - b.journey) < 40 && Math.sign(a.dx * a.ty - a.dy * a.tx) === Math.sign(b.dx * b.ty - b.dy * b.tx)
+      })()
+      const bridge = Boolean(way.bridge && way.bridge !== 'no') && !level
       const line = way.points.map(local), dense = [], nodeIdx = [0]
       line.forEach(([x, y], i) => {
         const [a, b] = line[i + 1] ?? [x, y], n = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / 5))
@@ -333,6 +364,10 @@ function bakeRoads(leg, north, s) {
           for (let j = 0; j < dense.length; j++) if (Math.abs(runD[j] - atD) <= span) plain[j] = 1
         })
       }
+      const geo = dense.map(([x, y]) => survey([lon0 + x / kx, lat0 + y / EARTH_M]))
+      const planned = (plan, i) => { const a = geo[Math.max(0, i - 1)], b = geo[Math.min(geo.length - 1, i + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return drawnByPlan(plan, geo[i], [(b[0] - a[0]) / n, (b[1] - a[1]) / n]) }
+      // A street that turns away before the bed keeps its corner.
+      const clearOfBed = dense.every(([x, y]) => { const at = place(rail, x, y, north); return at.off > (at.dx * at.ty - at.dy * at.tx > 0 ? CLEAR_M.right : CLEAR_M.left) - 2 + half - BESIDE_BED_M })
       let run = [], runPlain = 0
       const close = () => { if (run.length > 1) rows.push({ cls, oneway, junction: Boolean(runPlain), bridge, widthM, points: simplify(run) }); run = [] }
       for (let di = 0; di < dense.length; di++) {
@@ -340,8 +375,13 @@ function bakeRoads(leg, north, s) {
         if (Math.min(...[0, .25, .5, .75, 1].map(u => { const p = rail[Math.round(u * (rail.length - 1))]; return Math.hypot(p[0] - x, p[1] - y) })) > PIECE_M / 2 + ROAD_REACH_M) { close(); continue }
         const at = place(rail, x, y, north), side = at.dx * at.ty - at.dy * at.tx, along = s(at.journey)
         const outside = at.off > ROAD_REACH_M || at.end || at.journey < own[0] || at.journey > own[1]
-        const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
-        const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
+        const over = !north && at.journey > OVER_COVER[0] && at.journey < OVER_COVER[1]
+        // A street that runs along the bed moves off it. A street that crosses the bed ends there.
+        const limit = side > 0 ? CLEAR_M.right - 2 + half : CLEAR_M.left - 2 + half, short = limit - Math.abs(side)
+        const next = dense[di + 1] ?? dense[di - 1], runs = Math.abs((next[0] - x) * at.tx + (next[1] - y) * at.ty) > 0.94 * Math.hypot(next[0] - x, next[1] - y)
+        const beside = !north && !over && cls > 0 && !bridge && (runs || clearOfBed) && short > 0 && short < BESIDE_BED_M ? Math.sign(side) * short : 0
+        const bed = over || beside ? false : side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
+        const station = sitesHere.some((site, i) => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M) && (north || planned(plans[i], di)))
         const inModel = !north && pike.has(way.id) && at.journey < 8330 && Math.abs(side) < 199
         // Beyond the merge the crossing owns the full six-lane section.
         const done = (way._memorialSlip && side > -64) || (held.length > 0 && coveredByCrossing(along, side, held))
@@ -352,7 +392,7 @@ function bakeRoads(leg, north, s) {
           run.push(last)
         }
         runPlain = plain[di]
-        run.push({ x, y, along, side })
+        run.push({ x: x + at.dx / (at.off || 1) * Math.abs(beside), y: y + at.dy / (at.off || 1) * Math.abs(beside), along, side: side + beside })
       }
       close()
     }
@@ -490,12 +530,13 @@ function writeRoads(leg, rows) {
     widthByte: Math.max(1, Math.min(255, Math.round(widthM / WIDTH_UNIT_M))),
     points: points.map(p => [Math.round(p.along / ROAD_UNIT.alongM), Math.round(p.side / ROAD_UNIT.sideM)])
   }))
+  const direct = [], a0 = ([along, side]) => [along * ROAD_UNIT.alongM, side * ROAD_UNIT.sideM]
   const parts = q.flatMap(({ head, widthByte, points }) => {
     const out = [[points[0]]]
     points.slice(1).forEach((p, i) => {
       const [a, b] = [points[i], p], n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / 127)
-      // On the inner side of a bend, two near points can lie far apart along the line: a new row starts there.
-      if (n > 1) { out.push([p]); return }
+      // Two near points can lie far apart along the line, where it bends round them: a chord of its own joins them.
+      if (n > 1) { direct.push([head, widthByte, ...[...a0(points[i]), ...a0(p)]]); out.push([p]); return }
       if (out.at(-1).length === 255) out.push([a])
       out.at(-1).push(p)
     })
@@ -510,8 +551,12 @@ function writeRoads(leg, rows) {
     bytes.push(head, widthByte, list.length, gap & 255, gap >> 8, list[0][1] & 255, (list[0][1] >> 8) & 255)
     for (let i = 1; i < list.length; i++) bytes.push((list[i][0] - list[i - 1][0]) & 255, (list[i][1] - list[i - 1][1]) & 255)
   }
-  const text = `// Generated by tools/station-refs/portland/towns.mjs. Streets: © OpenStreetMap contributors, ODbL 1.0.\nexport const ROADS = {\n  firstM: ${(first * ROAD_UNIT.alongM).toFixed(1)}, alongM: ${ROAD_UNIT.alongM}, sideM: ${ROAD_UNIT.sideM},\n  data: '${Buffer.from(bytes).toString('base64')}'\n} as const\n`
+  const text = `// Generated by tools/station-refs/portland/towns.mjs. Streets: © OpenStreetMap contributors, ODbL 1.0.\nexport const ROADS = {\n  firstM: ${(first * ROAD_UNIT.alongM).toFixed(1)}, alongM: ${ROAD_UNIT.alongM}, sideM: ${ROAD_UNIT.sideM},\n  data: '${Buffer.from(bytes).toString('base64')}'${direct.length ? `,\n  direct: ${JSON.stringify(direct)}` : ''}\n} as const\n`
   writeFileSync(join(OUT, `${leg}Roads.ts`), text)
+  const length = list => list.reduce((l, [a, b], i) => i ? l + Math.hypot(a - list[i - 1][0], b - list[i - 1][1]) : 0, 0)
+  const chords = direct.reduce((sum, [,, ...c]) => sum + length([c.slice(0, 2), c.slice(2)]), 0)
+  const kept = parts.reduce((sum, { list }) => sum + length(list), 0) * ROAD_UNIT.alongM + chords, all = q.reduce((sum, { points }) => sum + length(points), 0) * ROAD_UNIT.alongM
+  if (Math.abs(all - kept) > 1) throw new Error(`${leg}: the rows leave out ${(all - kept).toFixed(0)} m of the streets`)
   const km = rows.reduce((sum, { points }) => sum + points.reduce((l, p, i) => i ? l + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0, 0), 0) / 1000
   const bridges = parts.filter(p => (p.head & BRIDGE_BIT) !== 0).length
   console.log(leg, parts.length, 'streets,', bridges, 'bridges,', km.toFixed(0), 'km,', (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
