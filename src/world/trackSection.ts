@@ -1,5 +1,10 @@
+import type { SleeperKind } from './trackside/sleepers'
+
 /** One sleeper layout for every track in the world: main line, station yards and kit rail beds. */
 export const SLEEPER_PITCH_M = 0.6
+/** Timber ties of North America: 19.5 in, set to a whole number of them in 60 m of line. */
+export const TIMBER_PITCH_M = 60 / 121
+export const sleeperPitch = (kind: SleeperKind): number => (kind === 'timber' ? TIMBER_PITCH_M : SLEEPER_PITCH_M)
 export const SLEEPER_WIDTH_M = 0.26
 export const SLEEPER_HALF_LENGTH_M = 1.3
 export const SLEEPER_FILL = SLEEPER_WIDTH_M / SLEEPER_PITCH_M
@@ -41,6 +46,9 @@ export const STEEL_WEB = 2
 export const STEEL_FOOT = 3
 export const STEEL_PLATE = 4
 export const STEEL_PAINTED = 5
+export const STEEL_GAP = 6
+export const STEEL_RED = 7
+export const STEEL_WHITE = 8
 export const SLEEPER_BOX_H_M = 0.12
 
 type V3 = [number, number, number]

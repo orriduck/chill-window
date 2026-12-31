@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { emitTurnoutHardware, turnoutSteel } from '../stations/turnoutHardware'
+import { trackJoints, type RailJoint } from './railJoints'
 import { networkSwitches } from '../stations/trackSwitches'
+import { countryAtS } from './GlobalRailNetwork'
 import type { PortlandRoute } from './boston/portland/route'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
 import { setLineSwitches, type LineSwitch } from './lineSwitches'
@@ -10,8 +12,9 @@ import { BRIDGE_BED_Y } from './trackBedPattern'
 import { isLongSleeper, sleeperGeometry } from './sleeperGeometry'
 import { SLEEPER_POSE, writeSleeper } from './trackGeometry'
 import { TrackNetwork, type NetTrack } from './trackNetwork'
-import { SleeperPoses, facesNormal, type TrackNode, type TrackSink } from './trackSection'
-import { concreteSleeperWeightAtS, type SleeperKind } from './trackside/sleepers'
+import { SleeperPoses, facesNormal, sleeperPitch, type TrackNode, type TrackSink } from './trackSection'
+import { concreteSleeperWeightAtS, sleeperKindAtS, type SleeperKind } from './trackside/sleepers'
+import { signalClearanceSitesInRange } from './ForestFraming'
 import type { WorldSpline } from './WorldSpline'
 
 /**
@@ -74,6 +77,19 @@ interface Row { s: number; x: number; y: number; z: number; px: number; pz: numb
 
 /** The land follows the branch of the train, so the other branch takes that height up to the first distance from it, its own at the second, and is not drawn farther away. */
 const LEVEL_WITH_M = [14, 24] as const
+
+/** The signals of North America: its lines find their trains by the current in the rails. */
+function circuitEnds(from: number, to: number, second: boolean): number[] {
+  const country = countryAtS((from + to) / 2)
+  if (country !== 'USA' && country !== 'Canada') return []
+  return [...new Set(signalClearanceSitesInRange(from, to).filter((site) => site.track === (second ? 2 : 1) && site.s < to).map((site) => site.s + 0.4))]
+}
+
+/** The long rails of the line are welded; at the signals of a line with track circuits an insulated joint parts them. */
+function lineJoints(kind: SleeperKind, from: number, to: number, second: boolean): RailJoint[] {
+  const cuts = circuitEnds(from, to, second).flatMap((along) => ([-1, 1] as const).map((rail): RailJoint => ({ along, rail, kind: 'insulated' })))
+  return [...trackJoints('welded', kind, from, to).filter((j) => cuts.every((c) => Math.abs(c.along - j.along) > 2)), ...cuts]
+}
 
 /** Lays the line over pieces of the route. It holds no scene objects, so a check can use it alone. */
 export class LineLayer {
@@ -289,6 +305,11 @@ export class LineLayer {
       this.onLeg(leg, () => {
         const rows = this.rows(lo, hi, [from, to], foldS, other)
         const made = branch && fold ? this.tracks(rows, s0, origin, (s, x, z) => s - fold.foldS < shared && this.inbound(fold, s, x, z) < ONE_TRACK_M, fold.throatS) : this.tracks(rows, s0, origin)
+        const mid = (from + to) / 2, kind = sleeperKindAtS(mid)
+        for (const t of made) {
+          t.pitchM = sleeperPitch(kind)
+          t.joints = lineJoints(kind, from, to, t.second).map((j) => ({ ...j, along: j.along - s0 }))
+        }
         for (const t of made) { tracks.push({ ...t, rank: tracks.length }); range.push(drawn ? strand : null) }
       })
     }

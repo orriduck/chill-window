@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu'
 import { SleeperPoses, createSleeperField, facesNormal, trackNodes, type TrackMaterials, type TrackPathPoint, type TrackSink } from './trackGeometry'
 import type { LineJoins } from './lineJoins'
 import { SLEEPER_PITCH_M } from './trackBedPattern'
+import { trackJoints } from './railJoints'
+import { sleeperPitch } from './trackSection'
+import type { SleeperKind } from './trackside/sleepers'
 import { networkSwitches } from '../stations/trackSwitches'
 import { emitTurnoutHardware, turnoutSteel } from '../stations/turnoutHardware'
 import { TrackNetwork } from './trackNetwork'
@@ -32,8 +35,9 @@ export function* trackMeshSteps(name: string, paths: readonly (readonly TrackPat
     }
   }
   const poses = new SleeperPoses()
-  const phase = (options.fixedFromS ?? 0) % SLEEPER_PITCH_M
-  const net = new TrackNetwork([...(options.fixed ?? []).map((path) => ({ nodes: trackNodes(path).map((n) => ({ ...n, along: n.along + phase })), fixed: true })), ...paths.map((path) => ({ nodes: trackNodes(path) }))])
+  const phase = (options.fixedFromS ?? 0) % SLEEPER_PITCH_M, fromS = (options.fixedFromS ?? 0) - phase
+  const kind: SleeperKind = mats.sleeper.userData.sleeperKind ?? 'concrete', pitchM = sleeperPitch(kind)
+  const net = new TrackNetwork([...(options.fixed ?? []).map((path) => ({ nodes: trackNodes(path).map((n) => ({ ...n, along: n.along + phase })), fixed: true, pitchM, fromS })), ...paths.map((path) => { const nodes = trackNodes(path); return { nodes, pitchM, joints: trackJoints(kind === 'timber' ? 'jointed' : 'welded', kind, 0, nodes[nodes.length - 1].along) } })])
   yield* net.lay({ sink: () => sink, rails: () => (options.rails === false ? null : sink), sleepers: () => poses, joined: (track, along, left) => options.joins?.add(along - phase + (options.fixedFromS ?? 0), track > 0, left) })
   if (options.rails !== false) for (const site of networkSwitches(net)) {
     if (options.fixed?.length && site.on === 0) options.joins?.switches.push({ s: site.onAlong - phase + (options.fixedFromS ?? 0), side: site.branchSign })

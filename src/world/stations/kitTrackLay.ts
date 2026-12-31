@@ -1,7 +1,9 @@
 import { networkSwitches } from '../../stations/trackSwitches'
 import { emitTurnoutHardware } from '../../stations/turnoutHardware'
-import { SleeperPoses, facesNormal, sleeperGrid, type SleeperGrid, type TrackNode, type TrackSink } from '../trackSection'
+import { STEEL_GAP, STEEL_PLATE, SleeperPoses, facesNormal, sleeperGrid, sleeperPitch, type SleeperGrid, type TrackNode, type TrackSink } from '../trackSection'
 import { TrackNetwork, type NetTrack } from '../trackNetwork'
+import { trackJoints } from '../railJoints'
+import type { SleeperKind } from '../trackside/sleepers'
 import { yardGroundMap } from './yardGroundMap'
 
 /** Tint alpha code of the ballast bed under a track; `span` is [across, along] in metres. */
@@ -26,6 +28,7 @@ const BOX_BODY = 0x81888c
 const BOX_LID = 0x9fa6a9
 const ROD = 0x6b6f74
 const PLATE = 0x4a3f38
+const GAP = 0x14110f
 const NODE = 8
 
 /** All tracks of a kit as flat numbers, so that a worker can lay them. The first `fixed` tracks are drawn elsewhere. */
@@ -37,6 +40,10 @@ export interface KitTrackInput {
   /** Metres from the line, for every node that is not of a fixed track. */
   beside: Float32Array
   sleepers: boolean
+  /** Side tracks of this kind; without it the pitch is the common one and no joints are laid. */
+  kind?: SleeperKind
+  /** Route distance where the fixed tracks count from. */
+  fromS?: number
   /** For every node: 1 where the track lies on the ground. Then the result holds the map of the ground around the tracks. */
   onGround?: Uint8Array
   /** Width of the pieces of the beds and of the rails; no width: one piece. */
@@ -83,6 +90,17 @@ export function unpackKitTracks({ counts, fixed, nodes }: KitTrackInput): NetTra
 export function gridKey(x: number, z: number, { chunkM, far }: GridCells): number {
   const isFar = far !== undefined && x * x + z * z > far.fromM * far.fromM, cell = isFar ? far.chunkM : chunkM
   return ((Math.round(x / cell) + 4096) * 8192 + Math.round(z / cell) + 4096) * 2 + (isFar ? 1 : 0)
+}
+
+/** Side tracks in the way of their country: closer ties and bolted rails in North America, welded rails elsewhere. */
+function furnished(input: KitTrackInput): NetTrack[] {
+  const { kind, fromS } = input, tracks = unpackKitTracks(input)
+  if (kind) for (const t of tracks) {
+    t.pitchM = sleeperPitch(kind)
+    if (t.fixed) t.fromS = fromS
+    else t.joints = trackJoints(kind === 'timber' ? 'jointed' : 'welded', kind, t.nodes[0].along, t.nodes[t.nodes.length - 1].along)
+  }
+  return tracks
 }
 
 type V3 = [number, number, number]
@@ -141,7 +159,7 @@ class Pieces {
 
 /** Beds, rails, sleepers and switches of a kit. It needs nothing of the page, so it runs in a worker or, in steps, beside the frames. */
 export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackResult, void> {
-  const { fixed, beside } = input, tracks = unpackKitTracks(input), net = new TrackNetwork(tracks)
+  const { fixed, beside } = input, tracks = furnished(input), net = new TrackNetwork(tracks)
   yield
   const beds = new Pieces(input.bedCells), steel = input.railCells ? new Pieces(input.railCells) : beds, poses = new SleeperPoses(), joins: number[] = []
   const first: number[] = []
@@ -149,7 +167,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
   const sinkOf = (to: Pieces): TrackSink => ({
     quad(part, v, n, uv) {
       const bed = part === 'bed' || part === 'shoulder'
-      to.for(v).quad(v, (k) => n[k], bed ? BED_TINT : part === 'railHead' ? RAIL_HEAD : part === 'railSeat' ? PLATE : RAIL_RUST, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, (k) => uv[k], n[0][1] > 0.5)
+      to.for(v).quad(v, (k) => n[k], bed ? BED_TINT : part === 'railHead' ? RAIL_HEAD : part === 'railSeat' || uv[0][0] === STEEL_PLATE ? PLATE : uv[0][0] === STEEL_GAP ? GAP : RAIL_RUST, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, (k) => uv[k], n[0][1] > 0.5)
     }
   })
   const bedSink = sinkOf(beds), railSink = sinkOf(steel), coarseSink: TrackSink = { ...railSink, coarse: true }
