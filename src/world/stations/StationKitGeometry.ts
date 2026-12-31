@@ -5189,106 +5189,6 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
   }
-/**
- * Emits clean concrete rail-underpass portals (headwall, dark recessed mouth, wing walls, and asphalt approach apron)
- * on both sides of the rail corridor where Denver's 20th Street dual carriageway (`cls === 3`, OSM `bridge=yes, layer=1`
- * on the 8 crossing rail tracks) meets the flattened yard ballast bed.
- */
-function emitDenverUnderpassPortals(
-  placer: KitPlacer,
-  ex: KitExclusion,
-  acc: Acc,
-  rg: SerializedRoadGraph,
-  edgePts: readonly (readonly [number, number][])[],
-  edgeDecs: readonly DecodedKitRoad[],
-  inYard: (x: number, z: number, roadY?: number) => boolean
-): void {
-  const wallCol = rgb(PORTAL_HEADWALL_COLOUR)
-  const mouthCol = rgb(PORTAL_MOUTH_COLOUR)
-  const wingCol = rgb(BRIDGE_CONCRETE_COLOUR)
-  const isTrackZone = (a: number, l: number): boolean => {
-    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-    if (inYard(x, z)) return true
-    const [ga, gl] = streetTrack(placer, x, z)
-    return ex.ballast.some((b) => ga > b.along0 - 0.4 && ga < b.along1 + 0.4 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)
-  }
-  const emitPortal = (a: number, l: number, intoA: number, intoL: number, half: number, cls: number) => {
-    const wx = placer.fx * a + placer.lx * l, wz = placer.fz * a + placer.lz * l
-    const fx = placer.fx * intoA + placer.lx * intoL, fz = placer.fz * intoA + placer.lz * intoL
-    const px = -fz, pz = fx
-    const g = placer.ground(wx, wz)
-    const yRoad = kitFlatY(g, placer.track(wx, wz)[1]) + roadLiftM(cls)
-    const yBot = g.low - 0.35
-    const yTop = yRoad + 1.15
-    // Dark recessed tunnel mouth facing outward toward the approaching carriageway.
-    const outX = -fx, outZ = -fz
-    const mw = half + 0.15
-    const emitQuad = (p0: [number, number, number], p1: [number, number, number], p2: [number, number, number], p3: [number, number, number], n: [number, number, number], col: [number, number, number]) => {
-      const i0 = pushSkirtVert(acc, p0[0], p0[1], p0[2], n[0], n[1], n[2], col)
-      const i1 = pushSkirtVert(acc, p1[0], p1[1], p1[2], n[0], n[1], n[2], col)
-      const i2 = pushSkirtVert(acc, p2[0], p2[1], p2[2], n[0], n[1], n[2], col)
-      const i3 = pushSkirtVert(acc, p3[0], p3[1], p3[2], n[0], n[1], n[2], col)
-      orientTri(acc, i0, i1, i2, n)
-      orientTri(acc, i0, i2, i3, n)
-    }
-    // Concrete headwall fascia framing the underpass entrance
-    box(acc, wx + fx * 0.45, wz + fz * 0.45, px, pz, half + 1.05, 0.45, yBot, yTop, wallCol, EDGE_STONE_CODE)
-    // Dark recessed portal opening on the outward face
-    emitQuad(
-      [wx - px * mw - fx * 0.04, yBot, wz - pz * mw - fz * 0.04],
-      [wx + px * mw - fx * 0.04, yBot, wz + pz * mw - fz * 0.04],
-      [wx + px * mw - fx * 0.04, yRoad + 0.72, wz + pz * mw - fz * 0.04],
-      [wx - px * mw - fx * 0.04, yRoad + 0.72, wz - pz * mw - fz * 0.04],
-      [outX, 0, outZ],
-      mouthCol
-    )
-    // Wing walls flaring outward along both carriageway kerbs
-    for (const side of [-1, 1] as const) {
-      const ox = wx + px * side * (half + 0.35), oz = wz + pz * side * (half + 0.35)
-      box(acc, ox - fx * 3.0, oz - fz * 3.0, fx, fz, 3.0, 0.22, yBot, yRoad + 0.55, wingCol, EDGE_STONE_CODE)
-    }
-    // Asphalt approach cap tucked under the headwall so there is zero grass gap at the cut edge
-    const apron = [
-      [wx - px * half - fx * 3.2, wz - pz * half - fz * 3.2],
-      [wx + px * half - fx * 3.2, wz + pz * half - fz * 3.2],
-      [wx + px * half + fx * 0.2, wz + pz * half + fz * 0.2],
-      [wx - px * half + fx * 0.2, wz - pz * half + fz * 0.2]
-    ] as const
-    const base = acc.pos.length / 3
-    for (const [ax, az] of apron) {
-      pushVert(acc, ax, yRoad - 0.008, az, 0, 1, 0, [Math.min(1, 3.5 / 16), 0, 1], ROAD_MARK_CODE + cls, 0, 0)
-    }
-    upTri(acc, base, base + 1, base + 2)
-    upTri(acc, base, base + 2, base + 3)
-  }
-
-  for (let ei = 0; ei < rg.edges.length; ei++) {
-    const dec = edgeDecs[ei]
-    if (dec.cls !== 3 || dec.bridge || dec.layer !== 0) continue
-    const pts = edgePts[ei]
-    if (pts.length < 2) continue
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-      if (Math.max(a0, a1) < 428 || Math.min(a0, a1) > 462) continue
-      const len = Math.hypot(a1 - a0, l1 - l0)
-      if (len < 4) continue
-      const steps = Math.ceil(len / 1.5)
-      let prevIn = isTrackZone(a0, l0)
-      for (let s = 1; s <= steps; s++) {
-        const t = s / steps
-        const a = a0 + (a1 - a0) * t, l = l0 + (l1 - l0) * t
-        const curIn = isTrackZone(a, l)
-        if (curIn !== prevIn) {
-          const dirA = ((a1 - a0) / len) * (curIn ? 1 : -1)
-          const dirL = ((l1 - l0) / len) * (curIn ? 1 : -1)
-          emitPortal(a, l, dirA, dirL, dec.halfWidthM, dec.cls)
-        }
-        prevIn = curIn
-      }
-    }
-  }
-}
-
   const laid = layOnDecks(mapped, paths, placer)
   const lowerSegs = new Map<string, { ax: number; az: number; bx: number; bz: number; tx: number; tz: number; half: number; y: number }[]>()
   const lrCell = 20
@@ -5393,7 +5293,6 @@ function emitDenverUnderpassPortals(
   yield* ribbons(placer, ex, acc, flatConnectors, maxDistM, ROAD_STEP_NEAR_M, { inYard })
   emitFlatPortalCrossings(flatConnectors, kit, placer, ex, acc)
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
-  if (kit.id === 'denver-union') emitDenverUnderpassPortals(placer, ex, acc, rg, edgePts, edgeDecs, inYard)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
     emitBridgePier(acc,p.x,p.z,p.ux,p.uz,p.half,p.foot,p.head,colour)
