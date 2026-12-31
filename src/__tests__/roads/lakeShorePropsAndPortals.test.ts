@@ -84,4 +84,32 @@ describe('Lake Shore Line streetlamp orientation and flat-grade tunnel portals',
     for (const _ of buildRoads(emptyKit(), flatPlacer(hillGround), emptyEx, hillAcc, 1000, { roadGraph: graph })) { /* drain */ }
     expect(hillAcc.pos.length).toBeGreaterThan(0)
   })
+
+  it('connects paired flat-grade portals with a continuous asphalt ribbon instead of dead-end stubs', () => {
+    const graph: SerializedRoadGraph = {
+      v: 1,
+      edges: [],
+      junctions: [], crossings: [], bridges: [], duals: [],
+      // Opposite-facing portals across flat ground (matching Buffalo-Depew / Erie / Rochester rail underpasses).
+      portals: [
+        [590, -2705, -31, 65, 1],
+        [2163, -3781, 151, 65, 1]
+      ]
+    }
+    const acc = newAcc()
+    for (const _ of buildRoads(emptyKit(), flatPlacer(() => 0), emptyEx, acc, 1000, { roadGraph: graph })) { /* drain */ }
+    // Must emit upward-facing asphalt triangles spanning from near along=59 m to along=216 m.
+    let minZ = Infinity, maxZ = -Infinity, upVerts = 0
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      if (acc.nrm[i * 3 + 1] > 0.9) {
+        upVerts++
+        const z = acc.pos[i * 3 + 2]
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+    }
+    expect(upVerts).toBeGreaterThanOrEqual(4)
+    expect(minZ).toBeLessThan(65)
+    expect(maxZ).toBeGreaterThan(210)
+  })
 })
