@@ -18,7 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
-import { clearProvidenceStreets } from './providence.mjs'
+import { clearProvidenceStreets, clearStationStreets, ZEPHYR_CLEAR_STATIONS } from './providence.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
@@ -738,7 +738,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // Keep the source tree coordinates intact so the pack can be checked against the survey.
   const excludedTreeIndices = id === 'providence'
     ? clearProvidenceStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE)
-    : []
+    : ZEPHYR_CLEAR_STATIONS.has(id)
+      ? clearStationStreets(scene, kit, placer, props, geomMod.ROAD_MARK_CODE, { propMargin: 0, id })
+      : []
   await MeshoptEncoder.ready
   await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
 

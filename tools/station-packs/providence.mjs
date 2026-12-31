@@ -9,20 +9,66 @@ function distance(x, z, [a, b], [c, d]) {
   return Math.hypot(x - a - t * u, z - b - t * v)
 }
 
+export const ZEPHYR_CLEAR_STATIONS = new Set([
+  'chicago-union',
+  'galesburg',
+  'osceola',
+  'omaha',
+  'lincoln-ne',
+  'hastings-ne',
+  'mccook',
+  'fort-morgan',
+  'denver-union'
+])
+
+/**
+ * Omaha's kit.roads includes two parallel oneway cls=4 underpass slabs (a=246.5..300.5 m,
+ * l=-70.8..158.2 m) crossing all four parallel yard tracks with no bridge decks or retaining
+ * walls, creating a dark cutout under the train and stranded horizontal strips between tracks.
+ */
+export function dropOmahaYardCrossSlabs(roads) {
+  return roads.filter((row) => {
+    if (row.length < 7 || row.length % 2 !== 1) return true
+    const cls = row[0], flags = row[1]
+    if (cls !== 4 || !(flags & 2)) return true
+    let minA = Infinity, maxA = -Infinity, minL = Infinity, maxL = -Infinity
+    for (let i = 3; i < row.length; i += 2) {
+      const a = row[i] / 10, l = row[i + 1] / 10
+      if (a < minA) minA = a; if (a > maxA) maxA = a
+      if (l < minL) minL = l; if (l > maxL) maxL = l
+    }
+    return !(minA >= 240 && maxA <= 305 && minL < -50 && maxL > 100)
+  })
+}
+
 export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
+  return clearStationStreets(scene, kit, placer, props, roadCode, { propMargin: MARGIN })
+}
+
+export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, id = '' } = {}) {
   const cells = new Map()
   for (const node of scene.listChildren()) {
     const water = node.getName().endsWith('_water')
-    if (!water && !node.getName().includes('_roads_')) continue
+    const isRoad = node.getName().includes('_roads_')
+    if (!water && !isRoad) continue
     const prim = node.getMesh().listPrimitives()[0]
     const indices = prim.getIndices(), idx = indices.getArray(), pos = prim.getAttribute('POSITION').getArray()
     const tint = prim.getAttribute('_TINT').getArray(), scale = node.getScale(), origin = node.getTranslation()
     const at = i => [0, 2, 1].map(k => pos[3 * i + k] * scale[k] + origin[k])
     const seen = new Set(), unique = []
+    let roadFiltered = false
     for (let i = 0; i < idx.length; i += 3) {
       const cls = tint[4 * idx[i] + 3] - roadCode
-      if (!water && (cls < 0 || cls > 6)) continue
       const tri = [at(idx[i]), at(idx[i + 1]), at(idx[i + 2])]
+      if (id === 'omaha' && isRoad && node.getName().endsWith('_roads_near')) {
+        // Remove the two orphaned Abbott/10th St cross-yard cls=4 slabs (z=240..350, x=-160..120)
+        // and their depressed retaining-wall skirts (code=3, y<-1.5) spanning the four parallel yard tracks.
+        const inBox = tri.every(p => p[1] >= 240 && p[1] <= 350 && p[0] >= -160 && p[0] <= 120)
+        const isOrphanSlab = inBox && (cls === 4 || (tint[4 * idx[i] + 3] === 3 && tri.some(p => p[2] < -1.5)))
+        if (isOrphanSlab) { roadFiltered = true; continue }
+        unique.push(idx[i], idx[i + 1], idx[i + 2])
+      }
+      if (!water && (cls < 0 || cls > 6)) continue
       if (water) {
         const key = tri.map(p => p.join(',')).sort().join('|')
         if (seen.has(key)) continue
@@ -38,12 +84,12 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
         }
       }
     }
-    if (water) {
+    if (water || roadFiltered) {
       indices.setArray(new idx.constructor(unique))
       node.setExtras({ ...node.getExtras(), triangles: unique.length / 3 })
     }
   }
-  function blocked(x, z, y) {
+  function blocked(x, z, y, margin = MARGIN) {
     for (const { tri, water } of cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) ?? []) {
       // Keep furniture on a bridge above the river and below an unrelated higher deck.
       if (water && y !== undefined && tri.every(p => p[2] + 1 < y)) continue
@@ -54,7 +100,7 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
         const side = (c - a) * (z - b) - (d - b) * (x - a)
         lo = Math.min(lo, side)
         hi = Math.max(hi, side)
-        if (!water && distance(x, z, tri[j], tri[(j + 1) % 3]) < MARGIN) return true
+        if (!water && margin > 0 && distance(x, z, tri[j], tri[(j + 1) % 3]) < margin) return true
       }
       if ((lo >= 0 || hi <= 0) && hi > lo) return true
     }
@@ -63,12 +109,12 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
   const excludedTreeIndices = []
   for (let i = 0; i < kit.trees.length; i += 2) {
     const a = kit.trees[i] / 10, l = kit.trees[i + 1] / 10
-    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)) excludedTreeIndices.push(i / 2)
+    if (blocked(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l, undefined, MARGIN)) excludedTreeIndices.push(i / 2)
   }
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
     for (let i = 0; i < all.length; i += 4) {
-      if (!blocked(all[i], all[i + 2], all[i + 1])) clear.push(...all.slice(i, i + 4))
+      if (!blocked(all[i], all[i + 2], all[i + 1], propMargin)) clear.push(...all.slice(i, i + 4))
     }
     props[kind] = clear
   }
