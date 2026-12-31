@@ -59,7 +59,7 @@ const YARD_LINE_MARGIN_M = 1
 export interface YardTrackMaterials {
   yardBallastMat: THREE.Material
   yardTrackBedMat: THREE.Material
-  brushedSteelMat: THREE.Material
+  yardRailMat: THREE.Material
   yardSleeperMat: THREE.Material
 }
 
@@ -96,7 +96,7 @@ export function buildYardTrackGeometry(
   const { ballast, bed, rail, sleepers } = buildTrackMeshes(
     'Yard',
     paths,
-    { ballast: mats.yardBallastMat, bed: mats.yardTrackBedMat, rail: mats.brushedSteelMat, sleeper: mats.yardSleeperMat },
+    { ballast: mats.yardBallastMat, bed: mats.yardTrackBedMat, rail: mats.yardRailMat, sleeper: mats.yardSleeperMat },
     { joins, fixed, fixedFromS: (map.stopS ?? 0) + from, rangeM: Infinity }
   )
   if (map.stopS !== undefined) setLineJoins(`yard:${map.stopS}`, joins)

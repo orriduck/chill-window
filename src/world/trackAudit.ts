@@ -1,5 +1,5 @@
 import { SLEEPER_HALF_LENGTH_M, SLEEPER_WIDTH_M } from './trackSection'
-import { SleeperPoses, TRACK_SLEEPER_TOP_Y, type TrackNode, type TrackSink } from './trackSection'
+import { SleeperPoses, type TrackNode, type TrackSink } from './trackSection'
 import type { TrackNetwork } from './trackNetwork'
 
 export interface TrackReport {
@@ -9,7 +9,7 @@ export interface TrackReport {
   steps: [number, number, number][]
   /** Places between the sleeper ends of a track without a bed. */
   holes: [number, number][]
-  /** Places where a bed stands over the sleepers of a track: [x, z, height]. */
+  /** Places where a bed stands up to the rail heads of a track: [x, z, height]. */
   bedOverRail: [number, number, number][]
   sleepers: number
   triangles: number
@@ -17,6 +17,8 @@ export interface TrackReport {
 
 const CELL_M = 4
 const STEP_M = 0.05
+/** Stones from here up reach the head of the rail; a buried sleeper of a siding is not a fault. */
+const COVERED_Y = -0.08
 const key = (x: number, z: number): string => `${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`
 
 /** Lays the tracks of a network and measures the result; `every` thins out the points along the tracks, `look` limits them to the nodes that count. */
@@ -56,7 +58,7 @@ export function auditTrackNetwork(net: TrackNetwork, every = 1, look: (n: TrackN
           if (!h.length) { if (!covered) report.holes.push([x, z]); continue }
           const lo = Math.min(...h), hi = Math.max(...h)
           if (hi - lo > STEP_M) report.steps.push([x, z, hi - lo])
-          if (hi > n.y + a * (n.cant ?? 0) + TRACK_SLEEPER_TOP_Y + 0.03 && Math.abs(a) < 1) report.bedOverRail.push([x, z, hi - n.y])
+          if (hi > n.y + a * (n.cant ?? 0) + COVERED_Y && Math.abs(a) < 1) report.bedOverRail.push([x, z, hi - n.y])
         }
       }
     }

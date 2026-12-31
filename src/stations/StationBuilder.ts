@@ -35,8 +35,7 @@ import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { trackMaterials } from '../world/trackGeometry'
 import { hasOverheadLine } from '../world/electrification'
-import { signalFamilyForCountry } from '../world/trackside/signalStyles'
-import { sleeperKindForFamily } from '../world/trackside/sleepers'
+import { sleeperKindAtS } from '../world/trackside/sleepers'
 import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/staticMerge'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
@@ -3198,14 +3197,14 @@ export class StationManager {
             : desc.stationStyle === 'granite-terminal'
               ? this.urbanRegionalMats[3]
               : this.urbanRegionalMats[0]
-      const yardTrack = trackMaterials(sleeperKindForFamily(signalFamilyForCountry(desc.country)))
+      const yardTrack = trackMaterials(sleeperKindAtS(desc.stopS))
       const yardMats: YardArchitectMaterials = {
         signalRedMat: this.swissRedMat,
         stoneMat: this.stoneMat,
         safetyYellowMat: this.safetyYellowMat,
         timberDarkMat: this.timberDarkMat,
         yardSleeperMat: yardTrack.sleeper,
-        yardTrackBedMat: yardTrack.bed,
+        yardTrackBedMat: yardTrack.bed, yardRailMat: yardTrack.rail,
         yardBallastMat: yardTrack.ballast,
         cedarSlatMat: this.cedarSlatMat,
         limestoneMat: this.limestoneMat,
@@ -3586,13 +3585,13 @@ export class StationManager {
 
         if (desc.stationStyle === 'granite-terminal' && desc.stationTier === 'regional' && desc.settlementScale !== 'arctic-hub') {
           // Real-photo Granite Stone Regional Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
-          const yardTrack = trackMaterials(sleeperKindForFamily(signalFamilyForCountry(desc.country)))
+          const yardTrack = trackMaterials(sleeperKindAtS(desc.stopS))
           buildBergenGraniteTerminal(staticRoot, houseX, houseGroundY, {
             stoneMat: this.stoneMat,
             safetyYellowMat: this.safetyYellowMat,
             timberDarkMat: this.timberDarkMat,
             yardSleeperMat: yardTrack.sleeper,
-            yardTrackBedMat: yardTrack.bed,
+            yardTrackBedMat: yardTrack.bed, yardRailMat: yardTrack.rail,
             yardBallastMat: yardTrack.ballast,
             cedarSlatMat: this.cedarSlatMat,
             limestoneMat: this.limestoneMat,

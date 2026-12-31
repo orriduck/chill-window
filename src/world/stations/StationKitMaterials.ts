@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { facadeBrickCoverage } from './facadeBrickFilter'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
-import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
+import { BALLAST_BUMP, ballastSurface, bedContactShade, bedSurfaceNode, paintedSleeperShare, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
 import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
@@ -839,7 +839,7 @@ export function createStationKitMaterials(
   const bAcross = span.x
   const bAlong = span.y
   const acrossPx = fwidth(bAcross).max(0.0005)
-  const sleeperCov = sleeperCoverage(bAcross, bAlong)
+  const sleeperCov = sleeperCoverage(bAcross, bAlong).mul(paintedSleeperShare())
   const railD = abs(abs(bAcross).sub(0.7175))
   const railSharp = smoothstep(float(0.036).add(acrossPx), float(0.036).sub(acrossPx), railD)
   const railCov = mix(railSharp, float(0.072).div(acrossPx.mul(2).max(0.072)), smoothstep(0.05, 0.2, acrossPx).mul(step(railD, acrossPx.add(0.036))))
@@ -1036,7 +1036,7 @@ export function createStationKitMaterials(
 
   // Subtle winter snow dusting on plowed street gutters and rail ballast shoulders (zero change in warm/no-snow seasons).
   const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).mul(activeSnowMask)
-  const bedBaseCol = mix(mix(ballastCol, uSleeperColour, sleeperCov), color('#6b5d52'), railCov.min(1))
+  const bedBaseCol = mix(mix(ballastCol.mul(bedContactShade(bAcross, bAlong)), uSleeperColour, sleeperCov), color('#6b5d52'), railCov.min(1))
   const bedSnowAmt = shoulder.mul(0.55).add(float(1).sub(railCov.min(1)).mul(0.22)).mul(activeSnowMask)
   const bedCol = mix(bedBaseCol, kitSnowCol, bedSnowAmt.clamp(0.0, 0.65))
 
@@ -1132,8 +1132,8 @@ export function createStationKitMaterials(
     out.assign(mix(out, bedCol, isBed))
 
     const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
-    const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
-    const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
+    const rustCol = mix(vec3(0.05, 0.03, 0.022), vec3(0.155, 0.09, 0.056), rlGrain)
+    const headCol = color('#cfd0cd').mul(float(0.84).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
     const trackCol = mix(rustCol, headCol, isHead)
     out.assign(mix(out, trackCol, isSteel))
 
@@ -1245,7 +1245,7 @@ export function createStationKitMaterials(
     out.assign(mix(out, mix(float(0.26), float(0.12), uWetness), isHead))
     return out
   })()
-  road.metalnessNode = isHead.mul(0.85).max(isRib.mul(0.34))
+  road.metalnessNode = isHead.mul(0.5).max(isRib.mul(0.34))
   road.normalNode = Fn(() => {
     const roadMicroMask = streetish.max(splatAsphaltMask).max(bridgeWallMask).mul(float(1).sub(activeSnowMask.mul(0.85))).mul(float(1).sub(kitPuddleMask)).toVar()
     const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14))).toVar()

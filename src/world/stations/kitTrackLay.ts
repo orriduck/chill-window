@@ -11,6 +11,8 @@ export const RAIL_STEEL_CODE = 9
 const PLAIN_CODE = 3
 /** 3D rails past this from the line are thinner than a pixel. */
 const RAIL_3D_MAX_M = 150
+/** Web and foot of a rail are smaller than a pixel past this from the line. */
+const FINE_RAIL_MAX_M = 40
 /** Past this from the line the trough and the ridges of the ballast are thinner than a pixel. */
 const PLAIN_BED_FROM_M = 150
 /** The parts of a switch are smaller than a pixel past this from the line. */
@@ -147,10 +149,10 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
   const sinkOf = (to: Pieces): TrackSink => ({
     quad(part, v, n, uv) {
       const bed = part === 'bed' || part === 'shoulder'
-      to.for(v).quad(v, (k) => n[k], bed ? BED_TINT : part === 'railHead' ? RAIL_HEAD : RAIL_RUST, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, (k) => uv[k], part !== 'railSide')
+      to.for(v).quad(v, (k) => n[k], bed ? BED_TINT : part === 'railHead' ? RAIL_HEAD : part === 'railSeat' ? PLATE : RAIL_RUST, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, (k) => uv[k], n[0][1] > 0.5)
     }
   })
-  const bedSink = sinkOf(beds), railSink = sinkOf(steel)
+  const bedSink = sinkOf(beds), railSink = sinkOf(steel), coarseSink: TrackSink = { ...railSink, coarse: true }
   let lineM = 0, at = 0, last = -1, bedM = 0, rail3dM = 0
   yield* net.lay({
     laid: ({ track, p, q }) => {
@@ -166,7 +168,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
     rails: ({ p, q }) => {
       if (lineM >= RAIL_3D_MAX_M) return null
       rail3dM += q.along - p.along
-      return railSink
+      return lineM < FINE_RAIL_MAX_M ? railSink : coarseSink
     },
     sleepers: input.sleepers ? (track) => (track < fixed || lineM < SLEEPER_3D_MAX_M ? poses : null) : undefined
   })

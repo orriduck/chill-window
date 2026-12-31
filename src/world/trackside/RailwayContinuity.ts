@@ -15,7 +15,7 @@ import {
   uniform,
   uv
 } from 'three/tsl'
-import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
+import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale, WireRibbon } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
 import { roadBlocksFence } from '../roadClearance'
 import { trackGrassShare } from '../trackClearance'
@@ -194,8 +194,8 @@ interface GuardrailRunPoint {
 export class RailwayContinuitySystem {
   readonly group = new THREE.Group()
   private readonly uWirePxScale = uniform(0.00075)
-  private readonly wireMat: THREE.MeshBasicNodeMaterial
-  private readonly wireMesh: THREE.Mesh
+  readonly wireMat: THREE.MeshBasicNodeMaterial
+  private readonly wires: WireRibbon
   private readonly fenceMat: THREE.MeshStandardNodeMaterial
   private readonly handrailMat: THREE.MeshStandardNodeMaterial
   private readonly postsMat: THREE.MeshStandardNodeMaterial
@@ -212,7 +212,7 @@ export class RailwayContinuitySystem {
   constructor() {
     this.group.name = 'RailwayContinuity'
     this.wireMat = createCatenaryWireMaterial(this.uWirePxScale)
-    this.wireMesh = this.allocateWireRibbonMesh()
+    this.wires = new WireRibbon(this.maxWireQuads, this.wireMat, 'PooledCatenaryWire')
 
     this.fenceMat = createChainLinkFenceMaterial()
     this.handrailMat = createGuardrailHandrailMaterial()
@@ -224,38 +224,7 @@ export class RailwayContinuitySystem {
     this.handrailMesh = this.allocateRibbonMesh(this.maxGuardSegs * 6, this.handrailMat, 'TracksideGuardrailHandrail')
     this.postsMesh = this.allocateRibbonMesh(this.maxGuardSegs, this.postsMat, 'TracksideGuardrailPosts')
 
-    this.group.add(this.wireMesh, this.fenceMesh, this.handrailMesh, this.postsMesh)
-  }
-
-  private allocateWireRibbonMesh(): THREE.Mesh {
-    const maxQuads = this.maxWireQuads
-    const positions = new Float32Array(maxQuads * 4 * 3)
-    const tangents = new Float32Array(maxQuads * 4 * 3)
-    const sides = new Float32Array(maxQuads * 4)
-    const indices = new Uint32Array(maxQuads * 6)
-    for (let q = 0; q < maxQuads; q++) {
-      const v0 = q * 4
-      const i0 = q * 6
-      indices[i0] = v0
-      indices[i0 + 1] = v0 + 1
-      indices[i0 + 2] = v0 + 2
-      indices[i0 + 3] = v0 + 1
-      indices[i0 + 4] = v0 + 3
-      indices[i0 + 5] = v0 + 2
-    }
-    const geom = new THREE.BufferGeometry()
-    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    geom.setAttribute('aWireTangent', new THREE.BufferAttribute(tangents, 3))
-    geom.setAttribute('aWireSide', new THREE.BufferAttribute(sides, 1))
-    geom.setIndex(new THREE.BufferAttribute(indices, 1))
-    geom.setDrawRange(0, 0)
-    const mesh = new THREE.Mesh(geom, this.wireMat)
-    mesh.name = 'PooledCatenaryWire'
-    mesh.visible = false
-    mesh.frustumCulled = false
-    mesh.castShadow = false
-    mesh.receiveShadow = false
-    return mesh
+    this.group.add(this.wires.mesh, this.fenceMesh, this.handrailMesh, this.postsMesh)
   }
 
   updateCamera(camera?: THREE.Camera): void {
@@ -327,15 +296,6 @@ export class RailwayContinuitySystem {
   }
 
   private rebuildOverheadWires(centerS: number, ctx: RailwayContinuityContext): void {
-    const geom = this.wireMesh.geometry
-    const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
-    const tanAttr = geom.getAttribute('aWireTangent') as THREE.BufferAttribute
-    const sideAttr = geom.getAttribute('aWireSide') as THREE.BufferAttribute
-    const pos = posAttr.array as Float32Array
-    const tan = tanAttr.array as Float32Array
-    const side = sideAttr.array as Float32Array
-    const maxQuads = this.maxWireQuads
-
     const stepM = 4
     const startS = Math.floor((centerS - WIRE_GEOM_BACK_M) / stepM) * stepM
     const endS = Math.ceil((centerS + WIRE_GEOM_AHEAD_M) / stepM) * stepM
@@ -361,27 +321,7 @@ export class RailwayContinuitySystem {
       return baseY + Math.min(free, UNDER_DECK_MESSENGER_M + (deck / UNDER_DECK_RAMP_M) * (MESSENGER_Y - UNDER_DECK_MESSENGER_M))
     }
 
-    let quadCount = 0
-    const pushWireQuad = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, share = 1) => {
-      if (quadCount >= maxQuads) return
-      const dx = bx - ax, dy = by - ay, dz = bz - az
-      const len = Math.hypot(dx, dy, dz)
-      if (len < 1e-4) return
-      const tx = dx / len, ty = dy / len, tz = dz / len
-      const p = quadCount * 12
-      const sOff = quadCount * 4
-      pos[p] = ax; pos[p + 1] = ay; pos[p + 2] = az
-      pos[p + 3] = bx; pos[p + 4] = by; pos[p + 5] = bz
-      pos[p + 6] = ax; pos[p + 7] = ay; pos[p + 8] = az
-      pos[p + 9] = bx; pos[p + 10] = by; pos[p + 11] = bz
-      for (let k = 0; k < 4; k++) {
-        const tp = p + k * 3
-        tan[tp] = tx; tan[tp + 1] = ty; tan[tp + 2] = tz
-      }
-      side[sOff] = -share; side[sOff + 1] = -share; side[sOff + 2] = share; side[sOff + 3] = share
-      quadCount++
-    }
-
+    this.wires.start()
     let prevSmp: SplineSample | null = null
     for (let s = startS; s <= endS; s += stepM) {
       const smp = ctx.sampleLocal(s)
@@ -399,21 +339,16 @@ export class RailwayContinuitySystem {
             const bx = smp.pos.x + smp.flatRight.x * latB
             const bz = smp.pos.z + smp.flatRight.z * latB
             const upper = messengerY(smp.s, smp.pos.y, smp.tunnelFactor > 0.28)
-            pushWireQuad(ax, prevSmp.pos.y + CONTACT_Y, az, bx, smp.pos.y + CONTACT_Y, bz)
-            pushWireQuad(ax, messengerY(prevSmp.s, prevSmp.pos.y, prevSmp.tunnelFactor > 0.28), az, bx, upper, bz)
-            if (s % DROPPER_PITCH_M === 0) pushWireQuad(bx, smp.pos.y + CONTACT_Y, bz, bx, upper, bz, DROPPER_SHARE)
+            this.wires.push(ax, prevSmp.pos.y + CONTACT_Y, az, bx, smp.pos.y + CONTACT_Y, bz)
+            this.wires.push(ax, messengerY(prevSmp.s, prevSmp.pos.y, prevSmp.tunnelFactor > 0.28), az, bx, upper, bz)
+            if (s % DROPPER_PITCH_M === 0) this.wires.push(bx, smp.pos.y + CONTACT_Y, bz, bx, upper, bz, DROPPER_SHARE)
           }
         }
       }
       prevSmp = smp
     }
 
-    posAttr.needsUpdate = true
-    tanAttr.needsUpdate = true
-    sideAttr.needsUpdate = true
-    const idxCount = quadCount * 6
-    geom.setDrawRange(0, idxCount)
-    this.wireMesh.visible = idxCount > 0
+    this.wires.finish()
   }
 
   private rebuildChainLinkFence(centerS: number, ctx: RailwayContinuityContext): void {
@@ -707,7 +642,7 @@ export class RailwayContinuitySystem {
     fenceUsesAlphaTest: boolean
   } {
     return {
-      wireDrawCount: this.wireMesh.geometry.drawRange.count,
+      wireDrawCount: this.wires.mesh.geometry.drawRange.count,
       fenceDrawCount: this.fenceMesh.geometry.drawRange.count,
       handrailDrawCount: this.handrailMesh.geometry.drawRange.count,
       postsDrawCount: this.postsMesh.geometry.drawRange.count,
@@ -716,7 +651,7 @@ export class RailwayContinuitySystem {
   }
 
   dispose(): void {
-    this.wireMesh.geometry.dispose()
+    this.wires.mesh.geometry.dispose()
     this.wireMat.dispose()
     this.fenceMesh.geometry.dispose()
     this.handrailMesh.geometry.dispose()

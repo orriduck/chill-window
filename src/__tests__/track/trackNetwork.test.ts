@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { TrackNetwork } from '../../world/trackNetwork'
 import { SleeperPoses, type TrackPathPoint, trackNodes } from '../../world/trackGeometry'
 import { auditTrackNetwork } from '../../world/trackAudit'
+import { TRACK_SLEEPER_TOP_Y } from '../../world/trackSection'
+
+/** The steel plate on a shared bearer. */
+const PLATE = 0.01
 
 const straight = (x: number, z0 = 0, z1 = 160, y = 0): TrackPathPoint[] => Array.from({ length: (z1 - z0) / 8 + 1 }, (_, i) => [x, y, z0 + i * 8])
 /** Leaves x = 0 at z = 40 and runs `apart` metres beside it from z = 100. */
@@ -67,7 +71,7 @@ describe('one surface for all tracks', () => {
     const seats: number[][][] = [], sink = { quad(part: string, v: readonly (readonly number[])[], normals: readonly (readonly number[])[]) { if (part === 'railSeat' && normals[0][1] > 0.9) seats.push(v.map(p => [...p])) } }
     for (const _ of net.lay({ sink: () => null, rails: () => sink, sleepers: () => poses })) void _
     for (const center of [0, 2.65]) for (const rail of [-0.7175, 0.7175]) {
-      const x = center + rail, expectedSeat = rail * cant - 0.11
+      const x = center + rail, expectedSeat = rail * cant + TRACK_SLEEPER_TOP_Y
       const supporting = []
       for (let k = 0; k < poses.count; k++) {
         const i = k * 8, d = poses.data, across = x - d[i], half = d[i + 5] * 1.3
@@ -78,7 +82,7 @@ describe('one surface for all tracks', () => {
       }
       for (const v of seats) {
         if (v[0][2] < 20 || v[0][2] > 60 || x < Math.min(...v.map(p => p[0])) || x > Math.max(...v.map(p => p[0]))) continue
-        const top = v[0][1] + (x - v[0][0]) * cant
+        const top = v[0][1] - PLATE + (x - v[0][0]) * cant
         expect(top).toBeLessThanOrEqual(expectedSeat + 0.001)
         if (Math.abs(top - expectedSeat) < 0.001) supporting.push(v[0][2])
       }
@@ -96,11 +100,11 @@ describe('one surface for all tracks', () => {
       const p=poses.data.slice(i*8,i*8+8),half=p[5]*1.3
       expect(Math.abs(2*half*p[7])).toBeLessThan(.1)
     }
-    for(const v of seats) expect(Math.max(...v.map(p=>p[1]))).toBeLessThanOrEqual(Math.max(...net.tracks.flatMap(t=>t.nodes.map(n=>n.y)))-.109)
+    for(const v of seats) expect(Math.max(...v.map(p=>p[1]))).toBeLessThanOrEqual(Math.max(...net.tracks.flatMap(t=>t.nodes.map(n=>n.y)))+TRACK_SLEEPER_TOP_Y+PLATE+.001)
     for(const [index,center] of [[0,0],[1,.04]]) for(const offset of [-.7175,.7175]) {
       const railTop=net.tracks[index].nodes[4].y
-      const x=center+offset,expected=railTop-.11
-      const supported=seats.some(v=>x>=Math.min(...v.map(p=>p[0]))&&x<=Math.max(...v.map(p=>p[0]))&&Math.abs(v[0][1]-expected)<.001)
+      const x=center+offset,expected=railTop+TRACK_SLEEPER_TOP_Y
+      const supported=seats.some(v=>x>=Math.min(...v.map(p=>p[0]))&&x<=Math.max(...v.map(p=>p[0]))&&Math.abs(v[0][1]-PLATE-expected)<.001)
       const onBearer=Array.from({length:poses.count},(_,k)=>poses.data.slice(k*8,k*8+8)).some(p=>Math.abs(x-p[0])<=p[5]*1.3&&Math.abs(p[1]+(x-p[0])*p[7]-expected)<.001)
       expect(supported||onBearer).toBe(true)
     }

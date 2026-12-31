@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalLocal, normalWorld, normalWorldGeometry, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
 import { buildMicroDetailPerturb } from './surfaceShading'
+import type { SleeperKind } from './trackside/sleepers'
 import { GAUGE_HALF_M, SLEEPER_FILL, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M } from './trackSection'
 
 export * from './trackSection'
@@ -14,7 +15,7 @@ type FloatNode = any
 export const BRIDGE_BED_Y = -0.32
 
 /** Height a sleeper top stands above the ballast between sleepers; at grazing views it hides the ballast behind it. */
-export const SLEEPER_RELIEF_M = 0.09
+export const SLEEPER_RELIEF_M = 0.04
 
 function sleeperVisibleFill(along: FloatNode): FloatNode {
   const toCam = cameraPosition.sub(positionWorld)
@@ -59,71 +60,53 @@ export function sleeper3dOpacity(cameraDistM: FloatNode): FloatNode {
   return step(screenIgn(), keep)
 }
 
-let yardSleeperGeom: THREE.BoxGeometry | null = null
-/** Shared 3D sleeper box: x across the track, z along it. */
-export function sharedSleeperGeometry(): THREE.BoxGeometry {
-  yardSleeperGeom ??= new THREE.BoxGeometry(SLEEPER_HALF_LENGTH_M * 2, 0.12, SLEEPER_WIDTH_M)
-  return yardSleeperGeom
-}
-
-/** 3D sleeper material that dithers out by camera distance onto the bed pattern.
- *  Adds per-tie wood/concrete tonal variation, center-gauge oil/brake-dust shading, and
- *  forged-iron tie-plate/fastener contrast at both rail seats (0 new textures). */
-export function createSleeperMaterial(base: { color: string; map?: THREE.Texture | null; normalMap?: THREE.Texture | null }): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({
-    color: base.color,
-    map: base.map ?? null,
-    normalMap: base.normalMap ?? null,
-    roughness: 0.92,
-    metalness: 0.04,
-    alphaTest: 0.5
-  })
+/**
+ * 3D sleeper material that dithers out by camera distance onto the bed pattern. Concrete is cast and pale with rust below
+ * the rails; timber is grey-brown creosoted wood with cracks along its grain. No map: the noise is shared.
+ */
+export function createSleeperMaterial(kind: SleeperKind): THREE.MeshStandardNodeMaterial {
+  const mat = new THREE.MeshStandardNodeMaterial({ alphaTest: 0.5 })
   mat.name = 'TrackSleeper3d'
-  const baseCol = color(base.color)
-  const topMask = smoothstep(float(0.55), float(0.85), normalLocal.y)
-  const absX = abs(positionLocal.x)
-  const absZ = abs(positionLocal.z)
-  const railDist = abs(absX.sub(float(GAUGE_HALF_M)))
-  const plateMask = smoothstep(float(0.175), float(0.135), railDist)
-    .mul(smoothstep(float(0.125), float(0.085), absZ))
-    .mul(topMask)
-  const clipMask = smoothstep(float(0.135), float(0.105), abs(railDist.sub(float(0.095))))
-    .mul(smoothstep(float(0.065), float(0.035), absZ))
-    .mul(topMask)
-
+  mat.userData.sleeperKind = kind
+  const timber = kind === 'timber'
+  const part = attribute('aPart', 'float')
+  const isRust = step(0.5, part).mul(step(part, 1.5)), isClip = step(1.5, part).mul(step(part, 2.5)), isPad = step(2.5, part)
+  const absX = abs(positionLocal.x), railDist = abs(absX.sub(float(GAUGE_HALF_M)))
+  const world = worldXZ(), tie = tslNoise2D(floor(world.mul(1.65)).mul(0.37).add(vec2(7.1, 13.4)))
+  // Metres along and across the sleeper itself, shifted for each one.
+  const own = vec2(positionGeometry.x, positionGeometry.z).add(tie.mul(37))
+  const grain = timber ? tslNoise2D(own.mul(vec2(1.6, 62))) : tslNoise2D(own.mul(46))
+  const blotch = tslNoise2D(own.mul(timber ? vec2(2.2, 9) : vec2(5, 5)))
   mat.colorNode = Fn(() => {
-    const texRgb: FloatNode = base.map ? texture(base.map, uv()).rgb : vec3(1.0, 1.0, 1.0)
-    const tieCell = floor(worldXZ().mul(1.65)).toVar()
-    const tieHash = tslNoise2D(tieCell.mul(0.37).add(vec2(7.1, 13.4))).toVar()
-    const grain = tslNoise2D(worldXZ().mul(vec2(2.8, 0.95))).toVar()
-    // Subtle wood/concrete weathering & per-tie tonal variation
-    const toneVar = mix(float(0.80), float(1.16), tieHash.mul(0.68).add(grain.mul(0.32))).toVar()
-    const warmShift = mix(vec3(0.96, 0.95, 0.92), vec3(1.06, 1.00, 0.94), tieHash).toVar()
-    const col = baseCol.mul(texRgb).mul(toneVar).mul(warmShift).toVar()
-    // Center-gauge oil/diesel drip & brake-dust patina along sleeper top
-    const gaugeOil = smoothstep(float(0.62), float(0.12), absX)
-      .mul(mix(float(0.32), float(0.88), grain))
-      .mul(topMask)
-      .toVar()
-    const rustBand = smoothstep(float(0.34), float(0.04), railDist).mul(topMask).toVar()
-    col.assign(mix(col, col.mul(vec3(0.56, 0.54, 0.52)), gaugeOil.mul(0.58)))
-    col.assign(mix(col, col.mul(vec3(0.76, 0.56, 0.44)), rustBand.mul(0.42)))
-    // Dark oxidized forged-iron tie plate + subtle steel fastener clip edge highlights
-    col.assign(mix(col, color('#2c241f'), plateMask.mul(0.88)))
-    col.assign(mix(col, color('#5d5854'), clipMask.mul(0.55)))
-    return col
+    const col = (timber
+      ? mix(mix(color('#4a3c32'), color('#7b7067'), blotch), color('#2c241f'), smoothstep(0.62, 0.86, grain).mul(0.75))
+      : mix(color('#8f8b83'), color('#b3aea4'), blotch).mul(mix(float(0.84), float(1.08), grain))).toVar()
+    col.assign(col.mul(mix(float(0.78), float(1.16), tie)))
+    col.assign(mix(col, col.mul(vec3(0.55, 0.52, 0.5)), smoothstep(0.6, 0.1, absX).mul(blotch).mul(0.75)))
+    col.assign(mix(col, col.mul(vec3(0.72, 0.53, 0.4)), smoothstep(0.3, 0.07, railDist).mul(timber ? 0.45 : 0.6)))
+    // Dirt from the stones around the foot of the sleeper.
+    col.assign(col.mul(mix(float(0.55), float(1), smoothstep(float(0.012), float(0.055), positionGeometry.y))))
+    col.assign(mix(col, mix(color('#45352b'), color('#6b5140'), grain), isRust))
+    col.assign(mix(col, color('#54483f'), isClip))
+    return mix(col, color('#3b3a38'), isPad)
   })()
-
-  mat.roughnessNode = Fn(() => {
-    const grain = tslNoise2D(worldXZ().mul(vec2(2.4, 1.1))).toVar()
-    const baseR = mix(float(0.84), float(0.96), grain).toVar()
-    const plateR = mix(baseR, float(0.56), plateMask).toVar()
-    return mix(plateR, float(0.42), clipMask)
-  })()
-
-  mat.metalnessNode = plateMask.mul(0.48).add(clipMask.mul(0.24)).clamp(0.04, 0.78)
+  mat.roughnessNode = mix(mix(float(timber ? 0.8 : 0.86), float(0.96), blotch), float(0.62), isClip.max(isRust))
+  mat.metalnessNode = isClip.max(isRust).mul(0.3)
   mat.opacityNode = sleeper3dOpacity(cameraPosition.sub(positionWorld).length())
   return mat
+}
+
+/** Share of the painted sleepers in the bed: none where the solid ones stand. */
+export function paintedSleeperShare(): FloatNode {
+  return smoothstep(SLEEPER_3D_FADE_START_M - 18, SLEEPER_3D_FADE_START_M, cameraPosition.sub(positionWorld).length())
+}
+
+/** Light that reaches the stones beside a sleeper and below a rail; near the camera only. */
+export function bedContactShade(across: FloatNode, along: FloatNode): FloatNode {
+  const d = abs(fract(along.div(SLEEPER_PITCH_M).add(0.5)).sub(0.5)).mul(SLEEPER_PITCH_M).sub(SLEEPER_WIDTH_M / 2)
+  const sleeper = smoothstep(0.085, 0.0, d).mul(smoothstep(SLEEPER_HALF_LENGTH_M + 0.08, SLEEPER_HALF_LENGTH_M - 0.02, abs(across)))
+  const rail = smoothstep(0.17, 0.05, abs(abs(across).sub(GAUGE_HALF_M)))
+  return float(1).sub(sleeper.mul(0.42).max(rail.mul(0.5)).mul(float(1).sub(paintedSleeperShare())))
 }
 
 /** Ballast coordinates in metres on the stones themselves: the world position on the top, across and along the track on a slope. */
@@ -231,7 +214,7 @@ export function createTrackBedMaterial(sleeper: string | FloatNode | null, onLin
     mat.normalNode = ballastNormalNode(normalTS)
     return mat
   }
-  const cov = sleeperCoverage(uv().x, uv().y)
+  const cov = sleeperCoverage(uv().x, uv().y).mul(paintedSleeperShare())
   const baseSleeper = typeof sleeper === 'string' ? color(sleeper) : sleeper
   const variedSleeper = Fn(() => {
     const tieIdx = floor(uv().y.div(SLEEPER_PITCH_M)).toVar()
@@ -244,7 +227,7 @@ export function createTrackBedMaterial(sleeper: string | FloatNode | null, onLin
     col.assign(mix(col, color('#2c241f'), plate.mul(0.68)))
     return col
   })()
-  mat.colorNode = wetStone(mix(ballast, variedSleeper, cov))
+  mat.colorNode = wetStone(mix(ballast.mul(bedContactShade(uv().x, uv().y)), variedSleeper, cov))
   mat.roughnessNode = wetSheen(mix(roughness, float(0.88), cov))
   mat.normalNode = ballastNormalNode(normalTS, float(1).sub(cov))
   return mat

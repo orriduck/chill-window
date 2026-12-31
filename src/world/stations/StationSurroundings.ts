@@ -72,8 +72,7 @@ import { LineJoins, setLineJoins } from '../lineJoins'
 import { setTrackClearance } from '../trackClearance'
 import { setRoadClearance } from '../roadClearance'
 import { SLEEPER_PATTERN_COLOUR, createSleeperField, disposeTracks, trackMaterials, type TrackPathPoint } from '../trackGeometry'
-import { signalFamilyForCountry } from '../trackside/signalStyles'
-import { sleeperKindForFamily, type SleeperKind } from '../trackside/sleepers'
+import { sleeperKindAtS, type SleeperKind } from '../trackside/sleepers'
 import { roadMarkingColours } from './roadMarkingRules'
 import {
   type ActiveRoadSplat,
@@ -1167,7 +1166,7 @@ export class StationSurroundingsSystem {
     group.add(bakedRoot)
     const key = this.kitKey(id, stopS)
     const country = GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country
-    const sleeperKind = sleeperKindForFamily(signalFamilyForCountry(country))
+    const sleeperKind = sleeperKindAtS(stopS)
     const roadPaint = { ...roadMarkingColours(country), sleeper: new THREE.Color(SLEEPER_PATTERN_COLOUR[sleeperKind]).getHex() }
     const brickShare = country === 'USA' || country === 'Canada' || country === 'United Kingdom' ? 1 : 0
     const kit: ActiveKit = {
