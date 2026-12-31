@@ -689,6 +689,7 @@ export class WorldSpline {
 
     if (minS > curPosMax + AUTO_REBASE_JUMP_M || maxS < curNegMin - AUTO_REBASE_JUMP_M) {
       const center = (minS + maxS) * 0.5
+      this.rebaseVersion++
       this.frameVersion++
       this.anchorS = Math.floor(center / STEP_M) * STEP_M
       pos.reset()

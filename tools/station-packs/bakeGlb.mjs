@@ -18,7 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
-import { blockedTrees, clearProvidenceStreets, clearStationStreets, MEQC_CLEAR_STATIONS, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
+import { ALPINE_CLEAR_STATIONS, blockedTrees, clearProvidenceStreets, clearStationStreets, MEQC_CLEAR_STATIONS, NEC_CLEAR_STATIONS, streetClearance, ZEPHYR_CLEAR_STATIONS } from './streetClearance.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
@@ -742,7 +742,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
   // Check the quantized road, including junction flares, while the placer still has its terrain.
-  const blocked = NEC_CLEAR_STATIONS.has(id) ? streetClearance(scene, geomMod.ROAD_MARK_CODE, id) : undefined
+  const blocked = NEC_CLEAR_STATIONS.has(id) || ALPINE_CLEAR_STATIONS.has(id) ? streetClearance(scene, geomMod.ROAD_MARK_CODE, id) : undefined
   const props = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
   drain(geomMod.buildStreetProps(kit, placer, below, props, {
     roadGraph: compiledRoadGraph,

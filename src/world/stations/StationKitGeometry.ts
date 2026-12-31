@@ -1091,10 +1091,19 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = placer.ground(p.cx, p.cz)
-    const y1 = g.mid + Math.max(4, row[0] / 10)
+    const ob = orientedBox(p.xs, p.zs)
+    const minDim = Math.min(ob.hu, ob.hv) * 2
+    let canopyH = Math.max(4, row[0] / 10)
+    if (ALPINE_OPEN_STATIONS.has(kit.id)) {
+      // Narrow untagged OSM building=roof strips (e.g. 0.7-1.9 m bus/stair edges defaulted to 7 m)
+      // extrude into floating concrete U-bracket tables over roads and tracks.
+      if (minDim < 2.0) continue
+      if (minDim < 2.8 && row[0] >= 65) canopyH = 3.2
+    }
+    const y1 = g.mid + canopyH
     walls(acc, p.xs, p.zs, y1 - 0.6, () => y1, rgb(CANOPY), SURF_PLAIN)
     cap(acc, p.xs, p.zs, y1, rgb(CANOPY), SURF_PLAIN)
-    canopyPosts(acc, placer, orientedBox(p.xs, p.zs), y1 - 0.6)
+    canopyPosts(acc, placer, ob, y1 - 0.6)
   }
 }
 
@@ -2578,6 +2587,7 @@ const ASPHALT = 0x3b3d40
 export const ROAD_MARK_CODE = 16
 /** Tint alpha code of a zebra crossing strip. */
 export const ROAD_ZEBRA_CODE = 15
+const ALPINE_OPEN_STATIONS = new Set(['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'])
 const ZEBRA_CLASS_MAX = 6
 /** Crossings only where a street of this class or busier meets another (tertiary and up). */
 const ZEBRA_MAJOR_MAX = 4
@@ -2846,7 +2856,7 @@ export function crossingPaths(kit: StationKitData, junctions: Map<string, number
     if (kept.some(e => {
       // A short link can put a second zebra directly behind the
       // first, or a few isolated bars beside the wider crossing.
-      if (kit.id === 'boston-south' || kit.id === 'quebec-city' || kit.id === 'waterville-me' || kit.id === 'saint-georges-qc' || kit.id === 'jackman-me') {
+      if (kit.id === 'boston-south' || kit.id === 'quebec-city' || kit.id === 'waterville-me' || kit.id === 'saint-georges-qc' || kit.id === 'jackman-me' || ALPINE_OPEN_STATIONS.has(kit.id)) {
         const dx = cand.mx - e.mx, dy = cand.my - e.my
         const parallel = Math.abs(e.ux * cand.ux + e.uy * cand.uy) > 0.96
         const sameArm = Math.abs(dx * e.uy - dy * e.ux) < Math.min(cand.halfW, e.halfW)
