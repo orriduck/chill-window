@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu'
+import { getActiveSharedTextureCache } from '../../core/Assets'
+import { withAssetVersion } from '../../core/assetVersion'
+import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { facadeBrickCoverage } from './facadeBrickFilter'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { BALLAST_BUMP, ballastSurface, bedContactShade, bedSurfaceNode, paintedSleeperShare, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, frontFacing, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionView, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import {
   INTERIOR_FACES,
@@ -26,7 +29,7 @@ import {
   US_MW_LANE_M,
   US_MW_SHOULDER_M
 } from './roadMarkingRules'
-import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_HEDGE_LEAF_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import { yardGroundColor, yardGroundShare } from './yardGround'
 import { trainWindowSpillNode } from '../trainWindowSpill'
 import { REGION_PALETTE_UNIFORMS } from '../regions/RegionPaletteUniforms'
@@ -54,6 +57,8 @@ export interface StationKitMaterials {
   facadeNear: THREE.MeshStandardNodeMaterial
   facadeFar: THREE.MeshStandardNodeMaterial
   road: THREE.MeshStandardNodeMaterial
+  /** The same edge batches with leaf texture detail and no unused ground normal bindings. */
+  hedge: THREE.MeshStandardNodeMaterial
   /** Instanced street props (lamps, parked cars, bollards); colour per instance. */
   props: THREE.MeshStandardNodeMaterial
   /** Instanced intersection signals with simple shader-driven red/amber/green phase cycling (zero extra PointLights). */
@@ -1078,7 +1083,15 @@ export function createStationKitMaterials(
   const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
   // Edges beside a surveyed line: `span` is [along, height over the rail]. Joints fade before they get thinner than a pixel.
   const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
-  const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE)
+  const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE).max(isCode(EDGE_HEDGE_LEAF_CODE))
+  const isShoot = isCode(EDGE_HEDGE_LEAF_CODE).toVar()
+  const fallbackLeafUv = fract(span)
+  const leafOval = (x: number, y: number, rx: number, ry: number) => {
+    const q = fallbackLeafUv.sub(vec2(x, y)).div(vec2(rx, ry))
+    return float(1).sub(smoothstep(0.82, 1, q.dot(q)))
+  }
+  const shootStem = float(1).sub(smoothstep(0.018, 0.04, fallbackLeafUv.x.sub(0.5).abs())).mul(step(fallbackLeafUv.y, 0.88))
+  const shootLeaves = leafOval(0.32, 0.24, 0.16, 0.12).max(leafOval(0.64, 0.47, 0.15, 0.13)).max(leafOval(0.5, 0.77, 0.10, 0.16)).toVar()
   const isEdge = isStone.max(isRib).max(isCast).max(isHedge)
   const edgePx = fwidth(span.x).max(fwidth(span.y)).max(0.002)
   const line = (d: Node, half: number) => smoothstep(float(half).add(edgePx), float(half), d).mul(smoothstep(half * 14, half * 4, edgePx))
@@ -1148,9 +1161,11 @@ export function createStationKitMaterials(
     const rib = mix(float(0.5), ribWave, smoothstep(0.08, 0.02, edgePx))
     const ribPost = line(fract(span.x.div(4)).sub(0.5).abs().sub(0.5).abs().mul(4), 0.07)
     const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
-    const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
+    const leafTone = texture(noiseTex, p.xz.mul(1.4).add(p.y.mul(0.7))).g
     const hedgeLin = rTint.xyz.mul(rTint.xyz)
-    const hedgeCol = mix(hedgeLin.mul(vec3(0.40, 0.48, 0.30)), color('#2b3f20'), float(0.55)).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.48).add(leaf.mul(1.15))).mul(float(0.64).add(smoothstep(0, 1.2, span.y).mul(0.46)))
+    const hedgeCol = mix(hedgeLin.mul(vec3(0.40, 0.48, 0.30)), color('#2b3f20'), float(0.55)).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.74).add(leafTone.mul(0.32)))
+    const shootCol = mix(rTint.xyz.mul(vec3(0.24, 0.2, 0.12)), hedgeCol.mul(1.12), shootLeaves)
+
     const foot = smoothstep(1.8, 0.0, span.y).mul(0.28)
     const masonryRaw = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot)).toVar()
     const masonry = buildWallGroundAndEaveAo(masonryRaw, {
@@ -1163,7 +1178,7 @@ export function createStationKitMaterials(
       overhangDarken: 0.32,
       tonalAmp: 0.13
     }).toVar()
-    const edgeRaw = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).toVar()
+    const edgeRaw = mix(mix(masonry, ribCol, isRib), mix(hedgeCol, shootCol, isShoot), isHedge).toVar()
     const edgeCol = buildWeatherWetnessAlbedo(edgeRaw, {
       uWetness,
       snowMask: activeSnowMask,
@@ -1229,7 +1244,7 @@ export function createStationKitMaterials(
     out.assign(mix(out, float(KIT_PUDDLE_ROUGHNESS_FLOOR), kitPuddleMask))
     const edgeDryRough = mix(
       mix(float(0.84).add(edgeGrain.r.mul(0.10)), float(0.82).add(edgeMacro.g.mul(0.10)).sub(stain.mul(0.1)), isCast),
-      mix(float(0.44), float(0.94), isHedge),
+      mix(float(0.44), float(0.9).add(edgeGrain.g.mul(0.08)), isHedge),
       isRib.max(isHedge)
     ).toVar()
     const edgeRough = buildWeatherWetnessRoughness(edgeDryRough, {
@@ -1246,7 +1261,7 @@ export function createStationKitMaterials(
     return out
   })()
   road.metalnessNode = isHead.mul(0.5).max(isRib.mul(0.34))
-  road.normalNode = Fn(() => {
+  const roadNormal = (groundNormals: boolean) => Fn(() => {
     const roadMicroMask = streetish.max(splatAsphaltMask).max(bridgeWallMask).mul(float(1).sub(activeSnowMask.mul(0.85))).mul(float(1).sub(kitPuddleMask)).toVar()
     const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14))).toVar()
     const snowBump = groundSnowAmt.mul(0.14).toVar()
@@ -1259,21 +1274,25 @@ export function createStationKitMaterials(
       .mul(isGroundPlane)
       .add(roadMicro.dNz.mul(roadMicroMask)).toVar()
     const baseN = n.add(vec3(gBumpX, float(0), gBumpZ)).normalize().toVar()
-    if (asphaltScan) {
+    if (groundNormals && asphaltScan) {
       const dryAsphMask = streetish.max(splatAsphaltMask).max(isLotPad.mul(isGroundPlane)).mul(float(1).sub(activeSnowMask.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
       const pavingMask = isPavingPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
       const asphN = planarXzNormalWorld(asphaltScan.normalTS, baseN, float(1.58)).toVar()
       baseN.assign(mix(baseN, asphN, dryAsphMask.max(pavingMask.mul(0.62))).normalize())
     }
-    if (grassScan) {
+    if (groundNormals && grassScan) {
       const lawnMask = isGrassPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.85))).toVar()
       const lawnN = planarXzNormalWorld(grassScan.normalTS, baseN, float(1.68)).toVar()
       baseN.assign(mix(baseN, lawnN, lawnMask).normalize())
     }
+    const foliageN = n.add(vec3(edgeGrain.r.sub(0.5), float(0), edgeGrain.g.sub(0.5)).mul(0.16)).normalize().toVar()
+    baseN.assign(mix(baseN, foliageN, isHedge))
+    if (!groundNormals) return transformNormalToView(baseN.normalize())
     const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5))).toVar()
     const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP)).toVar()
     return transformNormalToView(mix(baseN, bedN, isBed).normalize())
   })()
+  road.normalNode = roadNormal(true)
   const wetRoadDrive = smoothstep(float(0.16), float(0.80), uWetness).mul(float(1).sub(activeSnowMask.mul(0.85)))
   const wetStreetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(2.8)
   // No streetlamp positions feed this shared road material: periodic warm pools would light unlit roads too.
@@ -1318,6 +1337,115 @@ export function createStationKitMaterials(
   const padRag = tslFbm3(worldXZ().mul(0.22)).mul(0.75).add(tslFbm3(worldXZ().mul(1.3)).mul(0.25))
   const padKeep = isGroundPlane.lessThan(0.5).or(span.y.lessThan(PAD_EDGE_SPAN - 50)).or(span.x.greaterThan(padRag.mul(0.9).add(0.04)))
   road.maskNode = ditherMask(uReveal).and(roadKeep).and(padKeep)
+  road.opacityNode = mix(float(1), shootLeaves.max(shootStem), isShoot)
+  road.alphaTest = 0.4
+
+  // Guarded edge batches contain no ground/ballast faces: their unused normal maps leave room
+  // for the already-shared leaf albedo and normal atlases without adding a draw or exhausting StationKitRoad's 15/16 slots.
+  const hedge = road.clone()
+  hedge.name = 'StationKitHedge'
+  hedge.side = THREE.DoubleSide
+  hedge.forceSinglePass = true
+  hedge.maskNode = frontFacing.or(isHedge.greaterThan(0.5)).and(road.maskNode as Node)
+  hedge.normalNode = roadNormal(false)
+  const twigUrl = withAssetVersion('/textures/foliage/foliage_birch_albedo.ktx2')
+  const twigCache = getActiveSharedTextureCache()
+  const residentTwig = twigCache?.peek(twigUrl)
+  const twigFallback = residentTwig ? null : new THREE.DataTexture(new Uint8Array([80, 100, 50, 255]), 1, 1)
+  if (twigFallback) twigFallback.needsUpdate = true
+  let ownedTwig: THREE.Texture | null = null
+  const leafTexture = (source: THREE.Texture) => {
+    const copy = source.clone()
+    copy.colorSpace = THREE.SRGBColorSpace
+    copy.needsUpdate = true
+    ownedTwig = copy
+    return copy
+  }
+  const twigTexture = residentTwig ? leafTexture(residentTwig) : twigFallback!
+  const twigSamples: ReturnType<typeof texture>[] = []
+  const twigSample = (at: Node) => {
+    const sample = texture(twigTexture, fract(at)).grad(dFdx(at), dFdy(at))
+    twigSamples.push(sample)
+    return sample
+  }
+  const twigWarp = texture(noiseTex, p.xz.mul(0.08)).rg.mul(0.2)
+  const xLeaf = twigSample(vec2(p.z, p.y).mul(4.5).add(twigWarp))
+  const yLeaf = twigSample(p.xz.mul(4.5).add(twigWarp))
+  const zLeaf = twigSample(vec2(p.x, p.y).mul(4.5).add(twigWarp))
+  const leafWeight = n.abs().pow(4).toVar()
+  const leafWeightSum = leafWeight.x.add(leafWeight.y).add(leafWeight.z).max(0.001)
+  const volumeTwig = xLeaf.mul(leafWeight.x).add(yLeaf.mul(leafWeight.y)).add(zLeaf.mul(leafWeight.z)).div(leafWeightSum)
+  const leafUv = vec2(span.x, float(1).sub(span.y))
+  const twig = mix(volumeTwig, twigSample(leafUv), isShoot).toVar()
+  const normalUrl = withAssetVersion('/textures/foliage/foliage_birch_normal.ktx2')
+  const residentNormal = twigCache?.peek(normalUrl)
+  const normalFallback = residentNormal ? null : new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
+  if (normalFallback) normalFallback.needsUpdate = true
+  let ownedNormal: THREE.Texture | null = null
+  const leafNormalTexture = (source: THREE.Texture) => {
+    const copy = source.clone()
+    copy.colorSpace = THREE.NoColorSpace
+    copy.needsUpdate = true
+    ownedNormal = copy
+    return copy
+  }
+  const normalTexture = residentNormal ? leafNormalTexture(residentNormal) : normalFallback!
+  const normalSamples: ReturnType<typeof texture>[] = []
+  const leafNormalSample = (at: Node) => {
+    const sample = texture(normalTexture, fract(at)).grad(dFdx(at), dFdy(at))
+    normalSamples.push(sample)
+    return sample
+  }
+  // One normal fetch per pixel: cards use their UVs, dense cores use the dominant projection.
+  const leafAxes = normalLocal.abs()
+  const xMajor = leafAxes.x.greaterThanEqual(leafAxes.y).and(leafAxes.x.greaterThanEqual(leafAxes.z))
+  const yMajor = leafAxes.y.greaterThanEqual(leafAxes.z)
+  const bodyUv = xMajor.select(vec2(p.z, p.y), yMajor.select(p.xz, vec2(p.x, p.y))).mul(4.5).add(twigWarp)
+  const normalSample = leafNormalSample(mix(bodyUv, leafUv, isShoot))
+  const detailNormal = normalSample.xyz.mul(2).sub(1)
+  const bodyBump = xMajor.select(vec3(0, detailNormal.y, detailNormal.x), yMajor.select(vec3(detailNormal.x, 0, detailNormal.y), vec3(detailNormal.x, detailNormal.y, 0))).mul(0.65)
+  const bodyNormal = transformNormalToView(normalLocal.add(bodyBump).normalize())
+  const edgeNormal = hedge.normalNode as Node
+  hedge.normalNode = Fn(() => {
+    const n = edgeNormal.mul(frontFacing.select(1, -1)).toVar()
+    const dx = dFdx(positionView), dy = dFdy(positionView), ux = dFdx(leafUv), uy = dFdy(leafUv)
+    const r1 = dy.cross(n), r2 = n.cross(dx)
+    const t = r1.mul(ux.x).add(r2.mul(uy.x)).toVar(), b = r1.mul(ux.y).add(r2.mul(uy.y)).toVar()
+    const scale = t.dot(t).max(b.dot(b)).max(1e-12).inverseSqrt()
+    const leaf = normalSample.xyz.mul(2).sub(1)
+    const mapped = t.mul(scale).mul(leaf.x).add(b.mul(scale).mul(leaf.y)).add(n.mul(leaf.z)).normalize()
+    return mix(edgeNormal, mix(bodyNormal, mapped, isShoot), isHedge)
+  })()
+  let hedgeDisposed = false
+  if (!residentTwig && typeof window !== 'undefined') {
+    ;(twigCache ? twigCache.getOrLoad(twigUrl) : loadKtx2Texture(twigUrl))
+      .then((loaded) => {
+        if (hedgeDisposed) return
+        const loadedTwig = leafTexture(loaded)
+        for (const sample of twigSamples) sample.value = loadedTwig
+        hedge.needsUpdate = true
+      })
+      .catch(() => {})
+  }
+  if (!residentNormal && typeof window !== 'undefined') {
+    ;(twigCache ? twigCache.getOrLoad(normalUrl) : loadKtx2Texture(normalUrl))
+      .then((loaded) => {
+        if (hedgeDisposed) return
+        const loadedNormal = leafNormalTexture(loaded)
+        for (const sample of normalSamples) sample.value = loadedNormal
+        hedge.needsUpdate = true
+      })
+      .catch(() => {})
+  }
+  const twigDetail = twig.rgb.div(vec3(0.574, 0.480, 0.202)).clamp(0.25, 2)
+  const twigCol = twigDetail.mul(color('#415a30')).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.6).add(rTint.y.mul(1.3)))
+  const coreCol = color('#35472a').mul(float(0.55).add(rTint.y.mul(1.2))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+  hedge.colorNode = mix(road.colorNode, mix(coreCol, twigCol, twig.a), isHedge)
+  // Cheap thin-leaf sky transmission; keep the inset woody cores dark and leaves unlit at night.
+  hedge.emissiveNode = (road.emissiveNode as Node).add(twigCol.mul(float(1).sub(night)).mul(isShoot).mul(frontFacing.select(0.025, 0.11)))
+  hedge.opacityNode = mix(float(1), twig.a, isShoot)
+  // Reject leaf gaps before the expensive shared road albedo/light work.
+  hedge.maskNode = (hedge.maskNode as Node).and(mix(float(1), twig.a, isShoot).greaterThanEqual(0.4))
 
   let boundRoadSplatTex: THREE.Texture | null = null
   const setRoadSplat = (active: ActiveRoadSplat | null) => {
@@ -1345,6 +1473,7 @@ export function createStationKitMaterials(
     facadeNear,
     facadeFar,
     road,
+    hedge,
     props,
     signalProps,
     uReveal,
@@ -1358,6 +1487,12 @@ export function createStationKitMaterials(
     uRoadMask,
     setRoadSplat,
     dispose() {
+      hedgeDisposed = true
+      twigFallback?.dispose()
+      ownedTwig?.dispose()
+      normalFallback?.dispose()
+      ownedNormal?.dispose()
+      hedge.dispose()
       setRoadSplat(null)
       facade.dispose()
       facadeNear.dispose()

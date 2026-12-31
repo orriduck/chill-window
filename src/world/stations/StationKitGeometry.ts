@@ -6217,6 +6217,7 @@ function* placeSignals(
 
 export { RAIL_BED_CODE, RAIL_STEEL_CODE } from './kitTrackLay'
 /** Tint alpha codes of the edges beside a line (railEdges.ts); `span` is [along, height over the rail] in metres. */
+export const EDGE_HEDGE_LEAF_CODE = 10
 export const EDGE_STONE_CODE = 11
 export const EDGE_RIB_CODE = 12
 export const EDGE_CONCRETE_CODE = 13

@@ -1,4 +1,4 @@
-import { decodeKitRoad, orientTri, pushVert, rgb, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, SURF_PLAIN, type Acc, type KitPlacer, type StationKitData } from './StationKitGeometry'
+import { decodeKitRoad, orientTri, pushVert, rgb, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_HEDGE_LEAF_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, SURF_PLAIN, type Acc, type KitPlacer, type StationKitData } from './StationKitGeometry'
 import { hasTrackside, openingDepth, viaductTracks, type Trackside } from './trackside'
 
 /**
@@ -369,10 +369,90 @@ export function railing(acc: Acc, a: [number, number], b: [number, number], grou
   pipeRail(acc, [{ x: a[0], z: a[1], base: ground[0], lo: 0, hi: RAIL_TOP_M, u: 0 }, { x: b[0], z: b[1], base: ground[1], lo: 0, hi: RAIL_TOP_M, u: Math.hypot(b[0] - a[0], b[1] - a[1]) }], colour)
 }
 
-/** A clipped hedge: two leaning faces and an uneven top. */
+/** Short, independently turned foliage rosettes share the existing edge batch. */
 function hedge(acc: Acc, pts: StripPoint[], width: number): void {
-  for (const f of [1, -1]) band(acc, pts, [f * width * 0.5, (p) => p.lo - 0.2], [f * width * 0.34, (p) => p.hi], f, 0.3, HEDGE_COLOUR, EDGE_HEDGE_CODE, [0, 1.1])
-  band(acc, pts, [width * 0.34, (p) => p.hi], [-width * 0.34, (p) => p.hi], 0, 1, HEDGE_COLOUR, EDGE_HEDGE_CODE, [1.2, 1.8])
+  const ns = normals(pts), c = rgb(HEDGE_COLOUR)
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], len = Math.hypot(b.x - a.x, b.z - a.z)
+    if (len < 0.001) continue
+    const count = Math.max(1, Math.ceil(len / 3.8)), pitch = len / count
+    const tx = (b.x - a.x) / (len || 1), tz = (b.z - a.z) / (len || 1)
+    const slope = (b.base + b.lo - a.base - a.lo) / (len || 1)
+    for (let k = 0; k < count; k++) {
+      const t = (k + 0.5) / count, u = a.u + (b.u - a.u) * t
+      const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+      const y = a.base + a.lo + (b.base + b.lo - a.base - a.lo) * t
+      const h = a.hi - a.lo + (b.hi - b.lo - a.hi + a.lo) * t
+      const nx = ns[i][0] + (ns[i + 1][0] - ns[i][0]) * t, nz = ns[i][1] + (ns[i + 1][1] - ns[i][1]) * t
+      const seed = x * 0.731 + z * 1.173
+      const pos = (along: number, left: number, up: number): P3 => [x + tx * along + nx * left, y + up + slope * along, z + tz * along + nz * left]
+      const put = (p: P3, n: P3, shade: number, code = EDGE_HEDGE_CODE, uv: [number, number] = [u, p[1] - y]) => pushVert(acc, ...p, ...n, c.map((v) => v * shade) as P3, code, ...uv)
+      const card = (centre: P3, radii: P3, yaw: number, tilt: number, roll: number, key: number) => {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(tilt), sp = Math.sin(tilt), cr = Math.cos(roll), sr = Math.sin(roll)
+        const turn = ([a, b, c]: P3): P3 => {
+          const rx = a * cr - b * sr, ry = a * sr + b * cr
+          const py = ry * cp - c * sp, pz = ry * sp + c * cp
+          return [rx * cy + pz * sy, py, pz * cy - rx * sy]
+        }
+        const unit: P3[] = [[-1, -1, 0], [1, -1, 0], [0.85, 1, 0], [-0.85, 1, 0]]
+        const corners = unit.map((p) => {
+          const v = turn(p)
+          return pos(centre[0] + v[0] * radii[0], centre[2] + v[2] * radii[2], centre[1] + v[1] * radii[1])
+        })
+        const normal = (p: P3): P3 => {
+          const v = turn(p), ax = v[0] / radii[0], ay = v[1] / radii[1], az = v[2] / radii[2]
+          const n: P3 = [tx * ax + nx * az, ay, tz * ax + nz * az], size = Math.hypot(...n)
+          return n.map((v) => v / size) as P3
+        }
+        const face = normal([0, 0, 1])
+        const wide = Math.hypot(...corners[1].map((v, j) => v - corners[0][j])) * 3.5
+        const tall = Math.hypot(...corners[3].map((v, j) => v - corners[0][j])) * 3.5
+        const angle = hash(key + 31) * Math.PI * 2, cs = Math.cos(angle), sn = Math.sin(angle)
+        const du = hash(key + 17) * 4, dv = hash(key + 29) * 4
+        const uv = [[0, 0], [wide, 0], [wide, tall], [0, tall]].map(([u, v]) => [u * cs - v * sn + du, u * sn + v * cs + dv] as [number, number])
+        const shade = 0.78 + hash(key + 9) * 0.28
+        const v = corners.map((p, j) => put(p, normal([unit[j][0] * 0.35, unit[j][1] * 0.42, 1]), shade * (j < 2 ? 0.7 : 1), EDGE_HEDGE_LEAF_CODE, uv[j]))
+        orientTri(acc, v[0], v[1], v[2], face)
+        orientTri(acc, v[0], v[2], v[3], face)
+      }
+      // Dense interlocking branch masses sit behind the small outer leaf sprays.
+      const core = rgb(0x26301e), stagger = (hash(seed + 71) - 0.5) * 0.22
+      const body: P3[] = [
+        [-pitch * 0.6, h * (0.62 + hash(seed + 72) * 0.14), width * (-0.1 + stagger)],
+        [pitch * 0.6, h * (0.61 + hash(seed + 73) * 0.15), width * (0.1 + stagger)],
+        [-pitch * 0.67, -0.12, width * (0.25 + stagger)],
+        [pitch * 0.67, -0.12, width * (-0.25 + stagger)]
+      ]
+      const bodyVert = body.map(([along, up, left], j) => {
+        const n: P3 = [tx * along / pitch + nx * left / width, j < 2 ? 0.8 : -0.12, tz * along / pitch + nz * left / width], size = Math.hypot(...n)
+        return pushVert(acc, ...pos(along, left, up), ...n.map((v) => v / size) as P3, core, EDGE_HEDGE_CODE, u + along, up)
+      })
+      const centre3 = body.reduce((a, p) => a.map((v, j) => v + p[j]) as P3, [0, 0, 0] as P3).map((v) => v * 0.75)
+      for (const face of [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]) {
+        const n = face.map((j) => body[j]).reduce((a, p) => a.map((v, j) => v + p[j]) as P3, [0, 0, 0] as P3).map((v, j) => v - centre3[j])
+        orientTri(acc, bodyVert[face[0]], bodyVert[face[1]], bodyVert[face[2]], [tx * n[0] + nx * n[2], n[1] + slope * n[0], tz * n[0] + nz * n[2]])
+      }
+      // Each puff has its own full-circle yaw and crossed faces; no face follows the strip.
+      for (let puff = 0; puff < 2; puff++) {
+        const key = seed + puff * 53, yaw = hash(key + 2) * Math.PI * 2
+        const centre: P3 = [(puff - 0.5) * pitch * 0.92 + (hash(key + 3) - 0.5) * 0.3, h * (0.38 + hash(key + 4) * 0.1), (hash(key + 5) - 0.5) * 0.3]
+        const radii: P3 = [pitch * (0.35 + hash(key + 6) * 0.08), h * (0.66 + hash(key + 7) * 0.12), width * (0.38 + hash(key + 8) * 0.12)]
+        for (let face = 0; face < (puff === 0 || hash(seed + 20) > 0.5 ? 2 : 1); face++) {
+          const f = key + face * 19
+          card(centre, radii, yaw + face * (Math.PI / 2 + (hash(f + 10) - 0.5) * 0.5), (hash(f + 11) - 0.5) * Math.PI * 50 / 180, (hash(f + 12) - 0.5) * Math.PI * 40 / 180, f)
+        }
+      }
+      const shoot = hash(seed + 13) < 0.28
+      if (shoot) card([(hash(seed + 14) - 0.5) * pitch * 0.4, h * 1.02, (hash(seed + 15) - 0.5) * 0.3],
+        [0.17 + hash(seed + 16) * 0.12, 0.22, width * 0.18],
+        hash(seed + 17) * Math.PI * 2, (hash(seed + 18) - 0.5) * Math.PI * 50 / 180, (hash(seed + 19) - 0.5) * Math.PI * 40 / 180, seed + 101)
+      if (k % 3 === 0) {
+        const n: P3 = [0, 1, 0], side = hash(seed + 16) < 0.5 ? -1 : 1
+        const debris = [put(pos(-0.1, side * width * 0.44, 0.012), n, 0.6), put(pos(0.13, side * width * 0.44, 0.012), n, 0.6), put(pos(0, side * width * 0.49, 0.025), n, 0.6)]
+        orientTri(acc, debris[0], debris[1], debris[2], n)
+      }
+    }
+  }
 }
 
 const HEDGE_COLOUR = 0x39492a
