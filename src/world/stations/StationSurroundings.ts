@@ -84,6 +84,7 @@ import {
   disposeRoadSplatTexture,
   stationKitRoadSplat
 } from './roadSplat'
+import { hasOverheadLine } from '../electrification'
 import { buildYardCatenary, newYardWires, yardWireGeometry } from './yardCatenary'
 import { type YardTrainBinder, type YardTrainCar, placeYardTrains } from './yardTrains'
 import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTrackGraph'
@@ -1781,7 +1782,7 @@ export class StationSurroundingsSystem {
       ? terminalTracks.map((path) => path.map(([x, , z]) => ({ x: placer.fx * z + placer.lx * x, z: placer.fz * z + placer.lz * x })))
       : undefined
     const overpassHit = this.registerOverpasses(kit)
-    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns, overpassHit ? (x, z, y) => overpassHit(kit.anchor.x + x, kit.anchor.z + z, kit.anchor.y + y) : undefined)
+    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns, overpassHit ? (x, z, y) => overpassHit(kit.anchor.x + x, kit.anchor.z + z, kit.anchor.y + y) : undefined, hasOverheadLine(kit.stopS))
     setYardGantries(kit.key, portals)
     setBesideTracks(kit.key, beside)
     const trackCellM = 12

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { box, cyl, disc, painted } from './paintedParts'
 
 /**
  * Lineside signal families, one per national rulebook (see docs/research/trackside-by-country.md).
@@ -77,33 +78,6 @@ const C_RED = new THREE.Color('#b8241c')
 const C_LENS = new THREE.Color('#1c1d1f')
 const C_GALV = new THREE.Color('#9aa0a3')
 const C_CABINET_DOOR = new THREE.Color('#6b7075')
-
-function painted(geom: THREE.BufferGeometry, c: THREE.Color): THREE.BufferGeometry {
-  const g = geom.index ? geom.toNonIndexed() : geom
-  const n = g.getAttribute('position').count
-  const arr = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) {
-    arr[i * 3] = c.r
-    arr[i * 3 + 1] = c.g
-    arr[i * 3 + 2] = c.b
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3))
-  if (g.getAttribute('uv')) g.deleteAttribute('uv')
-  return g
-}
-
-function box(w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color): THREE.BufferGeometry {
-  return painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c)
-}
-
-function cyl(rTop: number, rBot: number, h: number, x: number, y: number, z: number, c: THREE.Color, seg = 10): THREE.BufferGeometry {
-  return painted(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y + h * 0.5, z), c)
-}
-
-/** Disc facing -z (toward the approaching train). */
-function disc(r: number, depth: number, x: number, y: number, z: number, c: THREE.Color, seg = 16): THREE.BufferGeometry {
-  return painted(new THREE.CylinderGeometry(r, r, depth, seg).rotateX(Math.PI / 2).translate(x, y, z), c)
-}
 
 /** Sun hood over a lamp: a half tube projecting toward the train for high daylight contrast. */
 function hood(r: number, x: number, y: number, z: number, c: THREE.Color): THREE.BufferGeometry {

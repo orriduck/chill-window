@@ -113,7 +113,7 @@ interface EmittedSpan {
 
 const MAX_SPAN_SUPPORT_M = YARD_ROW_PITCH_M * 1.15
 
-export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[], overpass?: (x: number, z: number, y: number) => boolean): Generator<void, void, void> {
+export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[], overpass?: (x: number, z: number, y: number) => boolean, electric = true): Generator<void, void, void> {
   if (!placer.rows) return
   const cellM = 40
   const cells = new Map<string, [number, number][]>()
@@ -156,6 +156,7 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
     }
     yield
   }
+  if (!electric) return
   const solid = (ga: number) => ex.ballast.some((b) => !b.shared && ga > b.along0 && ga < b.along1)
   const standing: { x: number; z: number }[] = []
   const spans: EmittedSpan[] = []

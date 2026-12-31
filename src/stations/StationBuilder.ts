@@ -34,6 +34,7 @@ import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnes
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { trackMaterials } from '../world/trackGeometry'
+import { hasOverheadLine } from '../world/electrification'
 import { signalFamilyForCountry } from '../world/trackside/signalStyles'
 import { sleeperKindForFamily } from '../world/trackside/sleepers'
 import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/staticMerge'
@@ -3261,6 +3262,7 @@ export class StationManager {
         {
           skipBufferStops: isHero || isThroughReverse,
           isHero,
+          electric: hasOverheadLine(desc.stopS),
           overheadFaces: stationPacksIfReady()?.entry(desc.stationId)?.yardCeilings,
           extraTracks: desc.stationId === 'zurich-hb' ? ZURICH_SURVEYED_TRACKS : undefined,
           throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
