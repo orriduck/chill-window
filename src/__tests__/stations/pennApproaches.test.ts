@@ -66,3 +66,21 @@ it('keeps street traffic out of the underground view from Seventh Avenue to JO',
     checkSides(mesh, new Vector3(0, 2.4, along), new Vector3(1, 0, 0), along < 320 ? 44 : 14, 10)
   }
 })
+
+it('protects the open Manhattan West plaza edges while keeping the Ninth Avenue frontage open', () => {
+  const kit = JSON.parse(readFileSync('public/stations/new-york-penn.json', 'utf8'))
+  const acc = geometry.newAcc()
+  addPlatformBays(kit, ([a, l]: number[]) => [l, a], geometry, acc, geometry.rgb, () => 0)
+  const mesh = new Mesh(geometry.accToGeometry(acc))
+  const height = (x: number, z: number) =>
+    new Raycaster(new Vector3(x, 15, z), new Vector3(0, -1, 0), 0, 3).intersectObject(mesh)[0]?.point.y ?? 0
+  const edge = []
+  for (let x = -67.5; x < 81; x++) {
+    edge.push(height(x, -599.8))
+    if (Math.abs(x) > 46) edge.push(height(x, -437.2))
+  }
+  for (let z = -599.5; z < -437; z++) edge.push(height(-67.8, z), height(80.8, z))
+  for (let z = -437; z < -434.5; z++) edge.push(height(-45.8, z), height(45.8, z))
+  expect(Math.min(...edge)).toBeGreaterThan(13.8)
+  for (let x = -45; x <= 45; x++) expect(height(x, -436)).toBeCloseTo(13)
+})

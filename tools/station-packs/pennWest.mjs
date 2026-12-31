@@ -12,6 +12,17 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
 
   box(-68, 81, -600, -437, 11.5, top, 0x99948c)
   box(-46, 46, -437, -430, 11.5, top, 0x99948c)
+  // Protect the exposed plaza perimeter. Return along the narrower neck
+  // to Ninth, keeping the full level frontage open to the sidewalk.
+  const parapet = (l0, l1, a0, a1) => {
+    box(l0, l1, a0, a1, top - 0.04, top + 0.99, 0x888681)
+    box(l0, l1, a0, a1, top + 0.99, top + 1.12, 0x394348)
+  }
+  parapet(-68, 81, -600, -599.6)
+  parapet(-68, -67.6, -599.6, -437)
+  parapet(80.6, 81, -599.6, -437)
+  parapet(-67.6, -46, -437.4, -437)
+  parapet(46, 80.6, -437.4, -437)
   // The reversed lounge looks towards this return on departure. Carry the
   // existing wall services past the last passenger bay to the Ninth join.
   box(-44, -40.6, -430, -306, -1.7, 0.74, 0x33383a)
@@ -81,6 +92,20 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
   }
   const road = [section(l0 / 10), section(46, top + 0.08), section(-46, top + 0.08), section(l1 / 10)]
   for (let i = 1; i < road.length; i++) solid([...road[i - 1], ...road[i]], 0x505254)
+  // Use the actual sloping edge sections, so both ramp barriers land on
+  // the deck and meet the plaza returns without a gap or a step.
+  const barrier = ([l, y, a], sign) => [
+    [l, y - 0.05, a], [l, y - 0.05, a + sign * 0.32],
+    [l, y + 1.04, a + sign * 0.32], [l, y + 1.04, a]
+  ]
+  for (let i = 1; i < road.length; i++) {
+    const from = road[i - 1], to = road[i]
+    solid([...barrier(from[2], -1), ...barrier(to[2], -1)], 0x85847f)
+    if (i !== 2) solid([...barrier(from[3], 1), ...barrier(to[3], 1)], 0x85847f)
+  }
+  for (const [l, , a] of [road[1][3], road[2][3]]) {
+    parapet(Math.min(l, l - Math.sign(l) * 0.4), Math.max(l, l - Math.sign(l) * 0.4), -437.4, a + 0.32)
+  }
   for (const [aDm, lDm] of deck.trees) {
     const a = aDm / 10, l = lDm / 10
     const height = 4.5 + Math.abs(aDm + lDm) % 17 / 10
@@ -103,6 +128,14 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
     box(-w, w, a, b, soffit, 11.55, 0x262a2d)
     box(-w, w, a + 0.12, b - 0.12, soffit - 0.46, soffit + 0.04, shade)
     for (const side of [-1, 1]) {
+      // Where the plaza projects beyond the flared railway enclosure,
+      // carry its outer bays on columns inside the block, clear of the streets.
+      const outer = side < 0 ? 62 : 75
+      if (outer > w + 3) {
+        const l = side * outer
+        box(l - 1, l + 1, a - 1, a + 1, -2.5, 10.2, 0x747575)
+        box(Math.min(side * w, l) - 1.6, Math.max(side * w, l) + 1.6, a - 1.1, a + 1.1, 10.2, 11.55, 0x52585a)
+      }
       const panel = (z, x, offset, depth, low, high) => [
         [side * (x + offset), low, z], [side * (x + offset + depth), low, z],
         [side * (x + offset + depth), high, z], [side * (x + offset), high, z]

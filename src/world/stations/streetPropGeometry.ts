@@ -33,6 +33,22 @@ export const ROOFTOP_WATER_TOWER_COLOURS: readonly number[] = [
   0xb69572, 0xa68362, 0x9b7c5e, 0xc0a07c, 0x8f7154
 ]
 
+// Share the lamp-relative offsets with the pack bake so a safe lamp cannot
+// put its planter or bench in a different lane around a corner.
+export function* lampFurniture(count: number) {
+  let planters = 0, benches = 0
+  for (let i = 0; i < count; i++) {
+    const h = Math.abs(Math.sin(i * 19.73 + 3.17) * 43758.5453) % 1
+    if (planters < 260 && h < 0.56) {
+      planters++
+      yield { i, planter: true, x: -1.55, z: h < 0.28 ? 2.6 : -2.6 }
+    } else if (benches < 160 && h >= 0.56 && h < 0.86) {
+      benches++
+      yield { i, planter: false, x: -1.35, z: 2.2 }
+    }
+  }
+}
+
 export type StreetPropKind = 'lamps' | 'cars' | 'suvs' | 'trucks' | 'bollards' | 'signals' | 'signalMasts' | 'planters' | 'benches'
 
 export function streetPropColourHex(kind: StreetPropKind, index: number): number {

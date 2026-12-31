@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Document } from '@gltf-transform/core'
 // @ts-expect-error -- untyped ESM station-pack helper
-import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/providence.mjs'
+import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/streetClearance.mjs'
 
 const ROAD_CODE = 16
 

@@ -4,6 +4,7 @@
 // `--jobs` fills the cache with n processes first: a change of shared code then takes 25 s in place of 100 s.
 // Runs before `vite` and `vite build` (package.json predev / prebuild). Output is deterministic and gitignored.
 
+import { streetClearanceStations } from './streetClearance.mjs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -242,7 +243,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
             readFileSync(join(__dirname, '../station-refs/lib/roadGraph.mjs'))
           ] : []),
           ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs'))] : []),
-          ...(id === 'providence' || ['chicago-union', 'galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne', 'mccook', 'fort-morgan', 'denver-union'].includes(id) ? [readFileSync(join(__dirname, 'providence.mjs'))] : []),
+          ...(streetClearanceStations.has(id) ? [readFileSync(join(__dirname, 'streetClearance.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           ...(['shanghai-hongqiao', 'suzhou-north'].includes(id) ? [readFileSync(join(__dirname, 'jinghuHall.mjs'))] : []),
           ...(['shanghai-hongqiao', 'suzhou-north', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),

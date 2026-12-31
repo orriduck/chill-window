@@ -1692,6 +1692,8 @@ export interface BuildRoadsOptions {
 }
 
 export interface BuildStreetPropsOptions {
+  /** Quantized pavement and water can extend past the source road edges. */
+  poleBlocked?: (x: number, z: number, baseY: number) => boolean
   roadGraph?: SerializedRoadGraph | null
 }
 
@@ -5217,7 +5219,9 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         const z = placer.fz * a + placer.lz * l
         if (!clear(x, z, 1)) return
         const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-        list.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
+        const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift
+        if (list === out.lamps && opts?.poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return
+        list.push(x, y, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
       }
       if (cls <= PROP_CLASS_LAMP_MAX && cls !== 8 && !isElevated) {
         for (let d = carry; d < len && out.lamps.length < MAX_LAMPS * 4; d += LAMP_STEP_M) {
@@ -5266,7 +5270,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   })
   yield
   const crossings = rg ? roadGraphCrossingPaths(rg, SIGNAL_MAX_DIST_M) : crossingPaths(kit, junctions)
-  yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings)
+  yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings, opts?.poleBlocked)
 }
 
 const SIGNAL_ROAD_CLEAR_M = 0.45
@@ -5337,7 +5341,8 @@ function* placeSignals(
   roadRows: number[][] = kit.roads,
   rg: SerializedRoadGraph | null = null,
   legacyJunctions?: Map<string, number[]>,
-  crossings: RibbonPath[] = []
+  crossings: RibbonPath[] = [],
+  poleBlocked?: BuildStreetPropsOptions['poleBlocked']
 ): Generator<void, void, void> {
   const sig = kit.signals ?? []
   if (!sig.length) return
@@ -5557,6 +5562,7 @@ function* placeSignals(
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
+    if (poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return false
     // Pole stands on the right kerb of approach direction T=(ta,tl): yaw = atan2(fx, fz) + PI points +z lenses
     // toward oncoming traffic (-T) and aligns `signalMast`'s -x cantilever arm inward over the roadway.
     const yaw = Math.atan2(fx, fz) + Math.PI
