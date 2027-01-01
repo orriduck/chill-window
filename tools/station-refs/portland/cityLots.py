@@ -133,8 +133,11 @@ open_land = unary_union([l.buffer(PAVE_M, cap_style='flat') for l in lines.value
 for p in polygons(open_land.difference(unary_union([taken, lawns, road.buffer(.8), *raised])).buffer(-.5).buffer(.5).simplify(.3)):
     # Over the cover of the Turnpike the land is plazas. Elsewhere it is yards, lanes and loading bays.
     if p.area > 12: out.append((SQUARE if p.intersects(plaza) else YARD, p, None, []))
+houses = []
+for _, low, _, _, _, steps, _ in json.loads((Path(__file__).resolve().parents[3] / 'src/world/boston/portland/cityHouses.json').read_text())['rows']:
+    if low == 0: houses.append(Polygon(np.cumsum(np.array(steps).reshape(-1, 2), axis=0) / 10).buffer(1))
 # Trees: those on the map, then the crowns on the photo. A trunk stands this far from a kerb and from the wall of a cutting.
-on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), *(l.buffer(RAILSIDE_M) for l in lines.values()), solid.buffer(1.5), *water])
+on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), *(l.buffer(RAILSIDE_M) for l in lines.values()), solid.buffer(1.5), *houses, *water])
 sh.prepare(on), sh.prepare(blocked)
 wide = ndimage.distance_transform_edt(seen['crown']) * CELL_M
 peak = ndimage.gaussian_filter(wide, 1)
