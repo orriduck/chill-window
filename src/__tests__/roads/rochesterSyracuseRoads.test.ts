@@ -10,6 +10,7 @@ import { decodeRoads } from '../../world/stations/legRoads'
 
 const crossings = decodeCrossings(CROSSINGS, (m) => m, true)
 const town = decodeRoads(ROADS)
+const crossingAt = (metres: number) => crossings.find(c => c.points[c.mid].past === metres)!
 
 function maxSegmentSlope(row: readonly number[]): number {
   let maxSlope = 0
@@ -35,11 +36,12 @@ function maxCrossingSlope(points: readonly { past: number; lat: number; h: numbe
 describe('rochester-syracuse Wave 4E P0/P1 repairs', () => {
   it('keeps the full road and crossing network intact (zero deleted roads)', () => {
     expect(town.roads.length).toBeGreaterThanOrEqual(3326)
-    expect(crossings.length).toBe(87)
+    expect(crossings.filter(c => c.points[c.mid].past >= 1200)).toHaveLength(87)
+    expect(crossings.filter(c => c.points[c.mid].past < 1200)).toHaveLength(4)
   })
 
-  it('smooths Airport Road overbridge (c[79], km 119.71) so zero 13-14 m DSM spikes remain', () => {
-    const airport = crossings[79]
+  it('smooths Airport Road overbridge (km 119.735) so zero 13-14 m DSM spikes remain', () => {
+    const airport = crossingAt(119735)
     expect(airport.kind).toBe('over')
     expect(airport.points[airport.mid].h).toBeCloseTo(7.0, 1)
     for (const p of airport.points) {
@@ -49,16 +51,16 @@ describe('rochester-syracuse Wave 4E P0/P1 repairs', () => {
     expect(maxCrossingSlope(airport.points)).toBeLessThanOrEqual(0.06)
   })
 
-  it('removes single-vertex spikes from Glen Rd (c[11], km 8.54) and c[17] (km 13.82)', () => {
-    const glen = crossings[11]
+  it('removes single-vertex spikes from Glen Rd (km 8.54) and the underpass at km 13.82', () => {
+    const glen = crossingAt(8542.5)
     expect(glen.kind).toBe('under')
     expect(glen.points[16].h).toBeCloseTo(-14.7, 1)
     expect(maxCrossingSlope(glen.points.slice(14, 19))).toBeLessThanOrEqual(0.28)
 
-    const c17 = crossings[17]
-    expect(c17.kind).toBe('under')
-    expect(c17.points[12].h).toBeCloseTo(-6.1, 1)
-    expect(maxCrossingSlope(c17.points.slice(10, 15))).toBeLessThanOrEqual(0.18)
+    const underpass = crossingAt(13823)
+    expect(underpass.kind).toBe('under')
+    expect(underpass.points[12].h).toBeCloseTo(-6.1, 1)
+    expect(maxCrossingSlope(underpass.points.slice(10, 15))).toBeLessThanOrEqual(0.18)
   })
 
   it('keeps Seneca River trestle vergeGrades bench outside the inner rail bed', () => {
