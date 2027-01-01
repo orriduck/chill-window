@@ -695,6 +695,9 @@ def main(name, profile, roads, windows=None):
             # a detour around the railway bend, and splitting would lose it.
             direct.append([head & 255, head >> 8, *[v * UNIT_M for p in pts for v in p]])
             continue
+        # A road is drawn by the tile containing its first rail kilometre.
+        # Share the boundary point so long roads survive when that tile unloads.
+        reach = cfg.get("maxRoadRunM") if not head & BRIDGE else None
         out = [[pts[0]]]
         for a, b in zip(pts, pts[1:]):
             # On the inner side of a bend two near points can lie far apart along the line. The street goes on over a short jump, and a new row starts after a long one.
@@ -704,7 +707,7 @@ def main(name, profile, roads, windows=None):
                 continue
             n = math.ceil(jump / 127) or 1
             for q in ([round(u + (v - u) * k / n) for u, v in zip(a, b)] for k in range(1, n + 1)):
-                if len(out[-1]) == 255:
+                if len(out[-1]) == 255 or (reach and abs(q[0] - out[-1][0][0]) * UNIT_M > reach):
                     out.append([out[-1][-1]])
                 out[-1].append(q)
         parts += [(head, q) for q in out if len(q) > 1]

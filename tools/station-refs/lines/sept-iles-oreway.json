@@ -135,6 +135,7 @@
     "widths": "mapped",
     "skipDriveways": true,
     "parallelClearanceM": 4,
+    "maxRoadRunM": 1500,
     "skipDeadEndService": true
   },
   "legM": 300018
