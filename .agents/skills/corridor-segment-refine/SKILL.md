@@ -71,6 +71,8 @@ Audit every claimed segment across all six lenses and record outcomes in a card 
 | **5** | **Asset Hygiene** | Dedicated Leg-class Blender 5.3 Meshopt landmark GLBs (`build-leg-landmarks.mjs`), dead assets removed, KTX2 & honest caps (`Initial JS <= 550 KB gz`, `Shared <= 12 MB` target / `20 MB` CI cap, `Leg <= 120 MB`, `Pack <= 8/3 MB`, zero static `profile.ts`/`bends.ts` imports), `StationKitRoad <= 15/16` texture slots, iOS JSC `Fn().toVar()` stack depth `<= 35` (`iosStackSafety.test.ts`), lazy SSR globals (`kitWater.ts`, `#636`), KTX2 idle-mode drain (`ktx2Loader.ts`, `#622`). | `npm run check:budgets`, `docs/ASSET_LOADING.md`, `iosStackSafety.test.ts` |
 | **6** | **Terrain Calibration** | 1 m LiDAR / USGS 3DEP bare-earth where available (else DEM trend marked **estimated**), scrub AWS Terrarium / 3DEP bathymetry void & row-ringing spikes (`#631` `-181 m` Niantic abyss), zero cliff spikes (`land-step`, `land-seam`, `land-over-rail`), rail & ground rise aligned. | `npm run check:heights`, `suspects.mjs --line` |
 
+For read-only desktop review, reuse one capture set across batches and roles with the [offline WINDOW ledger](../../../docs/landscape/DESKTOP_REVIEW.md). It links station and 20×5 km packages, flags retakes and reports coverage without replacing Finder or the visual gate.
+
 ## 4. Exact Commands & Verification Recipes
 
 ```sh

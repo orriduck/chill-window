@@ -177,6 +177,8 @@ One headless ride along the track looks for four faults at once. Round 4 of [`ar
 - **LoAF sees the main thread, not the GPU.** A frame can be late with no LoAF entry. Keep the frame-time check beside it. The entry names the script, so it finds the cause; only Chromium has it.
 - "Headless" means a browser without a window on the real GPU. A software renderer proves nothing.
 
+For reused desktop photographs, track inspection, independent decisions and missing coverage with [DESKTOP_REVIEW.md](../../../docs/landscape/DESKTOP_REVIEW.md). A completed ledger is not a landscape score or a moving-ride pass.
+
 ## 5. Report
 
 Lead with the verdict and the top three causes, then the counts of the inspector for each leg. Report the scorecard results in chat. Classify each finding as

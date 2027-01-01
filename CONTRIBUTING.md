@@ -9,6 +9,7 @@ Thanks for helping. This file is the way in for code, art and data. The rules th
 | Add or change any track, switch, siding or yard | [`track-tool`](.agents/skills/track-tool/SKILL.md), which lays every track |
 | Work on the train or a carriage | [`rolling-stock-craft`](.agents/skills/rolling-stock-craft/SKILL.md), judged with [`train-acceptance`](.agents/skills/train-acceptance/SKILL.md) |
 | Understand the engine layers | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| Review shared desktop WINDOW photos offline | [`docs/landscape/DESKTOP_REVIEW.md`](docs/landscape/DESKTOP_REVIEW.md) |
 | Debug the scene | [`docs/DEBUG.md`](docs/DEBUG.md) |
 | Add a data source or an asset | Its licence goes in [`REFERENCES.md`](REFERENCES.md) |
 
