@@ -31,8 +31,8 @@ export const TRACK_BED_Y = TRACK_SLEEPER_TOP_Y - 0.04
 export const TRACK_FOOT_HALF_M = 2.6
 const FOOT_Y = -0.55
 export const RAIL_HEAD_HALF_M = 0.036
-const RAIL_HEIGHT_M = 0.172
-const RAIL_FOOT_HALF_M = 0.075
+export const RAIL_HEIGHT_M = 0.172
+export const RAIL_FOOT_HALF_M = 0.075
 const RAIL_HEAD_BOTTOM_Y = -0.042
 const RAIL_WEB_HALF_M = 0.0095
 const RAIL_WEB_FOOT_Y = -0.147
@@ -43,6 +43,8 @@ const RAIL_FOOT_EDGE_Y = -0.16
  */
 export const STEEL_HEAD_SIDE = 1.5
 export const STEEL_WEB = 2
+/** A guard rail: no wheel polishes it, and it sinks out of sight where it gets thinner than a pixel. */
+export const STEEL_GUARD = 2.5
 export const STEEL_FOOT = 3
 export const STEEL_PLATE = 4
 export const STEEL_PAINTED = 5

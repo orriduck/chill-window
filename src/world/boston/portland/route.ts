@@ -35,6 +35,8 @@ function worksOf(list: readonly Work[], start: number) {
     return Math.min(1, out)
   }
   return {
+    /** Both ends of each bridge, as distances `d`. */
+    spans: list.filter((work) => work.span).map(({ at, span }) => [start - at - span! / 2, start - at + span! / 2] as const),
     /** 1 on a level crossing, 0 from 24 m beside it. */
     crossing: (d: number) => most(d, (work, off) => work.width ? (24 - off) / 10 : 0),
     /** Let the station pad meet the surveyed riverbank over the last 30 m before an abutment. */
@@ -238,6 +240,11 @@ export class PortlandRoute {
 
   /** A bridge of the line with its own railings. */
   bridge(s: number): boolean { return this.works(SOUTH_S - s).bridge(SOUTH_S - s) > 0 }
+
+  /** Bridges of at least `lengthM` that touch a part of the route. */
+  longBridges(from: number, to: number, lengthM: number): { from: number; to: number }[] {
+    return this.works(SOUTH_S - (from + to) / 2).spans.filter(([a, b]) => b - a >= lengthM && SOUTH_S - b < to && SOUTH_S - a > from).map(([a, b]) => ({ from: SOUTH_S - b, to: SOUTH_S - a }))
+  }
 
   nearLevelCrossing(s: number): boolean {
     return this.works(SOUTH_S - s).crossing(SOUTH_S - s) > 0
