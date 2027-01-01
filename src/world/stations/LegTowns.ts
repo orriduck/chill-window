@@ -24,6 +24,7 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkRule, roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { crossingLanes, planRoadMarks, withRoadMarks, type RoadMarkData } from './roadMarks'
+import { photoNear, withRoadPhoto, type RoadPhotoData } from './roadPhoto'
 import { layRoadMarks } from './roadMarkMesh'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import { layCityHouses } from './cityHouses'
@@ -36,6 +37,7 @@ import type { StationSplineLike, StationSurfaceLike } from './StationSurrounding
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
 const TILE_M = 3_000
+const PHOTO_REACH_M = 60
 const SHOW_M = 5_000
 export const TOWN_REACH_M = 6_500
 /** The streets of a line start 2 km from its stop, and its measured land up to 8 km: the data load at the stop. */
@@ -120,6 +122,7 @@ export interface TownLine {
   roadPaint?: RoadMarkingColours
   /** Lanes, turns, crossings and signs of the map for the streets of `roads`. */
   roadMarks?: () => Promise<RoadMarkData>
+  roadPhoto?: () => Promise<RoadPhotoData>
   /** Share [0..1] of brick/ashlar/clapboard facade detail on open-line buildings (defaults from `from` country). */
   brickShare?: number
   look?: TownLook
@@ -871,9 +874,10 @@ export class LegTowns {
       lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
       loadLegGroundPolys(line.id).catch(() => []),
       line.land?.(),
-      line.roadMarks?.()
+      line.roadMarks?.(),
+      line.roadPhoto?.()
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city, roadMarks]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city, roadMarks, roadPhoto]) => {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
@@ -884,6 +888,7 @@ export class LegTowns {
         // Only render positions are relative to the moving spline origin.
         const surveyWorld = this.world(baseS)
         this.roads = roads ? decodeRoads(roads, toGame) : null
+        if (this.roads && roads && roadPhoto) this.roads = withRoadPhoto(this.roads, roads, roadPhoto, toGame)
         if (this.roads && roads && roadMarks) this.roads = withRoadMarks(this.roads, roads, roadMarks, toGame)
         if (this.roads && line.filterRoads) {
           const decodedRoads = this.roads
@@ -1303,7 +1308,7 @@ export class LegTowns {
       for (const r of roadsBetween(this.roads, from - HIGHWAY_REACH_M, from + TILE_M + HIGHWAY_REACH_M)) if ((r.cls <= 1 || (r.cls === 5 && r.oneway)) && !have.has(r)) contextRoads.push(r)
     }
     const mouthsAt = (this.roads.portals ?? []).filter(([past]) => past > from - HIGHWAY_REACH_M && past < from + TILE_M + HIGHWAY_REACH_M).map(([past, side]) => world(past, side))
-    const plan = planRoadMarks(contextRoads, tileCrossings, this.roads.markNodes, world, roadMarkRule(lineCountry(this.line)))
+    const plan = planRoadMarks(contextRoads, tileCrossings, this.roads.markNodes, world, roadMarkRule(lineCountry(this.line)), photoNear(this.roads.photo, from - PHOTO_REACH_M, from + TILE_M + PHOTO_REACH_M))
     yield
     const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier, europe ? {
       cover: (x, z) => { const at = this.surface.evaluateWorldSurface(x, z) as { lateralM: number; tunnelFactor?: number; trackElev?: number }; return (at.tunnelFactor ?? 0) > 0.3 && Math.abs(at.lateralM) < 9.5 && at.trackElev !== undefined ? at.trackElev + OVER_BORE_M : -Infinity },

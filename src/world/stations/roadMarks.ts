@@ -1,6 +1,7 @@
 import type { Crossing } from '../crossings'
 import type { RoadData, TownRoad, TownRoads } from './legRoads'
-import { EDGE_OFF, computeRoadMarkingLayout, type RoadLanes, type RoadMarkRule } from './roadMarkingRules'
+import type { PhotoPaint } from './roadPhoto'
+import { EDGE_OFF, PHOTO_TINT, computeRoadMarkingLayout, type RoadLanes, type RoadMarkRule } from './roadMarkingRules'
 
 /**
  * Plans the paint of the streets beside an open line from the map and the rule of the country.
@@ -19,7 +20,9 @@ export interface RoadMarkData {
 }
 export interface RoadMarkNode { kind: number; past: number; lateralM: number; island: boolean }
 
-export type MarkKind = 'stop' | 'yield' | 'crossing' | 'arrow' | 'hatch' | 'dash' | 'island'
+/** Green of the tint of a strip: white, the yellow of crossings, the yellow between the directions, and that one as a double line. */
+export const STRIP_TINT = { white: 0.24, crossing: 0.3, centre: 0.38, twin: 0.46 } as const
+export type MarkKind = 'line' | 'stop' | 'yield' | 'crossing' | 'arrow' | 'hatch' | 'dash' | 'island'
 export interface RoadMark {
   kind: MarkKind
   road: TownRoad | Crossing
@@ -30,6 +33,8 @@ export interface RoadMark {
   /** Crossing: metres across and along for each corner of each piece. */
   span?: [number, number][][]
   halfM?: number
+  /** One line of the photo along the middle of the pieces. */
+  strip?: { widthM: number; tint: number }
 }
 /** Blue of the tint from one distance along the street to the next. */
 export type RoadPaint = { from: number; to: number; tint: number }[]
@@ -47,7 +52,7 @@ export interface RoadBend { start?: Pt; end?: Pt }
 interface Pt { x: number; z: number }
 /** A street of the data inside a longer one. `flip` where it runs the other way. */
 interface Part { road: TownRoad | Crossing; from: number; len: number; flip: boolean }
-interface Line { parts: Part[]; cls: number; half: number; oneway: boolean; lanes?: RoadLanes; turns?: readonly [string, string]; pts: Pt[]; run: number[]; len: number; bridge: boolean; deck: boolean }
+interface Line { parts: Part[]; cls: number; half: number; oneway: boolean; lanes?: RoadLanes; turns?: readonly [string, string]; photo: boolean; pts: Pt[]; run: number[]; len: number; bridge: boolean; deck: boolean }
 /** One way out of a junction. `way` is 1 where the street leads away from it. */
 interface Arm { line: Line; way: 1 | -1; d0: number; ux: number; uz: number }
 /** A piece of a street on its way out of a junction, between two distances from it. */
@@ -76,6 +81,10 @@ const ARROW_M = 5, ARROWS_AT_M = [3, 24], ARROW_LANE_M = 2.6
 const GORE_M = 90, GORE_OPEN_M = 0.25, GORE_WIDE_M = 4.5
 const LEVEL_STOP_M = 7.5
 const ISLAND_M = [1.5, 7]
+/** Widths in the photo from which a yellow line is a double one, and a line a wide one. */
+const TWIN_M = 0.33, WIDE_M = 0.55
+/** A strip follows the height of the street in pieces this long. */
+const STRIP_STEP_M = 6
 
 /** Changes when the streets change, so that old rows are never laid on new streets. */
 export function roadsKey(d: RoadData): string {
@@ -150,7 +159,7 @@ class Grid<T> {
   }
 }
 
-export function planRoadMarks(roads: readonly TownRoad[], crossings: readonly Crossing[], nodes: readonly RoadMarkNode[] | undefined, world: (past: number, lateralM: number) => Pt, rule: RoadMarkRule): RoadMarkPlan {
+export function planRoadMarks(roads: readonly TownRoad[], crossings: readonly Crossing[], nodes: readonly RoadMarkNode[] | undefined, world: (past: number, lateralM: number) => Pt, rule: RoadMarkRule, photo?: PhotoPaint): RoadMarkPlan {
   const lines = joined(linesOf(roads, crossings, world)), plan: RoadMarkPlan = { paint: new Map(), marks: [], tapers: new Map(), bends: new Map() }
   const tints = new Map<Line, RoadPaint>(), onLine = new Map<Line, { kind: number; d: number; island: boolean }[]>()
   const spans = new Grid<Line>(40)
@@ -198,9 +207,56 @@ export function planRoadMarks(roads: readonly TownRoad[], crossings: readonly Cr
     const own = flip ? { from: len - b, to: len - a, tint: p.tint === EDGE_OFF.left ? EDGE_OFF.right : p.tint === EDGE_OFF.right ? EDGE_OFF.left : p.tint } : { from: a, to: b, tint: p.tint }
     plan.paint.set(road, [...plan.paint.get(road) ?? [], own].sort((u, v) => u.from - v.from))
   }
+  for (const line of lines) if (line.photo) for (const { road, len } of line.parts) plan.paint.set(road, [{ from: 0, to: len, tint: PHOTO_TINT }])
+  if (photo) layPhoto(photo)
   return plan
 
-  function put(line: Line, d: number, mark: Omit<RoadMark, 'road' | 'd'>): void {
+  /** The street under a place in the photo: the camera sees a deck before the street below it. */
+  function under(p: Pt): { line: Line; d: number } | null {
+    let best: { line: Line; d: number; cost: number } | null = null
+    for (const line of spans.near(p)) {
+      if (line.cls === PATH) continue
+      const hit = nearest(line, p), cost = hit.off / line.half - (line.bridge || line.deck ? 2 : 0)
+      if (hit.off < line.half + 0.2 && cost < (best?.cost ?? Infinity)) best = { line, d: hit.d, cost }
+    }
+    return best
+  }
+  function layPhoto(paint: PhotoPaint): void {
+    const place = ([past, lateral]: readonly [number, number]): Pt => world(past, lateral)
+    for (const l of paint.lines) {
+      const twin = l.yellow && rule.doubleCentre && !l.dashM && l.widthM > TWIN_M, widthM = twin ? 0.11 : l.widthM > WIDE_M ? 0.3 : 0.13, half = twin ? 0.36 : widthM / 2 + 0.1
+      const strip = { widthM, tint: twin ? STRIP_TINT.twin : l.yellow ? (rule.doubleCentre ? STRIP_TINT.centre : STRIP_TINT.crossing) : STRIP_TINT.white }
+      for (const [a, b] of strokesOf(l.points.map(place), l.dashM, l.gapM)) {
+        const hit = under({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 })
+        if (!hit) continue
+        const corner = (p: Cut, side: number): Pt => ({ x: p.x + p.nx * side * half, z: p.z + p.nz * side * half })
+        put(hit.line, hit.d, { kind: 'line', strip, pieces: [[corner(a, 1), corner(a, -1), corner(b, -1), corner(b, 1)]], span: [[[half, 10], [-half, 10], [-half, 10], [half, 10]]] }, true)
+      }
+    }
+    for (const c of paint.crossings) {
+      const a = place(c.ends[0]), b = place(c.ends[1]), wide = Math.hypot(b.x - a.x, b.z - a.z), hit = under({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 })
+      if (!hit || wide < 1) continue
+      const ux = (b.x - a.x) / wide, uz = (b.z - a.z) / wide, n = Math.max(2, Math.ceil(wide)), pieces: Pt[][] = [], span: [number, number][][] = [], halfM = wide / 2 + 0.2
+      for (let i = 0; i < n; i++) for (const [k0, k1] of [[-0.5, 0], [0, 0.5]]) {
+        const l0 = -halfM + (2 * halfM * i) / n, l1 = -halfM + (2 * halfM * (i + 1)) / n, corners = [[k0, l0], [k0, l1], [k1, l1], [k1, l0]]
+        pieces.push(corners.map(([k, l]) => ({ x: (a.x + b.x) / 2 + ux * l - uz * k * c.deepM, z: (a.z + b.z) / 2 + uz * l + ux * k * c.deepM })))
+        span.push(corners.map(([k, l]) => [l, (k + 0.5) * 3.2]))
+      }
+      put(hit.line, hit.d, { kind: 'crossing', pieces, span, halfM: halfM + 0.1 }, true)
+    }
+    for (const r of paint.arrows) {
+      const a = place(r.tail), b = place(r.tip), n = Math.hypot(b.x - a.x, b.z - a.z) || 1, hit = under({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 })
+      if (!hit) continue
+      const { line, d } = hit, p = at(line, d), ux = (b.x - a.x) / n, uz = (b.z - a.z) / n, mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, left = (mid.x - p.x) * p.uz - (mid.z - p.z) * p.ux
+      const along = line.oneway || left < centreOf(line.half, false, line.lanes), way = (ux * p.ux + uz * p.uz > 0) === along ? 1 : -1, lanes = line.lanes ? (along ? line.lanes[0] : line.lanes[1]) : 0
+      const said = line.turns?.[along ? 0 : 1]?.split('|') ?? [], [lo, hi] = laneSide(line, along ? -1 : 1), share = (along ? hi - left : left - lo) / (hi - lo)
+      const turn = (said.length === lanes && said[Math.floor(share * lanes)]) || r.turn
+      for (const piece of arrowPieces(turn)) put(line, d, { kind: 'arrow', pieces: [piece.map(([k, l]) => ({ x: mid.x + way * (ux * (k - 2.5) + uz * l), z: mid.z + way * (uz * (k - 2.5) - ux * l) }))] }, true)
+    }
+  }
+
+  function put(line: Line, d: number, mark: Omit<RoadMark, 'road' | 'd'>, fromPhoto = false): void {
+    if (line.photo && !fromPhoto) return
     const { road, from, len, flip } = line.parts.find((p) => d <= p.from + p.len) ?? line.parts[line.parts.length - 1], own = Math.min(len, Math.max(0, d - from))
     plan.marks.push({ ...mark, road, d: flip ? len - own : own })
   }
@@ -551,7 +607,7 @@ function linesOf(roads: readonly TownRoad[], crossings: readonly Crossing[], wor
     const run = [0]
     for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
     const len = run[run.length - 1]
-    if (len > 0.5) out.push({ parts: [{ road, from: 0, len, flip: false }], cls: road.cls, half, oneway: road.oneway, lanes: road.lanes, turns: 'turns' in road ? road.turns : undefined, pts, run, len, bridge, deck })
+    if (len > 0.5) out.push({ parts: [{ road, from: 0, len, flip: false }], cls: road.cls, half, oneway: road.oneway, lanes: road.lanes, turns: 'turns' in road ? road.turns : undefined, photo: 'photo' in road && road.photo === true, pts, run, len, bridge, deck })
   }
   for (const r of roads) if (r.cls <= LAST_CLS) add(r, r.halfM, r.points.map(([p, l]) => world(p, l)), false, Boolean(r.bridge))
   for (const c of crossings) if (c.kind !== 'water' && c.cls <= LAST_CLS) add(c, c.halfM, c.points.map((p) => world(p.past, p.lat)), true, c.kind === 'over')
@@ -570,7 +626,7 @@ function joined(lines: readonly Line[]): Line[] {
     if (a === b) return null
     const next = (last ? b : a) ? turned(other) : other
     if (next !== other && line.oneway) return null
-    if (next.cls !== line.cls || next.half !== line.half || next.oneway !== line.oneway || next.bridge !== line.bridge || next.lanes?.join() !== line.lanes?.join()) return null
+    if (next.cls !== line.cls || next.half !== line.half || next.oneway !== line.oneway || next.bridge !== line.bridge || next.photo !== line.photo || next.lanes?.join() !== line.lanes?.join()) return null
     const u = at(line, last ? line.len : 0), v = at(next, last ? 0 : next.len)
     if (u.ux * v.ux + u.uz * v.uz < 0.5) return null
     done.add(other)
@@ -663,6 +719,19 @@ function clearOf(a: Arm, cars: readonly Arm[]): number {
 }
 
 /** One value from place to place: no lines at all beats a missing edge line. */
+interface Cut extends Pt { nx: number; nz: number }
+/** A line cut into its dashes, and into short pieces that bend with it. */
+function strokesOf(pts: readonly Pt[], dashM: number, gapM: number): [Cut, Cut][] {
+  const run = [0], out: [Cut, Cut][] = []
+  for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+  const len = run[run.length - 1], normals = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { nx: (b.z - a.z) / n, nz: -(b.x - a.x) / n } })
+  const cut = (d: number): Cut => { let i = 1; while (i < run.length - 1 && run[i] < d) i++; const k = Math.min(1, Math.max(0, (d - run[i - 1]) / (run[i] - run[i - 1] || 1))), a = pts[i - 1], b = pts[i], [u, v] = [normals[i - 1], normals[i]]; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, nx: u.nx + (v.nx - u.nx) * k, nz: u.nz + (v.nz - u.nz) * k } }
+  const stroke = (from: number, to: number) => { const marks = [from, ...run.filter((d) => d > from + 0.3 && d < to - 0.3), to]; for (let i = 1; i < marks.length; i++) { const n = Math.max(1, Math.ceil((marks[i] - marks[i - 1]) / STRIP_STEP_M)); for (let k = 0; k < n; k++) out.push([cut(marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / n), cut(marks[i - 1] + ((marks[i] - marks[i - 1]) * (k + 1)) / n)]) } }
+  if (!dashM) stroke(0, len)
+  else for (let d = 0; d < len - 0.3; d += dashM + gapM) stroke(d, Math.min(len, d + dashM))
+  return out
+}
+
 function flatten(list: RoadPaint): RoadPaint {
   const cuts = [...new Set(list.flatMap((r) => [r.from, r.to]))].sort((a, b) => a - b), out: RoadPaint = []
   for (let i = 1; i < cuts.length; i++) {

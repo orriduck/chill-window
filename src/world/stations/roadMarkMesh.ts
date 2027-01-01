@@ -51,7 +51,7 @@ export function* layRoadMarks(acc: Acc, marks: readonly RoadMark[], anchor: { x:
       // A ridge of the street between the corners lifts the whole piece over it.
       const bump = Math.min(0.08, Math.max(0, mid - ys.reduce((s, y) => s + y, 0) / ys.length)) + OVER_M
       if (mark.kind === 'island') { box(acc, at, ys, bump); continue }
-      const tint: [number, number, number] = mark.span ? [mark.halfM! / 16, 0, 0] : [0.5, 0, 1]
+      const tint: [number, number, number] = mark.strip ? [Math.min(1, mark.strip.widthM), mark.strip.tint, 0] : mark.span ? [mark.halfM! / 16, 0, 0] : [0.5, 0, 1]
       const v = at.map((p, i) => pushVert(acc, p.x, ys[i] + bump, p.z, 0, 1, 0, tint, ROAD_ZEBRA_CODE, ...(mark.span?.[k][i] ?? SOLID)))
       for (let i = 2; i < v.length; i++) upTri(acc, v[0], v[i - 1], v[i])
     }

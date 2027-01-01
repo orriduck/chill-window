@@ -1,6 +1,7 @@
 import type { CrossingData } from './crossings'
 import type { RoadData } from './stations/legRoads'
 import type { RoadMarkData } from './stations/roadMarks'
+import type { RoadPhotoData } from './stations/roadPhoto'
 import type { TownLookName } from './stations/townLooks'
 import type { GroundWindow } from './stations/trackside'
 
@@ -89,6 +90,8 @@ export interface MeasuredLine {
   roads?: () => Promise<RoadData>
   /** What the map says about the paint of those streets (tools/station-refs/roadMarks.mjs). */
   roadMarks?: () => Promise<RoadMarkData>
+  /** Those streets and their paint in the aerial photo (tools/station-refs/photoMarks.mjs). */
+  roadPhoto?: () => Promise<RoadPhotoData>
   /** False where cab views show no fence between the line and the fields. */
   fieldFence?: false
   /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */

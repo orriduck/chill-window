@@ -68,6 +68,8 @@ export function laneTint(oneway: boolean, lanes?: RoadLanes): number {
   return (oneway ? ONE_WAY_CODE + Math.min(8, lanes[0]) : 1 + (Math.min(5, lanes[0]) - 1) * 10 + (Math.min(5, lanes[1]) - 1) * 2 + (lanes[2] ? 1 : 0)) / 255
 }
 /** Blue of the tint: 1 for a surface without lines, or a street without the edge line on its right or its left. */
+/** Blue of the tint of a street whose paint lies on it as marks: no line of the material, but its kerb. */
+export const PHOTO_TINT = 120 / 255
 export const EDGE_OFF = { right: 51 / 255, left: 102 / 255 } as const
 
 /** Shared road-marking geometry constants (mirrored verbatim in StationKitMaterials.ts TSL shader). */

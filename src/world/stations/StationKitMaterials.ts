@@ -780,7 +780,9 @@ export function createStationKitMaterials(
   const laneLine = stripe(dLane, 0.07).mul(inner).mul(clearCentre).mul(dash).max(centre)
   const edgeOpen = step(0.1, rTint.z).mul(step(rTint.z, 0.3)).mul(step(rAcross, 0)).max(step(0.3, rTint.z).mul(step(rTint.z, 0.5)).mul(step(0, rAcross)))
   const edgeLine = stripe(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07).mul(float(1).sub(edgeOpen))
-  const markLine = major.mul(laneLine.max(edgeLine))
+  // Streets of the aerial photo carry their paint as strips (PHOTO_TINT).
+  const ownLines = float(1).sub(step(0.44, rTint.z).mul(step(rTint.z, 0.5)))
+  const markLine = major.mul(ownLines).mul(laneLine.max(edgeLine))
   // Crosswalk stripes (rAlong <= 3.25 m) + optional stop line behind crosswalk (rAlong in [4.15, 4.70 m], encoded in rTint.z: 0.5 = approaching half, 1.0 = full oneway width).
   // Add +0.25 phase so the stripe pattern is symmetric around rAcross=0 (avoids half-pitch shift if crossing strips meet).
   // Pixel-filtered smoothstep edges keep US crosswalks crisp close up without harsh stair-stepping.
@@ -790,7 +792,13 @@ export function createStationKitMaterials(
   const zSharp = smoothstep(float(0.5).add(crossPx.div(1.1)), float(0.5).sub(crossPx.div(1.1)), zPhase)
     .mul(smoothstep(float(0.0), crossPx.div(1.1), zPhase))
   const zEdge = mix(step(zPhase, 0.5), zSharp, uDoubleCentre)
-  const zebra = isZebra.mul(step(rAlong, 3.25)).mul(crossInner).mul(zEdge)
+  // A strip of one line: green names its colour (STRIP_TINT), red is half its width in half metres.
+  const isStrip = isZebra.mul(step(0.2, rTint.y))
+  const stripTwin = step(0.42, rTint.y)
+  const stripHalf = rTint.x.mul(0.5)
+  const stripOff = mix(aAbs, aAbs.sub(0.15).abs(), stripTwin)
+  const strip = isStrip.mul(stripHalf.sub(stripOff).div(acrossM).add(0.5).clamp(0, 1)).mul(stripHalf.mul(2).div(acrossM).min(1))
+  const zebra = isZebra.mul(float(1).sub(isStrip)).mul(step(rAlong, 3.25)).mul(crossInner).mul(zEdge)
   const hasStop = step(0.25, rTint.z)
   const fullStop = step(0.75, rTint.z)
   const stopAcross = mix(step(0.15, rAcross), float(1), fullStop).mul(crossInner)
@@ -844,12 +852,12 @@ export function createStationKitMaterials(
   // Dutch/EU red cycle-track paint (#6e3a33) does not apply to North American paved concrete/asphalt trails (`uDoubleCentre === 1`).
   const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(float(1).sub(uDoubleCentre)).mul(0.8)
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
-  const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
+  const paint = markLine.max(zebra).max(stopBar).max(strip).mul(paintWear)
   // Two-way centerlines use uCentreColour; US/CA one-way left edge lines (rAcross > 0) also use yellow uCentreColour per MUTCD.
   const isCentreCol = step(cAbs, 0.19).mul(float(1).sub(isOneway))
     .max(step(0.0, rAcross).mul(edgeLine).mul(isOneway).mul(uDoubleCentre))
   const lineCol = mix(uLaneColour, uCentreColour, isCentreCol)
-  const paintCol = mix(mix(lineCol, uLaneColour, stopBar), uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
+  const paintCol = mix(mix(lineCol, mix(mix(uLaneColour, uZebraColour, step(0.27, rTint.y)), uCentreColour, step(0.34, rTint.y)), stopBar.max(isStrip)), uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
   const isSteel = step(RAIL_STEEL_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_STEEL_CODE + 0.5))

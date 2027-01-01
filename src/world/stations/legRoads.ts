@@ -6,6 +6,7 @@ import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, smoothLockedVerticalProfile, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 import { laneTint, type RoadLanes } from './roadMarkingRules'
+import type { PhotoPaint } from './roadPhoto'
 import type { RoadMarkNode, RoadMarkPlan, RoadPaint, RoadTaper } from './roadMarks'
 import { gradeHighways, type GradeLand } from './highwayGrade'
 import { stationKitTerrainVersion } from './stationKits'
@@ -46,6 +47,8 @@ export interface TownRoad {
   /** Number of the street in its data, for the rows of `RoadMarkData`. */
   id?: number
   lanes?: RoadLanes
+  /** The aerial photo shows the paint of this street, so no rule draws it. */
+  photo?: boolean
   /** Turns of each lane from the left, with and against the street: `left|through;right`. */
   turns?: readonly [string, string]
   continuousGrade?: boolean
@@ -76,6 +79,8 @@ export interface TownRoads {
   exits?: readonly ExitSign[]
   /** Crossings, stop signs and signals of the map. Absent where no one has asked the map. */
   markNodes?: readonly RoadMarkNode[]
+  /** Paint that the aerial photo shows. */
+  photo?: PhotoPaint
 }
 
 export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m) => m): TownRoads {

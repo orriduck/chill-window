@@ -7,6 +7,8 @@ import { evenLine } from './evenLine.mjs'
 
 const STEP_M = 4
 const SIDE_M = 6, SIDE_STEP = 0.25
+/** Where a street parts into several, each of them starts in its own lane, up to this far from the point on the map. */
+const FORK_M = 10, FORK = 0.85, OVERLAP_M = 1
 const HALF_M = [2.5, 12]
 const KERB_ON_M = 0.4
 /** The edge line lies this far inside the edge. */
@@ -30,21 +32,21 @@ export function runs(points, inside) {
 }
 
 /** Joins what the blocks of the photo cut, and drops what two blocks both saw. */
-export function joinLines(lines, gapM = 2.5) {
+export function joinLines(lines, gapM = 2.5, hidden = () => true) {
   const list = lines.map((l) => ({ ...l }))
   for (let go = true; go;) {
     go = false
-    const ends = new Map(), put = (i, last) => { const p = last ? list[i].points.at(-1) : list[i].points[0], k = `${Math.floor(p[0] / 4)},${Math.floor(p[1] / 4)}`; ends.set(k, [...(ends.get(k) ?? []), [i, last]]) }
+    const ends = new Map(), put = (i, last) => { const p = last ? list[i].points.at(-1) : list[i].points[0], k = `${Math.floor(p[0] / 4)},${Math.floor(p[1] / 4)}`; ends.set(k, [...(ends.get(k) ?? []), [i, last]]) }, cells = Math.ceil(gapM / 4)
     list.forEach((l, i) => { if (l) { put(i, false); put(i, true) } })
     for (let i = 0; i < list.length; i++) {
       if (!list[i]) continue
       for (const last of [true, false]) {
         const a = last ? list[i].points : [...list[i].points].reverse(), e = a.at(-1), u = unit(a[Math.max(0, a.length - 4)], e), x = Math.floor(e[0] / 4), y = Math.floor(e[1] / 4)
         let best = null
-        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const [j, end] of ends.get(`${x + dx},${y + dy}`) ?? []) {
+        for (let dx = -cells; dx <= cells; dx++) for (let dy = -cells; dy <= cells; dy++) for (const [j, end] of ends.get(`${x + dx},${y + dy}`) ?? []) {
           if (j === i || !list[j] || list[j].kerb !== list[i].kerb || list[j].yellow !== list[i].yellow) continue
           const b = end ? [...list[j].points].reverse() : list[j].points, d = hypot(e, b[0]), v = unit(b[0], b[Math.min(3, b.length - 1)])
-          if (d < (best?.d ?? gapM) && u[0] * v[0] + u[1] * v[1] > 0.98 && (d < 0.4 || Math.abs(u[0] * (b[0][1] - e[1]) - u[1] * (b[0][0] - e[0])) < 0.35)) best = { j, b, d }
+          if (d < (best?.d ?? gapM) && u[0] * v[0] + u[1] * v[1] > (d > 4 ? 0.995 : 0.98) && (d < 4 || hidden([(e[0] + b[0][0]) / 2, (e[1] + b[0][1]) / 2])) && (d < 0.4 || Math.abs(u[0] * (b[0][1] - e[1]) - u[1] * (b[0][0] - e[0])) < 0.35)) best = { j, b, d }
         }
         if (!best) continue
         const la = lengthOf(list[i].points), lb = lengthOf(list[best.j].points), long = la >= lb ? list[i] : list[best.j]
@@ -105,19 +107,19 @@ function gridOf(lines) {
 }
 
 /** Middle and half width at each station of a chain. */
-function fitChain(chain, cells) {
+function fitChain(chain, cells, sideM) {
   const guide = evenLine(chain.points, 1, 7), stations = []
   for (let i = 0; i < guide.length; i += STEP_M) stations.push(guide[i])
-  const halfAt = (d) => (chain.parts.find((p) => d <= p.from + p.len) ?? chain.parts.at(-1)).street, offs = offsetsAt(stations, cells, 15), nc = Math.round((2 * SIDE_M) / SIDE_STEP) + 1, nw = Math.round((HALF_M[1] - HALF_M[0]) / SIDE_STEP) + 1, cost = [], back = []
+  const halfAt = (d) => (chain.parts.find((p) => d <= p.from + p.len) ?? chain.parts.at(-1)).street, offs = offsetsAt(stations, cells, 15), nc = Math.round((2 * sideM) / SIDE_STEP) + 1, nw = Math.round((HALF_M[1] - HALF_M[0]) / SIDE_STEP) + 1, cost = [], back = []
   for (const [i, s] of stations.entries()) {
     const { halfM, oneway } = halfAt(s.d), rows = offs[i], row = new Float32Array(nc * nw), from = new Int32Array(nc * nw)
     for (let c = 0; c < nc; c++) for (let w = 0; w < nw; w++) {
-      const mid = -SIDE_M + c * SIDE_STEP, half = HALF_M[0] + w * SIDE_STEP
+      const mid = -sideM + c * SIDE_STEP, half = HALF_M[0] + w * SIDE_STEP
       let score = -0.03 * Math.abs(mid) - 0.1 * Math.abs(half - halfM)
       if (rows.length) { let left = 0, right = 0
         for (const { t, line, outer } of rows) {
           const d = Math.abs(t - mid), on = Math.abs(d - half)
-          if (line.kerb) { if (on < KERB_ON_M) { const v = 1 - on; if (t > mid) left = Math.max(left, v); else right = Math.max(right, v) } else if (d < half) score -= 1 }
+          if (line.kerb) { if (on < KERB_ON_M) { const v = 1 - on; if (t > mid) left = Math.max(left, v); else right = Math.max(right, v) } else if (d < half && (oneway || half < 5 || d > 1.5)) score -= 1 }
           else {
             if (d > half - 0.1 && d < half + 2) score -= 0.9
             if (outer && d > half - 2) score -= 0.5
@@ -137,7 +139,7 @@ function fitChain(chain, cells) {
   let at = 0
   cost.at(-1).forEach((v, i) => { if (v > cost.at(-1)[at]) at = i })
   const fit = []
-  for (let i = stations.length - 1; i >= 0; i--) { fit[i] = { c: -SIDE_M + Math.floor(at / nw) * SIDE_STEP, w: HALF_M[0] + (at % nw) * SIDE_STEP }; at = back[i][at] }
+  for (let i = stations.length - 1; i >= 0; i--) { fit[i] = { c: -sideM + Math.floor(at / nw) * SIDE_STEP, w: HALF_M[0] + (at % nw) * SIDE_STEP }; at = back[i][at] }
   // Fine: the steps of the search give way to what the edges say.
   const fine = fit.map(({ c, w }, i) => { const near = (side) => offs[i].filter(({ t, line, outer }) => Math.abs(t - c - side * (w - (line.kerb ? 0 : EDGE_IN_M))) < KERB_ON_M && (line.kerb || (line.fill > 0.6 && !outer))).map(({ t, line }) => t + (line.kerb ? 0 : side * EDGE_IN_M)).sort((a, b) => a - b), l = near(1), r = near(-1), L = l.length ? l[0] : null, R = r.length ? r.at(-1) : null; return { c: L !== null && R !== null ? (L + R) / 2 : L !== null ? L - w : R !== null ? R + w : c, w: L !== null && R !== null ? (L - R) / 2 : w, both: L !== null && R !== null, one: L !== null || R !== null, paint: offs[i].some(({ t, line }) => !line.kerb && Math.abs(t - c) < w) } })
   const smooth = (k) => fine.map((_, i) => { const n = Math.min(3, i, fine.length - 1 - i), part = fine.slice(i - n, i + n + 1); return part.reduce((t, f) => t + f[k], 0) / part.length }), c = smooth('c'), w = smooth('w')
@@ -146,16 +148,28 @@ function fitChain(chain, cells) {
 
 const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0
 
+/** Ends of one-way streets that leave another street side by side: `street,last`. */
+function forksOf(streets) {
+  const nodes = new Map(), free = new Set()
+  for (const s of streets) for (const last of [false, true]) { const p = last ? s.points.at(-1) : s.points[0], q = last ? s.points.at(-2) : s.points[1], k = keyOf(p); nodes.set(k, [...(nodes.get(k) ?? []), { s, last, u: unit(p, s.points.length > 3 && hypot(p, q) < 8 ? s.points.at(last ? -3 : 2) : q) }]) }
+  for (const arms of nodes.values()) for (const stem of arms) {
+    const ways = arms.filter((a) => a !== stem && a.s.oneway && a.u[0] * stem.u[0] + a.u[1] * stem.u[1] < -FORK)
+    if (ways.length > 1) for (const a of ways) free.add(`${a.s.id},${a.last}`)
+  }
+  return free
+}
+
 /** One kilometre: the lines, crossings and streets in their true place. */
-export function moveKm({ lines, zebras, seen, streets, fixed }) {
-  const all = joinLines(lines), cells = gridOf(all), chains = chainStreets(streets).map((chain) => ({ ...chain, ...fitChain(chain, cells) })), nodes = new Map(), pins = new Set(fixed.flatMap((p) => [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => keyOf([p[0] + x * NODE_M, p[1] + y * NODE_M])))))
+export function moveKm({ lines, zebras, bits, arrows, seen, streets, fixed }) {
+  const shown = new Set(seen.map(([a, l]) => `${Math.floor(a / 5)},${Math.floor(l / 5)}`)), sees = (p) => shown.has(`${Math.floor(p[0] / 5)},${Math.floor(p[1] / 5)}`)
+  const all = joinLines(joinLines(lines), 25, (p) => !sees(p)), cells = gridOf(all), free = forksOf(streets), isFree = ({ street, flip }, last) => free.has(`${street.id},${last !== flip}`), chains = chainStreets(streets).map((chain) => ({ ...chain, ...fitChain(chain, cells, isFree(chain.parts[0], false) || isFree(chain.parts.at(-1), true) ? FORK_M - 1 : SIDE_M) })), nodes = new Map(), pins = new Set(fixed.flatMap((p) => [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => keyOf([p[0] + x * NODE_M, p[1] + y * NODE_M])))))
   const at = (chain, d) => { const s = chain.stations, i = Math.min(s.length - 1, Math.max(0, d / STEP_M)), a = s[Math.floor(i)], b = s[Math.ceil(i)], k = i - Math.floor(i), g = chain.guide[Math.min(chain.guide.length - 1, Math.round(d * (chain.guide.length - 1) / (chain.len || 1)))]; return { g, c: a.c + (b.c - a.c) * k } }
   for (const chain of chains) {
     for (const part of chain.parts) { const own = chain.stations.filter((s) => s.d >= part.from && s.d <= part.from + part.len); part.held = own.length ? own.filter((s) => s.one || s.paint).length / own.length : 0; part.own = own; part.both = chain.stations.filter((s) => s.both && s.d >= part.from - 25 && s.d <= part.from + part.len + 25) }
     chain.held = chain.stations.filter((s) => s.one || s.paint).length / chain.stations.length
     for (const part of chain.parts) for (const last of [false, true]) {
       const d = last ? part.from + part.len : part.from, { g, c } = at(chain, d), p = part.street.points[last !== part.flip ? part.street.points.length - 1 : 0], k = keyOf(p), node = nodes.get(k) ?? { p, rows: [], pin: pins.has(k) }, held = chain.held >= SUPPORT
-      node.rows.push({ nx: -g.uy, ny: g.ux, c: held ? (g.x - p[0]) * -g.uy + (g.y - p[1]) * g.ux + c : 0, w: held ? 1 : 0.05 })
+      if (!held || !isFree(part, last)) node.rows.push({ nx: -g.uy, ny: g.ux, c: held ? (g.x - p[0]) * -g.uy + (g.y - p[1]) * g.ux + c : 0, w: held ? 1 : 0.05 })
       nodes.set(k, node)
     }
   }
@@ -173,11 +187,19 @@ export function moveKm({ lines, zebras, seen, streets, fixed }) {
     const pts = flip ? [...street.points].reverse() : street.points
     for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + hypot(pts[i], pts[i - 1]))
     const raw = (d) => { let i = 1; while (i < run.length - 1 && run[i] < d) i++; const k = (d - run[i - 1]) / (run[i] - run[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k] }
-    const base = (d) => { if (!held) return raw(d); const { g, c } = at(chain, from + d); return [g.x - g.uy * c, g.y + g.ux * c] }, want = [na, nb].map((n) => [n.p[0] + n.to[0], n.p[1] + n.to[1]]), miss = [base(0), base(len)].map((p, i) => [want[i][0] - p[0], want[i][1] - p[1]])
+    const base = (d) => { if (!held) return raw(d); const { g, c } = at(chain, from + d); return [g.x - g.uy * c, g.y + g.ux * c] }, want = [na, nb].map((n, i) => { const own = base(i ? len : 0); return held && isFree(part, i === 1) && hypot(own, n.p) < FORK_M ? own : [n.p[0] + n.to[0], n.p[1] + n.to[1]] }), miss = [base(0), base(len)].map((p, i) => [want[i][0] - p[0], want[i][1] - p[1]])
     const ds = [...new Set([0, len, ...run, ...Array.from({ length: Math.floor(len / 6) }, (_, i) => (i + 1) * 6).filter((d) => d < len - 2)])].sort((a, b) => a - b), fade = Math.min(FADE_M, len / 2) || 1
     const points = ds.map((d) => { const p = base(d), a = Math.max(0, 1 - d / fade), b = Math.max(0, 1 - (len - d) / fade); return { at: flip ? len - d : d, q: [p[0] + miss[0][0] * a + miss[1][0] * b, p[1] + miss[0][1] * a + miss[1][1] * b], was: raw(d) } })
     const half = part.both.length >= Math.max(2, part.own.length * 0.25) ? median(part.both.map((s) => s.w)) : chain.parts.length && held && part.held > 0.5 ? Math.max(street.halfM, median(part.own.map((s) => s.w))) : street.halfM, far = Math.max(...points.map((p) => hypot(p.q, p.was)))
     out.push({ id: street.id, cls: street.cls, was: street.halfM, halfM: Math.round(half * 8) / 8, held: part.held, far, moved: far > 0.15 || Math.abs(half - street.halfM) > 0.2, points: flip ? points.reverse() : points })
   }
-  return { lines: all, zebras, streets: out, seen }
+  for (const s of out) s.photo = s.points.filter(({ q }) => sees(q)).length >= 0.5 * s.points.length
+  // Paint counts where it lies on a street that the photo shows.
+  const road = new Map(), CELL = 8
+  for (const s of out) if (s.photo) for (let i = 1; i < s.points.length; i++) { const a = s.points[i - 1].q, b = s.points[i].q, r = s.halfM + 1, piece = { a, b, half: s.halfM }; for (let x = Math.floor((Math.min(a[0], b[0]) - r) / CELL); x <= Math.floor((Math.max(a[0], b[0]) + r) / CELL); x++) for (let y = Math.floor((Math.min(a[1], b[1]) - r) / CELL); y <= Math.floor((Math.max(a[1], b[1]) + r) / CELL); y++) { const k = `${x},${y}`, l = road.get(k); if (l) l.push(piece); else road.set(k, [piece]) } }
+  const onRoad = (p, inM) => (road.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? []).some(({ a, b, half }) => { const dx = b[0] - a[0], dy = b[1] - a[1], n = dx * dx + dy * dy || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n)); return Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]) < half - inM })
+  const painted = all.filter((l) => !l.kerb).flatMap((l) => runs(l.points, (p) => onRoad(p, 0.1)).map((points) => ({ ...l, points }))).filter((l) => lengthOf(l.points) > 1)
+  const pieces = bits.filter((b) => b.points.every((p) => onRoad(p, 0.3))).map((b) => ({ ...b, fill: 1, dashM: 0, gapM: 0 }))
+  const middle = (z) => [(z.from[0] + z.to[0]) / 2, (z.from[1] + z.to[1]) / 2]
+  return { lines: all, painted: [...painted, ...pieces], zebras: zebras.filter((z) => onRoad(middle(z), 0)), arrows: arrows.filter((r) => onRoad(r.at, 0.6)), streets: out, seen }
 }
