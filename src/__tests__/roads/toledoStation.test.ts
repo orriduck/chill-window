@@ -147,3 +147,12 @@ it('seats the I-75 fork on the adjoining decks without a step over the yard', ()
     expect(streetHeights(a, l).some(y => y > 12 && y < 13.1)).toBe(true)
   }
 })
+
+it('protects the outer edges of the I-75 forks and leaves the driving lanes open', () => {
+  for (const [a, l] of [[-301.5, 18.1], [-232.15, -65.8]]) {
+    expect(Math.max(...streetHeights(a, l))).toBeGreaterThan(14.4)
+  }
+  for (const [a, l] of [[-302.5, 26.1], [-293.5, 17], [-230.1, -73.4], [-239.8, -66.3]]) {
+    expect(Math.max(...streetHeights(a, l))).toBeLessThan(14.4)
+  }
+})

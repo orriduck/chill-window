@@ -6218,6 +6218,20 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   if (motorway) for (const [j, arms] of junctionBoundaries) {
     if (rg.junctions[j][0] !== 0 || elev.junctionDy[j] < 7) continue
     junctionHeights.set(j, elev.junctionDy[j])
+    // Continue the parapet around the outside of the merge. Each arm
+    // occupies a full edge of the setback polygon and must stay open.
+    const ring = junctionPolys[j].map(([a, l]) => junctionBoundaryPoint(
+      placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l, arms))
+    const heights = junctionRingHeights(ring, arms, elev.junctionDy[j] + roadLiftM(0))
+    for (const [k, a] of ring.entries()) {
+      const m = (k + 1) % ring.length, b = ring[m]
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+      const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2
+      if (len < 1 || arms.some(({ left, right }) =>
+        pointToSegDist2D(x, z, left[0], left[2], right[0], right[2]) < 1)) continue
+      emitPierBox(acc, x, z, dx / len, dz / len, len / 2, Math.min(heights[k], heights[m]) - 0.1,
+        (heights[k] + heights[m]) / 2 + BRIDGE_PARAPET_H_M, rgb(BRIDGE_CONCRETE_COLOUR), true, false, 0.14)
+    }
     for (const { left: a, right: b } of arms) {
       const dx = b[0] - a[0], dz = b[2] - a[2], width = Math.hypot(dx, dz)
       if (width < 1) continue
