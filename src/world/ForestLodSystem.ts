@@ -790,8 +790,7 @@ export class ForestLodSystem {
     const wanted = new Set<number>(), route = this.spline.portland, fork = route ? Math.floor(route.forkS / TREE_SLICE_STEP_M) : Infinity
     const both = route?.nearFork() && centerSlice - fork <= FORK_SLICES
     for (let sl = minSlice; sl <= maxSlice; sl++) {
-      if (sl < fork) wanted.add(sl)
-      else for (const leg of both ? ['west', 'north'] : [route?.leg]) wanted.add(leg === 'north' ? sl + NORTH_SLICE : sl)
+      for (const leg of sl < fork ? [route?.sharedLeg] : both ? ['west', 'north'] : [route?.leg]) wanted.add(leg === 'north' ? sl + NORTH_SLICE : sl)
     }
     if (both && route) for (let sl = fork; sl < fork + FORK_SLICES && maxSlice >= fork + FORK_SLICES; sl++) wanted.add(route.leg === 'north' ? sl : sl + NORTH_SLICE)
     return wanted
@@ -1780,7 +1779,7 @@ export class ForestLodSystem {
       const wz = baseWZ + rz * lateral
 
       const surface = this.surface.evaluateWorldSurface(wx, wz)
-      if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'west')) continue
+      if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : route!.sharedLeg)) continue
       const projLat = surface.lateralM
       // A bend can fold an offset back beside the line. Never put an impostor
       // inside the mid tier, even when another segment is the closest one.
