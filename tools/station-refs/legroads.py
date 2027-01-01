@@ -708,6 +708,18 @@ def main(name, profile, roads, windows=None):
                     out.append([out[-1][-1]])
                 out[-1].append(q)
         parts += [(head, q) for q in out if len(q) > 1]
+    # At the join with a stop survey a road can be cut into stubs either side of the rail.
+    # Replace only the clipped approaches between the two original junctions, keeping both nodes.
+    for road in cfg.get("viaductRoads", []):
+        for ends in road["approaches"]:
+            start, end = [tuple(round(v / UNIT_M) for v in p) for p in ends]
+            matches = [i for i, (head, points) in enumerate(parts) if head & 15 == road["class"]
+                       and tuple(points[0]) == start and tuple(points[-1]) == end]
+            if len(matches) != 1:
+                raise ValueError(f'Check {road["name"]} approaches against the new survey')
+            parts.pop(matches[0])
+        direct.append([road["class"] | OWN_WIDTH, round(road["widthM"] / WIDTH_UNIT_M),
+                       *[v for point in road["points"] for v in point]])
     parts.sort(key=lambda q: q[1][0][0])
     first = last = parts[0][1][0][0]
     raw = bytearray()

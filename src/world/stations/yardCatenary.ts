@@ -330,7 +330,10 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
   for (const m of clearMasts) {
     const [x, z] = at(m)
     const survey = placer.surveyed?.(x, z)
-    const foot = Math.max(survey?.cover ? survey.railY + ROOF_FOOT_M + 0.6 : -Infinity, Math.min(y - 0.6, survey ? placer.ground(x, z).low + 0.1 : y))
+    // The footing sits on the masonry shoulder, never on the footway under the arch.
+    const [along, left] = placer.deckY ? placer.track(x, z) : [0, 0]
+    const deck = placer.deckY?.(along, left - Math.sign(left) * 1.6)
+    const foot = deck !== undefined ? deck - 0.6 : Math.max(survey?.cover ? survey.railY + ROOF_FOOT_M + 0.6 : -Infinity, Math.min(y - 0.6, survey ? placer.ground(x, z).low + 0.1 : y))
     for (const side of [-0.13, 0.13]) box(acc, x + lx * side, z + lz * side, lx, lz, 0.03, 0.14, foot, y + MAST_TOP_M, STEEL, SURF_PLAIN)
     box(acc, x, z, lx, lz, 0.11, 0.02, foot, y + MAST_TOP_M, STEEL, SURF_PLAIN)
     box(acc, x, z, lx, lz, 0.45, 0.45, foot - 0.6, foot + 0.55, FOOTING, SURF_PLAIN)

@@ -90,6 +90,8 @@ export interface KitTrackPoint {
   rise?: number
   /** On a bridge over a street or stream, beside the bridge of the line. */
   span?: boolean
+  /** Short, single-span deck. Preserve its bed through joint snapping and keep piers out. */
+  surveyedSpan?: boolean
   /** Side with a retaining wall: 1 where the direction turned right by 90 degrees points, else -1. */
   wall?: 1 | -1
 }
@@ -210,6 +212,8 @@ const SURVEYED_ABOVE_M = 4
 const SURVEYED_SINK_M = 0.2
 /** The bed of a track on a viaduct ends on its deck. */
 const DECK_TOE_M = -0.5
+/** Minimum separation of the two track beds when easing a dip under a surveyed span. */
+const UNDER_SPAN_BED_GAP_M = 5.5
 const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
 /** Two run ends closer than this meet (m). */
 export const JOIN_TOL_M = 0.05
@@ -401,7 +405,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   out.mouths = []
   const isMouth = new Set(mouths.map(([way, end]) => `${way},${end}`))
   out.stats = stats
-  const deckOf = new Map(decks.map((d) => [d[0], d]))
+  // A surveyed short span already has a bed elevation. It needs no estimated ramp or pier.
+  const spanBed = new Map(decks.filter(d => d.length === 2).map(([row, cm]) => [row, cm / 100]))
+  const deckOf = new Map(decks.filter(d => d.length > 2).map((d) => [d[0], d]))
   const railXY = (a: number, l: number) => guide.length ? alignKitRailPoint(a, l, guide, placer.line) ?? { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l } : { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l }
   const wayLength = new Map<number, number>()
   const deckGround = new Map<number, [number, number]>()
@@ -752,6 +758,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     for (const e of ends) stats.ends[e]++
     const pts: KitTrackPoint[] = []
+    const bed = spanBed.get(pc.way)
     const onSurvey: boolean[] = []
     const overs: number[] = []
     let along = 0
@@ -783,6 +790,10 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         y = survey.railY - RAIL_STACK_M + over * smootherstep((Math.abs(over) - SURVEYED_LEVEL_M[0]) / (SURVEYED_LEVEL_M[1] - SURVEYED_LEVEL_M[0]))
       }
       if (survey && railY !== undefined && railY - RAIL_STACK_M - y > 0 && railY - RAIL_STACK_M - y < LEVEL_WITH_LINE_M) y = railY - RAIL_STACK_M
+      if (bed !== undefined) {
+        pts.push({ x: p.x, z: p.z, y: bed, span: true, surveyedSpan: true, toe: DECK_TOE_M, along, ga: p.ga, gl: p.gl })
+        continue
+      }
       const bridge = deckAt(pc.way, p.s)
       if (bridge) y = bridge.base + bridge.rise
       onSurvey.push(Boolean(survey) && !bridge)
@@ -844,8 +855,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           if (f <= 0) continue
           p.x += dx * f
           p.z += dz * f
-          p.y += dy * f
-          p.toe = (elevatedJoin && (p.rise ?? 0) > 1) || placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
+          if (!p.surveyedSpan) p.y += dy * f
+          p.toe = p.surveyedSpan || (elevatedJoin && (p.rise ?? 0) > 1) || placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
@@ -857,6 +868,16 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     for (const pc of pieces) {
       if (pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || surveyed(p.x, p.z))) graded.add(pc)
       yield
+    }
+    // Grade both approaches with their surveyed span. A yard bridge can cross the
+    // lateral grading boundary, leaving one bank to settle independently.
+    if (spanBed.size) for (const pc of pieces) {
+      for (const link of pc.link) {
+        if (link && (spanBed.has(pc.way) || spanBed.has(link.pc.way))) {
+          graded.add(pc)
+          graded.add(link.pc)
+        }
+      }
     }
     const eachPoint = function* (at: (p: KitTrackPoint) => number): Steps<Map<Piece, number[]>> {
       const out = new Map<Piece, number[]>()
@@ -872,7 +893,12 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
     const overBore = (p: KitTrackPoint) => { const v = surveyed(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
+    // A turnout on a viaduct grades to the deck, even where the terrain drops into an arch.
+    const deckBed = (p: KitTrackPoint) => (placer.deckY?.(p.ga, p.gl) ?? -Infinity) - RAIL_STACK_M
     const bore = yield* eachPoint((p) => {
+      const bed = deckBed(p)
+      if (Number.isFinite(bed)) return bed
+      if (p.surveyedSpan) return p.y
       const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
       const above = overBore(p) ? p.y : -Infinity
       return land - p.y > UNDER_OTHER_M ? above : Math.max(above, land)
@@ -931,7 +957,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     for (const [pc, top] of most) {
       const pts = pc.run!
       const ease = (k: number, from: number) => {
-        const floor = overBore(pts[k]) ? pts[k].y : -Infinity
+        const floor = overBore(pts[k]) ? pts[k].y : deckBed(pts[k])
         pts[k].y = Math.max(floor, Math.min(pts[k].y, pts[from].y + Math.abs(pts[k].along - pts[from].along) * STEEPEST))
       }
       if (!top.some(Number.isFinite)) continue
@@ -945,7 +971,10 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       for (let k = 1; k < pts.length; k++) lift(k, k - 1)
       for (let k = pts.length - 2; k >= 0; k--) lift(k, k + 1)
     }
-    for (const [pc, was] of from) pc.run!.forEach((p, k) => { if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k] })
+    for (const [pc, was] of from) pc.run!.forEach((p, k) => {
+      if (Number.isFinite(deckBed(p))) p.toe = DECK_TOE_M
+      else if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k]
+    })
     // The roof carries the ballast. Down to the ground beside the headwall it would hang in the mouth of the bore.
     for (const [pc] of from) for (const p of pc.run!) if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
     for (const [pc] of from) pc.run!.forEach((p, k, pts) => {
@@ -960,6 +989,31 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       p.wall = f
       p.toe = Math.max(p.toe, DECK_TOE_M)
     })
+  }
+
+  // Under a surveyed span the ground samples can plunge into the cut between
+  // shoulders. Carry the lower bed on the grade between them, keeping the toe
+  // on the ground and leaving at least 5.5 m between the two track beds.
+  if (spanBed.size) {
+    const spans = pieces.flatMap(pc => spanBed.has(pc.way) ? pc.run! : [])
+    for (const pc of pieces) {
+      const pts = pc.run!
+      if (spanBed.has(pc.way) || pts.length < 3) continue
+      const under = (p: KitTrackPoint) => spans.find(q => q.y - p.y > UNDER_SPAN_BED_GAP_M && Math.hypot(p.x - q.x, p.z - q.z) < KIT_TRACK_STEP_M)
+      for (let k = 1; k < pts.length - 1; k++) {
+        const deck = under(pts[k])
+        if (!deck) continue
+        const start = k - 1
+        while (k < pts.length - 1 && under(pts[k])) k++
+        const a = pts[start], b = pts[k]
+        for (let j = start + 1; j < k; j++) {
+          const p = pts[j], f = (p.along - a.along) / (b.along - a.along || 1)
+          const lift = Math.max(0, Math.min(deck.y - UNDER_SPAN_BED_GAP_M, a.y + (b.y - a.y) * f) - p.y)
+          p.y += lift
+          p.toe -= lift
+        }
+      }
+    }
   }
 
   // 5. Buffer stops, tunnel mouths and checks. Tracks side by side into one tunnel end at one headwall.

@@ -1895,9 +1895,15 @@ export function compileRoadGraph(input, opts = {}) {
   const p2 = opts.surveyedForks ? joinShortRoadJunctions(rawJunctions) : rawJunctions
   const p3 = buildGradeSeparation(p2.edges, p1.subsurfaceWays, { rails: norm.rails, water: norm.water })
 
+  // A merged edge keeps the access of its mapped underpass, even when the first way is an approach.
+  if (input.sourceGeometry?.preserveAccess) {
+    const keep = new Set(input.sourceGeometry.preserveAccess)
+    for (const edge of p2.edges) if ((edge.osmIds ?? [edge.osmId]).some(id => keep.has(id))) edge.noBallastCut = true
+  }
   const runtimeMs = round2(performance.now() - t0)
   return {
     v: ROAD_GRAPH_VERSION,
+    ...(input.sourceGeometry?.paths ? { paths: input.sourceGeometry.paths } : {}),
     radiusM: norm.radiusM,
     // Degree-two OSM connections have no fill polygon, but still join the
     // heights of a bridge and its approach across a change in bridge tags.
@@ -2048,6 +2054,7 @@ export function serializeRoadGraph(graph, surfaceSurvey = null) {
 
   return {
     v: ROAD_GRAPH_VERSION, edges, junctions, crossings, bridges, portals, duals,
+    ...(graph.paths ? { paths: graph.paths } : {}),
     ...(surveyedEdges.length ? { surfaceSurvey: { railDatum: surfaceSurvey.railDatum, railAboveGroundM: surfaceSurvey.railAboveGroundM, ...(surfaceSurvey.rigidDatum ? { rigidDatum: surfaceSurvey.rigidDatum } : {}), edges: surveyedEdges, levelCrossings:[...sourceCrossings.values()], endKeys, endPoints, endJunctions, cutPoints, polygons:graph.junctions.map(j=>j.polygon), mergePairs, widthProfiles:graph.edges.flatMap((e,i)=>e.sourceWidth&&edgeIndexMap.has(i)?[{edge:edgeIndexMap.get(i),...e.sourceWidth}]:[]), absorbedEdges: (graph.absorbedEdges ?? []).map(i=>edgeIndexMap.get(i)).filter(i=>i!==undefined) } } : {})
   }
 }

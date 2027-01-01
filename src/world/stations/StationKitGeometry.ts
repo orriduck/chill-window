@@ -105,7 +105,7 @@ export interface StationKitData {
   railUse?: number[]
   /** Ends of `rails` rows [row, 0 first or 1 last point] where the track goes into a tunnel. */
   railMouths?: [number, number][]
-  /** `rails` rows on a long railway bridge: [row, metres to the ramp foot from each end (negative beyond the foot), then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
+  /** Short surveyed spans use [row, bed height over the stop rail in cm]. Long railway bridges use [row, metres to the ramp foot from each end (negative beyond the foot), then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
   railDecks?: number[][]
   /** Outlines of wide road bridges [x0, y0, ...] decimetres; each is drawn as one deck. */
   decks?: number[][]
@@ -1708,6 +1708,8 @@ export interface SerializedRoadGraph {
   /** [edgeAIdx, edgeBIdx, separationDm] paired opposite-direction dual-carriageway edges. */
   duals: number[][]
   surfaceSurvey?: RoadSurfaceSurvey
+  /** Mapped paths through separate arches or on their own elevated deck, in the station frame. */
+  paths?: { points: [number, number][]; halfM: number; deckM?: number }[]
 }
 
 /** One side of a raised road: end points in anchor-relative XZ with their road heights. */
@@ -4104,7 +4106,7 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
   })
 }
 
-export interface RailDeckPoint { x: number; y: number; z: number; along: number; /** Metres over the land. */ rise?: number; span?: boolean }
+export interface RailDeckPoint { x: number; y: number; z: number; along: number; /** Metres over the land. */ rise?: number; span?: boolean; surveyedSpan?: boolean }
 /** The same for any tracks. `onLine` tells where the running line lies: no pier stands there. */
 export function railDecks(acc: Acc, all: readonly { pts: readonly RailDeckPoint[] }[], foot: (x: number, z: number) => number, onLine: (x: number, z: number) => boolean): void {
   const onDeck = (p: RailDeckPoint) => p.span || (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M
@@ -4146,6 +4148,18 @@ export function railDecks(acc: Acc, all: readonly { pts: readonly RailDeckPoint[
       }
       quad(-h, 0, h, 0, [0, 1, 0], colour)
       quad(-h, under, h, under, [0, -1, 0], soffit)
+      if (a.surveyedSpan || b.surveyedSpan) {
+        // The approach fill ends at the bearing. Close its cut face at each bank only.
+        const abutment = (p: RailDeckPoint, axis: [number, number]) => {
+          const bottom = Math.min(...[-h, 0, h].map(l => foot(p.x + axis[0] * l, p.z + axis[1] * l))) - 0.4
+          if (bottom < p.y + under && !onLine(p.x, p.z)) {
+            box(acc, p.x, p.z, ...axis, h, 0.45, bottom, p.y + under + 0.1, colour, EDGE_CONCRETE_CODE)
+          }
+        }
+        if (k === 1) abutment(a, pa)
+        if (k === run.pts.length - 1) abutment(b, pb)
+        continue
+      }
       while (next <= b.along) {
         const t = Math.max(0, (next - a.along) / (b.along - a.along || 1)), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t
         if (!free(x, z)) {
@@ -4563,7 +4577,7 @@ const LINE_DECK_SHARED_M = 4.2
 const LINE_WING_M = 2.3
 
 /** Bridges of the game line over the streets and streams of `openings` ([start, end, ground over the rail], along the line). No railing stands where a mapped track of `rails` shares the bridge. */
-export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly (readonly [number, number, number])[], rails: StationKitData['rails'] = []): void {
+export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly (readonly [number, number, number])[], rails: StationKitData['rails'] = [], slabM = LINE_DECK_DEPTH_M): void {
   const beside = (x: number, z: number) => {
     const a = (x * placer.fx + z * placer.fz) * 10, l = (x * placer.lx + z * placer.lz) * 10
     return rails.some((r) => {
@@ -4586,7 +4600,17 @@ export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly
     for (let k = 0; k < n; k++) {
       const len = (b - a) / n
       const c = at(a + (k + 0.5) * len, mid)
-      box(acc, c.x, c.z, c.dx, c.dz, len / 2 + 0.25, half, c.y + LINE_DECK_TOP_M - LINE_DECK_DEPTH_M, c.y + LINE_DECK_TOP_M, concrete, EDGE_CONCRETE_CODE)
+      const bottom = c.y + LINE_DECK_TOP_M - slabM
+      box(acc, c.x, c.z, c.dx, c.dz, len / 2 + 0.25, half, bottom, c.y + LINE_DECK_TOP_M, concrete, EDGE_CONCRETE_CODE)
+      // A box has only walls and a roof. Close the underside of shallow footway spans.
+      if (slabM < LINE_DECK_DEPTH_M) {
+        const v = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => {
+          const x = u * (len / 2 + 0.25), z = w * half
+          return pushVert(acc, c.x + c.dx * x - c.dz * z, bottom, c.z + c.dz * x + c.dx * z, 0, -1, 0, rgb(BRIDGE_SOFFIT_COLOUR), SURF_PLAIN)
+        })
+        orientTri(acc, v[0], v[1], v[2], [0, -1, 0])
+        orientTri(acc, v[0], v[2], v[3], [0, -1, 0])
+      }
       for (const side of [-LINE_DECK_SIDE_M, right]) {
         const e = at(a + (k + 0.5) * len, side)
         if ([0, 0.5, 1].some((f) => { const q = at(a + (k + f) * len, side); return beside(q.x, q.z) })) continue
@@ -4610,7 +4634,7 @@ export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly
     for (let k = 1; k <= piers && b - a > LINE_PIER_PITCH_M * 1.5; k++) {
       const c = at(a + ((b - a) * k) / (piers + 1), mid)
       const yFoot = c.y + depth - 0.6
-      const yTop = c.y + LINE_DECK_TOP_M - LINE_DECK_DEPTH_M + 0.02
+      const yTop = c.y + LINE_DECK_TOP_M - slabM + 0.02
       const h = yTop - yFoot
       const footH = Math.min(1.2, h * 0.28)
       const capH = Math.min(0.68, h * 0.24)
@@ -5898,6 +5922,14 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   if (kit.id === 'denver-union') emitDenver20thUnderpassStructure(placer, acc)
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
+  if (rg.paths) {
+    const walks = rg.paths.map(({ points, halfM, deckM }): RibbonPath => ({
+      pts: points, noBallastCut: true,
+      bands: [{ half: halfM, colour: rgb(SERVICE_CURB_TOP_COLOUR), lift: FOOTWAY_LIFT_M, oneway: false }],
+      ...(deckM === undefined ? {} : { isBridge: true, isRailBridge: true, heightAt: () => deckM })
+    }))
+    yield* ribbons(placer, ex, acc, walks, maxDistM, 2, { skirts: true, pierBlocked: mappedTrack })
+  }
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
     emitBridgePier(acc,p.x,p.z,p.ux,p.uz,p.half,p.foot,p.head,colour)
     // The bearing wedge meets the actual downward triangles across its
