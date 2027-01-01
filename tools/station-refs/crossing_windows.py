@@ -12,10 +12,12 @@ def merge_windows(before, after, windows):
     def records(text):
         first, unit = (float(re.search(rf"\b{key}: ([\d.]+)", text)[1]) for key in ("firstM", "alongM"))
         raw = base64.b64decode(re.search(r"data: '([^']+)'", text)[1])
+        found = re.search(r"  starts: (\[[^\n]*\]),?\n", text)
+        starts = dict(json.loads(found[1])) if found else {}
         out, i, start = [], 0, first
         while i < len(raw):
             count, mid = raw[i + 3], raw[i + 4]
-            start += struct.unpack_from("<H", raw, i + 9)[0] * unit
+            start = first + starts[i] * unit if i in starts else start + struct.unpack_from("<H", raw, i + 9)[0] * unit
             row = raw[i:i + 15 + (count - 1) * 3]
             centre = start + sum(struct.unpack_from("b", row, 15 + k * 3)[0] for k in range(mid)) * unit
             out.append((start, centre, row))
@@ -28,14 +30,21 @@ def merge_windows(before, after, windows):
         raise ValueError("A window rebake cannot change the encoding scale")
     rows = sorted([r for r in old if not selected(r[1])] + [r for r in new if selected(r[1])], key=lambda r: r[0])
     first = last = rows[0][0]
-    raw = bytearray()
+    raw, starts = bytearray(), []
     for start, _, data in rows:
         row = bytearray(data)
-        struct.pack_into("<H", row, 9, round((start - last) / unit))
+        delta = round((start - last) / unit)
+        if delta > 65535:
+            starts.append([len(raw), round((start - first) / unit)])
+            delta = 0
+        struct.pack_into("<H", row, 9, delta)
         raw += row
         last = start
     result = re.sub(r"\bfirstM: [\d.]+", f"firstM: {first:.1f}", before)
     result = re.sub(r"data: '[^']+'", f"data: '{base64.b64encode(raw).decode()}'", result)
+    result = re.sub(r"  starts: \[[^\n]*\],?\n", "", result)
+    if starts:
+        result = result.replace("  data: ", "  starts: " + json.dumps(starts, separators=(",", ":")) + ",\n  data: ")
     for key in ("wideSpans", "piers", "legs", "yards", "yardDecks", "mouths", "aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "approachGrades"):
         pattern = rf"  {key}: (\[[^\n]*\]),?\n"
         a, b = re.search(pattern, before), re.search(pattern, after)

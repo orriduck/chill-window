@@ -460,6 +460,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Proposed passenger pavilion on the SOPOR freight branch. Board based on Québec City.'
   },
+  oreway: {
+    id: 'oreway',
+    style: 'via-rail-canada',
+    primary: 'Oreway',
+    secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN',
+    trackTag: 'VOIE 1',
+    wayfinding: 'QNS&L · WACOUNA',
+    photoRef: 'https://museevirtuel.schefferville.ca/en/sujet/mining-and-rail/',
+    verified: 'estimated',
+    note: 'The historical camp source does not establish the current board. Lettering and furniture are estimates.'
+  },
   'sept-iles': {
     id: 'sept-iles',
     style: 'via-rail-canada',

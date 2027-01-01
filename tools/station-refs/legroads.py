@@ -724,7 +724,11 @@ def main(name, profile, roads, windows=None):
     first = last = parts[0][1][0][0]
     raw = bytearray()
     for head, pts in parts:
-        gap, last = pts[0][0] - last, pts[0][0]
+        gap = pts[0][0] - last
+        if gap > 65535:
+            direct.append([head & 255, head >> 8, *[v * UNIT_M for p in pts for v in p]])
+            continue
+        last = pts[0][0]
         raw += bytes([head & 255, *([head >> 8] if head & OWN_WIDTH else []), len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
         for a, b in zip(pts, pts[1:]):
             raw += bytes([(b[0] - a[0]) & 255, (b[1] - a[1]) & 255])

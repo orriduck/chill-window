@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "oreway",
+  "name": "Oreway",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 176,
+  "travelBearingDeg": 320.6,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 5,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 5,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -205,
+    "alongMaxM": 48,
+    "leftMinM": -7.08,
+    "leftMaxM": -1.68
+  },
+  "platforms": [
+    {
+      "name": "platform0",
+      "role": "player",
+      "alongMin": -205,
+      "alongMax": 48,
+      "leftMin": -7.08,
+      "leftMax": -1.68
+    }
+  ],
+  "excludeBoxes": [
+    {
+      "name": "platform0",
+      "alongMin": -205,
+      "alongMax": 48,
+      "leftMin": -7.08,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "style": "No station hall mapped. Modest estimated weather shelter on the mapped boarding platform; existing camp buildings remain OSM geometry.",
+    "plinthDepthM": -1.5,
+    "eaveM": 3.5,
+    "roofTopM": 4.2
+  },
+  "signageAndFurniture": {
+    "operator": "Transport ferroviaire Tshiuetin",
+    "signPhotoRef": "https://museevirtuel.schefferville.ca/en/sujet/mining-and-rail/",
+    "signStyle": "via-rail-canada",
+    "trackLabels": [
+      "Voie 1"
+    ],
+    "verified": "estimated"
+  }
+}

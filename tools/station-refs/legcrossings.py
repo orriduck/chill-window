@@ -794,7 +794,7 @@ def shape(line, c, ground, kits):
 
 def encode(rows, lead):
     """The format of src/world/crossings.ts."""
-    raw, last, first, wide = bytearray(), None, None, []
+    raw, last, first, wide, starts = bytearray(), None, None, [], []
     for c, r in sorted(rows, key=lambda x: x[1]["pts"][0][0]):
         pts = r["pts"]
         mid, lo, hi = r["mid"], r["lo"], r["hi"]
@@ -817,14 +817,18 @@ def encode(rows, lead):
         if min(span) < -128 or max(span) > 127:
             wide.append([round(c["s"] + lead, 1), *[v + lead for v in c["span"]]])
             span = [0, 0]
+        delta = int(q[0][0] - last)
+        if delta > 65535:
+            starts.append([len(raw), int(q[0][0] - first)])
+            delta = 0
         raw += bytes([head, w["cls"], min(255, round(w["half"] / HALF_UNIT_M)), len(q), mid, lo, hi, span[0] & 255, span[1] & 255])
-        raw += int(q[0][0] - last).to_bytes(2, "little") + int(q[0][1]).to_bytes(2, "little", signed=True) + int(q[0][2]).to_bytes(2, "little", signed=True)
+        raw += delta.to_bytes(2, "little") + int(q[0][1]).to_bytes(2, "little", signed=True) + int(q[0][2]).to_bytes(2, "little", signed=True)
         last = q[0][0]
         for d in np.diff(q, axis=0):
             if np.abs(d).max() > 127:
                 raise ValueError(f"step too long at {c['s']:.0f} m")
             raw += bytes(int(v) & 255 for v in d)
-    return first * UNIT_M, bytes(raw), wide
+    return first * UNIT_M, bytes(raw), wide, starts
 
 
 def held(name, widths=False, meta=False):
@@ -835,11 +839,12 @@ def held(name, widths=False, meta=False):
     text = path.read_text()
     first = float(text.split("firstM: ")[1].split(",")[0])
     raw = base64.b64decode(text.split("data: '")[1].split("'")[0])
+    starts = dict(json.loads(text.split("starts: ")[1].split("\n")[0].rstrip(","))) if "starts: " in text else {}
     out, i, start = [], 0, 0
     signed = lambda b: int.from_bytes(b, "little", signed=True)
     while i < len(raw):
         n = raw[i + 3]
-        start += int.from_bytes(raw[i + 9:i + 11], "little")
+        start = starts.get(i, start + int.from_bytes(raw[i + 9:i + 11], "little"))
         steps = np.frombuffer(raw[i + 15:i + 15 + 3 * (n - 1)], np.int8).reshape(-1, 3)[:, :2].astype(int)
         kind = raw[i] & 3
         if kind != WATER:
@@ -1144,7 +1149,7 @@ def main(name, profile, roads, water, windows=None):
                 order = np.argsort(pts[:, 1])
                 r["pts"][:, 2] = np.interp(r["pts"][:, 1], pts[order, 1], pts[order, 2])
     custom_legs = separate_over_layers(rows, line)
-    first, raw, wide = encode(rows, line.cfg["leadM"])
+    first, raw, wide, starts = encode(rows, line.cfg["leadM"])
     # A long viaduct has no individual bridge tags at its streets. Keep a
     # single pair of abutments outside each group of adjacent carriageways.
     # Match the half-metre centres that the game actually decodes.
@@ -1190,7 +1195,7 @@ def main(name, profile, roads, water, windows=None):
 export const CROSSINGS = {{
   firstM: {first:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
   data: '{base64.b64encode(raw).decode()}',
-{extra}  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
+{("  starts: " + json.dumps(starts, separators=(",", ":")) + "," + chr(10)) if starts else ""}{extra}  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
   legs: {json.dumps(all_legs, separators=(",", ":"))},
   yards: {json.dumps([[round(m + line.cfg["leadM"]), *f] for m in (c["s"] for c, _ in rows if c["kind"] != LEVEL) if (f := yard_sides(line, m, kits))], separators=(",", ":"))},
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}

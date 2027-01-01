@@ -20,6 +20,8 @@ export interface CrossingData {
   waterLevels?: readonly (readonly [number, number])[]
   /** Crossing, unrounded half width and the cut ends of the baked station street. */
   stationJoins?: readonly (readonly [number, number, PavingEnd, PavingEnd])[]
+  /** Byte offset and absolute quantized start, for gaps beyond the 16-bit delta. */
+  starts?: readonly (readonly [number, number])[]
   firstM: number
   alongM: number
   sideM: number
@@ -121,11 +123,12 @@ const HEAD_BYTES = 15
 
 export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => number = (m) => m, deferRegistration = false): Crossing[] {
   const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), view = new DataView(b.buffer), out: Crossing[] = []
+  const starts = new Map(d.starts)
   let start = 0
   for (let i = 0; i < b.length;) {
     const head = b[i], count = b[i + 3], [mid, lo, hi] = [b[i + 4], b[i + 5], b[i + 6]]
     const span: [number, number] = [view.getInt8(i + 7) * d.alongM, view.getInt8(i + 8) * d.alongM]
-    start += view.getUint16(i + 9, true)
+    start = starts.get(i) ?? start + view.getUint16(i + 9, true)
     let along = start, side = view.getInt16(i + 11, true), h = view.getInt16(i + 13, true), run = 0
     const points: CrossingPoint[] = [{ past: toGame(d.firstM + along * d.alongM), lat: side * d.sideM, h: h * d.heightM, run }]
     const cls = b[i + 1], halfM = b[i + 2] * d.halfM

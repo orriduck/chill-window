@@ -68,6 +68,8 @@ export interface StationKitData {
   lc?: { cellM: number; n: number; rle: string }
   /** Water areas: [[outer x0, y0, ...], [hole ...], ...] decimetres. */
   water?: number[][][]
+  /** Flat source lake levels over the station rail datum, paired with water polygons. */
+  waterLevelsM?: number[]
   /** Parks, woods, cemeteries: outer ring [x0, y0, ...] decimetres. */
   green?: number[][]
   /** Optional class per `green` row: 0 = park/forest/cemetery, 1 = pitch, 2 = playground. */
@@ -7430,6 +7432,7 @@ export const WATER = 0x2f5a5e
 const WATER_MAX_DIST_M = 2_300
 
 export interface WaterArea {
+  levelM?: number
   rings: [number, number][][]
   a0: number
   a1: number
@@ -7450,12 +7453,13 @@ export function ringContains(ring: [number, number][], a: number, l: number): bo
 /** Water areas of the kit in the stop frame, with a point test (outer ring minus holes). */
 export function kitWater(kit: StationKitData): { areas: WaterArea[]; contains(a: number, l: number): boolean } {
   const areas: WaterArea[] = []
-  for (const poly of kit.water ?? []) {
+  for (const [index, poly] of (kit.water ?? []).entries()) {
     const rings = poly.map((r) => outlineFromFlat(r, 0, 0.1))
     if (rings[0].length < 3) continue
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
     for (const [a, l] of rings[0]) { a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l) }
-    areas.push({ rings, a0, a1, l0, l1 })
+    const level = kit.waterLevelsM?.[index]
+    areas.push({ rings, a0, a1, l0, l1, ...(Number.isFinite(level) ? { levelM: level } : {}) })
   }
   return {
     areas,
@@ -7493,7 +7497,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     // Maumee River at the swing span. The wide water triangles sample
     // both banks and otherwise interpolate across the opening at rail height.
     const maumee = kit.id === 'toledo' && ringContains(w.rings[0], 1010, -241)
-    const level = maumee ? -6.3 : placer.waterLevel?.(w)
+    const level = maumee ? -6.3 : w.levelM ?? placer.waterLevel?.(w)
     // Keep the Cuyahoga continuous over the deep bed cut. The mapped
     // river is a quay mesh, lowered another 1.1 m in the renderer.
     const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)

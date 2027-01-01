@@ -1,0 +1,135 @@
+{
+  "from": "sept-iles",
+  "to": "oreway",
+  "epsg": 32619,
+  "heightDatum": "AWS Terrarium zoom 14, estimated rail grades; station datums 12 and 535.0 m",
+  "railCredit": "Mapped QNS&L Wacouna subdivision, \u00a9 OpenStreetMap contributors, ODbL 1.0",
+  "openSide": -1,
+  "leadM": 0,
+  "trace": {
+    "stop": "sept-iles",
+    "source": "terrarium",
+    "maxGrade": 18,
+    "via": [
+      [
+        52.569557,
+        -65.8803277
+      ]
+    ],
+    "endNode": 1869232493,
+    "startAnchor": [
+      50.2007416,
+      -66.3657056
+    ],
+    "endElevationM": 535
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "QNS&L Wacouna mapped main line and Oreway main-line node 1869232493",
+    "reachM": 300018,
+    "kitCoverM": 0,
+    "kitEndCoverM": 250,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 60
+  },
+  "arrive": {
+    "surveyM": 300018,
+    "fitM": [
+      10000,
+      290018
+    ],
+    "easeOutM": 10000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 299818,
+    "stepM": 100,
+    "box": [
+      685993,
+      5562271,
+      738771,
+      5830612
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 298518,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [
+      [
+        0,
+        "new_england"
+      ]
+    ],
+    "riversFromM": 1500,
+    "riversToM": 298518,
+    "rivers": {
+      "Rivi\u00e8re Moisie": 120,
+      "Rivi\u00e8re Nipissis": 80,
+      "Rivi\u00e8re Nipisso": 50
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [
+      [
+        1500,
+        298518
+      ]
+    ],
+    "under": [
+      [
+        1500,
+        298518
+      ]
+    ],
+    "relativeLevelRanges": [
+      [
+        1500,
+        298518
+      ]
+    ],
+    "inferredLevelRanges": [
+      [
+        1500,
+        298518
+      ]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 298518,
+    "reachM": [
+      [
+        0,
+        850
+      ],
+      [
+        300018,
+        850
+      ]
+    ],
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true
+  },
+  "legM": 300018
+}
