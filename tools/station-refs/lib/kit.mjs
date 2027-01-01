@@ -590,6 +590,7 @@ export function railDecksOf(osm) {
   // The two UP ways cross the Missouri at layer 1. Their approaches
   // share the same ramp and abutment solver as the elevated yard bridges.
   const deck = (r) => r.bridge && r.bridge !== 'no' && (Number(r.layer) >= 2 ||
+    (osm.id === 'cleveland' && (r.id === 'way/55552327' || r.id === 'way/364393860')) ||
     (osm.id === 'omaha' && (r.id === 'way/128385036' || r.id === 'way/128385042')))
   const nodes = new Map()
   const node = (p) => nodes.get(key(p)) ?? nodes.set(key(p), { p, ways: [], ground: false }).get(key(p))
@@ -835,8 +836,49 @@ function pointeAuPic(kit) {
   if (main) main.splice(0,2)
 }
 
+// Cleveland's standard-gauge Waterfront Line uses the track graph. The
+// mapped flyover ends at the last road, but the grades continue round the
+// curve and down to the Shoreway. Keep both ramps in the same deck row so
+// the solver sees the full distance to ground on either side of the NS pair.
+function waterfrontLine(osm) {
+  const tracks = new Map(osm.rails.filter(r => r.kind === 'light_rail' && r.gauge === '1435')
+    .map(r => [Number(r.id.slice(4)), { ...r, kind: 'rail' }]))
+  const take = id => tracks.get(id).local
+  for (const [north, bridge, south] of [[55552357, 55552327, 168254934], [833359627, 364393860, 364393861]]) {
+    // Work north to south. The two mapped tracks have opposite directions.
+    const reversed = bridge === 364393860
+    const approach = take(north), span = take(bridge), descent = take(south)
+    if (reversed) {
+      approach.reverse()
+      span.reverse()
+      descent.reverse()
+    } else {
+      span.push(...take(98640448).slice(1))
+      tracks.delete(98640448)
+    }
+    const start = approach.findIndex(([a]) => a < -860)
+    const end = descent.findIndex(([, l]) => l < -205)
+    if (start < 1 || end < 1) throw new Error('Check the Waterfront Line ramps against the new survey')
+    const [a, l] = descent[end - 1], [b, m] = descent[end]
+    const foot = [a + (b - a) * (-205 - l) / (m - l), -205]
+    tracks.get(bridge).local = [...approach.slice(start, -1), ...span, ...descent.slice(1, end), foot]
+    tracks.get(north).local = approach.slice(0, start + 1)
+    tracks.get(south).local = [foot, ...descent.slice(end)]
+  }
+  osm.rails.push(...tracks.values())
+  // The West 3rd deck carries this sidewalk above the yard and port road.
+  osm.footways = osm.footways.filter(w => !/^way\/12856056(2[89]|3[0-4])$/.test(w.id))
+}
+
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
+  if (id === 'cleveland') {
+    waterfrontLine(osm)
+    // The ordinary 500 m station survey clips the walks under the Shoreway.
+    const { footways } = JSON.parse(readFileSync(join(osmDir, 'cleveland.shoreway.json'), 'utf8'))
+    const replaced = new Set(footways.map(w => w.id))
+    osm.footways = osm.footways.filter(w => !replaced.has(w.id)).concat(footways)
+  }
   if (id === 'quebec-city') {
     const source = JSON.parse(readFileSync(join(osmDir, '..', 'rail-network', id + '.json'), 'utf8'))
     osm.rails = source.rails

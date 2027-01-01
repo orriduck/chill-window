@@ -35,6 +35,9 @@ export const RAIL_CLEARANCE_M = 6.5
 // the 0.55 m deck over the lowered rail bed needs extra height to keep the 5.6 m envelope clear.
 // Design allowance, not a surveyed road height.
 const RAIL_DECK_RISE_M = new Map([
+  // Memorial Shoreway over the descending Waterfront pair (Main Avenue).
+  // Include the remaining ramp rise above the Flats in the clearance.
+  [55552309, 8.5], [122615187, 8.5],
   // Autoroute Dufferin-Montmorency over the curved north approach to Gare du Palais.
   [25290916, 10.8], [25290919, 10.8], [118535482, 10.8], [613811058, 10.8],
   [1106132890, 10.8], [1430926082, 10.8], [1431066160, 10.8], [1589899051, 10.8],
@@ -61,7 +64,11 @@ const EXCLUDED_KIT_WAY_IDS = new Set([
 // or cross tracks at grade where ballast cuts would leave a dead-end gap:
 // - Omaha Pacific Street (187884259) approaching South 6th Street
 // - South Bend Bendix Dr at-grade railroad crossing (17545315, 129768972, 147776194, 129768978)
-const NO_BALLAST_CUT_WAY_IDS = new Set([187884259, 14085422, 757073821, 17545315, 129768972, 147776194, 129768978])
+// - Cleveland Front Avenue and its service drive pass under the Waterfront viaduct.
+const NO_BALLAST_CUT_WAY_IDS = new Set([
+  187884259, 14085422, 757073821, 17545315, 129768972, 147776194, 129768978,
+  1132703236, 227780363,
+])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0
@@ -512,7 +519,8 @@ export function normalizeRoadGraphInput(input) {
     }
   } else if (osm?.rails?.length) {
     for (const r of osm.rails) {
-      if (!r.local || r.local.length < 2 || (r.kind !== 'rail' && r.kind !== 'narrow_gauge')) continue
+      const waterfront = osm.id === 'cleveland' && r.kind === 'light_rail' && r.gauge === '1435'
+      if (!r.local || r.local.length < 2 || (r.kind !== 'rail' && r.kind !== 'narrow_gauge' && !waterfront)) continue
       rails.push(r.local.map(([a, l]) => [a, l]))
     }
   }

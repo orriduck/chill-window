@@ -586,6 +586,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   let cornersVersion = stationKitTerrainVersion()
   const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
   const placer: KitPlacer = {
+    stationId,
     fx,
     fz,
     ...(side && surveyedRow ? {
