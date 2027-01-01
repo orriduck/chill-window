@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 import { loadStationRoadGraph } from '../../station-packs/bakeGlb.mjs'
 import { clearanceSweep } from '../../station-packs/clearance.mjs'
+import { roadPaint } from './roadPaint.mjs'
 import { readRoads, roadShape } from './roadShape.mjs'
 
 const MODULES = {
@@ -93,7 +94,13 @@ export const KINDS = {
   'house-in-air': { weight: 15, most: 10, size: 'm high' },
   'house-in-land': { weight: 5, most: 10, size: 'm deep' },
   'house-in-water': { weight: 25, most: 4, size: 'corners' },
-  'house-on-street': { weight: 8, most: 10, size: 'm deep' }
+  'house-on-street': { weight: 8, most: 10, size: 'm deep' },
+  'mark-floats': { weight: 1, most: 1, size: 'mark' },
+  'mark-doubled': { weight: 1, most: 1, size: 'mark' },
+  'mark-broken': { weight: 0.2, most: 20, size: 'm or pieces' },
+  'mark-missing': { weight: 1, most: 3, size: 'm deep' },
+  'line-broken': { weight: 1, most: 1, size: 'line' },
+  'line-across-street': { weight: 0.5, most: 10, size: 'm long' }
 }
 
 export async function openWorld() {
@@ -224,6 +231,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     const read = roadMesh && readRoads(roadMesh, at, m.geometry)
     if (drawn) gaps(from, drawn, read.boxes)
     if (read) roadShape(read, ground, (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) })
+    if (roadMesh) roadPaint({ mesh: roadMesh, anchor: at, m, towns, world: towns.world(baseS), double: m.rules.roadMarkingColours(m.net.GLOBAL_STATIONS.find((st) => st.id === towns.line.from)?.country).doubleCentre, rule: m.marks && m.rules.roadMarkRule(m.towns.lineCountry(towns.line)), from, to: from + TILE_M, add: (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) } })
     houses(from, ground)
     decks(from, ground)
     towns.clear()
@@ -527,7 +535,7 @@ function streetIndex(roads, crossings, station) {
   }
 }
 
-const AREA_KINDS = new Set(['street-under-land', 'street-in-water', 'land-over-rail', 'thing-in-train'])
+const AREA_KINDS = new Set(['line-across-street', 'street-under-land', 'street-in-water', 'land-over-rail', 'thing-in-train'])
 
 /** Puts neighbours of one kind together and sorts by weight. */
 function rank(found) {

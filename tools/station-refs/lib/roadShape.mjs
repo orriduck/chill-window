@@ -51,7 +51,7 @@ export function readRoads(mesh, anchor, geometry) {
     ring = []
     const cls = code(v[0]) - geometry.ROAD_MARK_CODE
     if (cls < 0 || cls > 11 || normal.getY(v[0]) < 0.9) continue
-    const p = v.map(at), xs = p.map((q) => q[0]), zs = p.map((q) => q[2]), way = { cls, oneway: tint.array[v[0] * 4 + 1] > 0, p }
+    const p = v.map(at), xs = p.map((q) => q[0]), zs = p.map((q) => q[2]), way = { cls, oneway: tint.array[v[0] * 4 + 1] > 127, p }
     for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
       const key = `${i},${j}`, list = cells.get(key)
       if (list) list.push(way)

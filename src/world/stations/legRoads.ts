@@ -6,7 +6,7 @@ import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, smoothLockedVerticalProfile, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 import { laneTint, type RoadLanes } from './roadMarkingRules'
-import type { RoadMarkNode, RoadPaint } from './roadMarks'
+import type { RoadMarkNode, RoadMarkPlan, RoadPaint, RoadTaper } from './roadMarks'
 import { gradeHighways, type GradeLand } from './highwayGrade'
 import { stationKitTerrainVersion } from './stationKits'
 import { PointCache } from '../pointCache'
@@ -412,6 +412,8 @@ export interface RoadTileLayout {
   laid: Map<TownRoad, LaidStreet>
   /** Final two-arm miters already close the entire shared cross-section. */
   miteredEnds?: Map<TownRoad, Set<boolean>>
+  tapers?: RoadMarkPlan['tapers']
+  bends?: RoadMarkPlan['bends']
   bridges: Map<TownRoad, RoadBridgeProfile>
   widths: Map<TownRoad, RoadWidthProfile>
   deckAt(road: TownRoad, dist: number): number | null
@@ -497,7 +499,8 @@ export function prepareRoadTileLayout(
   /** The middle of a crossing as it is drawn. */
   crossingRows?: (c: Crossing) => readonly ({ x: number; z: number; y: number } | null)[] | undefined,
   onTrack: (x: number, z: number) => boolean = () => false,
-  crossingFaces?: (c: Crossing) => readonly RoadSurfaceTriangle[]
+  crossingFaces?: (c: Crossing) => readonly RoadSurfaceTriangle[],
+  marks?: Pick<RoadMarkPlan, 'tapers' | 'bends'>
 ): RoadTileLayout {
   const atPoint = new Map<string, { road: TownRoad; i: number }[]>(), jointYs = new Map<string, number | null>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) road.points.forEach((p, i) => {
@@ -958,6 +961,12 @@ export function prepareRoadTileLayout(
       })
     }
   }
+  for (const { road, totalLen } of infos) {
+    const list = widths.has(road) || road.cls <= 1 ? undefined : marks?.tapers.get(road), start = list?.find((t) => t.from < 0.3), end = list?.find((t) => t !== start && t.to > totalLen - 0.3)
+    if (!start && !end) continue
+    const mid = start?.sidesB ?? end!.sidesA, first = start?.sidesA ?? mid, last = end?.sidesB ?? mid
+    widths.set(road, { leftStart: first[0], leftMid: mid[0], leftEnd: last[0], rightStart: first[1], rightMid: mid[1], rightEnd: last[1], taperStartM: start ? start.to : 0, taperEndM: end ? totalLen - end.from : 0, markHalfM: Math.min(...mid) })
+  }
 
   const bridgeList: { info: RoadInfo; profile: RoadBridgeProfile }[] = []
   const deadEndServices = new Set<TownRoad>()
@@ -1137,6 +1146,7 @@ export function prepareRoadTileLayout(
   const solvedJoints = new Map<string, number>()
   const layout: RoadTileLayout = {
     bridges,
+    tapers: marks?.tapers, bends: marks?.bends,
     widths,
     laid: new Map(),
     keepsLand,
@@ -1777,8 +1787,10 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   let totalLen = 0
   for (let i = 1; i < line.length; i++) totalLen += Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z)
   const widthProfile = layout?.widths.get(road)
-  const bridgeProfile = layout?.bridges.get(road)
+  const bridgeProfile = layout?.bridges.get(road), bends = layout?.bends?.get(road), tapers = road.cls > 1 ? layout?.tapers?.get(road) : undefined
   const halfAt = (d: number): [number, number] => {
+    const taper = tapers?.find((t) => d >= t.from - 0.01 && d <= t.to + 0.01)
+    if (taper) { const k = Math.min(1, Math.max(0, (d - taper.from) / (taper.to - taper.from))), [l, r] = [0, 1].map((i) => taper.sidesA[i] + (taper.sidesB[i] - taper.sidesA[i]) * k); return [l, r] }
     if (!widthProfile) return [road.halfM, road.halfM]
     let hl = widthProfile.leftMid, hr = widthProfile.rightMid
     if (widthProfile.taperStartM > 0 && d < widthProfile.taperStartM) {
@@ -1805,7 +1817,7 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
     const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1
     if (i > 0) along += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z)
     const ux = (b.x - a.x) / n, uz = (b.z - a.z) / n
-    const lx = uz, lz = -ux
+    const cut = i === 0 ? bends?.start : i === line.length - 1 ? bends?.end : undefined, lx = cut?.x ?? uz, lz = cut?.z ?? -ux
     const [halfL, halfR] = halfAt(along)
     const bridgeDeck = layout?.deckAt(road, along) ?? null
     let riverDeck = over?.[i] ?? null
@@ -2054,21 +2066,23 @@ function laidY({ samples }: LaidStreet, dist: number, side = 0): number | null {
 }
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals'], paint?: RoadPaint): void {
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals'], paint?: RoadPaint, tapers?: readonly RoadTaper[]): void {
   if (furniture && layout?.isDeadEndService(road)) return
   const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
   const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls, lanes = laneTint(road.oneway, road.lanes)
-  const blueAt = (d: number) => (road.junction ? 1 : paint?.find((p) => d >= p.from && d < p.to)?.tint ?? 0)
-  const surface = (s: Sample, blue: number): [number, number] => {
+  const blueAt = (d: number) => (!paint && road.junction ? 1 : paint?.find((p) => d >= p.from && d < p.to)?.tint ?? 0), taperAt = (d: number) => tapers?.find((t) => d >= t.from && d < t.to)
+  /** One row of the asphalt, from its left edge to its right one. */
+  const surface = (s: Sample, blue: number, taper?: RoadTaper): number[] => {
     // Keep tint.x (halfW/16) and centered span.x synchronized with physical tapered/asymmetric half-widths.
-    const half = Math.min(16, (s.halfL + s.halfR) * 0.5), tint: [number, number, number] = [half / 16, lanes, blue], y = s.crown + lift - anchor.y
-    return [
-      pushVert(acc, s.x + s.lx * s.halfL - anchor.x, s.left + y, s.z + s.lz * s.halfL - anchor.z, 0, 1, 0, tint, code, half, s.along),
-      pushVert(acc, s.x - s.lx * s.halfR - anchor.x, s.right + y, s.z - s.lz * s.halfR - anchor.z, 0, 1, 0, tint, code, -half, s.along)
-    ]
+    const half = Math.min(16, taper?.halfM ?? (s.halfL + s.halfR) * 0.5), tint: [number, number, number] = [half / 16, taper?.lanes ? laneTint(road.oneway, taper.lanes) : lanes, blue], y = s.crown + lift - anchor.y, wide = s.halfL + s.halfR
+    const put = (left: number, across: number) => { const t = (left + s.halfR) / wide; return pushVert(acc, s.x + s.lx * left - anchor.x, s.right + (s.left - s.right) * t + y, s.z + s.lz * left - anchor.z, 0, 1, 0, tint, code, across, s.along) }
+    if (!taper) return [put(s.halfL, half), put(-s.halfR, -half)]
+    const k = Math.min(1, Math.max(0, (s.along - taper.from) / (taper.to - taper.from)))
+    return taper.across.map((across, i) => put((taper.a[i] + (taper.b[i] - taper.a[i]) * k) * wide - s.halfR, across)).reverse()
   }
-  const pave = (a: [number, number], b: [number, number]) => { upTri(acc, a[0], a[1], b[1]); upTri(acc, a[0], b[1], b[0]) }
-  let before: [number, number] | null = null, lead: [number, number] | null = null
+  const pave = (a: readonly number[], b: readonly number[]) => { for (let i = 1; i < a.length; i++) { upTri(acc, a[i - 1], a[i], b[i]); upTri(acc, a[i - 1], b[i], b[i - 1]) } }
+  const cutsAt = [...new Set([...paint ?? [], ...tapers ?? []].flatMap((p) => [p.from, p.to]))].sort((a, b) => a - b)
+  let before: [number, number] | null = null, lead: { row: number[]; blue: number; taper?: RoadTaper } | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
   const flushHw = () => {
@@ -2077,21 +2091,22 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   }
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]
-    if (!s) { before = lead = null; if (wantHw) flushHw(); continue }
+    if (!s) { before = null; lead = null; if (wantHw) flushHw(); continue }
     const ly = s.left + s.crown + lift - anchor.y
     const ry = s.right + s.crown + lift - anchor.y
     const lx = s.x + s.lx * s.halfL - anchor.x, lz = s.z + s.lz * s.halfL - anchor.z
     const rx = s.x - s.lx * s.halfR - anchor.x, rz = s.z - s.lz * s.halfR - anchor.z
-    const prior = before ? samples[i - 1]! : null, cuts = prior && paint ? [...new Set(paint.flatMap((p) => [p.from, p.to]))].filter((d) => d > prior.along + 0.02 && d < s.along - 0.02).sort((a, b) => a - b) : []
-    let blue = blueAt(prior ? (prior.along + (cuts[0] ?? s.along)) / 2 : s.along + 0.01)
-    if (prior) for (const [k, d] of cuts.entries()) {
-      const row = between(prior, s, (d - prior.along) / (s.along - prior.along))
-      pave(lead!, surface(row, blue))
-      lead = surface(row, blue = blueAt((d + (cuts[k + 1] ?? s.along)) / 2))
+    const prior = before ? samples[i - 1]! : null, stops = prior ? [...cutsAt.filter((d) => d > prior.along + 0.02 && d < s.along - 0.02), s.along] : []
+    if (!prior) { const blue = blueAt(s.along + 0.05), taper = taperAt(s.along + 0.05); lead = { row: surface(s, blue, taper), blue, taper } }
+    let from = prior?.along ?? 0
+    for (const d of stops) {
+      const mid = (from + d) / 2, blue = blueAt(mid), taper = taperAt(mid), row = d === s.along ? s : between(prior!, s, (d - prior!.along) / (s.along - prior!.along))
+      const start = lead?.blue === blue && lead.taper === taper ? lead.row : surface(from === prior!.along ? prior! : between(prior!, s, (from - prior!.along) / (s.along - prior!.along)), blue, taper)
+      lead = { row: surface(row, blue, taper), blue, taper }
+      pave(start, lead.row)
+      from = d
     }
-    const pair = surface(s, blue), ahead = blueAt(s.along + 0.05)
-    if (lead) pave(lead, pair)
-    lead = ahead === blue || i === samples.length - 1 ? pair : surface(s, ahead)
+    const pair: [number, number] = [lead!.row[0], lead!.row[lead!.row.length - 1]]
     let sharedL = false, sharedR = false
     if (before) {
       const prev = samples[i - 1]!
@@ -2582,7 +2597,7 @@ export function buildTownRoadJunctions(
     if (mArms.length === 1) openMotorwayEnds.push({ clusterIdx: ci, arm: mArms[0] })
     if (c.arms.length === 1) continue
     if (!owned(c.past)) continue
-    if (c.arms.length === 2 && c.arms.every(a => layout?.miteredEnds?.get(a.road)?.has(a.atEnd))) continue
+    if (c.arms.length === 2 && c.arms.every(a => layout?.miteredEnds?.get(a.road)?.has(a.atEnd) || layout?.bends?.get(a.road)?.[a.atEnd ? 'end' : 'start'])) continue
 
     let minCls = 9, maxHalf = 0
     for (const a of c.arms) {

@@ -43,10 +43,12 @@ export interface RoadMarkRule {
   rampDash: readonly [widthM: number, lineM: number, gapM: number]
   /** Bars in the wedge between a motorway and its ramp: one each so many metres, 0 for none. */
   hatchPitchM: number
+  /** Yellow double line between the directions, and American lane widths on motorways. */
+  doubleCentre: boolean
 }
 
-const EUROPE: RoadMarkRule = { minor: 'yield', yield: 'dashes', minorFromCls: 4, stopM: 0.5, crossingM: 4, stopBackM: 1, rampDash: [0.3, 6, 3], hatchPitchM: 3 }
-const AMERICA: RoadMarkRule = { minor: 'stop', yield: 'teeth', minorFromCls: 6, stopM: 0.5, crossingM: 3, stopBackM: 1.2, rampDash: [0.2, 0.9, 2.7], hatchPitchM: 0 }
+const EUROPE: RoadMarkRule = { minor: 'yield', yield: 'dashes', minorFromCls: 4, stopM: 0.5, crossingM: 4, stopBackM: 1, rampDash: [0.3, 6, 3], hatchPitchM: 3, doubleCentre: false }
+const AMERICA: RoadMarkRule = { minor: 'stop', yield: 'teeth', minorFromCls: 6, stopM: 0.5, crossingM: 3, stopBackM: 1.2, rampDash: [0.2, 0.9, 2.7], hatchPitchM: 0, doubleCentre: true }
 const MARKS: Record<string, RoadMarkRule> = {
   USA: AMERICA,
   Canada: AMERICA,

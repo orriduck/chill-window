@@ -3,7 +3,7 @@ import type { RoadMark } from './roadMarks'
 
 const CELL_M = 6, OVER_M = 0.016, BOX_M = 0.14
 /** Another street over or under this one is no ground for the mark. */
-const SAME_DECK_M = 1.2
+const SAME_DECK_M = 1.2, SAME_STREET_M = 0.3
 const MARKS_PER_CLOCK_CHECK = 12
 /** The crossing material paints solid at this place: see `stopBar` in StationKitMaterials. */
 const SOLID: [number, number] = [0.5, 4.4]
@@ -21,7 +21,7 @@ export function* layRoadMarks(acc: Acc, marks: readonly RoadMark[], anchor: { x:
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++) for (let z = Math.min(...zs); z <= Math.max(...zs); z++) cells.get(x * 100_003 + z)?.push(t)
   }
   const { pos, idx } = acc, flat = idx.slice()
-  const heightAt = (x: number, z: number, deck: number | null): number | null => {
+  const heightAt = (x: number, z: number, deck: number | null, reach: number): number | null => {
     let y: number | null = null
     for (const t of cells.get(key(x, z)) ?? []) {
       const a = 3 * flat[t], b = 3 * flat[t + 1], c = 3 * flat[t + 2], ax = pos[a], az = pos[a + 2], ux = pos[b] - ax, uz = pos[b + 2] - az, vx = pos[c] - ax, vz = pos[c + 2] - az, n = ux * vz - uz * vx
@@ -29,7 +29,7 @@ export function* layRoadMarks(acc: Acc, marks: readonly RoadMark[], anchor: { x:
       const u = ((x - ax) * vz - (z - az) * vx) / n, v = (ux * (z - az) - uz * (x - ax)) / n
       if (u < -0.002 || v < -0.002 || u + v > 1.002) continue
       const h = pos[a + 1] + (pos[b + 1] - pos[a + 1]) * u + (pos[c + 1] - pos[a + 1]) * v
-      if ((deck === null || Math.abs(h - deck) < SAME_DECK_M) && (y === null || h > y)) y = h
+      if ((deck === null || Math.abs(h - deck) < reach) && (y === null || h > y)) y = h
     }
     return y
   }
@@ -37,14 +37,22 @@ export function* layRoadMarks(acc: Acc, marks: readonly RoadMark[], anchor: { x:
     if (n % MARKS_PER_CLOCK_CHECK === 0) yield
     const deck = deckY(mark), level = deck === null ? null : deck - anchor.y
     for (const [k, piece] of mark.pieces.entries()) {
-      const at = piece.map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z })), ys = at.map((p) => heightAt(p.x, p.z, level))
-      if (ys.some((y) => y === null)) continue
-      const x = at.reduce((s, p) => s + p.x, 0) / at.length, z = at.reduce((s, p) => s + p.z, 0) / at.length, mean = ys.reduce<number>((s, y) => s + y!, 0) / ys.length
+      const at = piece.map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z })), x = at.reduce((s, p) => s + p.x, 0) / at.length, z = at.reduce((s, p) => s + p.z, 0) / at.length
+      const mid = heightAt(x, z, level, SAME_DECK_M)
+      if (mid === null) continue
+      // A corner past the kerb comes in to it.
+      const ys = at.map((p) => {
+        for (let f = 0; f < 1; f += 0.2) {
+          const qx = p.x + (x - p.x) * f, qz = p.z + (z - p.z) * f, y = heightAt(qx, qz, mid, SAME_STREET_M)
+          if (y !== null) { p.x = qx; p.z = qz; return y }
+        }
+        return mid
+      })
       // A ridge of the street between the corners lifts the whole piece over it.
-      const bump = Math.min(0.08, Math.max(0, (heightAt(x, z, level) ?? mean) - mean)) + OVER_M
-      if (mark.kind === 'island') { box(acc, at, ys as number[], bump); continue }
+      const bump = Math.min(0.08, Math.max(0, mid - ys.reduce((s, y) => s + y, 0) / ys.length)) + OVER_M
+      if (mark.kind === 'island') { box(acc, at, ys, bump); continue }
       const tint: [number, number, number] = mark.span ? [mark.halfM! / 16, 0, 0] : [0.5, 0, 1]
-      const v = at.map((p, i) => pushVert(acc, p.x, ys[i]! + bump, p.z, 0, 1, 0, tint, ROAD_ZEBRA_CODE, ...(mark.span?.[k][i] ?? SOLID)))
+      const v = at.map((p, i) => pushVert(acc, p.x, ys[i] + bump, p.z, 0, 1, 0, tint, ROAD_ZEBRA_CODE, ...(mark.span?.[k][i] ?? SOLID)))
       for (let i = 2; i < v.length; i++) upTri(acc, v[0], v[i - 1], v[i])
     }
   }

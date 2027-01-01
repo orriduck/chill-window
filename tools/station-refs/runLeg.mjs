@@ -87,7 +87,7 @@ async function atBase(ref) {
   execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, ref], { cwd: ROOT })
   try {
     symlinkSync(resolve(ROOT, 'node_modules'), resolve(dir, 'node_modules'))
-    for (const file of ['suspects.mjs', 'lib/openLine.mjs', 'lib/roadShape.mjs']) cpSync(resolve(ROOT, 'tools/station-refs', file), resolve(dir, 'tools/station-refs', file))
+    for (const file of ['suspects.mjs', 'lib/openLine.mjs', 'lib/roadShape.mjs', 'lib/roadPaint.mjs', 'lib/faults.mjs']) cpSync(resolve(ROOT, 'tools/station-refs', file), resolve(dir, 'tools/station-refs', file))
     const full = await inspect(dir, 'base-full-leg-faults'), rows = full.filter((r) => r.km >= fromKm && r.km <= toKm)
     writeFileSync(resolve(out, 'base-faults.json'), JSON.stringify(rows, null, 1))
     return rows
