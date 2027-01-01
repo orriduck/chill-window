@@ -229,8 +229,16 @@ def beside(station, cfg, at, east, north, z, bridge):
             openings.append([a, b, round(float(ground(e, n) - rail), 1)])
     file = ROOT / f"public/stations/{station}.terrain.json"
     terrain = json.loads(file.read_text())
+    # Narrow crossings between survey rows: keep the measured floor and the mapped abutments.
+    for a, b, depth in side.get("openings", []):
+        openings = [o for o in openings if o[1] <= a or o[0] >= b] + [[a, b, depth]]
+    openings.sort()
     terrain["trackside"] = dict(startM=side["fromM"], stepM=ROW_M, offsets=OFFSETS[1:], unitM=UNIT_M, openings=openings, gap=side["gap"], fadeM=side["fadeM"],
                                 **({"viaduct": viaduct(station, long[0], at, local)} if long else {}), rivers=rivers(station, cfg, terrain["baseM"]), h=base64.b64encode(h.tobytes()).decode())
+    if "viaduct" in side:
+        terrain["trackside"]["viaduct"].update(side["viaduct"])
+    if "passageCuts" in side:
+        terrain["trackside"]["passageCuts"] = side["passageCuts"]
     file.write_text(json.dumps(terrain, ensure_ascii=False, separators=(",", ":")))
     print(len(h), "heights beside the line; openings", openings)
     print(terrain["trackside"].get("viaduct"), terrain["trackside"]["rivers"])

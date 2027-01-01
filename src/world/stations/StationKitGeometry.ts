@@ -105,7 +105,7 @@ export interface StationKitData {
   railUse?: number[]
   /** Ends of `rails` rows [row, 0 first or 1 last point] where the track goes into a tunnel. */
   railMouths?: [number, number][]
-  /** `rails` rows on a long railway bridge: [row, metres to the ramp foot from each end (negative beyond the foot), then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
+  /** Short surveyed spans use [row, bed height over the stop rail in cm]. Long railway bridges use [row, metres to the ramp foot from each end (negative beyond the foot), then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
   railDecks?: number[][]
   /** Outlines of wide road bridges [x0, y0, ...] decimetres; each is drawn as one deck. */
   decks?: number[][]
@@ -1708,6 +1708,8 @@ export interface SerializedRoadGraph {
   /** [edgeAIdx, edgeBIdx, separationDm] paired opposite-direction dual-carriageway edges. */
   duals: number[][]
   surfaceSurvey?: RoadSurfaceSurvey
+  /** Mapped paths through separate arches or on their own elevated deck, in the station frame. */
+  paths?: { points: [number, number][]; halfM: number; deckM?: number }[]
 }
 
 /** One side of a raised road: end points in anchor-relative XZ with their road heights. */
@@ -4104,7 +4106,7 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
   })
 }
 
-export interface RailDeckPoint { x: number; y: number; z: number; along: number; /** Metres over the land. */ rise?: number; span?: boolean }
+export interface RailDeckPoint { x: number; y: number; z: number; along: number; /** Metres over the land. */ rise?: number; span?: boolean; surveyedSpan?: boolean }
 /** The same for any tracks. `onLine` tells where the running line lies: no pier stands there. */
 export function railDecks(acc: Acc, all: readonly { pts: readonly RailDeckPoint[] }[], foot: (x: number, z: number) => number, onLine: (x: number, z: number) => boolean): void {
   const onDeck = (p: RailDeckPoint) => p.span || (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M
@@ -4146,6 +4148,7 @@ export function railDecks(acc: Acc, all: readonly { pts: readonly RailDeckPoint[
       }
       quad(-h, 0, h, 0, [0, 1, 0], colour)
       quad(-h, under, h, under, [0, -1, 0], soffit)
+      if (a.surveyedSpan || b.surveyedSpan) continue
       while (next <= b.along) {
         const t = Math.max(0, (next - a.along) / (b.along - a.along || 1)), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t
         if (!free(x, z)) {
@@ -5898,6 +5901,14 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   if (kit.id === 'denver-union') emitDenver20thUnderpassStructure(placer, acc)
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
+  if (rg.paths) {
+    const walks = rg.paths.map(({ points, halfM, deckM }): RibbonPath => ({
+      pts: points, noBallastCut: true,
+      bands: [{ half: halfM, colour: rgb(SERVICE_CURB_TOP_COLOUR), lift: FOOTWAY_LIFT_M, oneway: false }],
+      ...(deckM === undefined ? {} : { isBridge: true, isRailBridge: true, heightAt: () => deckM })
+    }))
+    yield* ribbons(placer, ex, acc, walks, maxDistM, 2, { skirts: true, pierBlocked: mappedTrack })
+  }
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
     emitBridgePier(acc,p.x,p.z,p.ux,p.uz,p.half,p.foot,p.head,colour)
     // The bearing wedge meets the actual downward triangles across its

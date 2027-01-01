@@ -57,6 +57,16 @@ export function mergeStructures(structures, tag, reachM = REACH_M) {
   return out.map(([a, b]) => [Math.round(a), Math.round(b)])
 }
 
+/** Register surveyed abutments against the more detailed stop line. Last two columns are signed metres from the arrival stop. */
+export function registerBridges(bridges, { reachM, arrivalSpans = [] }) {
+  for (const [a, b, from, to] of arrivalSpans) {
+    const index = bridges.findIndex(([start, end]) => start === a && end === b)
+    if (index < 0) throw new Error(`Bridge ${a}–${b} has changed. Check the arrival survey.`)
+    bridges[index] = [reachM + from, reachM + to]
+  }
+  return bridges
+}
+
 /** Lossless second differences keep smooth profiles small in the initial route bundle. */
 export function heightSource(cm, secondDifferences = false) {
   const values = secondDifferences ? cm.map((v, i) => v - 2 * (cm[i - 1] ?? 0) + (cm[i - 2] ?? 0)) : cm
@@ -99,7 +109,7 @@ ${heightSource(cm, line.profile.secondDifferences)}
 
 /** Tunnels and bridges of the same line, [start, end] in surveyed metres. */
 export const TUNNELS: readonly (readonly [number, number])[] = ${JSON.stringify(tunnels)}
-export const BRIDGES: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'bridge', reachM))}
+export const BRIDGES: readonly (readonly [number, number])[] = ${JSON.stringify(registerBridges(mergeStructures(data.structures, 'bridge', reachM), line.profile))}
 `)
   writeFileSync(LINES_INDEX, linesIndex())
   console.log(`${cm.length} heights`)

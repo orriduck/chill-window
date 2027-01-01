@@ -24,6 +24,8 @@ export interface TracksideJson {
   rivers?: readonly (readonly (readonly [number, number, number, number])[])[]
   /** Ground cut away over a side track (tools/station-packs/trackCuts.mjs): rows of [along, left in dm, ground under the ballast over the stop rail in cm]. */
   cuts?: readonly (readonly (readonly [number, number, number])[])[]
+  /** Surveyed floors of roads and rails under side spans, in the same units as cuts. */
+  passageCuts?: TracksideJson['cuts']
 }
 
 /** A long bridge of the line. The deck edges are the outer tracks, to each side of the line in decimetres, every `stepM`. */
@@ -34,6 +36,9 @@ export interface ViaductJson {
   right: readonly number[]
   /** Streets under it and the banks of a river, along the line. */
   streets: readonly number[]
+  /** Extra passages and estimated arch limits in place of the default street width. */
+  archOpenings?: readonly (readonly [number, number])[]
+  streetOpenings?: Readonly<Record<number, readonly [number, number]>>
   river?: readonly [number, number]
 }
 
@@ -71,7 +76,8 @@ export const COVER_CEILING_M = 6.3
 export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
   const rows = h.length / (2 * meta.offsets.length)
   if (!Number.isInteger(rows)) throw new Error(`trackside: ${h.length} heights do not fill rows of ${2 * meta.offsets.length}`)
-  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), ...(meta.cuts ? { cuts: meta.cuts } : {}), h, rows }
+  const cuts = meta.passageCuts ? [...(meta.cuts ?? []), ...meta.passageCuts] : meta.cuts
+  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), ...(cuts ? { cuts } : {}), h, rows }
 }
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {

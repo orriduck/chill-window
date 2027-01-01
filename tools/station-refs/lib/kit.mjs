@@ -890,6 +890,12 @@ export function writeKit(id, osmDir, outDir) {
   const mouths = railMouthsOf(osm)
   if (mouths.length) kit.railMouths = mouths
   const decks = railDecksOf(osm)
+  const shapes = join(osmDir, '..', 'road-registration', id + '-road-shapes.json')
+  const heights = existsSync(shapes) && JSON.parse(readFileSync(shapes, 'utf8')).railBedCm
+  if (heights) (osm.rails ?? []).filter(isKitRail).forEach((rail, row) => {
+    const bed = heights[rail.id.replace('way/', '')]
+    if (rail.bridge && bed !== undefined) decks.push([row, bed])
+  })
   if (decks.length) kit.railDecks = decks
   Object.assign(kit, deckFields(id, osmDir))
   if (osm.railsLineM) kit.railM = osm.railsLineM

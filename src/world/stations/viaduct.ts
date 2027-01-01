@@ -1,6 +1,6 @@
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, orientTri, pushVert, rgb, SURF_PLAIN, type Acc, type KitExclusion, type KitPlacer } from './StationKitGeometry'
 import { NOISE_RED } from './railEdges'
-import { tracksideHeight, viaductTracks, type Trackside } from './trackside'
+import { tracksideHeight, viaductTracks, type Trackside, type ViaductJson } from './trackside'
 
 /** Masonry viaduct of the line (`viaduct` of the terrain file): closed arches, open ones over streets, long ones over a river. */
 export type BayKind = 'arch' | 'street' | 'river' | 'solid'
@@ -13,8 +13,12 @@ const RIVER_SPAN_M = 32
 const SOLID_MAX_M = 4
 const END_WALL_M = 8
 
-export function viaductBays(v: { fromM: number; toM: number; streets: readonly number[]; river?: readonly [number, number] }): Bay[] {
-  const open: Bay[] = v.streets.map((s) => ({ from: s - STREET_M / 2, to: s + STREET_M / 2, kind: 'street' as const }))
+export function viaductBays(v: Omit<ViaductJson, 'left' | 'right'>): Bay[] {
+  const open: Bay[] = v.streets.map((s) => {
+    const [from, to] = v.streetOpenings?.[s] ?? [s - STREET_M / 2, s + STREET_M / 2]
+    return { from, to, kind: 'street' }
+  })
+  for (const [from, to] of v.archOpenings ?? []) open.push({ from, to, kind: 'street' })
   if (v.river) {
     const [a, b] = v.river, n = Math.max(1, Math.round((b - a) / RIVER_SPAN_M))
     for (let k = 0; k < n; k++) open.push({ from: a + ((b - a) * k) / n, to: a + ((b - a) * (k + 1)) / n, kind: 'river' })

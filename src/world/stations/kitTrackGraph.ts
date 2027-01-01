@@ -90,6 +90,8 @@ export interface KitTrackPoint {
   rise?: number
   /** On a bridge over a street or stream, beside the bridge of the line. */
   span?: boolean
+  /** Short, single-span deck. Preserve its bed through joint snapping and keep piers out. */
+  surveyedSpan?: boolean
   /** Side with a retaining wall: 1 where the direction turned right by 90 degrees points, else -1. */
   wall?: 1 | -1
 }
@@ -401,7 +403,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   out.mouths = []
   const isMouth = new Set(mouths.map(([way, end]) => `${way},${end}`))
   out.stats = stats
-  const deckOf = new Map(decks.map((d) => [d[0], d]))
+  // A surveyed short span already has a bed elevation. It needs no estimated ramp or pier.
+  const spanBed = new Map(decks.filter(d => d.length === 2).map(([row, cm]) => [row, cm / 100]))
+  const deckOf = new Map(decks.filter(d => d.length > 2).map((d) => [d[0], d]))
   const railXY = (a: number, l: number) => guide.length ? alignKitRailPoint(a, l, guide, placer.line) ?? { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l } : { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l }
   const wayLength = new Map<number, number>()
   const deckGround = new Map<number, [number, number]>()
@@ -752,6 +756,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     for (const e of ends) stats.ends[e]++
     const pts: KitTrackPoint[] = []
+    const bed = spanBed.get(pc.way)
     const onSurvey: boolean[] = []
     const overs: number[] = []
     let along = 0
@@ -783,6 +788,10 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         y = survey.railY - RAIL_STACK_M + over * smootherstep((Math.abs(over) - SURVEYED_LEVEL_M[0]) / (SURVEYED_LEVEL_M[1] - SURVEYED_LEVEL_M[0]))
       }
       if (survey && railY !== undefined && railY - RAIL_STACK_M - y > 0 && railY - RAIL_STACK_M - y < LEVEL_WITH_LINE_M) y = railY - RAIL_STACK_M
+      if (bed !== undefined) {
+        pts.push({ x: p.x, z: p.z, y: bed, span: true, surveyedSpan: true, toe: DECK_TOE_M, along, ga: p.ga, gl: p.gl })
+        continue
+      }
       const bridge = deckAt(pc.way, p.s)
       if (bridge) y = bridge.base + bridge.rise
       onSurvey.push(Boolean(survey) && !bridge)
@@ -844,8 +853,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           if (f <= 0) continue
           p.x += dx * f
           p.z += dz * f
-          p.y += dy * f
-          p.toe = (elevatedJoin && (p.rise ?? 0) > 1) || placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
+          if (!p.surveyedSpan) p.y += dy * f
+          p.toe = p.surveyedSpan || (elevatedJoin && (p.rise ?? 0) > 1) || placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
@@ -873,6 +882,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
     const overBore = (p: KitTrackPoint) => { const v = surveyed(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
     const bore = yield* eachPoint((p) => {
+      if (p.surveyedSpan) return p.y
       const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
       const above = overBore(p) ? p.y : -Infinity
       return land - p.y > UNDER_OTHER_M ? above : Math.max(above, land)
