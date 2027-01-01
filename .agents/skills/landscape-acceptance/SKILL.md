@@ -105,9 +105,9 @@ A fail on any of these four checks blocks acceptance until fixed.
 
 **Performance is frame-time stability, not render load.** `npm run verify:route-stability` (run by the scorer)
 rides real route segments at the 45 fps cap and records every rendered frame: dense city (Zürich HB out),
-mountains (Sargans to Innsbruck), station approaches (Innsbruck, Wien), open country (Linz to Wien, east of Wien).
-It covers at least two countries. Per segment: share of 1 s windows at ≥ 43 fps (held), p95 and p99 frame time,
-and hitches (frames over 50 ms; over 100 ms is a streaming stall). Limits are `STABILITY_RULES` in
+mountains (Sargans to Innsbruck), station approaches (Innsbruck, Wien), open country (Linz to Wien, east of Wien), forest (Maine).
+It covers at least three countries. Per segment: share of 1 s windows at ≥ 43 fps (held), p95 and p99 frame time,
+hitches (frames over 50 ms; over 100 ms is a streaming stall), and the CPU work: the worst frame and the share over 22.2 ms. Limits are `STABILITY_RULES` in
 `scripts/lib/frameStability.mjs`. The worst segment sets the level. On a 60 Hz screen the cap renders
 33.3 / 16.7 / 16.7 ms, so p95 and p99 of 33.4 ms is a clean ride. Triangles and draw calls stay in the scorecard as
 diagnostics, to find the cause of a hitch; they do not set the score. `npm run check:budgets` is unchanged.

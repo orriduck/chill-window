@@ -1371,8 +1371,8 @@ export class WorldStreamer {
     this.pooledPropsGroup.position.sub(delta)
     this.lineTracks.place()
     for (const arm of this.armsGroup.children) arm.position.sub(delta)
-    // Shift pooled Ring 0 terrain vertices & cached spline samples in-place (~0.03 ms!) so
-    // `canSlidePlusOne` stays TRUE across every 400 m floating-origin recenter (zero 50 ms rebuild spikes!)
+    // Shift pooled Ring 0 terrain vertices & cached spline samples in-place so
+    // `canSlidePlusOne` stays TRUE across every 400 m floating-origin recenter
     const tPosAttr = this.pooledTerrainMesh.geometry.getAttribute('position') as THREE.BufferAttribute
     const tArr = tPosAttr.array as Float32Array
     const dx = delta.x
@@ -2193,7 +2193,7 @@ export class WorldStreamer {
 
   /** Work that a rider would still see arrive after the cover lifts. */
   public sceneryPending(): boolean {
-    return this.rebuild !== null || this.pendingCorridorStage !== 0 || this.forestLod.pending || this.groundCover.pending ||
+    return this.rebuild !== null || this.pendingCorridorStage !== 0 || (this.props !== null && this.props.centerChunk === this.lastCenterChunk) || this.forestLod.pending || this.groundCover.pending ||
       this.lineTracks.pending || Boolean(this.stationSurroundings?.towns.pending || this.stationSurroundings?.northTowns.pending)
   }
 
