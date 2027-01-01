@@ -2684,7 +2684,8 @@ export function smoothLockedVerticalProfile(
   y: number[],
   locked: readonly boolean[],
   maxGrade = 0.085,
-  floorY?: readonly number[]
+  floorY?: readonly number[],
+  notch?: { reachM: number; raiseM: number }
 ): void {
   const n = y.length
   if (n < 3) return
@@ -2726,10 +2727,33 @@ export function smoothLockedVerticalProfile(
       const maxStep = Math.max(0.01, (along[i + 1] - along[i]) * maxGrade)
       bwd[i] = Math.max(bwd[i + 1] - maxStep, Math.min(bwd[i + 1] + maxStep, bwd[i]))
     }
+    // Distinguish a sustained hillside from a local trench, cliff or
+    // abutment. A step steeper than a 1:1.4 bank breaks continuity.
+    // Keep local notch treatment where the two approach zones overlap.
+    // On a longer climb the bilateral average can lift the low end by half
+    // the excess rise. Above the fill limit preserve the eased bank.
+    let end = 0, hillside = false
     for (let i = 1; i < n - 1; i++) {
       if (locked[i]) continue
+      if (floorY && notch && i >= end) {
+        const start = i - 1
+        end = start
+        hillside = true
+        do {
+          end++
+          const run = along[end] - along[end - 1]
+          if (Math.abs(floorY[end] - floorY[end - 1]) > 0.7 * run) hillside = false
+        } while (end < n - 1 && !locked[end])
+        const rise = Math.abs(floorY[end] - floorY[start])
+        const length = along[end] - along[start]
+        const excess = rise - maxGrade * length
+        hillside &&= length > 2 * notch.reachM && Number.isFinite(excess) && excess * 0.5 > notch.raiseM
+      }
       let next = (fwd[i] + bwd[i]) * 0.5
-      if (floorY && Number.isFinite(floorY[i]) && next < floorY[i]) next = floorY[i]
+      if (floorY && Number.isFinite(floorY[i])) {
+        if (hillside) next = Math.min(next, y[i])
+        next = Math.max(floorY[i], next)
+      }
       y[i] = next
     }
   }

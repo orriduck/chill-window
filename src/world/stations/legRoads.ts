@@ -1401,8 +1401,53 @@ export function prepareRoadTileLayout(
         }
       }
     }
+    // A sustained climb that would require more than a street wall of fill
+    // can use a steeper approach in both solves. Leave short links and decks
+    // at 5% and stay below the 7% bridge approach limit.
+    const motorwayGrade = 0.05, hillGrade = 0.065
+    const grades = new Map<TownRoad, number>(), hillEnds = new Set<string>()
+    for (const { road, surface } of laid) {
+      const a = surface.samples[0], b = surface.samples.at(-1)
+      let grade = road.cls <= 1 ? motorwayGrade : STREET_GRADE
+      if (road.cls <= 1 && !road.bridge && a && b && surface.totalLen >= NOTCH_REACH_M) {
+        const rise = Math.abs(a.groundY - b.groundY)
+        if (Number.isFinite(rise) && rise > grade * surface.totalLen + STREET_RAISE_M) {
+          grade = hillGrade
+          hillEnds.add(pointKey(road.points[0]))
+          hillEnds.add(pointKey(road.points.at(-1)!))
+        }
+      }
+      grades.set(road, grade)
+    }
     const lower = (crossings ?? []).flatMap((c) => crossingFaces?.(c) ?? [])
-    yield* solveConnectedStreetSteps(laid.map(({ road, surface }) => ({ samples: surface.samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower)
+    yield* solveConnectedStreetSteps(laid.map(({ road, surface }) => ({ samples: surface.samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: grades.get(road)! })), ground, lower)
+    // A steep approach can no longer supply an incidental lift to the bridge.
+    // Include the asphalt of ordinary streets crossing under it, just as for a
+    // mapped railway underpass. A shared endpoint is a junction, not a crossing.
+    const spans = laid.filter(({ road }) => road.bridge && road.cls <= 1 && (hillEnds.has(pointKey(road.points[0])) || hillEnds.has(pointKey(road.points.at(-1)!))))
+    const covered = new Set<TownRoad>()
+    for (const { road: over, surface: bridge } of spans) for (const { road, surface } of laid) {
+      if (covered.has(road) || road.bridge || road.cls <= 1 || road.from > over.to || road.to < over.from) continue
+      if (road.points.some(p => pointKey(p) === pointKey(over.points[0]) || pointKey(p) === pointKey(over.points.at(-1)!))) continue
+      yield
+      const under = surface.samples
+      const crosses = bridge.samples.some((b, i, rows) => {
+        const a = rows[i - 1]
+        return a && b && under.some((d, j) => {
+          const c = under[j - 1]
+          return c && d && segIntersectXZ(a.x, a.z, b.x, b.z, c.x, c.z, d.x, d.z)
+        })
+      })
+      if (!crosses) continue
+      covered.add(road)
+      const edge = (s: Sample, off: number): [number, number, number] => [s.x + s.lx * off, s.left + roadLiftM(road.cls), s.z + s.lz * off]
+      for (let i = 1; i < under.length; i++) {
+        const a = under[i - 1], b = under[i]
+        if (!a || !b) continue
+        const al = edge(a, a.halfL), ar = edge(a, -a.halfR), bl = edge(b, b.halfL), br = edge(b, -b.halfR)
+        lower.push([al, ar, br], [al, br, bl])
+      }
+    }
     // A curved two-arm butt joint cannot use two independent square caps:
     // their uncovered outside corner becomes a low apron and a visible step.
     // Share the bisecting cross-section, with a gradual width transition.
@@ -1433,11 +1478,28 @@ export function prepareRoadTileLayout(
         const ends = mitered.get(arm.info.road) ?? new Set<boolean>(); ends.add(arm.atEnd); mitered.set(arm.info.road, ends)
       }
     }
-    if (mitered.size) {
+    if (mitered.size || hillEnds.size) {
       // A miter shortens the inner edge. Limit the actual two triangle slopes,
       // rather than reusing the longer centreline run as the grade distance.
       const copies = laid.map(({ road, surface }) => ({ road, samples: surface.samples.map(r => r && ({ ...r, deck: r.left })) }))
       const connections: NonNullable<Parameters<typeof solveConnectedStreetSteps>[5]>[number][] = []
+      // Keep opposing carriageways together on the bank. Bound the height
+      // difference across a narrow median, allowing for longitudinal stagger.
+      const approachM = ROAD_BRIDGE_CLEAR_M / motorwayGrade
+      const hills = copies.filter(({ road }) => road.oneway && road.cls <= 1 && (grades.get(road) === hillGrade ||
+        spans.some(({ road: span }) => road.from <= span.to + approachM && road.to >= span.from - approachM)))
+      for (const { road, samples } of hills) for (const other of copies) {
+        if (!other.road.oneway || other.road.cls !== road.cls || road === other.road || road.from > other.road.to + 25 || road.to < other.road.from - 25) continue
+        yield
+        for (const a of samples) if (a) {
+          for (const b of other.samples) {
+            if (!b || a.ux * b.ux + a.uz * b.uz > -0.95) continue
+            const dx = b.x - a.x, dz = b.z - a.z, along = Math.abs(dx * a.ux + dz * a.uz)
+            if (along > WIDE_STEP_M || Math.abs(dx * a.lx + dz * a.lz) > road.halfM + other.road.halfM + 3) continue
+            connections.push({ a, b, distance: along + 2, grade: grades.get(road)! })
+          }
+        }
+      }
       const distanceToLine = (x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }) => Math.abs((b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z)
       for (const { road, samples } of copies) if (mitered.has(road)) for (let i = 1; i < samples.length; i++) {
         const a = samples[i - 1], b = samples[i]
@@ -1445,9 +1507,9 @@ export function prepareRoadTileLayout(
         const al = { x: a.x + a.lx * a.halfL, z: a.z + a.lz * a.halfL }, ar = { x: a.x - a.lx * a.halfR, z: a.z - a.lz * a.halfR }
         const bl = { x: b.x + b.lx * b.halfL, z: b.z + b.lz * b.halfL }, br = { x: b.x - b.lx * b.halfR, z: b.z - b.lz * b.halfR }
         const distance = Math.min(distanceToLine(br.x, br.z, al, ar), distanceToLine(al.x, al.z, bl, br))
-        if (Number.isFinite(distance)) connections.push({ a, b, distance, grade: road.cls <= 1 ? 0.05 : 0.08 })
+        if (Number.isFinite(distance)) connections.push({ a, b, distance, grade: grades.get(road)! })
       }
-      yield* solveConnectedStreetSteps(copies.map(({ road, samples }) => ({ samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: road.cls <= 1 ? 0.05 : 0.08 })), ground, lower, 4, 0.85, connections)
+      yield* solveConnectedStreetSteps(copies.map(({ road, samples }) => ({ samples, lift: roadLiftM(road.cls), bridge: Boolean(road.bridge), grade: grades.get(road)! })), ground, lower, 4, 0.85, connections)
       copies.forEach(({ samples }, i) => samples.forEach((r, k) => {
         const original = laid[i].surface.samples[k]
         if (r && original) { original.left = r.left; original.right = r.right; original.crown = r.crown; if (original.deck !== null) original.deck = r.left }
@@ -1550,6 +1612,7 @@ const STREET_RAISE_M = 2
 /** Over a short notch in the land, beside a wall or a portal, a street goes level on a higher wall. */
 const NOTCH_REACH_M = 24
 const NOTCH_RAISE_M = 4
+const STREET_NOTCH = { reachM: NOTCH_REACH_M, raiseM: NOTCH_RAISE_M }
 /** A service street or track that climbs more than this runs over a cliff of the land: it stops there. A rest shorter than CLIFF_REST_M goes too. */
 const CLIFF_CLASS = 9
 const CLIFF_GRADE = 0.7
@@ -1874,7 +1937,7 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
               (idx + 1 < samples.length && samples[idx + 1]?.deck != null)
           }
           const rOrig = rY.slice()
-          smoothLockedVerticalProfile(rAlong, rY, rLocked, STREET_GRADE, rFloor)
+          smoothLockedVerticalProfile(rAlong, rY, rLocked, STREET_GRADE, rFloor, STREET_NOTCH)
           for (let k = 0; k < runLen; k++) {
             if (rLocked[k]) continue
             const dy = rY[k] - rOrig[k]
