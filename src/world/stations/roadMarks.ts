@@ -207,7 +207,7 @@ export function planRoadMarks(roads: readonly TownRoad[], crossings: readonly Cr
     const own = flip ? { from: len - b, to: len - a, tint: p.tint === EDGE_OFF.left ? EDGE_OFF.right : p.tint === EDGE_OFF.right ? EDGE_OFF.left : p.tint } : { from: a, to: b, tint: p.tint }
     plan.paint.set(road, [...plan.paint.get(road) ?? [], own].sort((u, v) => u.from - v.from))
   }
-  for (const line of lines) if (line.photo) for (const { road, len } of line.parts) plan.paint.set(road, [{ from: 0, to: len, tint: PHOTO_TINT }])
+  for (const line of lines) if (line.photo) for (const { road, len } of line.parts) { plan.paint.set(road, [{ from: 0, to: len, tint: PHOTO_TINT }]); plan.tapers.delete(road) }
   if (photo) layPhoto(photo)
   return plan
 

@@ -17,6 +17,10 @@ const NODE_M = 0.6
 const STRAIGHT = 0.94
 const FADE_M = 14
 const SUPPORT = 0.3
+/** A street opens at most this much for each metre along it. */
+const OPENS = 0.15
+/** A shorter piece between two others is drawn like them. */
+const PIECE_M = 60
 /** Which of the two sides of `lane` lies left of the line. */
 const LEFT = 0
 
@@ -110,12 +114,12 @@ function gridOf(lines) {
 function fitChain(chain, cells, sideM) {
   const guide = evenLine(chain.points, 1, 7), stations = []
   for (let i = 0; i < guide.length; i += STEP_M) stations.push(guide[i])
-  const halfAt = (d) => (chain.parts.find((p) => d <= p.from + p.len) ?? chain.parts.at(-1)).street, offs = offsetsAt(stations, cells, 15), nc = Math.round((2 * sideM) / SIDE_STEP) + 1, nw = Math.round((HALF_M[1] - HALF_M[0]) / SIDE_STEP) + 1, cost = [], back = []
+  const halfAt = (d) => (chain.parts.find((p) => d <= p.from + p.len) ?? chain.parts.at(-1)).street, usual = usualHalf(chain), offs = offsetsAt(stations, cells, 15), nc = Math.round((2 * sideM) / SIDE_STEP) + 1, nw = Math.round((HALF_M[1] - HALF_M[0]) / SIDE_STEP) + 1, cost = [], back = []
   for (const [i, s] of stations.entries()) {
-    const { halfM, oneway } = halfAt(s.d), rows = offs[i], row = new Float32Array(nc * nw), from = new Int32Array(nc * nw)
+    const { oneway } = halfAt(s.d), rows = offs[i], row = new Float32Array(nc * nw), from = new Int32Array(nc * nw)
     for (let c = 0; c < nc; c++) for (let w = 0; w < nw; w++) {
       const mid = -sideM + c * SIDE_STEP, half = HALF_M[0] + w * SIDE_STEP
-      let score = -0.03 * Math.abs(mid) - 0.1 * Math.abs(half - halfM)
+      let score = -0.03 * Math.abs(mid) - 0.04 * Math.abs(half - usual)
       if (rows.length) { let left = 0, right = 0
         for (const { t, line, outer } of rows) {
           const d = Math.abs(t - mid), on = Math.abs(d - half)
@@ -146,7 +150,27 @@ function fitChain(chain, cells, sideM) {
   return { guide, stations: stations.map((s, i) => ({ ...s, c: c[i], w: w[i], ...{ both: fine[i].both, one: fine[i].one, paint: fine[i].paint } })) }
 }
 
+/** The half width that most of a chain has on the map. */
+function usualHalf(chain) { const rows = chain.parts.map(({ street, len }) => [street.halfM, len]).sort((a, b) => a[0] - b[0]); let run = 0; return rows.find(([, len]) => (run += len) >= chain.len / 2)?.[0] ?? rows[0][0] }
+
+/** Half width along a chain: what both edges say, carried on evenly where the photo hides them. Null where too few places show both. */
+function widthAlong(chain) {
+  const s = chain.stations, seen = s.flatMap((q, i) => (q.both ? [[q.d, median(s.slice(Math.max(0, i - 3), i + 4).filter((o) => o.both).map((o) => o.w))]] : []))
+  if (seen.length < 4 || seen.length < s.length * 0.12) return null
+  for (let pass = 0; pass < 2; pass++) { const list = pass ? [...seen].reverse() : seen; for (let i = 1; i < list.length; i++) list[i][1] = Math.min(list[i][1], list[i - 1][1] + Math.abs(list[i][0] - list[i - 1][0]) * OPENS) }
+  return (d) => { const i = seen.findIndex((q) => q[0] >= d); if (i === 0) return seen[0][1]; if (i < 0) return seen.at(-1)[1]; const [a, b] = [seen[i - 1], seen[i]]; return a[1] + ((b[1] - a[1]) * (d - a[0])) / (b[0] - a[0] || 1) }
+}
+
 const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0
+
+/** Leaves out the widths that lie between their neighbours. */
+function thinnedWidth(rows, far = 0.15) {
+  if (rows.length < 3) return rows
+  const [a, b] = [rows[0], rows.at(-1)]
+  let at = 0, most = 0
+  rows.forEach(([d, w], i) => { const off = Math.abs(w - a[1] - ((b[1] - a[1]) * (d - a[0])) / (b[0] - a[0] || 1)); if (i && i < rows.length - 1 && off > most) { most = off; at = i } })
+  return most > far ? [...thinnedWidth(rows.slice(0, at + 1), far), ...thinnedWidth(rows.slice(at), far).slice(1)] : [a, b]
+}
 
 /** Ends of one-way streets that leave another street side by side: `street,last`. */
 function forksOf(streets) {
@@ -166,6 +190,7 @@ export function moveKm({ lines, zebras, bits, arrows, seen, streets, fixed }) {
   const at = (chain, d) => { const s = chain.stations, i = Math.min(s.length - 1, Math.max(0, d / STEP_M)), a = s[Math.floor(i)], b = s[Math.ceil(i)], k = i - Math.floor(i), g = chain.guide[Math.min(chain.guide.length - 1, Math.round(d * (chain.guide.length - 1) / (chain.len || 1)))]; return { g, c: a.c + (b.c - a.c) * k } }
   for (const chain of chains) {
     for (const part of chain.parts) { const own = chain.stations.filter((s) => s.d >= part.from && s.d <= part.from + part.len); part.held = own.length ? own.filter((s) => s.one || s.paint).length / own.length : 0; part.own = own; part.both = chain.stations.filter((s) => s.both && s.d >= part.from - 25 && s.d <= part.from + part.len + 25) }
+    chain.wide = widthAlong(chain)
     chain.held = chain.stations.filter((s) => s.one || s.paint).length / chain.stations.length
     for (const part of chain.parts) for (const last of [false, true]) {
       const d = last ? part.from + part.len : part.from, { g, c } = at(chain, d), p = part.street.points[last !== part.flip ? part.street.points.length - 1 : 0], k = keyOf(p), node = nodes.get(k) ?? { p, rows: [], pin: pins.has(k) }, held = chain.held >= SUPPORT
@@ -190,10 +215,20 @@ export function moveKm({ lines, zebras, bits, arrows, seen, streets, fixed }) {
     const base = (d) => { if (!held) return raw(d); const { g, c } = at(chain, from + d); return [g.x - g.uy * c, g.y + g.ux * c] }, want = [na, nb].map((n, i) => { const own = base(i ? len : 0); return held && isFree(part, i === 1) && hypot(own, n.p) < FORK_M ? own : [n.p[0] + n.to[0], n.p[1] + n.to[1]] }), miss = [base(0), base(len)].map((p, i) => [want[i][0] - p[0], want[i][1] - p[1]])
     const ds = [...new Set([0, len, ...run, ...Array.from({ length: Math.floor(len / 6) }, (_, i) => (i + 1) * 6).filter((d) => d < len - 2)])].sort((a, b) => a - b), fade = Math.min(FADE_M, len / 2) || 1
     const points = ds.map((d) => { const p = base(d), a = Math.max(0, 1 - d / fade), b = Math.max(0, 1 - (len - d) / fade); return { at: flip ? len - d : d, q: [p[0] + miss[0][0] * a + miss[1][0] * b, p[1] + miss[0][1] * a + miss[1][1] * b], was: raw(d) } })
-    const half = part.both.length >= Math.max(2, part.own.length * 0.25) ? median(part.both.map((s) => s.w)) : chain.parts.length && held && part.held > 0.5 ? Math.max(street.halfM, median(part.own.map((s) => s.w))) : street.halfM, far = Math.max(...points.map((p) => hypot(p.q, p.was)))
-    out.push({ id: street.id, cls: street.cls, was: street.halfM, halfM: Math.round(half * 8) / 8, held: part.held, far, moved: far > 0.15 || Math.abs(half - street.halfM) > 0.2, points: flip ? points.reverse() : points })
+    const half = (d) => (held && chain.wide ? chain.wide(from + d) : street.halfM), wide = thinnedWidth(ds.map((d) => [flip ? len - d : d, half(d)]).sort((a, b) => a[0] - b[0])), far = Math.max(...points.map((p) => hypot(p.q, p.was)))
+    const halfM = Math.round(Math.max(...wide.map((w) => w[1])) * 8) / 8
+    out.push({ id: street.id, cls: street.cls, was: street.halfM, halfM, wide, held: part.held, far, moved: far > 0.15 || wide.some((w) => Math.abs(w[1] - street.halfM) > 0.2), points: flip ? points.reverse() : points })
+    part.out = out.at(-1)
   }
   for (const s of out) s.photo = s.points.filter(({ q }) => sees(q)).length >= 0.5 * s.points.length
+  // The photo and the rule do not take turns along one street.
+  for (const { parts } of chains) for (const want of [true, false]) for (let i = 0; i < parts.length; i++) {
+    if (parts[i].out.photo === want) continue
+    let j = i, len = 0
+    while (j < parts.length && parts[j].out.photo !== want) len += parts[j++].len
+    if (i > 0 && j < parts.length && len < PIECE_M) for (let k = i; k < j; k++) parts[k].out.photo = want
+    i = j
+  }
   // Paint counts where it lies on a street that the photo shows.
   const road = new Map(), CELL = 8
   for (const s of out) if (s.photo) for (let i = 1; i < s.points.length; i++) { const a = s.points[i - 1].q, b = s.points[i].q, r = s.halfM + 1, piece = { a, b, half: s.halfM }; for (let x = Math.floor((Math.min(a[0], b[0]) - r) / CELL); x <= Math.floor((Math.max(a[0], b[0]) + r) / CELL); x++) for (let y = Math.floor((Math.min(a[1], b[1]) - r) / CELL); y <= Math.floor((Math.max(a[1], b[1]) + r) / CELL); y++) { const k = `${x},${y}`, l = road.get(k); if (l) l.push(piece); else road.set(k, [piece]) } }

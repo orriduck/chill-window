@@ -49,6 +49,8 @@ export interface TownRoad {
   lanes?: RoadLanes
   /** The aerial photo shows the paint of this street, so no rule draws it. */
   photo?: boolean
+  /** Half width at places along it, where the street opens or closes. `halfM` is the widest. */
+  wide?: readonly (readonly [along: number, halfM: number])[]
   /** Turns of each lane from the left, with and against the street: `left|through;right`. */
   turns?: readonly [string, string]
   continuousGrade?: boolean
@@ -492,7 +494,7 @@ function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists:
 
 interface SolvedRoad { road: TownRoad; pts: { x: number; z: number }[]; dists: number[]; totalLen: number; startCl: number; endCl: number; minX: number; maxX: number; minZ: number; maxZ: number }
 /** From the asphalt of a street to that of the viaduct over it, and the steepest way up to that height and down from it. */
-const VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
+const SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
 
 /** Bridges that go on from a built deck (`deckM`) start at its height and keep clear of each street under them. Gives the heights of one bridge. */
 function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: { pinned: Uint8Array; overConn: Uint8Array; nodeY: Float64Array }, railY: (past: number) => number, ground: (x: number, z: number) => number): ((info: SolvedRoad, dists: readonly number[], ys: number[]) => void) | undefined {
@@ -506,14 +508,17 @@ function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: 
     pinned[c] = overConn[c] = 1
   })
   const street = (i: SolvedRoad) => i.road.cls >= 2 && !(i.road.cls === 5 && i.road.oneway), queue = [...chain]
-  for (const i of queue) for (const c of [i.startCl, i.endCl]) for (const o of at.get(c) ?? []) if (!chain.has(o) && !street(o)) { chain.add(o); queue.push(o) }
+  // A slip road that starts in its own lane starts beside the joint.
+  const ends = [...at].map(([c, [i]]) => ({ c, p: i.startCl === c ? i.pts[0] : i.pts[i.pts.length - 1] })), beside = new Map(ends.map(({ c, p }) => [c, ends.filter((e) => e.c !== c && Math.hypot(e.p.x - p.x, e.p.z - p.z) < SLIP_GAP_M).map((e) => e.c)]))
+  const armsOf = (c: number) => [c, ...beside.get(c) ?? []].flatMap((e) => at.get(e) ?? [])
+  for (const i of queue) for (const c of [i.startCl, i.endCl]) for (const o of armsOf(c)) if (!chain.has(o) && !street(o)) { chain.add(o); queue.push(o) }
   /** Metres along the chain from a set of places on it, for each joint. */
   const reach = (from: readonly [number, number][]): Map<number, number> => {
     const far = new Map(from), todo = from.map(([c]) => c)
-    for (let c = todo.shift(); c !== undefined; c = todo.shift()) for (const i of at.get(c) ?? []) {
-      if (!chain.has(i)) continue
-      const o = i.startCl === c ? i.endCl : i.startCl, d = far.get(c)! + i.totalLen
-      if (d < (far.get(o) ?? Infinity)) { far.set(o, d); todo.push(o) }
+    const go = (o: number, d: number) => { if (d < (far.get(o) ?? Infinity)) { far.set(o, d); todo.push(o) } }
+    for (let c = todo.shift(); c !== undefined; c = todo.shift()) {
+      for (const o of beside.get(c) ?? []) go(o, far.get(c)!)
+      for (const i of at.get(c) ?? []) if (chain.has(i)) go(i.startCl === c ? i.endCl : i.startCl, far.get(c)! + i.totalLen)
     }
     return far
   }
@@ -531,6 +536,9 @@ function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: 
   const along = (far: Map<number, number>, info: SolvedRoad, d: number) => Math.min((far.get(info.startCl) ?? Infinity) + d, (far.get(info.endCl) ?? Infinity) + info.totalLen - d)
   return (info, dists, ys) => {
     if (!chain.has(info)) return
+    // Joints side by side have one height before the clearance counts.
+    const level = [info.startCl, info.endCl].map((c) => { const all = [c, ...beside.get(c) ?? []].filter((e) => [...at.get(e) ?? []].some((i) => chain.has(i)) && Number.isFinite(nodeY[e])), fixed = all.filter((e) => pinned[e]), list = fixed.length ? fixed : all; return list.reduce((s, e) => s + nodeY[e], 0) / list.length })
+    dists.forEach((d, k) => { ys[k] = level[0] + ((level[1] - level[0]) * d) / Math.max(1e-4, info.totalLen) })
     dists.forEach((d, k) => {
       let y = ys[k]
       for (const n of needs) y = Math.max(y, n.y - VIADUCT_GRADE * Math.max(0, (n.info === info ? Math.min(Math.abs(d - n.d), along(n.far, info, d)) : along(n.far, info, d)) - n.halfM - 2))
@@ -1022,6 +1030,11 @@ export function prepareRoadTileLayout(
     }
   }
   for (const { road, totalLen } of infos) {
+    if (road.wide) {
+      const a = wideAt(road.wide, 0), b = wideAt(road.wide, totalLen)
+      widths.set(road, { leftStart: a, leftMid: road.halfM, leftEnd: b, rightStart: a, rightMid: road.halfM, rightEnd: b, taperStartM: 0, taperEndM: 0, markHalfM: Math.min(a, b, road.halfM) })
+      continue
+    }
     const list = widths.has(road) || road.cls <= 1 ? undefined : marks?.tapers.get(road), start = list?.find((t) => t.from < 0.3), end = list?.find((t) => t !== start && t.to > totalLen - 0.3)
     if (!start && !end) continue
     const mid = start?.sidesB ?? end!.sidesA, first = start?.sidesA ?? mid, last = end?.sidesB ?? mid
@@ -1825,6 +1838,13 @@ interface LaidStreet {
 }
 
 /** The rows of a street on the land or on a bridge deck. */
+function wideAt(rows: NonNullable<TownRoad['wide']>, d: number): number {
+  const i = rows.findIndex((r) => r[0] >= d)
+  if (i <= 0) return rows[i ? rows.length - 1 : 0][1]
+  const [a, b] = [rows[i - 1], rows[i]]
+  return a[1] + ((b[1] - a[1]) * (d - a[0])) / Math.max(1e-4, b[0] - a[0])
+}
+
 function layStreet(...args: Parameters<typeof layStreetSteps>): LaidStreet {
   return args[5]?.laid.get(args[0]) ?? finishSteps(layStreetSteps(...args))
 }
@@ -1849,6 +1869,7 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   const widthProfile = layout?.widths.get(road)
   const bridgeProfile = layout?.bridges.get(road), bends = layout?.bends?.get(road), tapers = road.cls > 1 ? layout?.tapers?.get(road) : undefined
   const halfAt = (d: number): [number, number] => {
+    if (road.wide) { const half = wideAt(road.wide, d); return [half, half] }
     const taper = tapers?.find((t) => d >= t.from - 0.01 && d <= t.to + 0.01)
     if (taper) { const k = Math.min(1, Math.max(0, (d - taper.from) / (taper.to - taper.from))), [l, r] = [0, 1].map((i) => taper.sidesA[i] + (taper.sidesB[i] - taper.sidesA[i]) * k); return [l, r] }
     if (!widthProfile) return [road.halfM, road.halfM]

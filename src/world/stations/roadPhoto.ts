@@ -7,6 +7,8 @@ export interface RoadPhotoData {
   roads: string
   /** Number of the street, half width in 1/8 m, 1 where the photo shows its paint, and its points. */
   streets: readonly (readonly number[])[]
+  /** Streets that open or close: number of the street, then how far along it in dm and the half width there in 1/20 m, in turn. */
+  widths?: readonly (readonly number[])[]
   /** Colour (0 white, 1 yellow), width in cm, dash and gap in dm (0 for an unbroken line), and the points. */
   lines: readonly (readonly number[])[]
   /** Yellow or not, depth in dm, and the middle of both ends. */
@@ -33,12 +35,13 @@ const span = (points: readonly Place[]): { from: number; to: number } => ({ from
 /** Brings the streets to their place in the photo. Rows of other streets count for nothing. */
 export function withRoadPhoto(town: TownRoads, data: RoadData, photo: RoadPhotoData, toGame: (m: number) => number): TownRoads {
   if (photo.roads !== roadsKey(data)) return town
-  const rows = new Map(photo.streets.map((r) => [r[0], r]))
+  const rows = new Map(photo.streets.map((r) => [r[0], r])), widths = new Map(photo.widths?.map((r) => [r[0], r]))
   const roads = town.roads.map((road) => {
     const row = road.id === undefined ? undefined : rows.get(road.id)
     if (!row) return road
     const points = row.length > 3 ? places(row, 3, toGame).map(([p, r]): [number, number] => [p, r]) : road.points
-    return { ...road, halfM: row[1] / 8, photo: row[2] === 1, points, ...span(points) }
+    const open = widths.get(road.id!), wide = open && Array.from({ length: open.length >> 1 }, (_, i): [number, number] => [open[2 * i + 1] / 10, open[2 * i + 2] / 20])
+    return { ...road, halfM: row[1] / 8, photo: row[2] === 1, ...(wide ? { wide } : {}), points, ...span(points) }
   }).sort((a, b) => a.from - b.from)
   const paint: PhotoPaint = {
     lines: photo.lines.map((r) => { const points = places(r, 4, toGame); return { ...span(points), yellow: r[0] === 1, widthM: r[1] / 100, dashM: r[2] / 10, gapM: r[3] / 10, points } }),

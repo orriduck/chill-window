@@ -82,7 +82,7 @@ const read = new Map()
 for (const km of kms) { const t = Date.now(), r = await readKm(km); read.set(km, r); process.stderr.write(`km ${km}: ${r.ok ? `${r.lines.length} lines, ${r.zebras.length} crossings` : 'no fit'}, ${Date.now() - t} ms\n`) }
 if (!readOnly) {
   await planAt(scene, kms[0], 10)
-  const { towns, toGame } = scene.laid, roads = await towns.line.roads(), out = { lines: [], crossings: [], arrows: [], streets: [] }
+  const { towns, toGame } = scene.laid, roads = await towns.line.roads(), out = { lines: [], crossings: [], arrows: [], streets: [], widths: [] }
   const game = m.roads.decodeRoads(roads, toGame).roads, data = m.roads.decodeRoads(roads).roads, toData = dataPlace(game, data)
   const parts = new Map()
   for (const km of kms) {
@@ -97,7 +97,7 @@ if (!readOnly) {
     })
     const place = (q) => { const [a, l] = here.plan.fromPicture(q); return [here.past + a * here.way, -l * here.way] }, own = (q) => Math.abs(here.plan.fromPicture(q)[0]) <= 500
     if (process.env.FIT_DEBUG) (out.debug ??= []).push({ km, ...got })
-    for (const s of got.streets) { const p = s.points.filter(({ q }) => own(q)).map(({ at, q }) => ({ at, p: place(q) })); if (p.length) { const kept = parts.get(s.id) ?? { half: s.was, moved: false, whole: s.points.length, n: 0, seen: 0, p: [] }; kept.p.push(...p); kept.n += p.length; if (s.photo) kept.seen += p.length; if (s.moved) { kept.moved = true; kept.half = s.halfM } parts.set(s.id, kept) } }
+    for (const s of got.streets) { const p = s.points.filter(({ q }) => own(q)).map(({ at, q }) => ({ at, p: place(q) })); if (p.length) { const kept = parts.get(s.id) ?? { half: s.was, moved: false, whole: s.points.length, n: 0, seen: 0, p: [] }; kept.p.push(...p); kept.n += p.length; if (s.photo) kept.seen += p.length; if (s.moved) { kept.half = kept.moved ? Math.max(kept.half, s.halfM) : s.halfM; kept.moved = true } if (own(s.points[s.points.length >> 1].q)) kept.wide = s.wide; parts.set(s.id, kept) } }
     for (const l of got.painted) for (const run of runs(l.points, own)) out.lines.push({ ...l, points: run.map(place) })
     for (const z of got.zebras) if (own([(z.from[0] + z.to[0]) / 2, (z.from[1] + z.to[1]) / 2])) out.crossings.push([z.yellow ? 1 : 0, Math.round(z.deepM * 10), ...packed([place(z.from), place(z.to)], toData)])
     for (const r of got.arrows) if (own(r.at)) out.arrows.push([TURNS.indexOf(r.turn), ...packed([place(r.tail), place(r.tip)], toData)])
@@ -111,6 +111,7 @@ if (!readOnly) {
     if (s.moved && near(first.p, own[0]) && near(last.p, own.at(-1))) row.push(...packed(thinned(s.p.sort((a, b) => a.at - b.at).map(({ p }) => p), 0.1), toData))
     else if (!row[2] && !s.moved) continue
     out.streets.push(row)
+    if (s.wide && row.length > 3 && Math.max(...s.wide.map((w) => w[1])) - Math.min(...s.wide.map((w) => w[1])) > 0.15) out.widths.push([id, ...s.wide.flatMap(([at, w]) => [Math.round(at * 10), Math.round(w * 20)])])
   }
   out.streets.sort((a, b) => a[0] - b[0])
   process.stderr.write(`${out.lines.length} lines, ${out.crossings.length} crossings, ${out.arrows.length} arrows, ${out.streets.filter((r) => r.length > 3).length} of ${parts.size} streets moved, ${out.streets.filter((r) => r[2]).length} with their own paint\n`)
