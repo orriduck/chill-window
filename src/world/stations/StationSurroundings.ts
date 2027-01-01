@@ -1,4 +1,4 @@
-import { isHedgeOnlyEdgeBatch } from './hedgeBatch'
+import { splitHedges } from './hedgeBatch'
 import { southOrigin } from '../boston/ProvidenceApproach'
 import { appendAll } from '../../core/stackSafe'
 import * as THREE from 'three/webgpu'
@@ -1482,6 +1482,17 @@ export class StationSurroundingsSystem {
       const rawRing = mesh.userData?.ring
       const ring: KitMeshGroup = rawRing === 'A' || rawRing === 'B' || rawRing === 'Bfar' || rawRing === 'C' || rawRing === 'D' || rawRing === 'roads' ? rawRing : 'A'
       const isInst = mesh instanceof THREE.InstancedMesh
+      const { leafy, hedges } = mesh.userData.leafy ? { leafy: true } : splitHedges(mesh.name, geom)
+      if (hedges) {
+        delete mesh.userData.triangles
+        const sibling = new THREE.Mesh(hedges)
+        sibling.name = `${mesh.name}_hedges`
+        sibling.position.copy(mesh.position)
+        sibling.quaternion.copy(mesh.quaternion)
+        sibling.scale.copy(mesh.scale)
+        sibling.userData = { ...mesh.userData, leafy: true }
+        nodes.push(sibling)
+      }
       const propKind = mesh.userData?.prop
       const isSignal = propKind === 'signals' || propKind === 'signalMasts' || mesh.name.endsWith('_signals') || mesh.name.endsWith('_signalMasts')
       const isBakedCars = isInst && (propKind === 'cars' || mesh.name.endsWith('_cars'))
@@ -1490,7 +1501,7 @@ export class StationSurroundingsSystem {
           ? this.mats.signalProps
           : this.mats.props
         : ring === 'roads'
-          ? isHedgeOnlyEdgeBatch(mesh.name, geom) ? this.mats.hedge : this.mats.road
+          ? leafy ? this.mats.hedge : this.mats.road
           : ring === 'B'
             ? this.mats.facadeNear
             : ring === 'Bfar'
