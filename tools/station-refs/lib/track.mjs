@@ -334,7 +334,7 @@ const smootherstep = (e0, e1, x) => {
  * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
  * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
  */
-function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M, rampM = START_RAMP_M, maxRate = MAX_KAPPA_RATE) {
+export function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M, rampM = START_RAMP_M, maxRate = MAX_KAPPA_RATE) {
   const leadEnd = lead?.endM ?? straightM
   let leadK = 0
   const P = resample(line, 2)

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
 import { GLOBAL_LEGS, GLOBAL_STATIONS, LEG_GRID_M, getStationPlatformSide, getStationStopS } from '../../world/GlobalRailNetwork'
 import { gamePast, surveyedLines } from '../../world/surveyedRail'
-import { legLakeOverStop, legScapeCover, loadScapes } from '../../world/legScape'
+import { applyLegScape, legLakeOverStop, legScapeCover, loadScapes } from '../../world/legScape'
 import { isRideOpen, sectionAhead } from '../../world/openStations'
 import { WORLD_LEG_WAYPOINTS } from '../../ui/worldMapData'
 import { setRealTrackLine } from '../../world/realTrack'
@@ -36,7 +36,12 @@ it('keeps the inland forest opposite the estuary and carries the train above the
   expect(legScapeCover(at(50_000), 750)?.lake).toBe(true)
   const crossing = at(65_000)
   expect(legScapeCover(crossing, 90)?.lake).toBe(true)
-  expect(evaluateElevation(crossing)).toBeGreaterThan(evaluateElevation(survey.stopS) + legLakeOverStop(crossing)!)
+  const deck = evaluateElevation(crossing)
+  const water = evaluateElevation(survey.stopS) + legLakeOverStop(crossing)!
+  expect(deck).toBeGreaterThan(water)
+  // A wet bank on either side is insufficient if a ballast ridge fills
+  // the entire centre of the 3.8 km tidal span.
+  expect(applyLegScape(deck - 0.6, crossing, 0, deck, 0, 0, 0)).toBeLessThan(water)
 })
 
 it('leaves the port without circling back through its approach roads after the freight branch ends', () => {

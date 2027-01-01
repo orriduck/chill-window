@@ -106,6 +106,15 @@ def survey(folder):
         rise = .018 * max(0, row[0] - 180)
         fall = .018 * max(0, d[-1] - row[0] - 220)
         row[5] = round(max(5, 23.1 - rise, 21.4 - fall, min(row[5], 23.1 + rise, 21.4 + fall)), 2)
+    # Estimated deck datums from the Terrarium bank heights and a 6–10 m
+    # opening. A moving average alone spans the narrow valleys at ridge
+    # height. Extend the approach at up to 18 per mille in both directions.
+    at, rail = np.array([(r[0], r[5]) for r in rows]).T
+    for middle, deck in [(16218, 18), (20609, 14), (36508, 9), (37755, 8),
+                         (39087, 11), (96572, 18), (104449, 13), (126855, 10)]:
+        rail = np.minimum(rail, deck + .018 * np.maximum(0, abs(at - middle) - 125))
+    for row, height in zip(rows, rail):
+        row[5] = round(height, 2)
     rows.append([cfg["legM"], 0, 0, *np.round(points[-1], 2), 21.4])
     with gzip.GzipFile(profile, "wb", mtime=0) as stream:
         stream.write(json.dumps(survey).encode())

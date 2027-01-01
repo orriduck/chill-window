@@ -561,6 +561,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadProfile: () => import('./tadoussac-baie-comeau/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./tadoussac-baie-comeau/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 183252, fitM: [8000,175252], easeOutM: 8000 },
+    preferLine: [[850,11200,-1600,1600,520]],
     scapeToM: 182950,
     loadScape: () => import('./tadoussac-baie-comeau/scape').then((m) => ({ ...m.SCAPE, lakes: [[250,183000,-23.1]] })),
     loadCrossings: () => import('./tadoussac-baie-comeau/crossings').then((m) => m.CROSSINGS),
@@ -568,7 +569,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     towns: () => import('./tadoussac-baie-comeau/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"]],
     roads: () => import('./tadoussac-baie-comeau/roads').then((m) => m.ROADS),
-    steepForest: true
+    valleys: [{"midM":35990,"halfSpanM":170,"depthM":17,"sideM":58},{"midM":37778,"halfSpanM":84,"depthM":9,"sideM":17},{"midM":126872,"halfSpanM":168,"depthM":11,"sideM":65}]
   },
   {
     id: 'toledo-cleveland',

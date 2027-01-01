@@ -438,6 +438,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Proposed bay platform. Bilingual board adapted from the Québec City station.'
   },
+  'baie-comeau': {
+    id: 'baie-comeau',
+    style: 'via-rail-canada',
+    primary: 'Baie-Comeau, QC',
+    secondary: 'MANICOUAGAN · CÔTE-NORD',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'AVENUE DE MAISONNEUVE · PORT',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG',
+    verified: 'estimated',
+    note: 'Proposed passenger pavilion on the SOPOR freight branch. Board based on Québec City.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',

@@ -576,6 +576,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
+  // Its sea level is independent of the inland lakes on the mill plateau.
+  if (id === 'baie-comeau') placer.waterLevel = w =>
+    w.a1 - w.a0 > 10_000 ? -21.4 : undefined
   // Pointe-au-Pic. Keep the tide level at the quay. The 150 m bluff samples
   // also lift the Malbaie through the Clermont railway bridge at (6044, 7149).
   if (id === 'la-malbaie') placer.waterLevel = w => {

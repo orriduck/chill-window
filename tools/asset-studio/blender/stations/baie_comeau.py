@@ -31,7 +31,30 @@ def build(out):
     # Flush apron across the whole frontage, then a stepped landing on the land side.
     box(stone, 6.8, 21, -2.8, .96, -26, 18)
     for i in range(8):
-        box(stone, 21+i*.45, 21+(i+1)*.45, -1.7, .81-i*.15, -8, 0)
+        box(stone, 21+i*.45, 21+(i+1)*.45, -1.7, .834-i*.126, -8, 0)
+    # Proposed foot crossing beyond the east platform end. The south return
+    # meets the circular head of the harbour access road. Separate rubber
+    # panels leave the running rails and flange channels open.
+    # Both harbour sidings as well as the two running tracks.
+    for a, b in ((-19.3, -18), (-17.74, -16.58), (-16.32, -13.8),
+                 (-13.54, -12.38), (-12.12, -5.04), (-4.78, -3.62),
+                 (-3.36, -.84), (-.58, .58), (.84, 2.4)):
+        box(deck, a, b, -.23, -.033, 36.5, 39.5)
+    box(stone, -23, -19.3, -.9, -.052, 36.5, 39.5)
+    box(stone, -23, -20, -.9, -.052, -15.5, 36.5)
+    box(stone, -24.4, -23, -.9, -.11, -15.5, -12.5)
+    box(stone, 2.4, 27.6, -.9, -.052, 36.5, 39.5)
+    box(stone, 24.6, 27.6, -.9, -.052, -8, 36.5)
+    for x in (-20.5, 3.3):
+        box(tactile, x, x+.46, -.05, -.037, 36.55, 39.45)
+        for z in (36.34, 39.66):
+            box(steel, x, x+.11, -.15, 1.35, z, z+.11)
+            box(trim, x-.02, x+.13, .86, 1.16, z-.02, z+.13)
+    # The two lamp standards also mark the turn from the rear landing.
+    for z in (1, 21, 35):
+        box(steel, 27.6, 27.76, -.65, 3.56, z, z+.16)
+        box(steel, 26.95, 27.76, 3.48, 3.62, z-.07, z+.23)
+        box(lamp, 26.98, 27.42, 3.39, 3.48, z-.05, z+.21)
     box(brick, 9, 19, .96, 5.5, -24, 16)
     for x, side in [(9, -1), (19, 1)]:
         def face(mesh, depth, y0, y1, z0, z1):

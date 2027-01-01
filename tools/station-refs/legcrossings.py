@@ -1050,7 +1050,12 @@ def main(name, profile, roads, water, windows=None):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
     tunnels = street_mouths(line, streets, nodes)
-    ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, [tuple(p) for c in crossings for p in c["p"]] + [tuple(p) for _, _, *q in tunnels for p in q])
+    openings = [span_at(line.bridges, s, 0) for s in line.cfg["crossings"].get("polygonOpenings", [])]
+    samples = [tuple(p) for c in crossings for p in c["p"]] + [tuple(p) for _, _, *q in tunnels for p in q]
+    for a, b in openings:
+        i = np.searchsorted(line.at, (a + b) / 2)
+        samples.append((line.e[i], line.n[i]))
+    ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, samples)
     rows, mouths, kits = [], [], kit_outlines(line)
     for w, shift, a, b in tunnels:
         if ground(*b) - ground(*a) >= MOUTH_RISE_M:
@@ -1105,6 +1110,22 @@ def main(name, profile, roads, water, windows=None):
         h = r["pts"][:, 2]
         print(label, f"at the line {h[r['mid']]:5.1f} m, deck ends {h[r['lo']]:5.1f} {h[r['hi']]:5.1f}, far ends {h[0]:5.1f} {h[-1]:5.1f}", "stairs" if any(r["stairs"]) else "")
         rows.append((c, r))
+    # A lake or inlet may have a shoreline but no OSM waterway centreline.
+    # Use the abutments from the surveyed polygon intersection. The short
+    # transverse section represents the opening, not a new mapped stream.
+    for (a, b), centre in zip(openings, line.cfg["crossings"].get("polygonOpenings", [])):
+        if any(c["kind"] in (WATER, UNDER) and a <= c["s"] <= b for c, _ in rows):
+            raise ValueError(f"Duplicate water opening at {centre}")
+        mid = (a + b) / 2
+        i = np.searchsorted(line.at, mid)
+        floor = ground(line.e[i], line.n[i])
+        if any(abs(s - centre) < 1 for s in line.cfg["crossings"].get("tidalOpenings", [])):
+            floor = 0
+        h = min(-3.5, floor - line.z[i])
+        way = dict(cls=0, half=min(55, (b-a)/2 - 8), path=False, oneway=False)
+        pts = np.array([[mid, side, h] for side in (-24, -10, 0, 10, 24)])
+        rows.append((dict(s=mid, kind=WATER, way=way, span=[a, b]),
+                     dict(mid=2, lo=1, hi=3, pts=pts, stairs=[False, False])))
     for spec in line.cfg["crossings"].get("departureLevels", []):
         rows.append(departure_level(line, roads, spec))
     # An exit and the mainline sharing a fork on one slab share its elevation.
