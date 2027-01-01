@@ -8,12 +8,12 @@ All lengths are in metres. GLB coordinates are +X right, +Y up and −Z forward.
 
 | Suffix | Bytes / triangles | Named parts | Fit |
 | --- | ---: | --- | --- |
-| `checkpoint.glb` | 897,256 / 87,396 | BorderPlatforms, PlatformCanopies, PlatformEdges, ReturnEdges, PlatformReturns, InspectionHalls, WaitingRoom, ReturnLounge, SeatingAndLights, PassportControl, LaneReaders, ReturnReaders, BorderNames, CustomsGantry, CanadaFlag, GreenlandFlag | Two 204 × 8.4 platforms, 122 m of canopy and two 64 m halls, each with six counters and five passenger gates. Rail top Y=0. Top Y=7.825 leaves 0.175 below an 8 m overpass. Gantry underside Y=6.237. |
-| `perimeter.glb` | 19,648 / 1,408 | OutboundMesh | Both sides, X=±5.4, from Z=0 to −12. Three-metre post pitch, 2.92 m diamond mesh and three canted top wires. |
-| `viaduct.glb` | 89,936 / 6,608 | BoxGirder, WindParapets, MarinePiers, IceCollars, FanStays | 160 m repeat, 14 m deck. Sea Y=0, deck Y=16.05, girder underside Y=13.38 between piers. |
-| `island.glb` | 1,251,036 / 91,276 | ArmoredSkirt, IceDeflector, DescendingRamp, PortalVault, QuayPaving, RampRails, PatrolPath, ServiceApron, Beacon, Helipad | Approximately 118 × 790 overall. A 780 m curved descent meets the portal at Z=−114. |
-| `lining.glb`, `lining-b.glb` | 119,804 and 120,720 / 8,196 each | SegmentalLining, RecessedLED, SeaMosaic | 6 m repeats with cool or warm glazes. Semi-axes 6.75 × 5.4 before finishes. |
-| `border.glb` | 569,304 / 44,076 | SegmentalLining, RecessedLED, AuroraTransition, NeutralSeam | 24 m replaces four repeats. With the silver seam at Z=0, place the nearest A and B centres at +15 and −15. |
+| `checkpoint.glb` | 1,182,372 / 87,396 | BorderPlatforms, PlatformCanopies, PlatformEdges, ReturnEdges, PlatformReturns, InspectionHalls, WaitingRoom, ReturnLounge, SeatingAndLights, PassportControl, LaneReaders, ReturnReaders, BorderNames, CustomsGantry, CanadaFlag, GreenlandFlag | Two 204 × 8.4 platforms, 122 m of canopy and two 64 m halls, each with six counters and five passenger gates. Rail top Y=0. Top Y=7.825 leaves 0.175 below an 8 m overpass. Gantry underside Y=6.237. |
+| `perimeter.glb` | 33,392 / 1,408 | OutboundMesh | Both sides, X=±5.4, from Z=0 to −12. Three-metre post pitch, 2.92 m diamond mesh and three canted top wires. |
+| `viaduct.glb` | 189,316 / 6,608 | BoxGirder, WindParapets, MarinePiers, IceCollars, FanStays | 160 m repeat, 14 m deck. Sea Y=0, deck Y=16.05, girder underside Y=13.38 between piers. |
+| `island.glb` | 1,613,328 / 91,276 | ArmoredSkirt, IceDeflector, DescendingRamp, PortalVault, QuayPaving, RampRails, PatrolPath, ServiceApron, Beacon, Helipad | Approximately 118 × 790 overall. A 780 m curved descent meets the portal at Z=−114. |
+| `lining.glb`, `lining-b.glb` | 162,508 and 163,420 / 8,196 each | SegmentalLining, RecessedLED, SeaMosaic | 6 m repeats with cool or warm glazes. Semi-axes 6.75 × 5.4 before finishes. |
+| `border.glb` | 710,260 / 44,076 | SegmentalLining, RecessedLED, AuroraTransition, NeutralSeam | 24 m replaces four repeats. With the silver seam at Z=0, place the nearest A and B centres at +15 and −15. |
 
 ## Assembly
 
@@ -31,4 +31,4 @@ node tools/asset-studio/build-polar-crossing.mjs
 npx vitest run src/__tests__/roads/polarCrossing.test.ts --maxWorkers=1
 ```
 
-Set `BLENDER_BIN` if Blender is outside PATH. The dedicated exporter applies Meshopt with 16-bit positions and refreshes asset hashes. Vertex colours, transparent glazing, ceramic roughness and emissive strips are embedded. No image files are required.
+Set `BLENDER_BIN` if Blender is outside PATH. The dedicated exporter applies Meshopt with 16-bit positions and refreshes asset hashes. The [shared finish bake](../../tools/asset-studio/polar-materials.mjs) embeds WebP base colour, metallic-roughness and tangent-space normals using `EXT_texture_webp`. The two shores share one ceramic set within the border GLB. Each full or half-size tile maps the entire glaze profile, so the matte edge follows the existing joint. The island uses vertex colour on loose armour stone and mapped concrete on the cast skirt. The waterline darkening assumes sea level Y=0.

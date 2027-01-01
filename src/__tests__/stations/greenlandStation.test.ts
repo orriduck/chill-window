@@ -1,3 +1,4 @@
+import { expectEmbeddedFinish } from '../support/embeddedWebp'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { Box3, Mesh, MeshStandardMaterial, type Object3D, Triangle, Vector3 } from 'three/webgpu'
@@ -50,8 +51,15 @@ describe('Greenland elevated station kit', () => {
     expect(ASSET_MANIFEST['greenland-station-kit'].url).toContain(file + '?h=' + hash)
     expect(BOOT_MODEL_KEYS).not.toContain('greenland-station-kit')
     expect(json.extensionsRequired).toContain('EXT_meshopt_compression')
-    expect(json.images ?? []).toEqual([])
-    expect(json.textures ?? []).toEqual([])
+    expect(json.extensionsRequired).toContain('EXT_texture_webp')
+    for (const image of json.images) {
+      expect(image.mimeType).toBe('image/webp')
+      expect(image.bufferView).toBeDefined()
+      expect(image.uri).toBeUndefined()
+    }
+    for (const part of ['StationPiles', 'SnowRoofAndCladding', 'Platforms', 'PloughedBanks', 'SoffitAndSeats']) {
+      expectEmbeddedFinish(scene, part)
+    }
     expect(json.buffers.every((b: { uri?: string }) => !b.uri)).toBe(true)
     expect(json.materials.every((m: { pbrMetallicRoughness: unknown }) => m.pbrMetallicRoughness)).toBe(true)
     expect(finish('SnowRoofAndCladding').name).toBe('CoastalEnamel')
