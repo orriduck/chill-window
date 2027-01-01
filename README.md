@@ -33,11 +33,7 @@ There is nothing to win and nothing to set. Pick a seat, put on a track if you l
 
 ## The route
 
-<<<<<<< HEAD
-Version <!-- docs:begin version -->2.4.34.65<!-- docs:end version --> runs <!-- docs:begin station-count -->188<!-- docs:end station-count --> stations, with <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> great hubs on the way. Open the **Itinerary** to see the whole loop and board the train at any station.
-=======
-Version <!-- docs:begin version -->2.4.34.65<!-- docs:end version --> runs <!-- docs:begin station-count -->188<!-- docs:end station-count --> stations, with <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> great hubs on the way. Open the **Itinerary** to see the whole loop and board the train at any station.
->>>>>>> origin/main
+Version <!-- docs:begin version -->2.4.34.67<!-- docs:end version --> runs <!-- docs:begin station-count -->188<!-- docs:end station-count --> stations, with <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> great hubs on the way. Open the **Itinerary** to see the whole loop and board the train at any station.
 
 <details>
 <summary>The hubs, in travel order</summary>
