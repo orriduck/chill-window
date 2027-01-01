@@ -1,7 +1,7 @@
 import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import { BRUNSWICK_S, PORTLAND, PORTLAND_S, retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
 import { isRideOpen, isStationOpen } from '../world/openStations'
-import { rideStorage } from '../debug/localDebugSession'
+import { FIXED_SPEED_MAX_KMH, keepSaveUntouched, rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
 import { cabinMemory } from '../train-interior/cabinState'
@@ -325,6 +325,8 @@ export interface TrainState {
   backendLabel: string
   debugMode: boolean
   debugCabinHidden: boolean
+  /** The speed that the debug switch holds, or null in normal driving. Never saved. */
+  fixedSpeedKmh: number | null
 
   // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
@@ -421,6 +423,7 @@ export interface TrainState {
   setJumpLoading: (jumpLoading: JumpLoading | null) => void
   setDebugMode: (enabled: boolean) => void
   toggleDebugMode: () => void
+  setFixedSpeedKmh: (kmh: number | null) => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
   setActiveSeat: (index: number, labels: readonly string[], menu?: readonly number[]) => void
@@ -516,6 +519,7 @@ export const INITIAL_TRAIN_STATE = {
   backendLabel: 'WebGPU',
   debugMode: false,
   debugCabinHidden: false,
+  fixedSpeedKmh: null as number | null,
   cameraMode: 'window' as CameraMode,
   playerTrain: DEFAULT_PLAYER_TRAIN_ID as PlayerTrainId,
   trainReady: true,
@@ -612,6 +616,7 @@ export const useTrainStore = create<TrainState>((set) => ({
     set((s) => ({
       debugMode,
       debugCabinHidden: debugMode && s.debugCabinHidden,
+      fixedSpeedKmh: debugMode ? s.fixedSpeedKmh : null,
       activeDrawer: !debugMode && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
     })),
   toggleDebugMode: () =>
@@ -620,9 +625,14 @@ export const useTrainStore = create<TrainState>((set) => ({
       return {
         debugMode: next,
         debugCabinHidden: next && s.debugCabinHidden,
+        fixedSpeedKmh: next ? s.fixedSpeedKmh : null,
         activeDrawer: !next && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
       }
     }),
+  setFixedSpeedKmh: (kmh) => {
+    if (kmh !== null) keepSaveUntouched()
+    set({ fixedSpeedKmh: kmh === null ? null : Math.max(0, Math.min(FIXED_SPEED_MAX_KMH, kmh)) })
+  },
   setCameraMode: (cameraMode) => {
     const resolved = resolveCameraMode(cameraMode)
     savePersistedCameraMode(resolved)

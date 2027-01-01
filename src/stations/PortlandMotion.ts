@@ -265,8 +265,6 @@ export class PortlandMotion extends Regular {
     return this.coastDirection > 0 ? 2 * rail.change - this.d - this.coastGoal : this.d - this.coastGoal
   }
   secondsToDestination(): number {
-    const fixed = this.fixedEtaSec()
-    if (fixed !== null) return fixed
     if (this.onCoast) {
       if (this.phase === 'dwelling' && this.stage !== 'coastTurn') return 0
       if (this.east) return coastSeconds(this.d, this.coastGoal, true)

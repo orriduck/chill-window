@@ -500,7 +500,7 @@ export class StationMotion {
   /** The part of a step that the fixed speed takes. Returns the seconds left for normal driving. */
   protected stepFixedSpeed(seconds: number): number {
     if (this.fixedKmh !== null) {
-      this.runAtSpeed(this.fixedKmh / 3.6, seconds)
+      if (seconds > 0) this.runAtSpeed(this.fixedKmh / 3.6, seconds)
       return 0
     }
     while (this.releasing && seconds > 0) {

@@ -1,6 +1,7 @@
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
+import { FIXED_SPEED_MAX_KMH } from '../debug/localDebugSession'
 import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import { CarriageChips } from './CarriageChips'
 import { IconClose } from './PanelIcons'
@@ -11,7 +12,7 @@ import { useDialogFocus } from './useDialogFocus'
  * - Itinerary & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
  * - The eight coaches; those without an interior are disabled
- * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
+ * - Developer controls (`Display Clarity`, `Cruise Speed` & `Fixed Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -27,11 +28,15 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const debugCabinHidden = useTrainStore((s) => s.debugCabinHidden)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
+  const fixedSpeedKmh = useTrainStore((s) => s.fixedSpeedKmh)
+  const [chosenKmh, setChosenKmh] = useState(200)
+  const fixedKmh = fixedSpeedKmh ?? chosenKmh
   const actions = useTrainStore((s) => s.actions)
 
   const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
+  const setFixedSpeedKmh = useTrainStore((s) => s.setFixedSpeedKmh)
 
   const serviceEnded = useTrainStore(s => s.serviceEnded)
   const showDwellActions = stationPhase === 'dwelling' && !serviceEnded && legLoading === null && !isStreaming
@@ -158,6 +163,42 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               value={targetCruiseKmh}
               aria-label="Target Cruise Speed"
               onChange={(e) => setTargetCruiseKmh(parseFloat(e.target.value))}
+            />
+          </div>
+
+          <div className="developer-control">
+            <div className="drawer-section-head">
+              <span className="developer-label">Fixed Speed</span>
+              <span className="drawer-readout">{fixedKmh} km/h</span>
+            </div>
+            <div className="text-option-row" role="group" aria-label="Fixed Speed">
+              {([['Off', null], ['On', fixedKmh]] as const).map(([label, kmh]) => (
+                <button
+                  key={label}
+                  className={`nordic-link ${(fixedSpeedKmh === null) === (kmh === null) ? 'active' : ''}`}
+                  aria-pressed={(fixedSpeedKmh === null) === (kmh === null)}
+                  onClick={() => {
+                    setChosenKmh(fixedKmh)
+                    setFixedSpeedKmh(kmh)
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <input
+              className="nordic-slider"
+              type="range"
+              min={0}
+              max={FIXED_SPEED_MAX_KMH}
+              step={5}
+              value={fixedKmh}
+              aria-label="Fixed Speed in km/h"
+              onChange={(e) => {
+                const kmh = parseFloat(e.target.value)
+                setChosenKmh(kmh)
+                if (fixedSpeedKmh !== null) setFixedSpeedKmh(kmh)
+              }}
             />
           </div>
         </div>

@@ -84,7 +84,7 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     keys: '`Shift+Alt+D` / `?debug=1`',
-    effect: 'Toggle gated Developer controls (`Display Clarity` & `Cruise Speed`) inside the Cabin Menu',
+    effect: 'Toggle gated Developer controls (`Display Clarity`, `Cruise Speed` & `Fixed Speed`) inside the Cabin Menu',
     bindings: [{ action: 'toggle-developer', key: 'd', code: 'KeyD', shift: true, alt: true }]
   }
 ]

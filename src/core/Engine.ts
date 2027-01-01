@@ -3044,8 +3044,8 @@ export class Engine {
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: portland ? Math.ceil(portland.secondsToDestination())
-        : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
+      nextStationEtaSec: this.stationMotion.fixedEtaSec() ?? (portland ? Math.ceil(portland.secondsToDestination())
+        : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec),
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
       cameraPannedAway: this.cameraRig.isWindowPannedAway()
@@ -3167,6 +3167,7 @@ export class Engine {
     if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
+    this.stationMotion.setFixedKmh(store.fixedSpeedKmh)
     this.updateLegDownload()
     const visited = (stationId: string) => store.recordVisitedStation(stationId)
     if (elapsedSec <= BACKGROUND_LIVE_GAP_SEC) this.rideWithoutPicture(elapsedSec, visited)
@@ -3304,6 +3305,7 @@ export class Engine {
     if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
+    this.stationMotion.setFixedKmh(store.fixedSpeedKmh)
 
     // Keep the entry platform and saved journey stationary until the rider commits.
     const tMotion0 = performance.now()
@@ -3404,7 +3406,7 @@ export class Engine {
     this.pidRouteScratch.speedMs = snap.speedMs
     this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime
     this.pidRouteScratch.phase = snap.phase
-    this.pidRouteScratch.rideMin = this.portlandMotion ? Math.ceil(this.portlandMotion.secondsToDestination() / 60) : undefined
+    this.pidRouteScratch.rideMin = this.portlandMotion && store.fixedSpeedKmh === null ? Math.ceil(this.portlandMotion.secondsToDestination() / 60) : undefined
     this.consist.setSky(this.atmosphere)
     this.consist.update(this.spline, snap.s, {
       dt,
@@ -3818,7 +3820,8 @@ export class Engine {
             label: this.lastClimate.localTimeLabel, zone: this.lastClimate.ianaTimeZone,
             override: override?.localSolarTime ?? null
           },
-          weather: { current: this.lastClimate.dominantWeather, override: override?.weather ?? null }
+          weather: { current: this.lastClimate.dominantWeather, override: override?.weather ?? null },
+          speed: { current: this.stationMotion.speedMs * 3.6, override: s.fixedSpeedKmh }
         }
       },
       seats: (carriage) => this.consist.getCarriageSeats(carriage).map((seat) => seatLabel(seat, this.consist.reversed)),
@@ -3845,7 +3848,9 @@ export class Engine {
         if (weather !== null) patch.weather = weather
         applyClimate(patch)
       },
+      speed: (kmh) => useTrainStore.getState().setFixedSpeedKmh(kmh),
       reset: () => {
+        useTrainStore.getState().setFixedSpeedKmh(null)
         this.debugSkipRender = false
         handle.setDebugIsolation(defaults)
         handle.setCarriage('lounge', true)
