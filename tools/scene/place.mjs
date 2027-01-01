@@ -78,6 +78,12 @@ export async function openPlace(scene, km, left, reach, map = mapAround) {
   }
 }
 
+/** The plan of a place without the real map. */
+export async function planAt(scene, km, reach) {
+  const laid = (scene.laid ??= await layOut(scene.world, scene.leg)), spot = spotAt(scene, km)
+  return { ...spot, past: spot.s - laid.baseS, plan: drawn(scene, laid, spot, reach) }
+}
+
 /** Rails, streets and houses of the game round a place, in its plan. */
 function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, { s, left, way }, reach) {
   goTo(s)

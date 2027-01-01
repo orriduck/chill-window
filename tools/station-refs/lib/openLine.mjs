@@ -188,7 +188,7 @@ export async function layOut({ m }, leg) {
   towns.line = middle.line
   towns.load(middle.line, middle.toGame, baseS)
   while (!towns.houses) await new Promise((r) => setTimeout(r, 5))
-  return { spline, surface, towns, baseS, legKey, goTo }
+  return { spline, surface, towns, baseS, legKey, goTo, toGame: middle.toGame }
 }
 
 /** Every suspicious place of a leg, the worst first: `{ kind, s, km, right, size, what, score, count }`. */
