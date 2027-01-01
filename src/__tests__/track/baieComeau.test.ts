@@ -6,6 +6,7 @@ import { applyLegScape, legLakeOverStop, legScapeCover, loadScapes } from '../..
 import { isRideOpen, sectionAhead } from '../../world/openStations'
 import { WORLD_LEG_WAYPOINTS } from '../../ui/worldMapData'
 import { setRealTrackLine } from '../../world/realTrack'
+import { stationKitInActiveRange, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M } from '../../world/stations/stationKits'
 import { evaluateElevation, WorldSpline } from '../../world/WorldSpline'
 
 const port = GLOBAL_STATIONS.find(s => s.id === 'baie-comeau')!
@@ -57,4 +58,11 @@ it('leaves the port without circling back through its approach roads after the f
   } finally {
     setRealTrackLine(port.id, null)
   }
+})
+
+it('keeps the Tadoussac waterfront at the village and off the uphill Route 138 crossing', () => {
+  const stop = getStationStopS(GLOBAL_STATIONS[leg.fromStationIndex].stationNumber)
+  expect(stationKitInActiveRange('tadoussac', stop, stop - 4_980, STATION_KIT_LOAD_M)).toBe(true)
+  expect(stationKitInActiveRange('tadoussac', stop, stop + 900, STATION_KIT_LOAD_M)).toBe(true)
+  expect(stationKitInActiveRange('tadoussac', stop, stop + 4_980, STATION_KIT_RELEASE_M)).toBe(false)
 })
