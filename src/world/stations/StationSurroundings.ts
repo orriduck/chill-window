@@ -333,6 +333,11 @@ export function stationExclusion(stationId: string, stopS: number, spline?: Line
     // Keep the usual main-line setback outside the surveyed industrial strip.
     { along0: -Infinity, along1: yardAlong[0], left0: TRACK_MIN_LEFT, left1: TRACK_MAX_LEFT },
     { along0: 1200, along1: end, left0: TRACK_MIN_LEFT, left1: TRACK_MAX_LEFT }
+  ] : stationId === 'omaha' ? [
+    // The two south sidings end at +81 m. West of their throat the
+    // industrial lots on Mason Street run up to the second main track.
+    { along0: -280, along1: 85, left0: -20, left1 },
+    { along0: -19, along1: 17, left0: 8, left1: 26.5 }
   ] : [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }]
   return {
     trackMinLeft: stationId === 'rochester' ? -9.5 : TRACK_MIN_LEFT,
@@ -683,6 +688,13 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   if (stationId === 'rochester') placer.sidingDeck = (along, left) => {
     const over = sidingDeckAt(stopS + along, left)
     return over === 'water' ? 'separate' : over === 'under' ? 'shared' : undefined
+  }
+  if (stationId === 'omaha') {
+    placer.sidingDeck = (along, left) => {
+      const over = sidingDeckAt(stopS + along, left)
+      return over === 'separate' ? 'separate' : over === 'under' ? 'shared' : undefined
+    }
+    placer.underpass = (along, left, margin) => sidingDeckAt(stopS + along, left, margin) !== undefined
   }
   if (side?.viaduct) placer.deckY = viaductDeck(side, placer)
   return placer

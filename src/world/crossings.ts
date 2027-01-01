@@ -51,8 +51,8 @@ export interface CrossingData {
   columnBents?: readonly (readonly number[])[]
   /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
   yards?: readonly (readonly number[])[]
-  /** Survey metre and left extent of a rail deck shared with station sidings. */
-  yardDecks?: readonly (readonly [number, number])[]
+  /** Survey metre, shared rail deck left edge, optional limit of separate siding spans. */
+  yardDecks?: readonly (readonly [number, number, number?])[]
   /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
   mouths?: readonly (readonly number[])[]
   /** Crossing, intersection centre (past, right), relative grade, flat and outer radii, optional parapet opening (past, right, radius). */
@@ -105,6 +105,7 @@ export interface Crossing {
   /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
   yard?: readonly number[]
   yardDeckLeftM?: number
+  sidingLimitM?: number
   aprons?: { past: number; lat: number; h: number; flat: number; radius: number; mouth?: [number, number, number] }[]
   entrance?: { end: number; depth: number }
 }
@@ -150,10 +151,11 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       reachM: reach + (kind === 'under' ? CUT_FADE_M : 0)
     })
   }
-  for (const [m, left] of d.yardDecks ?? []) {
+  for (const [m, left, limit] of d.yardDecks ?? []) {
     const c = out.find(o => (o.kind === 'under' || o.kind === 'water') && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
     if (!c) throw new Error(`Missing yard crossing at ${m}`)
     c.yardDeckLeftM = left
+    c.sidingLimitM = limit
   }
   for (const [m, half, a, b] of d.stationJoins ?? []) {
     const c = out.find(o => o.kind === 'level' && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
@@ -439,15 +441,18 @@ export function openingOf(c: Crossing): [number, number] {
 
 /** The track graph samples every 8 m. Carry a full shoulder past the
  * abutment and across the cut behind it, even on a skew approach. */
-export function sidingDeckAt(s: number, left: number): CrossingKind | undefined {
+export function sidingDeckAt(s: number, left: number, margin?: number): CrossingKind | 'separate' | undefined {
   const at = near(s)
   if (!at) return
   for (const c of at.list) {
-    if (!c.yardDeckLeftM || left < -BED_RIGHT_M || left > c.yardDeckLeftM) continue
+    if (!c.yardDeckLeftM || left < -BED_RIGHT_M || left > (c.sidingLimitM ?? c.yardDeckLeftM)) continue
     const [a, b] = openingOf(c)
     const d = at.past - crossingAt(c, -left).past
-    const shoulder = BEHIND_FRONT_M + 8 + Math.max(0, -c.points[c.mid].h) / BANK_GRADE
-    if (d >= a - shoulder && d <= b + shoulder) return c.kind
+    const shoulder = margin ?? (BEHIND_FRONT_M + 8 + Math.max(0, -c.points[c.mid].h) / BANK_GRADE)
+    if (d >= a - shoulder && d <= b + shoulder) {
+      if (c.sidingLimitM !== undefined && Math.abs(left) > c.yardDeckLeftM) return 'separate'
+      return c.kind
+    }
   }
 }
 

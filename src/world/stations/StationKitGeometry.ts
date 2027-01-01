@@ -201,6 +201,8 @@ export interface KitPlacer {
   deckY?(along: number, left: number): number | undefined
   /** A siding shares a road underpass or needs its own deck beside a river truss. */
   sidingDeck?(along: number, left: number): 'shared' | 'separate' | undefined
+  /** Clearance under independent freight spans, including sidewalks. */
+  underpass?(along: number, left: number, margin: number): boolean
   /** Beside a surveyed line: its rail top, metres to its left, how far the measured ground stands over the rail, and whether the line is in a cover. */
   surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
   /** Level of a mapped river at station coordinates. */
@@ -984,6 +986,11 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
+    // The former Burlington station's projecting bay (OSM 1084268195)
+    // would clip the outer siding. Set back just its two front corners.
+    if (kit.id === 'omaha' && row[5] === -266 && row[6] === -423) {
+      for (const point of local) point[1] = Math.min(point[1], -20.2)
+    }
     if (isSliver(local) || outlineArea(local) < HOUSE_MIN_M2) continue
     if (opts.skipLandmarksInBox && centroidInBoxes(local, opts.skipLandmarksInBox)) continue
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
@@ -1008,7 +1015,10 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (opts.homes && !glass && kind !== KIND_CHURCH && kind !== KIND_MUSEUM && kind !== KIND_TRAIN_STATION && !kit.apartmentFronts?.[i]) {
       acc = opts.homes({ ...ob, xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? ringAcc
     }
-    const untaggedPitch = roof === 0 && (na
+    // The bridge enters the 8 m Burlington annex at +5.3 m. A procedural
+    // residential gable would put the doorway above the eaves.
+    const burlingtonAnnex = kit.id === 'omaha' && row[5] === 26 && row[6] === -521
+    const untaggedPitch = !burlingtonAnnex && roof === 0 && (na
       ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
       : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
@@ -1803,6 +1813,8 @@ const WATER_LIFT_M = 0.02
 
 /** Roads within 2 km as flat ribbons laid on the terrain, cut where they would cross the track corridor. */
 interface RibbonBand {
+  /** Wider unmarked deck carrying a painted carriageway. */
+  sidewalkDeck?: boolean
   half: number
   colour: [number, number, number]
   lift: number
@@ -2202,6 +2214,12 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
           rx, rz, yR, lowR: gR.low, toeYR, toeRX: rx - px * outR, toeRZ: rz - pz * outR, dropR, outR
         }
       })
+      if (bands[0].sidewalkDeck) {
+        const deck = curBands[0], road = curBands[1]
+        const y = Math.max(deck.yL, deck.yR, road.yL, road.yR)
+        deck.yL = deck.yR = y
+        road.yL = road.yR = y + 0.035
+      }
       if (floorAt || heightAt) dy = Math.max(...curBands.map((b, bi) => Math.max(b.yL - b.lowL, b.yR - b.lowR) - bands[bi].lift))
       const over = floorAt !== undefined && opts?.overTrack !== undefined && [-w, 0, w].some((q) => opts.overTrack!(cx + px * q, cz + pz * q))
       stations.push({ cx, cz, px, pz, gl, tx, tz, along, dy, orig: isOrig[i], cut: false, over, deck: Boolean(isBridge) || over, bands: curBands })
@@ -2334,8 +2352,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         const segLen = Math.hypot(cur.cx - prev.cx, cur.cz - prev.cz) || 1
         const nextSkirt: ({ topL: number; toeL: number; topR: number; toeR: number; ln: [number, number, number]; rn: [number, number, number] } | null)[] = new Array(bands.length).fill(null)
         const nextTop: ({ l: number; r: number; nx: number; ny: number; nz: number } | null)[] = new Array(bands.length).fill(null)
+        const roadMark = mark
         for (let bi = 0; bi < bands.length; bi++) {
           const band = bands[bi]
+          const mark = band.sidewalkDeck ? undefined : roadMark
           const pb = prev.bands[bi]
           const cb = cur.bands[bi]
           // Real sloped ribbon normal from along-road and across-road finite differences (exact (0,1,0) on flat ground).
@@ -2373,7 +2393,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
           upTri(acc, pL, cR, cL)
           nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
 
-          if (emitSkirts && !deckY) {
+          if (emitSkirts && !deckY && (!bands[0].sidewalkDeck || bi === 0)) {
             const elevatedDeck = (prev.deck || cur.deck) && Math.max(prev.dy, cur.dy) >= BRIDGE_PARAPET_MIN_DY_M
             if (elevatedDeck) {
               const segDist = Math.hypot(cur.cx, cur.cz)
@@ -4073,6 +4093,7 @@ function emitRailWalls(acc: Acc, graph: KitTrackGraph, placer: KitPlacer): void 
 function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
   railDecks(acc, graph.runs, (x, z) => placer.ground(x, z).low, (x, z) => {
     const [ga, gl] = placer.track(x, z)
+    if (placer.underpass?.(ga, gl, RAIL_PIER_HALF_M)) return true
     if (gameTracksAt(ex, ga).some((t) => Math.abs(t - gl) < RAIL_PIER_CLEAR_M)) return true
     const own = placer.surveyed?.(x, z)
     return Boolean(own && own.left < RAIL_PIER_CLEAR_M && own.left > -RAIL_PIER_CLEAR_M - TERMINUS_TRACK_SPACING_M)
@@ -4681,7 +4702,7 @@ export const PITCH_TURF_LIFT_M = GROUND_LIFT_M + 0.01
  * yards, water, and drivable road carriageways.
  */
 export function* buildFootways(
-  kit: Pick<StationKitData, 'footways' | 'roads' | 'rails'>,
+  kit: Pick<StationKitData, 'footways' | 'roads' | 'rails'> & { id?: string },
   placer: KitPlacer,
   ex: KitExclusion,
   acc: Acc,
@@ -4750,6 +4771,11 @@ export function* buildFootways(
 
   let stepsDone = 0
   for (const flat of footways) {
+    // The South 10th Street sidewalks and Burlington entrance have their own decks.
+    if (kit.id === 'omaha' && flat.length === 4 && (
+      (flat[0] === -1616 && flat[1] === 4043) || (flat[0] === -427 && flat[1] === -196) ||
+      (flat[0] === 128 && flat[1] === -698)
+    )) continue
     const pts = outlineFromFlat(flat, 0, 0.1)
     if (pts.length < 2) continue
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -4815,6 +4841,116 @@ function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: nu
  * surrounding lot ground with a clean vertical curb return, kept strictly clear of rail ballast, yards, and water.
  */
 interface ServiceApronPath { pts:[number,number][]; half:number; surface?:(a:number,l:number)=>number }
+
+/** Station-local metres from the Omaha street and footway surveys. */
+function* omahaAccess(placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
+  // Unpaved freight access ways omitted from the drivable graph.
+  // OSM 1057465826 runs below 16th, 1556422506 leads to the 7th Street deck.
+  const gravel: RibbonBand[] = [{ half: 1.5, colour: rgb(0x968e80), lift: FOOTWAY_LIFT_M }]
+  yield* ribbons(placer, ex, acc, [
+    { bands: gravel, noBallastCut: true, pts: [
+      [-651, -323.1], [-683.7, -331.2], [-704.1, -372], [-738.3, -433.4], [-745.7, -439.9], [-756.2, -436.4]
+    ] },
+    { bands: gravel, noBallastCut: true, pts: [
+      [133.3, 13.6], [186, 9.7], [210.4, 9.2], [230.1, 6.6], [237.8, 6.6]
+    ] }
+  ], maxDistM, ROAD_STEP_NEAR_M, { skirts: true })
+  // Closed sections for the soffits seen from the lower roads and the
+  // inclined stringers. box() is open underneath.
+  const steel = rgb(0x39464c), concrete = rgb(0x87837b)
+  const member = (x: number, z: number, ux: number, uz: number, length: number, width: number,
+    y: number, depth: number, colour: typeof steel, rise = 0) => {
+    const centre = [x + ux * length / 2, y + (rise - depth) / 2, z + uz * length / 2]
+    const end = (t: number) => [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([side, down]) => [
+      x + ux * t * length - uz * side * width / 2, y + t * rise - down * depth, z + uz * t * length + ux * side * width / 2
+    ])
+    const a = end(0), b = end(1)
+    const face = (p: number[], q: number[], r: number[], s: number[]) => {
+      tri(acc, [p, q, r], colour, SURF_PLAIN, centre)
+      tri(acc, [r, s, p], colour, SURF_PLAIN, centre)
+    }
+    face(a[0], a[1], a[2], a[3])
+    face(b[0], b[1], b[2], b[3])
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      face(a[i], b[i], b[j], a[j])
+    }
+  }
+  const guard = (x: number, z: number, ux: number, uz: number, length: number, y: number, rise = 0) => {
+    const count = Math.ceil(length / 2.5)
+    for (let i = 0; i <= count; i++) {
+      const t = i / count, foot = y + rise * t
+      box(acc, x + ux * length * t, z + uz * length * t, ux, uz, 0.05, 0.05, foot - 0.1, foot + 1, steel, SURF_PLAIN)
+    }
+    for (const h of [0.54, 1.06]) member(x, z, ux, uz, length, 0.09, y + h, 0.09, steel, rise)
+  }
+  // The two branches over 14th share the west abutment. Reach the
+  // shoulders beyond the cut, with bearings outside the mapped sidewalks.
+  const span = (a: number, l: number, b: number, m: number, width: number, approach: number) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    const dx = placer.fx * (b - a) + placer.lx * (m - l), dz = placer.fz * (b - a) + placer.lz * (m - l)
+    const cx = x + dx / 2, cz = z + dz / 2, length = Math.hypot(dx, dz)
+    const y = (placer.line(placer.track(cx, cz)[0]).y ?? 0) - 0.26
+    const ux = dx / length, uz = dz / length
+    const startX = x - ux * approach, startZ = z - uz * approach, full = length + 2 * approach
+    member(startX, startZ, ux, uz, full, width, y, 0.36, rgb(0x70695e))
+    for (const side of [-1, 1]) {
+      const edge = side * (width / 2 - 0.18)
+      const sx = startX - uz * edge, sz = startZ + ux * edge
+      member(sx, sz, ux, uz, full, 0.28, y - 0.36, 0.58, steel)
+      guard(sx, sz, ux, uz, full, y)
+      const bearing = side * (length / 2 + 4)
+      const px = cx + ux * bearing, pz = cz + uz * bearing
+      box(acc, px, pz, ux, uz, 0.5, width / 2 - 0.3, placer.ground(px, pz).low - 0.5, y - 1.3, concrete, SURF_PLAIN)
+      box(acc, px, pz, ux, uz, 0.65, width / 2, y - 1.3, y - 0.94, concrete, SURF_PLAIN)
+    }
+  }
+  span(-512.8, -58.3, -494.8, -44, 6, 39)
+  span(268.2, 11.1, 294.2, 15.3, 3, 31)
+
+  // OSM 1555165535 crosses the private drive to the former station.
+  // 3DEP reads 321.2 m at the south landing and 315.9 m in the drive.
+  // The flat kit omits the upper terrace, so join the sidewalk by steps.
+  const x = placer.fx * 12.8 - placer.lx * 69.8, z = placer.fz * 12.8 - placer.lz * 69.8
+  const length = Math.hypot(4.9, 17.4)
+  const ux = (-4.9 * placer.fx + 17.4 * placer.lx) / length
+  const uz = (-4.9 * placer.fz + 17.4 * placer.lz) / length
+  const { fx, fz, lx, lz } = placer
+  const low = placer.ground(x, z).mid, top = low + 5.3
+  member(x, z, ux, uz, length + 0.25, 2.5, top, 0.45, concrete)
+  for (const side of [-1, 1]) {
+    guard(x - uz * side * 1.18, z + ux * side * 1.18, ux, uz, length, top)
+  }
+  // Door in the angled south wall of the annex, at the bridge threshold.
+  const dx = x + ux * length, dz = z + uz * length
+  const wall = Math.hypot(11.2, 0.7)
+  const wx = (11.2 * fx - 0.7 * lx) / wall, wz = (11.2 * fz - 0.7 * lz) / wall
+  box(acc, dx, dz, wx, wz, 1.1, 0.18, top, top + 2.35, rgb(0x202930), SURF_PLAIN)
+  box(acc, dx, dz, wx, wz, 0.04, 0.21, top, top + 2.35, concrete, SURF_PLAIN)
+  box(acc, dx, dz, wx, wz, 1.25, 0.35, top + 2.35, top + 2.5, concrete, SURF_PLAIN)
+  // Keep the sidewalk through the landing clear. The stairs descend
+  // alongside it on the drive side, outside the parking stalls.
+  member(x - fx * 1.4 + lx * 0.5, z - fz * 1.4 + lz * 0.5, fx, fz, 2.8, 3.7, top, 0.45, concrete)
+  guard(x - fx * 1.33 - lx * 1.27, z - fz * 1.33 - lz * 1.27, fx, fz, 2.66, top)
+  guard(x - fx * 1.33 - lx * 1.27, z - fz * 1.33 - lz * 1.27, lx, lz, 1.27, top)
+  guard(x + fx * 1.33 - lx * 1.27, z + fz * 1.33 - lz * 1.27, lx, lz, 1.9, top)
+  for (const side of [-1, 1]) {
+    const px = x + lx * side * 1.14, pz = z + lz * side * 1.14
+    box(acc, px, pz, fx, fz, 0.22, 0.18, low - 0.2, top - 0.45, concrete, SURF_PLAIN)
+  }
+  const sx = x + fx * 1.4 + lx * 1.45, sz = z + fz * 1.4 + lz * 1.45
+  const floor = low + 0.2, drop = top - floor, run = 9
+  member(sx - fx * 2.8 - lx * 0.65, sz - fz * 2.8 - lz * 0.65, fx, fz, run + 4.4, 3.45, floor, 0.35, concrete)
+  for (let i = 0; i < 30; i++) {
+    const d = i * run / 30
+    member(sx + d * fx, sz + d * fz, fx, fz, run / 30, 1.75, top - i * drop / 30, 0.18, concrete)
+  }
+  for (const side of [-1, 1]) {
+    const px = sx + lx * side * 0.82, pz = sz + lz * side * 0.82
+    member(px, pz, fx, fz, run, 0.16, top, 0.35, steel, -drop)
+    guard(px, pz, fx, fz, run, top + 0.08, -drop)
+  }
+}
 
 /**
  * Spatial-hashed guard returning true when kit-local `(a, l)` lies inside or within `pad` metres of any
@@ -5233,6 +5369,11 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const rawPts = edgePts[ei]
     if (rawPts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
     const dec = edgeDecs[ei]
+    // The leg draws both halves of South 7th up to the setbacks. Yield
+    // only those two edges, keeping the junctions and the cross streets.
+    if (kit.id === 'omaha' && dec.cls === 4 && dec.oneway &&
+        rawPts.every(([a]) => a >= 240 && a <= 305) &&
+        rawPts.some(([, l]) => l < -50) && rawPts.some(([, l]) => l > 100)) continue
     const isBridge = surfaces.edges.has(ei) ? surfaces.bridges.has(ei) : elev.edgeIsBridge[ei]
     let isRailBridge = elev.edgeIsRailBridge[ei]
     if (isBridge && kit.railGuide && !isRailBridge) {
@@ -5292,10 +5433,20 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         return drop !== null ? baseGroundY + drop : kitFlatY(placer.ground(wx, wz), placer.track(wx, wz)[1])
       }
     }
+    const bands: RibbonBand[] = [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }]
+    // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
+    // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
+    if (kit.id === 'omaha' && isBridge) {
+      const tenth = dec.cls === 3 && pts.every(([a, l]) => a >= -155 && a <= -50 && l >= -21 && l <= 408)
+      const sixteenth = dec.cls === 4 && pts.every(([a, l]) => a >= -730 && a <= -645 && l >= -421 && l <= -54)
+      if (tenth || sixteenth) bands.unshift({
+        half: tenth ? 10.6 : 6.2, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
+      })
+    }
     paths.push({
       edge: ei,
       pts,
-      bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
+      bands,
       mark: ROAD_MARK_CODE + dec.cls,
       noBallastCut: dec.noBallastCut || isBridge || isDenver20th,
       dyAt: free.pts === rawPts || !rise ? rise : (s) => rise(s + free.fromM, whole),
@@ -5591,6 +5742,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   emitFlatPortalCrossings(flatConnectors, kit, placer, ex, acc)
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
   if (kit.id === 'denver-union') emitDenver20thUnderpassStructure(placer, acc)
+  if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   for (const {support:p,colour} of roadSupportLayout(acc, supports ?? [], ROAD_MARK_CODE, mappedTrack)) {
     emitBridgePier(acc,p.x,p.z,p.ux,p.uz,p.half,p.foot,p.head,colour)
@@ -7505,6 +7657,10 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
         for (let q = 0; q < parts; q++) {
           const la = l0 + ((l1 - l0) * q) / parts, lb = l0 + ((l1 - l0) * (q + 1)) / parts
           const lm = (la + lb) / 2
+          if (placer.underpass?.((a0 + a1) / 2, lm, TRACKSIDE_STEP_M / 2 + (lb - la) / 2)) {
+            classes.push(null)
+            continue
+          }
           const [ma, ml] = local(lm)
           // The committed Boston district is baked with the distance along the line in place of the map position.
           const [ca, cl] = classOf?.town ? [ma, ml] : [(a0 + a1) / 2, lm]

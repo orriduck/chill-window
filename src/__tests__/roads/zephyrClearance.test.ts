@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Document } from '@gltf-transform/core'
 // @ts-expect-error -- untyped ESM station-pack helper
-import { clearProvidenceStreets, clearStationStreets, dropOmahaYardCrossSlabs, MEQC_CLEAR_STATIONS, streetClearanceStations, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/streetClearance.mjs'
+import { clearProvidenceStreets, clearStationStreets, MEQC_CLEAR_STATIONS, streetClearanceStations, ZEPHYR_CLEAR_STATIONS } from '../../../tools/station-packs/streetClearance.mjs'
 
 const ROAD_CODE = 16
 
@@ -101,15 +101,16 @@ describe('California Zephyr street/water pack clearing', () => {
     expect(props.signals.length).toBe(0)
   })
 
-  it('drops Omaha orphaned cross-yard cls=4 oneway slabs while preserving adjacent city streets', () => {
-    const roads = [
-      [4, 2, 33, 2465, 1582, 3005, -708],
-      [4, 2, 43, 3005, -708, 2564, 1341, 2465, 1582],
-      [4, 0, 33, 4056, -482, 3005, -708],
-      [6, 0, 30, 3005, -708, 3269, -1850]
-    ]
-    const kept = dropOmahaYardCrossSlabs(roads)
-    expect(kept).toEqual([roads[2], roads[3]])
+  it('preserves the 7th Street junction and clears props off the newly exposed pavement', () => {
+    const { scene } = makeMockScene()
+    const road = scene.listChildren()[0].setTranslation([65, -4, 295])
+    const prim = road.getMesh()!.listPrimitives()[0]
+    const tint = prim.getAttribute('_TINT')!.getArray()!
+    for (let i = 3; i < tint.length; i += 4) tint[i] = ROAD_CODE + 4
+    const props = { lamps: [70, -4, 300, 0], signals: [], signalMasts: [] }
+    clearStationStreets(scene, { trees: [] }, { fx: 1, fz: 0, lx: 0, lz: 1 }, props, ROAD_CODE, { id: 'omaha' })
+    expect(prim.getIndices()!.getCount()).toBe(6)
+    expect(props.lamps).toHaveLength(0)
   })
 
   it('clears kerb-clipping lamps within lampMargin while preserving curbside signals', () => {

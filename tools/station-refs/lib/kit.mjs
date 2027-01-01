@@ -587,7 +587,10 @@ export function railDecksOf(osm) {
   const rails = (osm.rails ?? []).filter(isKitRail)
   const key = (p) => p.map((v) => v.toFixed(1)).join()
   const len = (l) => l.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0)
-  const deck = (r) => r.bridge && r.bridge !== 'no' && Number(r.layer) >= 2
+  // The two UP ways cross the Missouri at layer 1. Their approaches
+  // share the same ramp and abutment solver as the elevated yard bridges.
+  const deck = (r) => r.bridge && r.bridge !== 'no' && (Number(r.layer) >= 2 ||
+    (osm.id === 'omaha' && (r.id === 'way/128385036' || r.id === 'way/128385042')))
   const nodes = new Map()
   const node = (p) => nodes.get(key(p)) ?? nodes.set(key(p), { p, ways: [], ground: false }).get(key(p))
   const ways = rails.flatMap((r, row) => (deck(r) ? [{ row, m: len(r.local), ends: [node(r.local[0]), node(r.local.at(-1))] }] : []))
