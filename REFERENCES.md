@@ -196,3 +196,9 @@ The Sept-Îles loading portrait adapts William Davies’ [Tshiuetin at Sept Iles
 - [Tshiuetin, About](https://www.tshiuetin.net/a-propos/) and [TSB R11Q0056](https://www.tsb.gc.ca/sites/default/files/rapports-reports/rail/R11Q0056/eng/r11q0056.pdf): independent operator/network context. Esri World Imagery of the junction was inspected through the scene toolkit; look-only, never committed or published.
 
 - [OSM water relation 2377868](https://www.openstreetmap.org/relation/2377868) and [Northern Land branch](https://www.openstreetmap.org/way/369021447), © OpenStreetMap contributors, ODbL. Esri World Imagery informed the eastern access lane and the two bridge openings. The relay huts and conifer placements are estimated.
+
+## Menihek / Tshiuetin implementation inputs
+
+- [Geofabrik Newfoundland and Labrador](https://download.geofabrik.de/north-america/canada/newfoundland-and-labrador.html), OSM snapshot 2026-12-31T21:24:20Z; © OpenStreetMap contributors, ODbL 1.0. Mapped junction, boarding platform, rail/dyke, water, houses and drainage; implementation details in [the area card](docs/landscape/areas/emeril-junction-menihek.md).
+- [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) ([source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)): estimated relief and filtered rail grades. Reservoir samples have an unresolved north/south height discrepancy; no surveyed rail or water datum is claimed.
+- [Newfoundland and Labrador Hydro, Menihek at 70 years (2024)](https://nlhydro.com/good-to-know/menihek-hydroelectric-generating-station-marks-70-years/): official aerial and siding photographs inspected 2027-01-01 as look-only references; no image redistributed. Station shelters, island boarding arrangement and signs are game adaptations, pending field photographs.

@@ -365,6 +365,8 @@ export function snapToTrack(st, resolved0, raw) {
   // At mile zero the branch curves into the dock yard behind the platform.
   // Keep the passenger tangent of way 768000539 for the new western approach.
   if (st.id === 'sept-iles') out.axis = { ...axis, bearingDeg: 51.3, source: 'Tshiuetin platform track 768000539' }
+  // The general fit includes the bend beyond the Menihek boarding tangent.
+  if (st.id === 'menihek') out.axis = { ...axis, bearingDeg: 328.6, source: 'Tshiuetin main track 189707451 beside platform 868490025' }
   if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: st.id === 'providence' ? 'NEC trace endpoint at the covered Amtrak platform' : `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }

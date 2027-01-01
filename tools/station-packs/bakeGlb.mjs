@@ -551,6 +551,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // Beyond the station's flat apron, tidal estuaries and large lakes lie flat at true water level
   // rather than climbing up the steep 75 m bluff cells along their shore.
   const lakeClamp = id === 'poughkeepsie' ? { thresh: -10, level: -12.18, rMin: 2_800 }
+    // Terrarium z14 samples inside the Menihek reservoir are 472 m.
+    // Keep its water flat below the 489 m boarding datum, off the dam crest.
+    : id === 'menihek' ? { thresh: -6, level: -17, rMin: 0, keepLower: true }
     : id === 'albany-rensselaer' ? { thresh: -6.5, level: -8.35, rMin: 2_800 }
     : id === 'syracuse' ? { thresh: -3.5, level: -5.84, rMin: 1_200 }
     : id === 'rochester' ? { thresh: 1.5, level: -1.65, rMin: 2_800, keepLower: true }

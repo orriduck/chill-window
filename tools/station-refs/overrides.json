@@ -1,4 +1,10 @@
 {
+  "menihek": {
+    "lat": 54.4585219,
+    "lon": -66.5987006,
+    "travelBearingDeg": 328.6,
+    "note": "Tshiuetin main track 189707451 beside the north end of platform 868490025, projected from stop_position 8095309375. Dam approximately 2 km farther north."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

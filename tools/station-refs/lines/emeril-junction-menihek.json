@@ -1,0 +1,172 @@
+{
+  "to": "menihek",
+  "legM": 166197,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles (Terrarium), estimated rail grades; not a surveyed rail datum",
+  "railCredit": "\u00a9 OpenStreetMap contributors, Geofabrik 2026-12-31 (ODbL 1.0)",
+  "openSide": -1,
+  "leadM": 0,
+  "anchors": {
+    "from": {
+      "latLon": [
+        53.0498673,
+        -66.2026769
+      ],
+      "elevationM": 546.5,
+      "osm": "node/3728572187",
+      "status": "provisional closed upstream handoff"
+    },
+    "to": {
+      "latLon": [
+        54.4585219,
+        -66.5987006
+      ],
+      "elevationM": 489,
+      "osm": "way/189707451",
+      "status": "main-track projection beside platform 868490025"
+    }
+  },
+  "trace": {
+    "stop": "emeril-junction",
+    "source": "terrarium",
+    "maxGrade": 18,
+    "via": [
+      [
+        54.4585219,
+        -66.5987006
+      ]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "mapped Tshiuetin Menihek Subdivision; QNS&L junction switch 3728572187 to main way 189707451 beside platform 868490025",
+    "reachM": 166197,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sigmaM": 120
+  },
+  "arrive": {
+    "surveyM": 166197,
+    "fitM": [
+      10000,
+      156197
+    ],
+    "easeOutM": 10000
+  },
+  "secondTrack": [
+    [
+      0,
+      0
+    ]
+  ],
+  "fieldFence": false,
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 165997,
+    "stepM": 100,
+    "box": [
+      648000,
+      5874000,
+      695000,
+      6045000
+    ],
+    "completeWaterRelations": true,
+    "lakes": [
+      {
+        "names": [
+          "Menihek Lakes"
+        ],
+        "levelM": 472,
+        "overStopM": -74.5,
+        "fromM": 115000,
+        "toM": 165997
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 164697,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [
+      [
+        0,
+        "new_england"
+      ]
+    ],
+    "riversFromM": 1500,
+    "riversToM": 164697,
+    "rivers": {
+      "Miron River": 20,
+      "Ashuanipi River": 80,
+      "McPhadyen River": 35,
+      "Clarke River": 15,
+      "Colville River": 15,
+      "Croche River": 18,
+      "Shabogamo River": 30
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, estimated levels",
+    "over": [
+      [
+        1500,
+        164697
+      ]
+    ],
+    "under": [
+      [
+        1500,
+        164697
+      ]
+    ],
+    "relativeLevelRanges": [
+      [
+        1500,
+        164697
+      ]
+    ],
+    "inferredLevelRanges": [
+      [
+        1500,
+        164697
+      ]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 164697,
+    "reachM": [
+      [
+        0,
+        700
+      ],
+      [
+        164700,
+        800
+      ]
+    ],
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true
+  },
+  "from": "emeril-junction"
+}

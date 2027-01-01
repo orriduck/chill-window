@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "menihek",
+  "name": "Menihek",
+  "tier": "tier3-halt",
+  "layout": "through",
+  "routeStationNumber": 176,
+  "travelBearingDeg": 328.6,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -272,
+    "alongMaxM": 40,
+    "leftMinM": -7.08,
+    "leftMaxM": -1.68
+  },
+  "platforms": [
+    {
+      "name": "platform0",
+      "role": "player",
+      "alongMin": -270,
+      "alongMax": 40,
+      "leftMin": -7.08,
+      "leftMax": -1.68
+    }
+  ],
+  "excludeBoxes": [
+    {
+      "name": "platform0",
+      "alongMin": -272,
+      "alongMax": 40,
+      "leftMin": -7.1,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "style": "Estimated open halt with two compact three-sided wind shelters; no station building is mapped. Island boarding adaptation is not an as-built claim.",
+    "plinthDepthM": -1.6,
+    "eaveM": 3.8,
+    "roofTopM": 4.25
+  },
+  "signageAndFurniture": {
+    "operator": "Transport ferroviaire Tshiuetin",
+    "signPhotoRef": "https://nlhydro.com/good-to-know/menihek-hydroelectric-generating-station-marks-70-years/",
+    "signStyle": "via-rail-canada",
+    "trackLabels": [
+      "VOIE 1"
+    ],
+    "verified": "estimated",
+    "note": "Reference is a site aerial, not a platform-sign photo; lettering and board layout await field reference."
+  }
+}
