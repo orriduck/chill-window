@@ -70,4 +70,26 @@ describe('albany-poughkeepsie Wave 2B data repairs', () => {
     const s76 = CROSSINGS.roadGrades!.find((g) => Math.abs(g[2] - 76922.5) < 1)
     expect(s76).toBeDefined()
   })
+
+  it('restores real Hudson bluff elevations via roadGrades at km 64.48 (CX 64377/R451) and km 19.36 (River Road R179)', () => {
+    const g64 = CROSSINGS.roadGrades!.find((g) => Math.abs(g[2] - 64460) < 1)
+    expect(g64).toBeDefined()
+    const pts64 = Array.from({ length: (g64!.length - 2) / 3 }, (_, i) => [g64![2 + i * 3], g64![3 + i * 3], g64![4 + i * 3]])
+    // Restores the bluff height around CX 64377/R451 (~11.4–12.0 m) and tapers smoothly to the south bank (<= 0.25 m/m).
+    expect(Math.max(...pts64.map((p) => p[2]))).toBeGreaterThanOrEqual(11.8)
+    for (let i = 1; i < pts64.length; i++) {
+      const ds = Math.hypot(pts64[i][0] - pts64[i - 1][0], pts64[i][1] - pts64[i - 1][1])
+      expect(Math.abs(pts64[i][2] - pts64[i - 1][2]) / ds).toBeLessThan(0.25)
+    }
+
+    const g19 = CROSSINGS.roadGrades!.find((g) => Math.abs(g[2] - 19183) < 1)
+    expect(g19).toBeDefined()
+    const pts19 = Array.from({ length: (g19!.length - 2) / 3 }, (_, i) => [g19![2 + i * 3], g19![3 + i * 3], g19![4 + i * 3]])
+    // Keeps River Road on the continuous ~12.7–23.6 m bluff without stepping or entering the rail bed (lat <= -12 m).
+    expect(pts19.every((p) => p[1] <= -34 && p[1] + g19![1] <= -11.5)).toBe(true)
+    for (let i = 1; i < pts19.length; i++) {
+      const ds = Math.hypot(pts19[i][0] - pts19[i - 1][0], pts19[i][1] - pts19[i - 1][1])
+      expect(Math.abs(pts19[i][2] - pts19[i - 1][2]) / ds).toBeLessThan(0.12)
+    }
+  })
 })
