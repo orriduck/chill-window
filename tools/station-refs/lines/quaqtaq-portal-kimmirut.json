@@ -1,0 +1,165 @@
+{
+  "from": "quaqtaq-portal",
+  "to": "kimmirut",
+  "epsg": 32619,
+  "heightDatum": "Copernicus GLO-30, design rail +32 to +35 m relative to project sea zero",
+  "railCredit": "Hudson Strait proposal #611 over Copernicus GLO-30, NOAA ETOPO 2022 and \u00a9 OpenStreetMap contributors (ODbL)",
+  "openSide": 0,
+  "leadM": 0,
+  "fieldFence": false,
+  "trace": {
+    "stop": "quaqtaq-portal",
+    "source": "hudson",
+    "stopElevationsM": [32, 35],
+    "bearingsDeg": [356, 20],
+    "via": [
+      [61.071, -69.594],
+      [61.114, -69.575],
+      [61.165, -69.485],
+      [61.322, -69.2],
+      [61.407, -69.116],
+      [61.58, -69.116],
+      [61.71, -69.19],
+      [62.365, -69.675],
+      [62.55, -69.8],
+      [62.67, -69.862],
+      [62.72, -69.86],
+      [62.774, -69.887],
+      [62.8, -69.891],
+      [62.8495, -69.855]
+    ],
+    "boreM": [48000, 64000],
+    "gradePoints": [
+      [0, 32],
+      [600, 32],
+      [2300, 44],
+      [3500, 56],
+      [44800, 56],
+      [48000, 12],
+      [55200, -87],
+      [56800, -87],
+      [64000, 12],
+      [67200, 56],
+      [200000, 56],
+      [202600, 45],
+      [205700, 45],
+      [207650, 20],
+      [210950, 20],
+      [211780, 27],
+      [212900, 35],
+      [213453, 35]
+    ]
+  },
+  "legM": 213453,
+  "startLiftM": 20.2,
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "Quaqtaq Portal to Kimmirut via Hudson Strait (proposed)",
+    "reachM": 213453,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 65,
+    "bridges": [
+      [1100, 47900],
+      [64100, 202600],
+      [202690, 202830],
+      [204900, 205120],
+      [205400, 205680],
+      [211920, 213110]
+    ],
+    "tunnels": [
+      [230, 1050],
+      [48000, 64000],
+      [207530, 211850]
+    ]
+  },
+  "arrive": {
+    "surveyM": 213453,
+    "fitM": [10000, 40000],
+    "easeOutM": 10000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 0,
+    "toM": 213400,
+    "stepM": 100,
+    "box": [
+      439000,
+      6760000,
+      502000,
+      6980000
+    ],
+    "lakes": [
+      {
+        "fromM": 0,
+        "toM": 213453,
+        "overStopM": -32
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 211953,
+    "farLeftM": 2500,
+    "farRightM": 2500,
+    "buildingTags": true,
+    "rivers": {},
+    "riversFromM": 1500,
+    "riversToM": 211953
+  },
+  "crossings": {
+    "source": "hudson",
+    "groundCredit": "Copernicus GLO-30 DSM",
+    "over": [
+      [400, 213053]
+    ],
+    "under": [
+      [400, 213053]
+    ],
+    "relativeLevelRanges": [
+      [400, 213053]
+    ],
+    "inferredLevelRanges": [
+      [400, 213053]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2,
+    "polygonOpenings": [
+      24500,
+      133350,
+      202760,
+      205010,
+      205540,
+      212515
+    ],
+    "tidalOpenings": [
+      24500,
+      133350,
+      212515
+    ],
+    "waterDeckSectionM": 480
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 211953,
+    "reachM": [
+      [0, 1100],
+      [213453, 1100]
+    ],
+    "tracksM": 1250,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true
+  }
+}

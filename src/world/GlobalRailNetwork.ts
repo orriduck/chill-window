@@ -202,6 +202,8 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
   // The port service road runs along the south (right) rail shoulder.
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
+  // The Hudson Strait platforms face west, towards the settlements.
+  if (['quaqtaq-portal', 'kimmirut'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -252,6 +254,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'hudson-strait'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -961,6 +964,32 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  // Temporary #611 climate proxy shared with the Ungava approach.
+  'hudson-strait': {
+    region: 'north-atlantic',
+    operator: 'Hudson Strait Rail (proposed)',
+    trunkName: 'Quaqtaq Portal – Kimmirut',
+    climateZone: 'Subarctic Maritime',
+    regionName: 'Nunavik · Nunavut',
+    corridorSubtitle: 'Hudson Strait · Baffin Island',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.22, marsh: 0.2, riverForest: 0, steppe: 0.2, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -24.7, julMeanC: 11.8, normalsElevM: 40,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   'north-atlantic': {
     region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
@@ -1440,6 +1469,20 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     operator: 'Transport ferroviaire Tshiuetin',
     trunk: 'Québec North Shore and Labrador',
     inKind: 'wilderness-overland'
+  },
+  // Closed #611 crossing. Quaqtaq shares the departure frame of the Ungava draft.
+  {
+    id: 'quaqtaq-portal', name: 'Quaqtaq Portal', country: 'Canada',
+    lat: 61.071, lon: -69.594, elevM: 32,
+    tz: -5, iana: 'America/Toronto', profile: 'hudson-strait', tier: 'halt',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'kimmirut', name: 'Kimmirut', country: 'Canada',
+    lat: 62.8495, lon: -69.855, elevM: 35,
+    tz: -5, iana: 'America/Iqaluit', profile: 'hudson-strait', tier: 'halt',
+    inKind: 'subsea-tunnel', specialLink: 'Hudson Strait Tunnel',
+    arrivalBore: { exitBeforeStopM: 149453, subseaBoreKm: 16, bathymetryDepthM: 360 }
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },

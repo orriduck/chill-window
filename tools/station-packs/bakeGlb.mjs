@@ -586,6 +586,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // Kimmirut's three coastal polygons share sea zero. The inland lake
+  // (OSM 22175653) sits on a separate 45.1 m shelf above the halt.
+  if (id === 'kimmirut') placer.waterLevel = w => {
+    if (geomMod.ringContains(w.rings[0], -8918, 2103) ||
+        geomMod.ringContains(w.rings[0], -8704, -2564) ||
+        geomMod.ringContains(w.rings[0], -900, 0)) return -35
+    // Pond 1582220546 below the northern approach deck.
+    if (geomMod.ringContains(w.rings[0], -7707, -1007)) return 33.1 - 35
+    if (geomMod.ringContains(w.rings[0], 2700, 0)) return 45.1 - 35
+    return undefined
+  }
   // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
   // Its sea level is independent of the inland lakes on the mill plateau.
   if (id === 'baie-comeau') placer.waterLevel = w =>

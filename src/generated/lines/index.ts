@@ -472,6 +472,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":45347,"halfSpanM":120,"depthM":12.2,"sideM":110}]
   },
   {
+    id: 'quaqtaq-portal-kimmirut',
+    from: 'quaqtaq-portal',
+    to: 'kimmirut',
+    openSide: 0,
+    leadM: 0,
+    legM: 213453,
+    startLiftM: 20.2,
+    loadProfile: () => import('./quaqtaq-portal-kimmirut/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./quaqtaq-portal-kimmirut/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 213453, fitM: [10000,40000], easeOutM: 10000 },
+    scapeToM: 213400,
+    loadScape: () => import('./quaqtaq-portal-kimmirut/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,213453,-32]] })),
+    loadCrossings: () => import('./quaqtaq-portal-kimmirut/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./quaqtaq-portal-kimmirut/towns').then((m) => m.TOWNS),
+    roads: () => import('./quaqtaq-portal-kimmirut/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'quebec-city-la-malbaie',
     from: 'quebec-city',
     to: 'la-malbaie',

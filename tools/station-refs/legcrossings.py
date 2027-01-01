@@ -432,6 +432,9 @@ def kit_outlines(line):
             edges.append(np.hstack([p[:-1], p[1:]]))
             rings.append(np.full(len(p) - 1, len(rings)))
             tracks.append(np.full(len(p) - 1, n >= len(rows) - len(kit.get("rails", []))))
+    # Remote halts can have neither mapped buildings nor yard tracks.
+    if not edges:
+        return np.empty((0, 4)), np.empty(0, int), np.empty(0, bool)
     return np.vstack(edges), np.concatenate(rings), np.concatenate(tracks)
 
 
@@ -449,6 +452,8 @@ def yard_sides(line, s, kits):
 def track_gap(q, kits):
     """Metres from each map point to the middle of the nearest kit track."""
     edges = kits[0][kits[2]]
+    if not len(edges):
+        return np.full(len(q), np.inf)
     a, d = edges[:, :2], edges[:, 2:] - edges[:, :2]
     size = np.maximum((d**2).sum(1), 1e-9)
     return np.array([np.hypot(*(a + d * np.clip(((p - a) * d).sum(1) / size, 0, 1)[:, None] - p).T).min() for p in q])
@@ -1050,9 +1055,17 @@ def main(name, profile, roads, water, windows=None):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
     tunnels = street_mouths(line, streets, nodes)
-    openings = [span_at(line.bridges, s, 0) for s in line.cfg["crossings"].get("polygonOpenings", [])]
+    # Keep the parent opening's tide datum when a long deck is split into
+    # streamable sections. Integral abutments give exact half-metre centres.
+    openings = []
+    for centre in line.cfg["crossings"].get("polygonOpenings", []):
+        a, b = span_at(line.bridges, centre, 0)
+        if step := line.cfg["crossings"].get("waterDeckSectionM"):
+            openings.extend((x, min(x + step, b), centre) for x in range(a, b, step))
+        else:
+            openings.append((a, b, centre))
     samples = [tuple(p) for c in crossings for p in c["p"]] + [tuple(p) for _, _, *q in tunnels for p in q]
-    for a, b in openings:
+    for a, b, _ in openings:
         i = np.searchsorted(line.at, (a + b) / 2)
         samples.append((line.e[i], line.n[i]))
     ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, samples)
@@ -1113,7 +1126,7 @@ def main(name, profile, roads, water, windows=None):
     # A lake or inlet may have a shoreline but no OSM waterway centreline.
     # Use the abutments from the surveyed polygon intersection. The short
     # transverse section represents the opening, not a new mapped stream.
-    for (a, b), centre in zip(openings, line.cfg["crossings"].get("polygonOpenings", [])):
+    for a, b, centre in openings:
         if any(c["kind"] in (WATER, UNDER) and a <= c["s"] <= b for c, _ in rows):
             raise ValueError(f"Duplicate water opening at {centre}")
         mid = (a + b) / 2
