@@ -94,6 +94,7 @@ To prove a breaker, break the real thing: call `device.destroy()` for a loss (th
 - `onMissingCode` in `src/core/appVersion.ts` also reloads once after a release. Two reload guards must not start each other.
 
 - **A full `Map` is a slow cache.** `map.delete(map.keys().next().value)` walks all deleted slots first, so each miss of a full cache costs more and more. Use `PointCache` (`src/world/pointCache.ts`) for coordinates, or clear the map.
+- **A cache key holds only what changes the result.** The river bank at Québec had the centre of the projection cache in its key. That centre moves every 768 m and changes no height, but each move built 4,600 cells again and stopped the ride for about 4 s. Measure at 192 km/h in the seat view, in a cold session: the ride from a jump can hide it.
 - **Never put big data in `texture.userData`.** `Texture.clone()` sends it through JSON. Decoded pixels there cost 3 s at each start.
 - `vite preview` serves the packed files from `dist` also with another `--outDir`. Build into `dist` before you measure.
 

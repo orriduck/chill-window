@@ -869,8 +869,9 @@ export class ConcentricTerrainSystem {
 
   private readonly nativeExactFrames = new WeakMap<ConcentricRingBuffer,string>()
 
+  /** Without the centre of the projection cache: it snaps to a fixed grid, so a move of it changes no height. */
   private mappedShoreFrame():string {
-    return `${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg??''}:${this.surface.getCacheBounds()?.centerS}`
+    return `${stationKitTerrainVersion()}:${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg??''}`
   }
 
   private ensureNativeExactFrame(ring:ConcentricRingBuffer):void {
