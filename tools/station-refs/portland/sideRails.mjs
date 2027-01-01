@@ -53,6 +53,8 @@ for (const leg of Object.keys(LEGS)) {
     for (let e = d - HALF_M; e < d + HALF_M; e += 5) { const q = rail.position(leg, e); line.push([e, q.x, q.z]) }
     places.push({ at: [p.x, p.z], cloud, stack, right: (q) => -place.toPlan(fromSurvey(q))[1] * place.way, drawn: (q) => drawn(q, 'rail', DRAWN_M) })
   }
+  // The line goes on behind the last square, and a track there is still the line itself.
+  for (const [e, f] of [[Math.min(...line.map((q) => q[0])), -5], [Math.max(...line.map((q) => q[0])), 5]]) for (let k = 1; k * 5 < HALF_M * 2; k++) { const q = rail.position(leg, e + k * f); if (Number.isFinite(q?.x)) line.push([e + k * f, q.x, q.z]) }
   const nearLine = (q) => { let best = null; for (const [e, x, z] of line) { const r = Math.hypot(q[0] - x, q[1] - z); if (!best || r < best.r) best = { r, d: e } } return best }
   const read = []
   for (const way of ways) {

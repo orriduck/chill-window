@@ -284,7 +284,7 @@ function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cove
   }
 }
 
-export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround | LandHeight, tracks: readonly (readonly (readonly number[])[])[], acc: Acc, decks: Acc = acc): Generator<void, void, void> {
+export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround | LandHeight, tracks: readonly (readonly (readonly number[])[])[], acc: Acc, decks: Acc = acc, free: (x: number, z: number, deckY: number) => boolean = () => true): Generator<void, void, void> {
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
   const landAt: LandHeight = typeof levels === 'function' ? levels : (a, l) => levelAt(levels, a, l)
   const boston = data.id === 'boston-south'
@@ -667,7 +667,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const isColClear = (pa: number, pl: number): boolean => {
       const g = landAt(pa, pl) ?? meshGround(pa, pl)
       if (g === null) return false
-      if (rails(pa, pl, railReach) !== null) return false
+      if (rails(pa, pl, railReach) !== null || !free(...world(pa, pl), c.y)) return false
       if (over(pa, pl, colReach).some((o) => o.road !== r && o.y < c.y - 3.0 && o.y > g - 1.5)) return false
       return true
     }
@@ -769,7 +769,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const half = (r.half - 0.7) / sin, count = Math.max(1, Math.ceil((2 * half) / SKEW_PITCH_M)), steps = Math.ceil(half * 2)
     for (let i = 0; i <= steps; i++) {
       const u = -half + (2 * half * i) / steps, a = c.a + ua * u, l = c.l + ul * u
-      if (rails(a, l, TRACK_HALF_M + 0.5) !== null || over(a, l, clear).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 2.5)) return false
+      if (rails(a, l, TRACK_HALF_M + 0.5) !== null || over(a, l, clear).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 2.5) || !free(...world(a, l), c.y)) return false
     }
     const [tx, tz] = world(ua, ul), capH = Math.min(1, Math.max(0.5, (top - ground) * 0.2))
     for (let i = 0; i < count; i++) {
@@ -801,7 +801,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         // Check both the columns (with footing clearance) and the cap center against any lower deck (B05).
         const pierPoints = [...feet, [c.a, c.l]]
         const blocksLowerDeck = pierPoints.some(([a, l]) =>
-          rails(a, l, TRACK_HALF_M) !== null ||
+          rails(a, l, TRACK_HALF_M) !== null || !free(...world(a, l), c.y) ||
           over(a, l, 2.2).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 1.5)
         )
         if (blocksLowerDeck) continue

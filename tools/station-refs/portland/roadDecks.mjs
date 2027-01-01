@@ -19,14 +19,14 @@ import { waysOf } from '../../scene/layers.mjs'
 import { openPlace, openScene } from '../../scene/place.mjs'
 import { ROOT } from '../lib/paths.mjs'
 import { openSquares, toSurvey } from './drawn.mjs'
-import { Bed, heightsAt, hypot, mean, nearest, sampled, thread } from './deckHeights.mjs'
+import { Bed, coverDeck, heightsAt, hypot, mean, nearest, sampled, thread, threadDecks } from './deckHeights.mjs'
 
 const LEGS = { west: 'boston-south-allston', north: 'boston-south-portland-me' }
 const SQUARE_KM = 0.6, HALF_M = 300, REACH = 1.45
 const KEEP_M = 10
 /** Two bridges that meet differ by less than this, or one of them was read on the wrong deck. */
 const JOINT_M = 1, ROUNDS = 4, SAME_JOINT_M = 4
-const MAP_NEAR_M = 6
+const MAP_NEAR_M = 6, MAP_ASIDE_M = 12
 /** The road of a bridge over the line lies at least this high over both tracks: the deck and the room of the train. */
 const OVER_TRAIN_M = 6.75, TRACKS_M = [-2, 0, 3, 6], OVER_TRAIN_REACH_M = 45
 /** Share of a bridge that the cloud must show as a deck. The ramps of a bridge over the line lie on banks. */
@@ -34,7 +34,7 @@ const MIN_SEEN = 0.5, MIN_SEEN_OVER = 0.1
 /** The cloud takes some wide bridges for land. Such land stands this high over the lowest land within this way of its middle. */
 const RAISED_M = 2, BESIDE_M = 40
 /** An approach: how little each kind of height fits, its least rise over the land of the game, and the longest way from its bridge. */
-const ON_BANK = { land: 0, deck: 0.2, low: 0.3 }, RISE_M = 1.2, APPROACH_M = 260
+const ON_BANK = { land: 0, deck: 0.2, low: 0.3 }, RISE_M = 1.2, APPROACH_M = 260, BRIDGE_END_M = 12, SHORT_M = 15
 
 const [leg, ...rest] = process.argv.slice(2), option = (n) => Number(rest[rest.indexOf(n) + 1])
 if (!LEGS[leg] || !['--from', '--to', '--drawn'].every((n) => rest.includes(n))) { console.error('usage: node roadDecks.mjs west|north --from KM --to KM --drawn DIR [--dry-run]'); process.exit(1) }
@@ -50,26 +50,34 @@ if (existsSync(towns('Crossings'))) {
 const bed = new Bed(), squares = []
 for (let km = option('--from'); km <= option('--to') + 1e-9; km += SQUARE_KM) squares.push(Number(km.toFixed(3)))
 
+const views = []
 for (const km of squares) {
   const place = await openPlace(scene, km, 0, HALF_M), cloud = await pointCloud(place.toLatLon([0, 0]), HALF_M * REACH)
   if (!cloud) continue
   const town = scene.leg.at(place.s), here = town.past - town.toGame(0), at = (past, right) => [(past - here) * place.way, -right * place.way]
   const read = (q) => cloud.read(place.toLatLon(q))
   bed.add(here - HALF_M, here + HALF_M, (past, l) => read(at(past, l)))
+  views.push({ place, at, read })
+}
+for (const { place, at, read } of views) {
   const ways = waysOf(place).filter((w) => !w.rail && !w.tunnel).map((w) => ({ ...w, points: w.points.map((p) => place.plan.fromPicture(p)) }))
   for (const b of [...bridges, ...streets]) for (const s of b.samples) {
     const q = at(...s.at), far = Math.hypot(...q)
     if (Math.abs(q[0]) > HALF_M * 1.1 || Math.abs(q[1]) > HALF_M * REACH * 0.95 || far > (s.far ?? Infinity)) continue
     s.far = far
     s.heights = heightsAt((a, l) => read([q[0] + a, q[1] + l]))
+    delete s.tier; delete s.covered
     if (b.road && !b.road.bridge) { s.cost = ON_BANK; const g = place.toLatLon(q); s.survey = toSurvey([g.lon, g.lat]); continue }
     const next = at(...s.ahead), turn = Math.atan2(next[1] - q[1], next[0] - q[0]), land = s.heights.find(([k]) => k === 'land')?.[1]
     const beside = [-1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1].map((u) => read([q[0] - Math.sin(turn) * BESIDE_M * u, q[1] + Math.cos(turn) * BESIDE_M * u])?.land).filter(Number.isFinite)
     s.raised = land !== undefined && land - Math.min(...beside) > RAISED_M
-    const near = ways.flatMap((w) => { const m = nearest(w.points, q); return m && m.d < MAP_NEAR_M ? [{ w, ...m, along: Math.abs(Math.cos(m.turn - turn)) }] : [] })
-    const own = near.filter((n) => n.along > 0.9).sort((a, c) => a.d - c.d)[0]
+    const near = ways.flatMap((w) => { const m = nearest(w.points, q); return m && m.d < MAP_ASIDE_M ? [{ w, ...m, along: Math.abs(Math.cos(m.turn - turn)), ahead: Math.cos(m.turn - turn) }] : [] })
+    // Of two decks with one middle line, the one-way direction tells them apart.
+    const own = near.filter((n) => n.d < MAP_NEAR_M && n.along > 0.9 && (!(b.road ?? b.crossing).oneway || !n.w.oneway || n.ahead > 0)).sort((a, c) => a.d - c.d)[0]
     // A second way of another level that crosses here tells which of the two decks is this one.
-    s.under = own ? near.some((n) => n.along < 0.8 && n.w.level > own.w.level && n.w.bridge) : false
+    s.under = own ? near.some((n) => n.d < MAP_NEAR_M && n.along < 0.8 && n.w.level > own.w.level && n.w.bridge) : false
+    if (own && s.heights.length) coverDeck(s, own.w, near.filter((n) => n.along > 0.9).map((m) => ({ o: m.w, m })), read, bed.height(s.at[0]))
+    if (s.covered) s.raised = true
   }
 }
 console.log(`${bridges.length} bridges in the data, the bed of the line is known at ${bed.size} places`)
@@ -80,20 +88,26 @@ for (const j of joints) { j.all = joints.filter((o) => hypot(o.at, j.at) < SAME_
 const heightOf = ({ b, end }) => (end ? b.ys.at(-1) : b.ys[0])
 for (let round = 0; round < ROUNDS; round++) for (const b of known) {
   const want = [0, 1].map((end) => { const o = (end ? b.last : b.first).all.filter((j) => j.b !== b && j.b.ys); return o.length ? mean(o.map(heightOf)) : null })
-  b.ys = thread(b.samples, round ? want : undefined)
+  b.ys = threadDecks(b.samples, round ? want : undefined)
 }
 const drawn = await openSquares(leg, rest[rest.indexOf('--drawn') + 1]), GROUND = new Set(['land', 'green', 'paved', 'road'])
-/** The ground of the game under a place at this height. */
-const groundOf = (s, y) => { const h = s.survey ? drawn.flatMap((sq) => (sq.stack(s.survey) ?? []).filter(([h, k]) => GROUND.has(k) && h < y + RISE_M).map(([h]) => h)) : []; return h.length ? Math.max(...h) : null }
+/** The ground of the game under a place at this height. Beside the end of a bridge the road is the bridge itself. */
+const groundOf = (s, y, end) => { const h = s.survey ? drawn.flatMap((sq) => (sq.stack(s.survey) ?? []).filter(([h, k]) => GROUND.has(k) && !(k === 'road' && hypot(s.at, end) < BRIDGE_END_M) && h < y + RISE_M).map(([h]) => h)) : []; return h.length ? Math.max(...h) : null }
 const ends = known.flatMap((b) => [[b.points[0], b.ys[0]], [b.points.at(-1), b.ys.at(-1)]].map(([at, y]) => ({ at, y, run: 0 }))), approaches = []
 for (let i = 0; i < ends.length; i++) for (const b of streets) {
   if (b.ys || ends[i].run > APPROACH_M) continue
   const side = [b.points[0], b.points.at(-1)].findIndex((p) => hypot(p, ends[i].at) < SAME_JOINT_M)
   if (side < 0 || b.samples.filter((s) => s.heights?.length).length < 2) continue
-  const ys = thread(b.samples, side ? [null, ends[i].y] : [ends[i].y, null]), rise = b.samples.map((s, k) => { const y = ys[k] - bed.height(s.at[0]), land = groundOf(s, y); return land === null ? 0 : y - land })
+  const ys = thread(b.samples, side ? [null, ends[i].y] : [ends[i].y, null]), rise = b.samples.map((s, k) => { const y = ys[k] - bed.height(s.at[0]), land = groundOf(s, y, ends[i].at); return land === null ? 0 : y - land })
+  // A short piece between two ends with a height goes straight from one to the other.
+  const long = b.samples.at(-1).run, far = ends.find((e, k) => k !== i && hypot(e.at, side ? b.points[0] : b.points.at(-1)) < SAME_JOINT_M)
+    ?? known.flatMap((c) => (c.crossing ? c.samples.map((s, k) => ({ at: s.at, y: c.ys[k] })) : [])).find((e) => hypot(e.at, side ? b.points[0] : b.points.at(-1)) < MAP_NEAR_M)
+  if (long < SHORT_M && far) { b.ys = b.samples.map((s) => { const u = side ? 1 - s.run / long : s.run / long; return ends[i].y + (far.y - ends[i].y) * u }); approaches.push(b); continue }
+  if (ends[i].down) continue
   if (!ys.every(Number.isFinite) || Math.abs((side ? ys.at(-1) : ys[0]) - ends[i].y) > JOINT_M * 2 || (side ? rise.at(-1) : rise[0]) < RISE_M) continue
   b.ys = ys; approaches.push(b)
-  ends.push({ at: side ? b.points[0] : b.points.at(-1), y: side ? ys[0] : ys.at(-1), run: ends[i].run + b.samples.at(-1).run })
+  // It goes on only where it has not come down yet. From there only a short piece follows.
+  ends.push({ down: (side ? rise[0] : rise.at(-1)) < RISE_M, at: side ? b.points[0] : b.points.at(-1), y: side ? ys[0] : ys.at(-1), run: ends[i].run + b.samples.at(-1).run })
 }
 known.push(...approaches)
 console.log(`${approaches.length} approaches go on from them over a bank, ${Math.round(approaches.reduce((n, b) => n + b.samples.at(-1).run, 0))} m`)

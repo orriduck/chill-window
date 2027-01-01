@@ -188,4 +188,13 @@ flowchart LR
 - **Ground.** `cityLots.mjs` adds paths, yards, car parks and lawns; `sideWater.mjs` the river and docks out to 900 m; `cityHouses.py` the real outlines of 288 large buildings. A building beside the track ends 4.6 m from it. One that stands over the track, such as MIT building 46, leaves 7.2 m for the train.
 - **Two height datums.** The kits of the west cut stand on the rail of the game at 9.54 m, the land of the north arm on the survey. They differ by 1.46 m at the switch.
 
-Still wrong: footways on a bridge that is drawn too narrow, the second carriageway of McGrath Highway at km 9.6, the cutting of Rutherford Avenue at km 11.3 (270 m away), and bridges over the Turnpike that stand 2.3 m too high at km 1.8, 3.4, 4.6 and 4.9.
+Still wrong, 91 crossings:
+
+- The South Bay interchange at km 0.6–0.8 (17): several ramps lie flat or at the wrong height, and the cycle path below them is covered.
+- I-93 and the Leverett Circle Connector at km 10.6–11.5 (18): the lower of the two decks is not drawn under the upper one.
+- McGrath Highway at km 9.5–9.7 (8): the second carriageway lies on the ground.
+- Rutherford Avenue at km 11.3–11.45 (5): its cutting, 270 m away, is missing.
+- Bridges over the Turnpike at km 1.8, 3.4, 4.6 and 4.9 (8) stand 2.3 m too high.
+- The other 35: 25 of them are footways and paths, mostly on a bridge that is drawn too narrow.
+
+The Muddy River is also missing between the lanes of Charlesgate at km 3.3.

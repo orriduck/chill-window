@@ -49,6 +49,14 @@ export function decodeCityLots(rows: readonly CityLotRow[], pastOf: (d: number) 
   }))
 }
 
+const DRIVE_SIDE_M = 1
+/** Whether a place lies on a drive or just beside it. */
+export function onDrives(lots: readonly CityLot[]): (x: number, z: number) => boolean {
+  const drives = lots.filter((l) => l.kind === DRIVE).map(({ rings }) => ({ rings, box: new THREE.Box2().setFromPoints(rings[0]).expandByScalar(DRIVE_SIDE_M) })), p = new THREE.Vector2()
+  const inRing = (r: readonly THREE.Vector2[], x: number, z: number) => r.reduce((odd, a, i) => { const b = r[(i || r.length) - 1]; return (a.y > z) !== (b.y > z) && x < ((b.x - a.x) * (z - a.y)) / (b.y - a.y) + a.x ? !odd : odd }, false)
+  return (x, z) => drives.some(({ rings, box }) => box.containsPoint(p.set(x, z)) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => rings.filter((r) => inRing(r, x + i * DRIVE_SIDE_M, z + j * DRIVE_SIDE_M)).length % 2 === 1))
+}
+
 /** Footways with kerbs, drives, car parks and pitches on the land beside the line, in the mesh of the streets. */
 export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number): Generator<void, void, void> {
   for (const [n, { kind, rings, frame }] of lots.entries()) {
@@ -57,7 +65,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
     const key = (p: THREE.Vector2) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
     const y = (p: THREE.Vector2) => { const k = key(p); let h = heights.get(k); if (h === undefined) heights.set(k, h = ground(p.x, p.y)); return h }
     const drive = kind === DRIVE || kind === COURT || kind === YARD
-    const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : kind === GRIT ? STONES : PAVING, n * 23 + 5))
+    const tint: [number, number, number] = drive ? [kind === YARD ? 0 : 3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : kind === GRIT ? STONES : PAVING, n * 23 + 5))
     const surf = drive ? ROAD_MARK_CODE + DRIVE_CLS : SURF_PLAIN, [fx, fz, turn] = frame ?? [0, 0, 0], c = Math.cos(turn), s = Math.sin(turn)
     const vert = (p: THREE.Vector2) => {
       const k = key(p)

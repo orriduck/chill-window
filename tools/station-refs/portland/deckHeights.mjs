@@ -18,6 +18,36 @@ export function heightsAt(read, far = ACROSS_M) {
   return [['deck', of('deck')], ['low', of('low')], ['land', of('land')]].filter(([, y]) => y !== null)
 }
 
+/** The lower deck of a viaduct with two decks. From above the cloud sees only the upper one. A short stretch below it runs on straight; on a long one the lower deck lies this far below (estimated). */
+const TIER_M = 7.5, TIER_LEAST_M = 4.5, TIER_LONG_M = 100, TIER_OVER_BED_M = 12, TIER_ASIDE_M = 12, TIER_SIDE_M = 2, TIER_GAP_M = 80, SAME_DECK_M = 0.7
+/**
+ * Marks a sample of the way `w` where the cloud shows the bridge `o` above it. `m` is the nearest point of `o`. Two ways that part from one point
+ * lie side by side, and so may two that are as far apart as they are wide: `threadDecks` closes short gaps between covered stretches.
+ */
+export function coverDeck(s, w, over, around, bedY) {
+  const top = (list) => Math.max(...list.map(([, y]) => y)), high = top(s.heights)
+  // A lower one has no room for a second deck below it.
+  if (!(high - bedY > TIER_OVER_BED_M)) return
+  for (const { o, m } of over) {
+    if (!o.bridge || o.level <= w.level || m.d > TIER_ASIDE_M || [o.points[0], o.points.at(-1)].some((p) => [w.points[0], w.points.at(-1)].some((q) => hypot(p, q) < 0.5))) continue
+    if (Math.abs(top(heightsAt((a, l) => around([m.at[0] + a, m.at[1] + l]))) - high) > SAME_DECK_M) continue
+    s.tier = high - TIER_M
+    if (m.d < (o.widthM + w.widthM) / 2 + TIER_SIDE_M) s.covered = true
+  }
+}
+/** `thread`, with the lower decks of `coverDeck`. */
+export function threadDecks(samples, ...rest) {
+  const sure = samples.filter((s) => s.covered), all = samples.map((s) => {
+    if (s.tier === undefined || !(s.covered || (sure.some((c) => c.run < s.run && s.run - c.run < TIER_GAP_M) && sure.some((c) => c.run > s.run && c.run - s.run < TIER_GAP_M)))) return s
+    return { ...s, hidden: true, under: true, heights: s.heights.filter(([kind, y]) => kind === 'low' && y < s.tier + TIER_M - TIER_LEAST_M) }
+  })
+  for (let i = 0, k; i < all.length; i = k + 1) {
+    for (k = i; all[k]?.hidden; k++);
+    if (k > i && (i === 0 || k === all.length || all[k].run - all[i - 1].run > TIER_LONG_M)) for (const s of all.slice(i, k)) s.heights.push(['low', s.tier])
+  }
+  return thread(all, ...rest)
+}
+
 /** Height of the bed of the line itself by metres along it. Under a cover it runs on straight. */
 export class Bed {
   #at = new Map()
@@ -53,7 +83,7 @@ export function nearest(points, q) {
   let best = null
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t)
-    if (!best || d < best.d) best = { d, turn: Math.atan2(dy, dx) }
+    if (!best || d < best.d) best = { d, turn: Math.atan2(dy, dx), at: [a[0] + dx * t, a[1] + dy * t] }
   }
   return best
 }

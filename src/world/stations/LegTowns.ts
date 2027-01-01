@@ -26,7 +26,7 @@ import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import { layCityHouses, underOutline } from './cityHouses'
 import { laySideRails } from './sideRails'
-import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
+import { PAVED_KINDS, layCityLots, onDrives, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
 import { nearStationKitTrack, setLegTreeWater, setLegTreesFor, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
@@ -1302,8 +1302,9 @@ export class LegTowns {
           sideH: lm.excludeSideHalfM
         }
       })
-    const excludePier = pierExcludes.length
-      ? (x: number, z: number) => pierExcludes.some((ex) => {
+    const drives = this.city && onDrives(this.city.lots.filter((l) => l.past >= from - 600 && l.past <= from + TILE_M + 600))
+    const excludePier = pierExcludes.length || drives
+      ? (x: number, z: number) => Boolean(drives?.(x, z)) || pierExcludes.some((ex) => {
           const dx = x - ex.cx, dz = z - ex.cz
           return Math.abs(dx * ex.tx + dz * ex.tz) <= ex.alongH && Math.abs(dx * ex.lx + dz * ex.lz) <= ex.sideH
         })
@@ -1399,7 +1400,7 @@ export class LegTowns {
       for (const mesh of tracks ? [tracks.ballast, tracks.bed, tracks.rail, tracks.sleepers] : []) if (mesh) tile.group.add(mesh)
       if (bridges.length) {
         const railY = (x: number, z: number) => lineAt(x, z).y
-        yield* this.city!.layDecks(streets, bridges, [line, ...beside.map(({ points }) => points.map(([x, z, h]): [number, number, number] => [x - anchor.x, railY(x, z) + h - anchor.y, z - anchor.z]))], { ground, railY, anchor })
+        yield* this.city!.layDecks(streets, bridges, [line, ...beside.map(({ points }) => points.map(([x, z, h]): [number, number, number] => [x - anchor.x, railY(x, z) + h - anchor.y, z - anchor.z]))], { ground, railY, anchor, free: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) })
       }
     }
     if (streets.idx.length === 0) return

@@ -14,7 +14,7 @@ import { waysOf } from '../../scene/layers.mjs'
 import { ROAD_CODES } from '../lib/kit.mjs'
 import { ROOT } from '../lib/paths.mjs'
 import { HALF_M, LEGS, fromSurvey, openSquares, toSurvey } from './drawn.mjs'
-import { Bed, heightsAt, hypot, mean, median, nearest, sampled, thread } from './deckHeights.mjs'
+import { Bed, coverDeck, heightsAt, hypot, mean, median, nearest, sampled, threadDecks } from './deckHeights.mjs'
 
 const REACH = 1.45, SEEN_M = HALF_M * REACH
 /** A surface of the game this close to the real height is the bridge itself. */
@@ -23,6 +23,8 @@ const SHORT_M = 10, CLOSE_GAP = 2, KEEP_M = 8, TWICE_M = 1.2
 /** Share of a way where the cloud must show a deck. */
 const MIN_SEEN = 0.3
 const LOWER_M = 24, DECK_M = 2.5, FOOT_HALF_M = 1.5, EDGE_M = 0.8
+/** Steepest end of a bridge. What is steeper joins something else. The road of a bridge over the line leaves room for the train. */
+const END_GRADE = 0.14, OVER_TRAIN_M = 6.75, OVER_LEAST_M = 4, OVER_FALL = 0.06
 const FLAG = { oneway: 1, bridge: 2, lower: 4, foot: 8 }, FOOT_CLASS = 9
 const classOf = (w) => (w.foot ? FOOT_CLASS : /_link$/.test(w.cls) ? 5 : Math.max(0, ROAD_CODES.indexOf(w.cls)))
 
@@ -61,11 +63,15 @@ for (const leg of Object.keys(LEGS)) {
       if (s.out) continue
       s.heights = heightsAt((a, l) => read([s.at[0] + a, s.at[1] + l]), way.foot ? 1 : 2)
       const turn = Math.atan2(s.ahead[1] - s.at[1], s.ahead[0] - s.at[0])
+      const beside = all.flatMap((o) => { if (o === way || !o.bridge || o.rail || o.foot !== way.foot) return []; const m = nearest(o.points, s.at); return m && m.d < Math.max(12, way.widthM * 1.5) && Math.abs(Math.cos(m.turn - turn)) > 0.96 ? [{ o, d: m.d, m }] : [] })
+      if (s.heights.length) coverDeck(s, way, beside, read, bed.height(s.d))
+      // Two carriageways share the deck between them.
+      s.room = Math.min(...beside.filter(({ o, d }) => o.level === way.level && d > way.widthM / 2).map(({ o, d }) => (d * way.widthM) / (way.widthM + o.widthM)))
       s.under = all.some((o) => { if (o === way || o.level <= way.level || !o.bridge) return false; const m = nearest(o.points, s.at); return m && m.d < 6 && Math.abs(Math.cos(m.turn - turn)) < 0.8 })
     }
     const inCloud = samples.filter((s) => s.heights?.length)
     if (inCloud.length < 2 || inCloud.filter((s) => s.heights.some(([k]) => k !== 'land')).length < inCloud.length * MIN_SEEN) continue
-    const ys = thread(samples), soft = ys.map((_, i) => { const r = Math.min(2, i, ys.length - 1 - i); return mean(ys.slice(i - r, i + r + 1)) })
+    const ys = threadDecks(samples), soft = ys.map((_, i) => { const r = Math.min(2, i, ys.length - 1 - i); return mean(ys.slice(i - r, i + r + 1)) })
     const wide = []
     samples.forEach((s, i) => {
       s.abs = soft[i]; s.y = soft[i] - bed.height(s.d)
@@ -87,7 +93,7 @@ for (const leg of Object.keys(LEGS)) {
     for (const list of [samples, [...samples].reverse()]) { let last = null; for (const s of list) { if (s.there === null) s.there = last; else if (s.there !== undefined) last = s.there } }
     const gone = samples.map((s) => !s.out && s.there === false)
     for (let i = 0; i < gone.length; i++) if (!gone[i] && !samples[i].out && gone.slice(Math.max(0, i - CLOSE_GAP), i).some(Boolean) && gone.slice(i + 1, i + 1 + CLOSE_GAP).some(Boolean)) gone[i] = true
-    const half = way.foot ? Math.min(FOOT_HALF_M, way.widthM / 2) : Math.min(way.widthM * 0.7 + 0.5, Math.max(way.widthM * 0.4, wide.length ? median(wide) + 0.5 : 0))
+    const half = way.foot ? Math.min(FOOT_HALF_M, way.widthM / 2) : Math.min(way.widthM * 0.7 + 0.5, Math.max(way.widthM * 0.4, wide.length ? median(wide) + 0.5 : 0), ...[samples.map((s) => s.room).filter(Number.isFinite)].flatMap((v) => (v.length > 1 ? [Math.max(way.widthM * 0.4, median(v))] : [])))
     for (let i = 0; i < gone.length;) {
       if (!gone[i]) { i++; continue }
       let e = i
@@ -99,7 +105,11 @@ for (const leg of Object.keys(LEGS)) {
       if (run.filter((s) => s.other).length > run.length / 2) { odd.push(`${leg} d ${run[0].d.toFixed(0)}: ${way.name ?? way.cls} at ${run[run.length >> 1].y.toFixed(1)} m, the game has another height`); continue }
       // Its ends lie on what the game has there, where that is near.
       for (const k of [0, run.length - 1]) { const s = run[k]; if (s.top !== undefined && Math.abs(s.top - s.y) < LANDING_M) { const off = s.top - s.y; run.forEach((r, j) => { const far = Math.abs(run[j].run - s.run); if (far < 20) r.y += off * (1 - far / 20) }) } }
-      const n = Math.max(1, Math.round(long / KEEP_M)), pts = Array.from({ length: n + 1 }, (_, k) => run[Math.round(((run.length - 1) * k) / n)])
+      for (const s of run) if (s.y > OVER_LEAST_M) s.y = Math.max(s.y, OVER_TRAIN_M - Math.max(0, s.r - half - OVER_LEAST_M) * OVER_FALL)
+      const steep = (a, b) => Math.abs(a.y - b.y) > Math.abs(a.run - b.run) * END_GRADE + 0.1
+      if (!way.foot) { while (run.length > 1 && steep(run[0], run[1])) run.shift(); while (run.length > 1 && steep(run.at(-1), run.at(-2))) run.pop() }
+      if (run.length < 2) continue
+      const n = Math.max(1, Math.round((run.at(-1).run - run[0].run) / KEEP_M)), pts = Array.from({ length: n + 1 }, (_, k) => run[Math.round(((run.length - 1) * k) / n)])
       row(way, half, FLAG.bridge, pts)
       for (const s of run) taken.push({ at: s.at, half, y: s.y })
       count[way.foot ? 'foot' : 'road'] += long / 1000

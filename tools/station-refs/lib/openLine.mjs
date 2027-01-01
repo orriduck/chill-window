@@ -28,7 +28,7 @@ const COVERED_M = 0.05
 /** So far over the land a street hangs. Its own bridges are left out. */
 const HANGS_M = 1.2
 /** A street on a slope has a wall under its low side; its middle is at most about this high. */
-const STREET_WALL_M = 4.5
+const STREET_WALL_M = 6
 const STEEP = 0.4
 /** So much of its height may stand in a slope. */
 const HOUSE_SUNK = 0.7

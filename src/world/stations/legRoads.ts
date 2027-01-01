@@ -491,7 +491,7 @@ function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists:
 
 interface SolvedRoad { road: TownRoad; pts: { x: number; z: number }[]; dists: number[]; totalLen: number; startCl: number; endCl: number; minX: number; maxX: number; minZ: number; maxZ: number }
 /** A deck this little over the land ends there. From the asphalt of a street to that of the viaduct over it, and the steepest way up to that height and down from it. */
-const ON_LAND_M = 1.5, FILL_M = 15, SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
+const ON_LAND_M = 1.5, OTHER_DECK_M = 3, FILL_M = 15, SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
 
 /** Bridges that go on from a built deck (`deckM`) start at its height and keep clear of each street under them. Gives the heights of one bridge. */
 function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: { pinned: Uint8Array; overConn: Uint8Array; nodeY: Float64Array }, railY: (past: number) => number, ground: (x: number, z: number) => number): ((info: SolvedRoad, dists: readonly number[], ys: number[]) => void) | undefined {
@@ -740,7 +740,7 @@ export function prepareRoadTileLayout(
       }
     }
 
-    const matchOverCrossingY = (x: number, z: number, minCls: number): number | null => {
+    const matchOverCrossingY = (x: number, z: number, minCls: number, realY: number): number | null => {
       if (overBridgeSegs.length === 0 || minCls > 5) return null
       let bestD = DECK_JOIN_M, bestY: number | null = null
       for (const cs of overBridgeSegs) {
@@ -748,15 +748,22 @@ export function prepareRoadTileLayout(
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
         const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
         const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
-        if (d < bestD) {
+        const y = cs.yA + (cs.yB - cs.yA) * t
+        // Of two decks one over the other, a measured street joins the one at its own height.
+        if (d < bestD && !(Math.abs(y - realY) > OTHER_DECK_M)) {
           bestD = d
-          bestY = cs.yA + (cs.yB - cs.yA) * t
+          bestY = y
         }
       }
       return bestY
     }
 
     const clusterGround = new Float64Array(clusters.length).fill(NaN)
+    /** Height of the measured decks that end at a junction, NaN without one. */
+    const measuredY = (ci: number): number => {
+      const ys = railY ? clusters[ci].arms.flatMap(({ info: { road }, atEnd }) => { const p = road.points[atEnd ? road.points.length - 1 : 0]; return road.measured ? [railY(p[0]) + measuredAt(road.measured, p)] : [] }) : []
+      return ys.reduce((a, b) => a + b, 0) / ys.length
+    }
     for (let ci = 0; ci < clusters.length; ci++) {
       if (!isBridgeCl[ci]) continue
       const cl = clusters[ci]
@@ -768,7 +775,7 @@ export function prepareRoadTileLayout(
       if (isDry) clusterGround[ci] = g
       // A street that comes from the land and passes under the middle of a deck does not join it.
       const joins = !hasLandArm || cl.arms.some((a) => a.info.road.bridge && a.info.road.cls === 5 && a.info.road.oneway) || overEnds.some((e) => Math.hypot(e.x - cl.x, e.z - cl.z) < DECK_JOIN_M)
-      const overY = joins ? matchOverCrossingY(cl.x, cl.z, minBridgeCls) : null
+      const overY = joins ? matchOverCrossingY(cl.x, cl.z, minBridgeCls, measuredY(ci)) : null
       if (overY !== null && (!isDry || overY > g + 0.6)) {
         pinned[ci] = 1
         overConn[ci] = 1
@@ -805,9 +812,9 @@ export function prepareRoadTileLayout(
     // A measured deck keeps its height where it joins other decks, and comes down to the land of the game at its ends.
     if (railY) for (let ci = 0; ci < clusters.length; ci++) {
       if (!isBridgeCl[ci] || overConn[ci]) continue
-      const arms = clusters[ci].arms, ys = arms.flatMap(({ info: { road }, atEnd }) => { const p = road.points[atEnd ? road.points.length - 1 : 0]; return road.measured ? [railY(p[0]) + measuredAt(road.measured, p)] : [] })
-      if (!ys.length) continue
-      const y = ys.reduce((a, b) => a + b, 0) / ys.length, lands = arms.some(a => !isBridgeRoad(a.info.road)) && Number.isFinite(clusterGround[ci])
+      const y = measuredY(ci), arms = clusters[ci].arms
+      if (!Number.isFinite(y)) continue
+      const lands = arms.some(a => !isBridgeRoad(a.info.road)) && Number.isFinite(clusterGround[ci])
       if (lands && (arms.filter(a => isBridgeRoad(a.info.road)).length < 2 || y - clusterGround[ci] < ON_LAND_M)) continue
       nodeY[ci] = y
       pinned[ci] = 1

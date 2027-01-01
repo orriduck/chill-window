@@ -34,12 +34,12 @@ export function* laySideRails(name: string, decks: Acc, rails: readonly SideRail
     let along = 0
     const pts = points.map(([x, z], i): RailDeckPoint => {
       if (i) along += Math.hypot(x - points[i - 1][0], z - points[i - 1][1])
-      return { x: x - anchor.x, y: y[i] - anchor.y, z: z - anchor.z, along, rise: y[i] - land[i] - RAIL_STACK_M }
+      return { x: x - anchor.x, y: y[i] - anchor.y, z: z - anchor.z, along, rise: Number.isFinite(land[i]) ? y[i] - land[i] - RAIL_STACK_M : 0 }
     })
     if (pts.length > 1 && pts.every((p) => Number.isFinite(p.y))) runs.push({ pts })
   }
   if (!runs.length) return null
-  railDecks(decks, runs.map(({ pts }) => ({ pts: pts.map((p) => ({ ...p, y: p.y - RAIL_STACK_M })) })), (x, z) => at.ground(x + anchor.x, z + anchor.z) - anchor.y, (x, z) => at.line(x + anchor.x, z + anchor.z).asideM < PIER_CLEAR_M)
+  railDecks(decks, runs.map(({ pts }) => ({ pts: pts.map((p) => ({ ...p, y: p.y - RAIL_STACK_M })) })), (x, z) => at.ground(x + anchor.x, z + anchor.z) - anchor.y, (x, z) => at.line(x + anchor.x, z + anchor.z).asideM < PIER_CLEAR_M || !Number.isFinite(at.ground(x + anchor.x, z + anchor.z)))
   yield
   return yield* trackMeshSteps(name, runs.map(({ pts }) => pts.map(({ x, y, z }): TrackPathPoint => [x, y, z])), trackMaterials('timber'), { fixed: [line] })
 }

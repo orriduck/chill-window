@@ -19,11 +19,13 @@ export function decodeSideDecks(rows: readonly SideDeckRow[], pastOf: (d: number
 export function laySideDecks(acc: Acc, decks: readonly SideDeck[], tracks: readonly (readonly (readonly [x: number, y: number, z: number])[])[], at: {
   ground: (x: number, z: number) => number
   railY: (x: number, z: number) => number
+  /** Whether a pier of a deck at this height may stand here. */
+  free: (x: number, z: number, deckY: number) => boolean
   anchor: { x: number; y: number; z: number }
 }): Generator<void, void, void> {
   const { anchor } = at
   const data: RoadLevels = { id: 'beside', attribution: '', pierM: PIER_M, ground: { v: [], t: [], k: '' }, mouths: [], walls: [], covers: [],
     roads: decks.map(({ cls, flags, halfM, points }) => [cls, flags, halfM, ...points.flatMap(([x, z, h]) => [x - anchor.x, anchor.z - z, at.railY(x, z) + h - anchor.y])]) }
   const land = (a: number, l: number): number | null => { const y = at.ground(a + anchor.x, anchor.z - l) - anchor.y; return Number.isFinite(y) ? y : null }
-  return buildRoadLevels(data, { fx: 1, fz: 0, lx: 0, lz: -1 }, land, tracks.map((t) => t.map(([x, y, z]) => [x, -z, y])), acc)
+  return buildRoadLevels(data, { fx: 1, fz: 0, lx: 0, lz: -1 }, land, tracks.map((t) => t.map(([x, y, z]) => [x, -z, y])), acc, acc, (x, z, y) => at.free(x + anchor.x, z + anchor.z, y + anchor.y))
 }
