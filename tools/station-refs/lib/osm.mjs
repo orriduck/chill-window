@@ -32,6 +32,7 @@ const ENDPOINTS = [
   { url: 'https://overpass.openstreetmap.fr/api/interpreter' },
   { url: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter' },
   { url: 'https://overpass-api.de/api/interpreter' },
+  { url: 'https://overpass.private.coffee/api/interpreter' },
   { url: 'https://overpass.osm.ch/api/interpreter', countries: ['Switzerland'] },
   { url: 'https://overpass.atownsend.org.uk/api/interpreter', countries: ['UK', 'Scotland, UK'] }
 ]

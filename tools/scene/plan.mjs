@@ -31,9 +31,9 @@ const PHOTO_DEG = 30
 const round = (v, n = 1) => (v === null || v === undefined ? null : Number(v.toFixed(n)))
 export const areaOf = (ring) => Math.abs(ring.reduce((t, [a, l], i) => { const [b, m] = ring[(i + 1) % ring.length]; return t + a * m - b * l }, 0)) / 2
 const middle = (ring) => { const a = ring.map((p) => p[0]), l = ring.map((p) => p[1]); return [(Math.min(...a) + Math.max(...a)) / 2, (Math.min(...l) + Math.max(...l)) / 2] }
-const inside = ([a, l], ring) => { let hit = false; ring.forEach(([x, y], i) => { const [u, v] = ring.at(i - 1); if (y > l !== v > l && a < ((u - x) * (l - y)) / (v - y) + x) hit = !hit }); return hit }
+export const inside = ([a, l], ring) => { let hit = false; ring.forEach(([x, y], i) => { const [u, v] = ring.at(i - 1); if (y > l !== v > l && a < ((u - x) * (l - y)) / (v - y) + x) hit = !hit }); return hit }
 const along = (p) => p.slice(1).flatMap((b, i) => { const a = p[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP_M)); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * (k + 0.5)) / n, a[1] + ((b[1] - a[1]) * (k + 0.5)) / n]) })
-const rings = (e, toPlan) => (e.type === 'relation' ? (e.members ?? []).filter((m) => m.role !== 'inner' && m.geometry?.length > 3).map((m) => m.geometry.map(toPlan)) : e.geometry?.length > 3 ? [e.geometry.map(toPlan)] : [])
+export const rings = (e, toPlan) => (e.type === 'relation' ? (e.members ?? []).filter((m) => m.role !== 'inner' && m.geometry?.length > 3).map((m) => m.geometry.map(toPlan)) : e.geometry?.length > 3 ? [e.geometry.map(toPlan)] : [])
 
 function widthOf(t, cls) {
   const said = parseFloat(t.width), lanes = Number(t.lanes) || null
@@ -69,7 +69,7 @@ export function streetsOf(place) {
     if (meets) { const c = plan.streets.filter((s) => ['over', 'under', 'level'].includes(s.kind)).find((s) => s.points.some(([a, l]) => Math.abs(a - (meets.km - km) * 1_000) < 15 && Math.abs(l) < 30)); meets.drawn = c?.kind ?? null }
     const row = {
       id: e.id, name: t.name ?? t.ref ?? null, cls, foot, ramp: cls.endsWith('_link'), lanes, widthM: round(widthM), widthFrom, oneway: t.oneway === 'yes' || cls === 'motorway' || cls === 'motorway_link', turn: t['turn:lanes'] ?? null, surface: t.surface ?? null,
-      sidewalk: t.sidewalk ?? t['sidewalk:both'] ?? null, crossing: t.footway === 'crossing', bridge, tunnel, layer, lengthM: Math.round(at.length * STEP_M), meets, points,
+      sidewalk: t.sidewalk ?? t['sidewalk:both'] ?? null, crossing: t.footway === 'crossing', bridge, tunnel, layer, nodes: e.nodes ?? [], lengthM: Math.round(at.length * STEP_M), meets, points,
       drawn: share >= DRAWN ? 'yes' : share < MISSING ? 'no' : 'partly', share: round(share, 2), offM: hits.length ? round(hits.map((h) => h.d).sort((a, b) => a - b)[hits.length >> 1]) : null, gameWidthM: own ? round(own.halfM * 2) : null, gameBridge: own?.bridge ?? null
     }
     rows.push(row)

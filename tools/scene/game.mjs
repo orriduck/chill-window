@@ -94,6 +94,16 @@ export async function openGame({ url, port, width = 960, height = 540, dpr = 1, 
     return shoot(spot, { position: [-0.5, left, up, 'land'], lookAt: [0, left, 0, 'land'], fov }, 30, [size, size])
   }
 
+  /** Every surface that the game draws in the square of `half` metres round `[0, left]`, in cells of `step` metres: `{ side, surfaces, hits, railY }`. */
+  async function surfaces(spot, half, left = 0, step = 1.5) {
+    return page.evaluate(async ({ base, way, half, left, step }) => {
+      const cam = window.__chillDebug.camera, read = (along, aside) => cam.set({ position: { along, left: aside, up: 0 }, lookAt: { along, left: aside, up: -1 }, fov: 50 }).position
+      const o = read(base, 0), dir = (p) => { const x = p[0] - o[0], z = p[2] - o[2], n = Math.hypot(x, z); return [x / n, z / n] }, ahead = dir(read(base + 10 * way, 0)), side = dir(read(base, 10 * way))
+      const got = await window.__CHILL_WINDOW_ENGINE__.getSurfacesForTest({ at: [o[0] + side[0] * left, o[2] + side[1] * left], ahead, left: side, half, step })
+      return { ...got, railY: o[1] }
+    }, { base: spot.base, way: spot.way, half, left, step })
+  }
+
   /** Placed game trees inside the square of `half` metres round `[0, left]` at `spot`: `[along, left, radiusM, kind][]`. */
   async function trees(spot, half, left = 0) {
     return page.evaluate(({ s, way, left, half }) => {
@@ -127,7 +137,7 @@ export async function openGame({ url, port, width = 960, height = 540, dpr = 1, 
   }
 
   return {
-    stand, shoot, above, trees, ride, errors, url: url ?? preview.url, get page() { return page },
+    stand, shoot, above, surfaces, trees, ride, errors, url: url ?? preview.url, get page() { return page },
     async close() { await browser.close(); preview?.stop() }
   }
 }

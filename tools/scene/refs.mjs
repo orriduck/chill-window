@@ -15,6 +15,12 @@ const LOOK_ONLY = {
   id: 'esri', name: 'Esri World Imagery', licence: 'look only: do not commit or publish', attribution: 'Esri, Maxar, Earthstar Geographics, GIS User Community', maxZoom: 19, lookOnly: true,
   tileUrl: (z, x, y) => `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
 }
+/** One state has a far sharper photo than the one of the whole country. */
+const MASSACHUSETTS = {
+  id: 'massgis-2025', name: 'MassGIS 2025 aerial imagery', licence: 'no restrictions apply (MassGIS)', attribution: 'MassGIS, Commonwealth of Massachusetts', maxZoom: 20, box: [41.2, -73.5, 42.89, -69.9],
+  tileUrl: (z, x, y) => `https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer/tile/${z}/${y}/${x}`
+}
+const inside = ({ box: [s, w, n, e] }, { lat, lon }) => lat > s && lat < n && lon > w && lon < e
 const LAND = { id: 'terrarium', name: 'AWS Terrain Tiles (Terrarium)', licence: 'open data, see github.com/tilezen/joerd attribution', maxZoom: 14, tileUrl: (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png` }
 
 const tileAt = ({ lat, lon }, z) => { const n = 2 ** z, r = (lat * Math.PI) / 180; return [((lon + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n] }
@@ -46,7 +52,7 @@ export async function aerial(countries, toLatLon, half, size, lookOnly = false) 
   for (let j = 0; j < span; j++) for (let i = 0; i < span; i++) node.push(toLatLon([half - (2 * half * j) / GRID, half - (2 * half * i) / GRID]))
   // Past its border a national photo has no tiles, or white ones. The Swiss one goes on there with 10 m a pixel, so it comes last.
   let source, z, read
-  for (source of [...(lookOnly ? [] : countries.map(selectOrthoProvider).filter(Boolean).sort((a, b) => (a.id === 'swisstopo') - (b.id === 'swisstopo'))), LOOK_ONLY]) {
+  for (source of [...(!lookOnly && node.every((c) => inside(MASSACHUSETTS, c)) ? [MASSACHUSETTS] : []), ...(lookOnly ? [] : countries.map(selectOrthoProvider).filter(Boolean).sort((a, b) => (a.id === 'swisstopo') - (b.id === 'swisstopo'))), LOOK_ONLY]) {
     z = Math.min(source.maxZoom, Math.ceil(Math.log2((M_PER_PX_Z0 * Math.cos((node[0].lat * Math.PI) / 180) * size) / (2 * half))))
     read = await mosaic(source, z, node).catch((e) => { if (source === LOOK_ONLY) throw e; return null })
     if (read && (source === LOOK_ONLY || node.some((c) => read(...tileAt(c, z)).some((v) => v < 245)))) break

@@ -6,14 +6,14 @@
  * The plan is [along, left] in metres: along the line from the kilometre of the place, in the direction of the leg, and beside
  * the rails. A picture has straight axes: [ahead, left] in metres from the place itself.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { cachePath, readCache, writeCache } from '../station-refs/lib/http.mjs'
 import { bostonWestCut, latLonOf, layOut, openWorld, savedRideAt } from '../station-refs/lib/openLine.mjs'
 import { overpass } from '../station-refs/lib/osm.mjs'
 import { ROOT } from '../station-refs/lib/paths.mjs'
 import { loadStationRoadGraph } from '../station-packs/bakeGlb.mjs'
-import { fitMap, tracksThrough } from './fit.mjs'
+import { fitMap, fitStiff, tracksThrough } from './fit.mjs'
 
 export const M_PER_DEG = (6_371_008.8 * Math.PI) / 180
 /** The line of a leg on the itinerary map is up to 1.5 km off along the line. */
@@ -62,20 +62,26 @@ export function spotAt(scene, km, left = 0, standM = 0) {
   return { km, left, s, trainS, base: s - trainS, way: wayOf(leg), ride: savedRideAt(world, leg, trainS), rough: roughAt(scene, s, left) }
 }
 
-/** The place with its plan and the map laid over it. `reach` is half the width of the square, in metres. */
-export async function openPlace(scene, km, left, reach) {
+/** The place with its plan and the map laid over it. `reach` is half the width of the square, in metres. `map` answers in place of the map server. */
+export async function openPlace(scene, km, left, reach, map = mapAround) {
   const spot = spotAt(scene, km, left), { leg, world } = scene, laid = (scene.laid ??= await layOut(world, leg)), plan = drawn(scene, laid, spot, reach)
   let round = [], far = 0
   for (far of FIT_M) { round = drawn(scene, laid, spot, Math.max(far, reach)).streets.filter((s) => s.cls < PATH_CLASS); if (round.length >= FEW_STREETS) break }
   const k = Math.cos((spot.rough.lat * Math.PI) / 180) * M_PER_DEG, east = (p) => [(p.lon - spot.rough.lon) * k, (p.lat - spot.rough.lat) * M_PER_DEG]
-  const wide = await mapAround(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
-  const fit = fitMap(round.map((s) => s.points), ways.filter((w) => !w.rail).map((w) => w.points), tracksThrough(ways.filter((w) => w.rail), spot.rough))
+  const wide = await map(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
+  const own = round.map((s) => s.points), real = ways.filter((w) => !w.rail).map((w) => w.points), bent = fitMap(own, real, tracksThrough(ways.filter((w) => w.rail), spot.rough)), fit = fitStiff(own, real, bent, plan) ?? bent
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
-  const osm = await mapAround(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
+  const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, spreadM, share, streets, ok, bearing } = fit
   return {
-    ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, share, streets, ok }, bearing, toPlan, toLatLon,
+    ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, spreadM, share, streets, ok, stiff: fit !== bent }, bearing, toPlan, toLatLon,
     near: (pts, r = reach) => pts.some(([a, l]) => Math.abs(a) < r && Math.abs(l - left) < r)
   }
+}
+
+/** The plan of a place without the real map. */
+export async function planAt(scene, km, reach) {
+  const laid = (scene.laid ??= await layOut(scene.world, scene.leg)), spot = spotAt(scene, km)
+  return { ...spot, past: spot.s - laid.baseS, plan: drawn(scene, laid, spot, reach) }
 }
 
 /** Rails, streets and houses of the game round a place, in its plan. */
@@ -88,7 +94,7 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
   const fromPicture = ([a, l]) => planOf(ox + fx * a + lx * l, oz + fz * a + lz * l)
   const near = (pts) => pts.some(([a, l]) => Math.abs(a) < reach && Math.abs(l - left) < reach), past = s - baseS, at = (p, right) => [(p - past) * way, -right * way]
   const streets = [], houses = [], add = (row) => { if (near(row.points)) streets.push(row) }
-  for (const r of towns.roads?.roads ?? []) if (r.to > past - reach && r.from < past + reach) add({ cls: r.cls, halfM: r.halfM, oneway: r.oneway, bridge: Boolean(r.bridge), kind: 'street', points: r.points.map(([p, right]) => at(p, right)) })
+  for (const r of towns.roads?.roads ?? []) if (r.to > past - reach && r.from < past + reach) add({ id: r.id, cls: r.cls, halfM: r.halfM, oneway: r.oneway, bridge: Boolean(r.bridge), kind: 'street', points: r.points.map(([p, right]) => at(p, right)) })
   for (const c of towns.crossings) add({ cls: c.cls, halfM: c.halfM, oneway: c.oneway, bridge: c.kind === 'over', kind: c.kind, points: c.points.map((p) => at(p.past, p.lat)) })
   for (const h of towns.houses) {
     if (Math.abs(h.past - past) > reach || !h.lengthM) continue
@@ -109,16 +115,24 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
   }
   const rail = []
   for (let a = -reach * 1.5; a <= reach * 1.5; a += RAIL_STEP_M) if (s + a * way >= leg.fromS && s + a * way <= leg.toS) rail.push([a, 0])
-  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, trees: [], toPicture, fromPicture }
+  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, trees: [], toPicture, fromPicture, ofWorld: planOf }
 }
 
 const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
 const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'natural=grassland', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure~"^(park|garden|recreation_ground|pitch|golf_course)$"]', 'relation[natural~"^(water|wood|grassland)$"]', 'relation[landuse~"^(forest|grass|meadow|village_green|orchard|vineyard|allotments|cemetery)$"]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
 const MAP_CACHE_VER = 'v3'
 
+/** A map in the cache with the same parts that covers the circle, or the path itself. The name of a file holds its centre, reach and parts. */
+function widerMap(path, at, r) {
+  const read = (name) => name.match(/^v\d+_(-?[\d.]+)_(-?[\d.]+)_(\d+)_(.*)-\w+\.json$/), own = read(basename(path)), dir = dirname(path)
+  const same = (parts) => { const n = Math.min(parts.length, own[4].length); return parts.slice(0, n) === own[4].slice(0, n) }
+  const hit = existsSync(dir) && readdirSync(dir).map((name) => ({ name, m: read(name) })).filter(({ m }) => m && same(m[4]) && Math.hypot((m[1] - at.lat) * M_PER_DEG, (m[2] - at.lon) * M_PER_DEG * Math.cos((at.lat * Math.PI) / 180)) + r <= Number(m[3])).sort((a, b) => a.m[3] - b.m[3])[0]
+  return hit ? join(dir, hit.name) : path
+}
+
 /** Parts of OpenStreetMap round a point, kept in the cache outside the repository. A national server has no map past its border. */
 async function mapAround({ lat, lon }, reach, countries, parts) {
-  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${MAP_CACHE_VER},${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path)
+  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${MAP_CACHE_VER},${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path) ?? readCache(widerMap(path, { lat, lon }, r))
   if (kept) return kept
   const { json, endpoint } = await overpass(`[out:json][timeout:120];(${parts.map((p) => `${p}${at};`).join('')});out body geom;`, countries.length > 1 ? null : countries[0])
   if (!json.elements.length) throw new Error(`${endpoint} has no map of this place`)
