@@ -63,3 +63,14 @@ it('retains the four sourced platform roads and the independent CN track on the 
     expect(Math.abs(main.gl)).toBeLessThan(.005)
   }
 })
+
+it('keeps rails beside the Charlevoix lead in view after the VIA approach falls out of range', () => {
+  const stop = getStationStopS(getStationIndexById('quebec-city'))
+  const spline = new WorldSpline(stop)
+  const placer = makePlacer(spline, new UnifiedWorldSurface(spline), stop, spline.sampleLocal(stop).worldPos.clone())
+  for (const past of [850, 1100, 1500]) {
+    const p = placer.departure!(past)
+    // A siding one track spacing away should retain its steel and sleepers.
+    expect(placer.lineSideM!(p.x + 4.2 * p.lx, p.z + 4.2 * p.lz)).toBeLessThan(4.5)
+  }
+})

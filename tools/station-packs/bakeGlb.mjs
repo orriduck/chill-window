@@ -65,6 +65,19 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const streetsPath = join(rootDir, 'docs/landscape/stations/streets', `${id}.json`)
   if (!existsSync(streetsPath)) return null
   const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
+  if (id === 'la-malbaie') {
+    // Shift the three arms of Rue du Quai together, clear of the longer
+    // boarding platform. Keep the survey intact. The hero carries the
+    // crossing between the two road ends, with gaps along the rails.
+    for (const way of streets.ways) {
+      if (way[0] === 41167952) way.splice(8, 14, -1403,145, -1270,144, -410,144, -272,160, -183,199, -105,240)
+      if (way[0] === 41167790) way.splice(8, 14, -1403,-173, -1360,-205, -1280,-224)
+      if (way[0] === 41168327) way.splice(-4, 4, -1660,180, -1520,151, -1403,145)
+    }
+    streets.junctions = streets.junctions.filter(([a, l]) => a !== -1367 || l !== 51)
+    streets.joins.push([-1403,145])
+    streets.ends.push([-1403,-173])
+  }
   const osmPath = join(rootDir, 'docs/landscape/stations/osm', `${id}.json`)
   const osm = existsSync(osmPath) ? JSON.parse(readFileSync(osmPath, 'utf8')) : null
   const surveyPath = join(rootDir, 'docs/landscape/stations/road-heights', `${id}.json`)
@@ -770,6 +783,19 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       lampMargin: ZEPHYR_CLEAR_STATIONS.has(id) ? 0.85 : 0,
       id
     })
+  }
+  if (id === 'quebec-city') {
+    // The source-frame street clearance follows the VIA approach. At the fork
+    // a crown can also reach across the independently curved Charlevoix lead.
+    const rows = placer.rows(stopS, 4).filter(p => p.branch === 1 && p.s - stopS < 2_000)
+    const excluded = new Set(excludedTreeIndices)
+    for (let i = 0; i < kit.trees.length; i += 2) {
+      const a = kit.trees[i] / 10, l = kit.trees[i + 1] / 10
+      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+      if (rows.some(p => Math.hypot(p.x - x, p.z - z) < 9 ||
+        Math.hypot(p.x - p.lx * p.secondTrackM - x, p.z - p.lz * p.secondTrackM - z) < 9)) excluded.add(i / 2)
+    }
+    excludedTreeIndices = [...excluded]
   }
   kitsMod.setStationKitTerrain(id, null)
   kitsMod.setBakePreviewKitId?.(null)

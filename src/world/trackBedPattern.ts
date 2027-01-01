@@ -54,9 +54,20 @@ function screenIgn(): FloatNode {
   return fract(sin(sc.x.mul(0.06711056).add(sc.y.mul(0.00583715)).mul(52.9829189)).mul(43758.5453))
 }
 
+// At a grazing angle the sleeper pitch projects to less than a pixel
+// well inside the distance fade. Blend to the filtered bed before the
+// rows alias into dark bands. Keep full relief close to the camera.
+function sleeperDetailDistance(distance: FloatNode): FloatNode {
+  const height = abs(cameraPosition.y.sub(positionWorld.y))
+  const focalPx = abs((cameraProjectionMatrix as FloatNode).element(1).element(1)).mul(screenSize.y).mul(0.5)
+  const projected = focalPx.mul(SLEEPER_PITCH_M).mul(height).div(distance.mul(distance).max(1))
+  const unresolved = float(1).sub(smoothstep(0.5, 3, projected)).mul(smoothstep(10, 20, distance))
+  return distance.max(mix(float(SLEEPER_3D_FADE_START_M - 18), float(SLEEPER_3D_FADE_END_M), unresolved))
+}
+
 /** Screen-door fade for 3D sleepers by camera distance; pair with `alphaTest` 0.5 on the material. */
 export function sleeper3dOpacity(cameraDistM: FloatNode): FloatNode {
-  const keep = float(1).sub(smoothstep(float(SLEEPER_3D_FADE_START_M), float(SLEEPER_3D_FADE_END_M), cameraDistM))
+  const keep = float(1).sub(smoothstep(float(SLEEPER_3D_FADE_START_M), float(SLEEPER_3D_FADE_END_M), sleeperDetailDistance(cameraDistM)))
   return step(screenIgn(), keep)
 }
 
@@ -98,7 +109,7 @@ export function createSleeperMaterial(kind: SleeperKind): THREE.MeshStandardNode
 
 /** Share of the painted sleepers in the bed: none where the solid ones stand. */
 export function paintedSleeperShare(): FloatNode {
-  return smoothstep(SLEEPER_3D_FADE_START_M - 18, SLEEPER_3D_FADE_START_M, cameraPosition.sub(positionWorld).length())
+  return smoothstep(SLEEPER_3D_FADE_START_M - 18, SLEEPER_3D_FADE_START_M, sleeperDetailDistance(cameraPosition.sub(positionWorld).length()))
 }
 
 /**

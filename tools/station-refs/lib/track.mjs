@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cachePath, readCache, writeCache } from './http.mjs'
@@ -442,6 +443,15 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     outbound: { line: round(resample(outbound.pts, 25)), maxErrM: +legOut.maxErrM.toFixed(1), p90ErrM: +legOut.p90ErrM.toFixed(1), kappa: legOut.kappa.map((k) => Math.round(k * 1e6)) }
   }
   if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE)
+  if (st.id === 'quebec-city' && terminus && settle) {
+    // Fit the tight opposing curves as a pair. Preserve the 490 m shared stub
+    // and the inbound VIA table, and check the rounded fit on the actual spline.
+    const fit = JSON.parse(execFileSync('uv', ['run', join(ROOT, 'tools/station-refs/charlevoixFit.py')], {
+      input: JSON.stringify(out.outbound), encoding: 'utf8'
+    }))
+    out.outbound.kappa.splice(Math.ceil((TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M) / REAL_STEP_M), fit.length, ...fit)
+    out.settled.outbound.afterM = settle(structuredClone(out), { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE).outbound.beforeM
+  }
   writeFileSync(join(OSM_DIR, `${st.id}.line.json`), JSON.stringify(out) + '\n')
   return out
 }

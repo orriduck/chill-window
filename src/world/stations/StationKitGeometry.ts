@@ -6609,7 +6609,10 @@ export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitE
     }
     rest.onGround = Uint8Array.from(on)
   }
-  return { input: packKitTracks(tracks, runs, graph.runs.filter((r) => r.pts.length > 1).flatMap((r) => r.pts.map((p) => Math.abs(p.gl))), rest), lines }
+  const sightLine = ex.nativeBranches ? placer.lineSideM : undefined
+  const beside = graph.runs.filter((r) => r.pts.length > 1).flatMap((r) =>
+    r.pts.map((p) => sightLine ? Math.min(Math.abs(p.gl), sightLine(p.x, p.z)) : Math.abs(p.gl)))
+  return { input: packKitTracks(tracks, runs, beside, rest), lines }
 }
 
 /** Gives the graph the heights of the laid tracks, and the running lines the places where a track joins them. */
