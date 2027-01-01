@@ -9,7 +9,7 @@ import { setRealTrackLine } from '../../world/realTrack'
 import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
 import { buildKitTrackGraph, type KitTrackGraph } from '../../world/stations/kitTrackGraph'
 import { setTerrainSessionSeed, DETERMINISTIC_TERRAIN_SEED } from '../../world/TerrainPatchField'
-import type { StationKitData } from '../../world/stations/StationKitGeometry'
+import { buildLineBridges, newAcc, type StationKitData } from '../../world/stations/StationKitGeometry'
 import { ROADS } from '../../generated/lines/innsbruck-salzburg/roads'
 import { decodeRoads } from '../../world/stations/legRoads'
 import { BRIDGES } from '../../generated/lines/sargans-innsbruck/profile'
@@ -60,7 +60,41 @@ it('puts the four arrival bridges over the measured openings in the embankment',
   }
 })
 
-it('keeps the freight access and lower Brenner track free of ballast after stitching turnouts', () => {
+it('keeps the terrain triangles below each narrow arrival deck between sample rows', () => {
+  const stop = getStationStopS(getStationIndexById('innsbruck-hbf'))
+  for (const [a, b] of BRIDGES.filter(([a]) => a > 185150)) {
+    const mid = (a + b) / 2 - 190150
+    const from = Math.floor((stop + mid) / 6) * 6 - stop
+    for (const row of [from, from + 6]) {
+      expect(applyTrackside(side, 0, row, 0, 0, 0, 0), String(row)).toBeLessThan(-2.5)
+    }
+  }
+})
+
+it('covers the sleepers overhead without sealing the four passages below them', () => {
+  const stop = getStationStopS(getStationIndexById('innsbruck-hbf')), spline = new WorldSpline(stop)
+  const placer = makePlacer(spline, new UnifiedWorldSurface(spline), stop, spline.sampleLocal(stop).worldPos.clone())
+  for (const [a, b] of BRIDGES.filter(([a]) => a > 185150)) {
+    const mid = (a + b) / 2 - 190150
+    const floor = openingDepth(side, mid)!
+    const deck = newAcc()
+    buildLineBridges(placer, deck, [[a - 190150, b - 190150, floor]], [], side.openingSlabM)
+    const underside = deck.nrm.flatMap((n, i) => i % 3 === 1 && n < -0.99 ? [deck.pos[i]] : [])
+    expect(underside.length).toBeGreaterThanOrEqual(4)
+    expect(Math.min(...underside) - placer.departure!(mid).y - floor).toBeGreaterThan(1.4)
+  }
+})
+
+it('keeps the bank off the Museumstraße footway through the arch', () => {
+  for (const left of [12, 4, 0, -6, -12]) expect(cutTracks(side, 0, 267, left)).toBeLessThan(-5)
+})
+
+it('clears the ground beside the freight road and the lower Brenner line', () => {
+  expect(cutTracks(side, 0, 215, -37)).toBeLessThan(-4.5)
+  expect(cutTracks(side, 0, -910.2, -226.7)).toBeLessThan(-0.6)
+})
+
+function yardTracks() {
   const kit = read('public/stations/innsbruck-hbf.json') as StationKitData
   const stop = getStationStopS(getStationIndexById('innsbruck-hbf')), spline = new WorldSpline(stop), surface = new UnifiedWorldSurface(spline)
   surface.syncActiveRingBounds({ focusS: stop })
@@ -68,8 +102,23 @@ it('keeps the freight access and lower Brenner track free of ballast after stitc
   const graph: KitTrackGraph = { runs: [], buffers: [], stats: null! }
   for (const _ of buildKitTrackGraph(kit.rails!, placer, ex, kit.railM ?? 2000, graph, kit.railMouths, kit.railDecks, kit.railGuide, kit.railMain, kit.railJoins)) void _
 
-  const at = (along: number, left: number) => graph.runs.flatMap(r => r.pts).filter(p =>
+  return (along: number, left: number) => graph.runs.flatMap(r => r.pts).filter(p =>
     Math.hypot(p.x * placer.fx + p.z * placer.fz - along, p.x * placer.lx + p.z * placer.lz - left) < 6)
+}
+
+let at: ReturnType<typeof yardTracks>
+beforeAll(() => { at = yardTracks() }, 30000)
+
+it('carries the turnout over the Museumstraße cycle vault without exposing sleepers below', () => {
+  const tracks = at(301, -15)
+  expect(tracks.length).toBeGreaterThan(1)
+  for (const p of tracks) {
+    expect(p.y).toBeGreaterThan(-0.7)
+    expect(p.y + p.toe).toBeGreaterThan(-1.3)
+  }
+})
+
+it('keeps the freight access and lower Brenner track free of ballast after stitching turnouts', () => {
   const freight = at(215, -43), brenner = at(-914, -231)
   expect(freight.length).toBeGreaterThan(3)
   const street = cutTracks(side, 0, 215, -43)

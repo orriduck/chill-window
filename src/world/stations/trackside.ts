@@ -26,6 +26,10 @@ export interface TracksideJson {
   cuts?: readonly (readonly (readonly [number, number, number])[])[]
   /** Surveyed floors of roads and rails under side spans, in the same units as cuts. */
   passageCuts?: TracksideJson['cuts']
+  /** Allow the coarse ground mesh to reach the floor at both abutments of narrow crossings. */
+  openingMarginM?: number
+  /** Slab thickness below the ballast on the short footway bridges. */
+  openingSlabM?: number
 }
 
 /** A long bridge of the line. The deck edges are the outer tracks, to each side of the line in decimetres, every `stepM`. */
@@ -77,7 +81,7 @@ export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
   const rows = h.length / (2 * meta.offsets.length)
   if (!Number.isInteger(rows)) throw new Error(`trackside: ${h.length} heights do not fill rows of ${2 * meta.offsets.length}`)
   const cuts = meta.passageCuts ? [...(meta.cuts ?? []), ...meta.passageCuts] : meta.cuts
-  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), ...(cuts ? { cuts } : {}), h, rows }
+  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings, openingMarginM: meta.openingMarginM, openingSlabM: meta.openingSlabM } : {}), ...(meta.passageCuts ? { passageCuts: meta.passageCuts } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), ...(cuts ? { cuts } : {}), h, rows }
 }
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
@@ -119,8 +123,8 @@ export function groundOverBore(t: Trackside, pastFoldM: number, lateralM: number
 }
 
 /** Ground over the rail under a bridge of the line, or null beside one. */
-export function openingDepth(t: Trackside, pastFoldM: number): number | null {
-  for (const [a, b, depth] of t.openings ?? []) if (pastFoldM > a && pastFoldM < b) return depth
+export function openingDepth(t: Trackside, pastFoldM: number, margin = 0): number | null {
+  for (const [a, b, depth] of t.openings ?? []) if (pastFoldM > a - margin && pastFoldM < b + margin) return depth
   return null
 }
 
@@ -170,9 +174,11 @@ export function cutRiver(y: number, river: RiverPoint, datumY: number): number {
 
 const CUT_FLOOR_M = 3
 const CUT_SLOPE = 1.5
+// The adjacent terrain columns at the outlying yard passages are 8–15 m apart.
+const PASSAGE_FLOOR_M = 7.5
 const CUT_REACH_M = 9
 const CUT_CELL_M = 50
-interface CutBox { cut: NonNullable<TracksideJson['cuts']>[number]; l0: number; l1: number }
+interface CutBox { floorM: number; reachM: number; cut: NonNullable<TracksideJson['cuts']>[number]; l0: number; l1: number }
 const cutCells = new WeakMap<object, Map<number, CutBox[]>>()
 
 /** Ground `y` (over the stop rail) cut down to the side tracks that lie in it. */
@@ -190,16 +196,18 @@ export function cutTracks(t: TracksideJson, y: number, along: number, left: numb
         if (l < lMin) lMin = l
         if (l > lMax) lMax = l
       }
-      const box: CutBox = { cut, l0: lMin - CUT_REACH_M, l1: lMax + CUT_REACH_M }
-      for (let k = Math.floor((aMin - CUT_REACH_M) / CUT_CELL_M); k <= Math.floor((aMax + CUT_REACH_M) / CUT_CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), box])
+      const floorM = t.passageCuts?.includes(cut) ? PASSAGE_FLOOR_M : CUT_FLOOR_M
+      const reachM = CUT_REACH_M + floorM - CUT_FLOOR_M
+      const box: CutBox = { cut, floorM, reachM, l0: lMin - reachM, l1: lMax + reachM }
+      for (let k = Math.floor((aMin - reachM) / CUT_CELL_M); k <= Math.floor((aMax + reachM) / CUT_CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), box])
     }
   }
-  for (const { cut, l0: from, l1: to } of cells.get(Math.floor(along / CUT_CELL_M)) ?? []) {
+  for (const { cut, floorM, reachM, l0: from, l1: to } of cells.get(Math.floor(along / CUT_CELL_M)) ?? []) {
     if (left < from || left > to) continue
     for (let i = 1; i < cut.length; i++) {
       const [a0, l0, y0] = cut[i - 1], [a1, l1, y1] = cut[i], da = (a1 - a0) / 10, dl = (l1 - l0) / 10, a = along - a0 / 10, l = left - l0 / 10
       const f = Math.min(1, Math.max(0, (a * da + l * dl) / Math.max(1e-6, da * da + dl * dl))), d = Math.hypot(a - da * f, l - dl * f)
-      if (d < CUT_REACH_M) y = Math.min(y, (y0 + (y1 - y0) * f) / 100 + Math.max(0, d - CUT_FLOOR_M) / CUT_SLOPE)
+      if (d < reachM) y = Math.min(y, (y0 + (y1 - y0) * f) / 100 + Math.max(0, d - floorM) / CUT_SLOPE)
     }
   }
   return y
@@ -253,7 +261,7 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
   const lat = Math.abs(lateralM)
   const ground = surveyRailY + tracksideHeight(t, pastFoldM, lateralM)
   if (t.viaduct && pastFoldM > t.viaduct.fromM && pastFoldM < t.viaduct.toM) return y + (ground - y) * share
-  const depth = lat < OPENING_OUTER_M ? openingDepth(t, pastFoldM) : null
+  const depth = lat < OPENING_OUTER_M ? openingDepth(t, pastFoldM, t.openingMarginM) : null
   if (depth !== null) {
     const u = Math.max(0, (lat - OPENING_HALF_M) / (OPENING_OUTER_M - OPENING_HALF_M))
     return railY + depth + (ground - railY - depth) * u

@@ -237,6 +237,9 @@ def beside(station, cfg, at, east, north, z, bridge):
                                 **({"viaduct": viaduct(station, long[0], at, local)} if long else {}), rivers=rivers(station, cfg, terrain["baseM"]), h=base64.b64encode(h.tobytes()).decode())
     if "viaduct" in side:
         terrain["trackside"]["viaduct"].update(side["viaduct"])
+    for key in ("openingMarginM", "openingSlabM"):
+        if key in side:
+            terrain["trackside"][key] = side[key]
     if "passageCuts" in side:
         terrain["trackside"]["passageCuts"] = side["passageCuts"]
     file.write_text(json.dumps(terrain, ensure_ascii=False, separators=(",", ":")))

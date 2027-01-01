@@ -193,6 +193,8 @@ export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Tra
     for (let i = 0; i + 1 < rows.length; i++) {
       const kind = kinds[i]
       if (kind === 'none' || kinds[i + 1] === 'none') continue
+      // A short span can lie entirely between neighbouring edge samples.
+      if (side.openingMarginM && side.openings?.some(([a, b]) => rows[i].past < b && rows[i + 1].past > a)) continue
       const chunk = Math.floor((rows[i].past - first) / EDGE_CHUNK_M)
       const both = (f: (k: number) => StripPoint): [StripPoint, StripPoint] => {
         const p = f(i), q = f(i + 1)

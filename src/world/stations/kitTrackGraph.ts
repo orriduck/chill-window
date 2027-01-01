@@ -881,7 +881,11 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
     const overBore = (p: KitTrackPoint) => { const v = surveyed(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
+    // A turnout on a viaduct grades to the deck, even where the terrain drops into an arch.
+    const deckBed = (p: KitTrackPoint) => (placer.deckY?.(p.ga, p.gl) ?? -Infinity) - RAIL_STACK_M
     const bore = yield* eachPoint((p) => {
+      const bed = deckBed(p)
+      if (Number.isFinite(bed)) return bed
       if (p.surveyedSpan) return p.y
       const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
       const above = overBore(p) ? p.y : -Infinity
@@ -941,7 +945,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     for (const [pc, top] of most) {
       const pts = pc.run!
       const ease = (k: number, from: number) => {
-        const floor = overBore(pts[k]) ? pts[k].y : -Infinity
+        const floor = overBore(pts[k]) ? pts[k].y : deckBed(pts[k])
         pts[k].y = Math.max(floor, Math.min(pts[k].y, pts[from].y + Math.abs(pts[k].along - pts[from].along) * STEEPEST))
       }
       if (!top.some(Number.isFinite)) continue
@@ -955,7 +959,10 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       for (let k = 1; k < pts.length; k++) lift(k, k - 1)
       for (let k = pts.length - 2; k >= 0; k--) lift(k, k + 1)
     }
-    for (const [pc, was] of from) pc.run!.forEach((p, k) => { if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k] })
+    for (const [pc, was] of from) pc.run!.forEach((p, k) => {
+      if (Number.isFinite(deckBed(p))) p.toe = DECK_TOE_M
+      else if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k]
+    })
     // The roof carries the ballast. Down to the ground beside the headwall it would hang in the mouth of the bore.
     for (const [pc] of from) for (const p of pc.run!) if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
     for (const [pc] of from) pc.run!.forEach((p, k, pts) => {
