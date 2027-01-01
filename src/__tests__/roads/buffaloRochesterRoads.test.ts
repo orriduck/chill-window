@@ -93,3 +93,34 @@ it('truncates km 53.7 lakeside roads before the +48.8 m hairpin fold cliff', asy
   expect(track).toBeDefined()
   expect(Math.min(...track!.points.map(([, l]) => l))).toBeGreaterThanOrEqual(-390)
 })
+
+it('loads measured curvature bends and avoids hairpin terrain seams at km 15.1-15.8, 53.9-54.1, and 66.8', async () => {
+  const { baseS, line } = await loadBuffaloRochester()
+  expect(line.bends).toBeDefined()
+  expect(line.bends!.stepM).toBe(20)
+  expect(line.bends!.values.length).toBe(4893)
+
+  const spline = new WorldSpline(baseS + 54_000)
+  const surface = new UnifiedWorldSurface(spline)
+  for (const km of [15.13, 15.26, 15.64, 15.77, 53.91, 54.0, 54.06, 66.83]) {
+    const s = baseS + km * 1000
+    spline.recenterOriginImmediate(s)
+    surface.ensureCacheAround(s)
+    const p = spline.sampleLocal(s)
+    for (const side of [-1, 1]) {
+      let prev: ReturnType<typeof surface.evaluateWorldSurface> | null = null
+      for (let lat = 120; lat <= 600; lat += 16) {
+        const hit = surface.evaluateWorldSurface(
+          p.worldPos.x - p.flatLeft.x * lat * side,
+          p.worldPos.z - p.flatLeft.z * lat * side
+        )
+        // Previously nearestS jumped 4.5-6.0 km across synthetic hairpin loops, creating 11-54 m cliffs.
+        expect(Math.abs(hit.nearestS - s), `km ${km} lat ${lat * side}`).toBeLessThan(1000)
+        if (prev) {
+          expect(Math.abs(hit.height - prev.height), `jump at km ${km} lat ${lat * side}`).toBeLessThan(6.0)
+        }
+        prev = hit
+      }
+    }
+  }
+}, 30_000)

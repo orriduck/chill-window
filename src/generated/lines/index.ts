@@ -59,6 +59,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 97907,
     startLiftM: 202.6587,
     loadProfile: () => import('./buffalo-rochester/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./buffalo-rochester/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 97907, fitM: [12000,84000], easeOutM: 0 },
     scapeToM: 96300,
     loadScape: () => import('./buffalo-rochester/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
