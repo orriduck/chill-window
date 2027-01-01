@@ -265,6 +265,8 @@ export class PortlandMotion extends Regular {
     return this.coastDirection > 0 ? 2 * rail.change - this.d - this.coastGoal : this.d - this.coastGoal
   }
   secondsToDestination(): number {
+    const fixed = this.fixedEtaSec()
+    if (fixed !== null) return fixed
     if (this.onCoast) {
       if (this.phase === 'dwelling' && this.stage !== 'coastTurn') return 0
       if (this.east) return coastSeconds(this.d, this.coastGoal, true)
@@ -332,6 +334,9 @@ export class PortlandMotion extends Regular {
   override departNow(): StationMotionEvents {
     if (!this.bostonDeparture || this.stage === 'launch') return super.departNow()
     if (!this.mayDepart()) return {}
+    return { departedFromStation: this.leavePlatform() }
+  }
+  private leavePlatform() {
     const from = this.getNextStation()
     this.hold = this.announced = false
     this.back = this.stage === 'ptcBack'
@@ -345,7 +350,83 @@ export class PortlandMotion extends Regular {
     this.phase = 'departing'
     this.dwellRemainingSec = this.dwellElapsedSec = 0
     this.publish()
-    return { departedFromStation: from }
+    return from
+  }
+  private way() {
+    const shore = this.onCoast, finalLeg = shore ? this.east || this.coastDirection < 0 : (this.stage === 'north') !== this.back,
+      sign = shore ? this.coastDirection : finalLeg ? -1 : 1
+    const goal = shore ? (finalLeg ? this.coastGoal : rail.change) : finalLeg ? (this.back ? 0 : rail.end) : rail.stop
+    return { shore, finalLeg, sign, goal }
+  }
+  protected override lineLimitMs(runM: number) {
+    if (!this.bostonDeparture) return super.lineLimitMs(runM)
+    const { shore, sign } = this.way(), leg = this.stage === 'north' ? 'north' : 'west'
+    // On return, brake before entering the tighter limit at Tower 1.
+    return shore ? coastLimit(this.d + sign * runM, this.shoreTrack, sign) : this.back
+      ? Math.min(portlandLimitMs(leg, this.d, true), portlandLimitMs(leg, this.d + sign * runM, true))
+      : portlandLimitMs(leg, this.d)
+  }
+  protected override metresToHalt() {
+    if (!this.bostonDeparture) return super.metresToHalt()
+    const { goal, sign } = this.way()
+    return (goal - this.d) * sign
+  }
+  /** Stands at the end of this run. Returns the station there, or null where the train only turns. */
+  private halt() {
+    const { shore, finalLeg, sign, goal } = this.way()
+    if (sign === 1) this.backM += goal - this.d
+    this.d = goal
+    this.speedMs =
+      this.accelerationMs2 =
+      this.tractionEffort =
+      this.dwellElapsedSec =
+        0
+    this.phase = 'dwelling'
+    this.dwellRemainingSec = finalLeg ? this.dwellDurationSec : TURN_SEC
+    if (!finalLeg) {
+      this.stage = shore ? 'coastTurn' : 'secured'
+      return null
+    }
+    const station = this.getNextStation()
+    if (shore ? this.east && this.nextStationIndex === BRUNSWICK && isStationOpen(BRUNSWICK) : this.back) {
+      this.bostonDeparture = false
+      super.startAtStationDwell(shore ? BRUNSWICK : SOUTH, this.dwellDurationSec)
+    } else if (shore) {
+      this.stage = this.east ? this.nextStationIndex === BRUNSWICK ? 'brunswick' : 'freBack'
+        : this.nextStationIndex === FREEPORT ? 'freeport' : 'ptcBack'
+    } else this.stage = 'end'
+    return station
+  }
+  private leaveTurn() {
+    this.stage = this.stage !== 'coastTurn' ? this.back ? 'west' : 'north' : this.nextStationIndex === FREEPORT ? 'coast' : 'spur'
+    this.phase = 'departing'
+  }
+  protected override runPastStops(metres: number): number {
+    if (!this.bostonDeparture) {
+      const inbound = this.heading < 0, rest = super.runPastStops(metres)
+      if (this.phase === 'dwelling') this.joinBranchHere(inbound)
+      return rest
+    }
+    if (this.stage === 'launch') {
+      this.stage = 'west'
+      this.nextStationIndex = PORTLAND
+      this.hold = false
+      this.dwellRemainingSec = this.dwellElapsedSec = 0
+    } else if (this.turning || this.stage === 'coastTurn') this.leaveTurn()
+    else if (this.phase === 'dwelling') this.leavePlatform()
+    this.phase = 'cruising'
+    const { sign } = this.way(), left = this.metresToHalt(), run = Math.min(metres, left)
+    this.d += sign * run
+    if (sign === 1) this.backM += run
+    if (metres > left) this.halt()
+    if (this.bostonDeparture) this.publish()
+    return metres - run
+  }
+  /** At South and at Brunswick the ride goes over to the branch. */
+  private joinBranchHere(inbound: boolean) {
+    const { index } = this.getNextStation()
+    if (index === SOUTH) this.joinBranch()
+    else if (index === BRUNSWICK && inbound) this.joinBranchAtBrunswick()
   }
   override step(seconds: number): StationMotionEvents {
     if (!this.bostonDeparture) {
@@ -353,12 +434,15 @@ export class PortlandMotion extends Regular {
       const events = super.step(seconds)
       // The last few centimetres snap to the platform without calling advance().
       if (events.arrivedAtStation && inbound) this.backM += previousS - this.s
-      if (events.arrivedAtStation?.index === SOUTH) this.joinBranch()
-      else if (events.arrivedAtStation?.index === BRUNSWICK && inbound) this.joinBranchAtBrunswick()
+      if (events.arrivedAtStation) this.joinBranchHere(inbound)
       return events
     }
     const events: StationMotionEvents = {}
-    if (!Number.isFinite(seconds) || seconds <= 0) return events
+    if (!Number.isFinite(seconds)) return events
+    seconds = this.stepFixedSpeed(seconds)
+    if (seconds <= 0) return events
+    // The fixed speed can end on the other line.
+    if (!this.bostonDeparture) return super.step(seconds)
     if (this.phase === 'dwelling' && this.hold) {
       this.dwellElapsedSec += seconds
       return events
@@ -369,10 +453,7 @@ export class PortlandMotion extends Regular {
     for (let i = 0; i < wholeTicks; i++) {
       if (this.stage === 'coastTurn') {
         this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
-        if (!this.dwellRemainingSec) {
-          this.stage = this.nextStationIndex === FREEPORT ? 'coast' : 'spur'
-          this.phase = 'departing'
-        }
+        if (!this.dwellRemainingSec) this.leaveTurn()
         continue
       }
       if (this.stage === 'end' || this.stage === 'freeport' || this.stage === 'ptcBack' || this.stage === 'freBack' || this.stage === 'brunswick') {
@@ -399,62 +480,25 @@ export class PortlandMotion extends Regular {
         this.dwellElapsedSec += dt
         if (this.dwellRemainingSec <= TURN_SEC / 2) this.stage = 'changed'
         if (this.dwellRemainingSec === 0) {
-          this.stage = this.back ? 'west' : 'north'
-          this.phase = 'departing'
+          this.leaveTurn()
           this.dwellElapsedSec = 0
         }
         continue
       }
-      const shore = this.onCoast, north: boolean = this.stage === 'north',
-        finalLeg = shore ? this.east || this.coastDirection < 0 : north !== this.back,
-        sign = shore ? this.coastDirection : finalLeg ? -1 : 1
-      const goal = shore ? (finalLeg ? this.coastGoal : rail.change) : finalLeg ? (this.back ? 0 : rail.end) : rail.stop
-      const left = (goal - this.d) * sign,
+      const { finalLeg, sign } = this.way(),
+        left = this.metresToHalt(),
         h = brake * dt,
         v = this.speedMs,
-        leg = north ? 'north' : 'west',
-        // On return, brake before entering the tighter limit at Tower 1.
-        limit = shore ? coastLimit(this.d + sign * v * dt, this.shoreTrack, sign) : this.back
-          ? Math.min(portlandLimitMs(leg, this.d, true), portlandLimitMs(leg, this.d + sign * v * dt, true))
-          : portlandLimitMs(leg, this.d)
+        limit = this.lineLimitMs(v * dt)
       const envelope = (Math.sqrt(Math.max(0, h * h + 8 * brake * left - 4 * h * v)) - h) / 2
       if (envelope <= 0) {
         if (left > h * dt + 1e-7 || v > h + 1e-6) throw Error('Brake envelope')
-        if (sign === 1) this.backM += left
-        this.d = goal
-        this.speedMs =
-          this.accelerationMs2 =
-          this.tractionEffort =
-          this.dwellElapsedSec =
-            0
-        this.phase = 'dwelling'
-        this.dwellRemainingSec = finalLeg ? this.dwellDurationSec : TURN_SEC
-        if (!finalLeg) {
-          this.stage = shore ? 'coastTurn' : 'secured'
-          continue
-        }
-        events.arrivedAtStation = this.getNextStation()
-        if (shore) {
-          if (this.east && this.nextStationIndex === BRUNSWICK && isStationOpen(BRUNSWICK)) {
-            this.bostonDeparture = false
-            super.startAtStationDwell(BRUNSWICK, this.dwellDurationSec)
-            this.dwellElapsedSec = (wholeTicks - i - 1) * dt
-            this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - this.dwellElapsedSec)
-            return events
-          }
-          this.stage = this.east ? this.nextStationIndex === BRUNSWICK ? 'brunswick' : 'freBack'
-            : this.nextStationIndex === FREEPORT ? 'freeport' : 'ptcBack'
-          continue
-        }
-        if (this.back) {
-          this.bostonDeparture = false
-          super.startAtStationDwell(SOUTH, this.dwellDurationSec)
-          this.dwellElapsedSec = (wholeTicks - i - 1) * dt
-          this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - this.dwellElapsedSec)
-          return events
-        }
-        this.stage = 'end'
-        continue
+        const station = this.halt()
+        if (station) events.arrivedAtStation = station
+        if (this.bostonDeparture) continue
+        this.dwellElapsedSec = (wholeTicks - i - 1) * dt
+        this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - this.dwellElapsedSec)
+        return events
       }
       if (finalLeg && !this.announced && left <= APPROACH_TRIGGER_M) {
         this.announced = true
