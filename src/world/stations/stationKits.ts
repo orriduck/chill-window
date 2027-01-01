@@ -76,6 +76,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'la-malbaie',
   'tadoussac',
   'baie-comeau',
+  'sept-iles',
   'denver-union'
 ]
 

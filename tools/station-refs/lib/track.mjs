@@ -453,7 +453,31 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     inbound: { line: round(resample(inbound.pts, 25)), maxErrM: +legIn.maxErrM.toFixed(1), p90ErrM: +legIn.p90ErrM.toFixed(1), kappa: legIn.kappa.map((k) => Math.round(k * 1e6)) },
     outbound: { line: round(resample(outbound.pts, 25)), maxErrM: +legOut.maxErrM.toFixed(1), p90ErrM: +legOut.p90ErrM.toFixed(1), kappa: legOut.kappa.map((k) => Math.round(k * 1e6)) }
   }
-  if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE)
+  // On the tight Arnaud departure the fitted bins need headroom for the
+  // spline's pursuit-lag correction. Keep the rendered radius above 190 m.
+  const fitLimit = st.id === 'sept-iles' ? 1 / 200 : REAL_MAX_CURVATURE
+  if (st.id === 'sept-iles') {
+    // Round the apex into both transition curves, preserving the cumulative
+    // heading and its first moment before settling the surveyed alignment.
+    const bins = out.outbound.kappa
+    const floor = -Math.round(fitLimit * 1e6)
+    for (let i = 0; i < bins.length; i++) {
+      const excess = floor - bins[i]
+      if (excess <= 0) continue
+      const room = Array.from({ length: 16 }, (_, j) =>
+        Math.max(0, Math.min(60, bins[i - j - 1] - floor, bins[i + j + 1] - floor)))
+      const total = room.reduce((a, b) => a + b, 0)
+      if (total * 2 < excess) throw new Error('Check the Sept-Îles transition lengths')
+      bins[i] = floor
+      for (let j = 0; j < room.length; j++) {
+        const delta = room[j] * excess / (2 * total)
+        bins[i - j - 1] -= delta
+        bins[i + j + 1] -= delta
+      }
+    }
+    out.outbound.kappa = bins.map(Math.round)
+  }
+  if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, fitLimit)
   if (st.id === 'quebec-city' && terminus && settle) {
     // Fit the tight opposing curves as a pair. Preserve the 490 m shared stub
     // and the inbound VIA table, and check the rounded fit on the actual spline.

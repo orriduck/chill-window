@@ -1,0 +1,68 @@
+{
+  "from": "port-cartier",
+  "to": "sept-iles",
+  "legM": 39666,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles relative relief, estimated rail grades",
+  "railCredit": "Proposed Côte-Nord link to the Tshiuetin platform, © OpenStreetMap contributors (ODbL)",
+  "openSide": -1,
+  "leadM": 0,
+  "trace": {
+    "stop": "port-cartier", "source": "terrarium", "maxGrade": 18,
+    "segments": [
+      {"startM":0,"endM":2400,"status":"Cartier alignment from way 73905790 through the port yard"},
+      {"startM":2400,"endM":39555,"status":"proposed coastal connection via Pointe-Noire"},
+      {"startM":39555,"endM":39666,"status":"Tshiuetin platform track, way 768000539"}
+    ],
+    "bridges": [[20700,22800],[27700,38700]],
+    "via": [
+      [50.0332647,-66.8274365], [50.0323737,-66.8250049], [50.0315297,-66.8225321],
+      [50.0312770,-66.8197888], [50.0311680,-66.8141918], [50.0312251,-66.8114065],
+      [50.0316968,-66.8087040], [50.0331039,-66.8005939], [50.0340462,-66.7951885],
+      [50.0398,-66.7831], [50.0512,-66.7710], [50.0655,-66.7482],
+      [50.0839,-66.7340], [50.1045,-66.7146], [50.1191,-66.6876],
+      [50.1287,-66.6581], [50.1351,-66.6271], [50.1452,-66.6005],
+      [50.1530,-66.5689], [50.1592,-66.5398], [50.1659,-66.5097],
+      [50.1764,-66.4641], [50.1848,-66.4198], [50.1937,-66.3878],
+      [50.19765,-66.3719], [50.2001182,-66.3669225], [50.2007416,-66.3657056]
+    ]
+  },
+  "profile": {
+    "lazy": true, "secondDifferences": true,
+    "path": "proposed Port-Cartier to Pointe-Noire alignment, bay crossing and OSM platform way 768000539",
+    "reachM": 39666, "kitCoverM": 0, "kitEndCoverM": 250,
+    "sharedM": 0, "partM": 0, "lowM": 0, "sigmaM": 100
+  },
+  "arrive": {"surveyM":39666,"fitM":[8000,31666],"easeOutM":8000},
+  "scape": {
+    "lazy": true, "fromM": 200, "toM":39400, "stepM": 100, "box": [645000,5533000,696000,5572000],
+    "deckGroundM": [[20700,22800],[27700,38700]],
+    "lakes": [{"names":["Baie des Sept Îles"],"levelM":0.01,"overStopM":-17.99,"fromM":200,"toM":39400,"crossingM":33000}]
+  },
+  "towns": {
+    "fromM": 1500, "toM":38166, "farLeftM": 850, "farRightM": 850, "buildingTags": true,
+    "looks": [[0,"new_england"]], "riversFromM": 1500, "riversToM":38166,
+    "rivers": {"Rivière Brochu":45,"Rivière Brochu Est":16,"Rivière Brochu Ouest":18,"Petite rivière Sainte-Marguerite":16}
+  },
+  "crossings": {
+    "source": "terrarium", "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over":[[1500,38166]], "under":[[1500,38166]],
+    "relativeLevelRanges":[[1500,38166]], "inferredLevelRanges":[[1500,38166]], "gradedLevelRanges":[[1500,38166,0.05]],
+    "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "roadGrades":[
+      [16,55,13245,-73,3,13281,-95,2.4,13327.5,-122,2.2,13377.5,-151,2,13427.5,-180.5,2.4],
+      [25,90,13705,537,-16.4,13801,527,-15.8],
+      [24,85,19470,354,-5.3,19545,369,-5.5],
+      [26,90,20265,378,-5.5,20301,388,-5.6,20322,385,-5.5,20370,360,-5.6],
+      [20,65,20730,195,-8.1,20774,175,-8.4,20800,155,-8.6],
+      [21,65,23029,366,-11.1,23050,295,-10.9]
+    ],
+    "vergeGrades":[
+      [14,45,22530,-90,-2.4,22583,-48,-2.5,22598,-36,-2.9,22644.5,-10,-4.2,22660,-1.5,-4.3,22667,13,-4.4,22693,66,-3.6],
+      [15,48,20791,-78.5,1.9,20781.5,-37,-2.1,20779.5,-9.5,-4.8,20779,0,-5.3,20778.5,15,-6,20778,20,-5.7,20775,45,-5,20772,80,-3]
+    ],
+    "subways": [], "gradeSeparatedRoadsOnly": true, "mappedRiverBridges": true,
+    "trimLevelBridges": true, "trackSpacingM": 4.2
+  },
+  "roads": {"fromM":1500, "toM":38166, "reachM":[[0,700],[18000,1000],[24000,1000],[38166,800]], "widths": "mapped", "skipDriveways": true, "skipDeadEndService": true}
+}

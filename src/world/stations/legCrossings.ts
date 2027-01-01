@@ -26,6 +26,8 @@ export interface CrossingPlace {
   dryM: number
   /** Use weathered painted steel plate girders & dressed granite abutments (e.g. Northeast Corridor). */
   steelBridges?: boolean
+  /** Open tidal decks with wind screens and paired concrete columns. */
+  tidalSpan?: boolean
   /** Electrified overhead catenary territory (adds wire-protection screens on road overbridges). Defaults to true. */
   electrified?: boolean
   /** Suppress generic rail bridge girders, abutments, and piers when a dedicated sculpted bridge landmark GLB spans this crossing. */
@@ -1580,10 +1582,20 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
       if (c.yard?.includes(f)) continue
       quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, beamCol, SURF_PLAIN)
       quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], capCol, SURF_PLAIN)
-      for (const h of [0.45, RAIL_TOP_M - 0.1]) for (const g of [o, inner]) quad(acc, [move(p, -0.15, h - 0.05), move(q, -0.15, h - 0.05), move(q, -0.15, h), move(p, -0.15, h)], g, STEEL, SURF_PLAIN)
-      for (let u = 0; u < len; u += 2) {
+      // The tidal spans use open steel wind screens. Gaps between the slats
+      // and a low top rail keep the water visible from a seated window.
+      const top = at.tidalSpan ? 1.72 : RAIL_TOP_M - 0.1
+      const rails = at.tidalSpan ? [0.23, 0.54, 0.85, 1.16, 1.47, top] : [0.45, top]
+      const thickness = at.tidalSpan ? 0.15 : 0.05
+      for (const h of rails) {
+        const face = [move(p, -0.15, h - thickness), move(q, -0.15, h - thickness), move(q, -0.15, h), move(p, -0.15, h)]
+        for (const normal of [o, inner]) quad(acc, face, normal, at.tidalSpan && h !== top ? SCREEN : STEEL, SURF_PLAIN)
+      }
+      if (at.tidalSpan) quad(acc, [move(p, -0.26, top), move(q, -0.26, top), move(q, -0.04, top), move(p, -0.04, top)], [0, 1, 0], STEEL, SURF_PLAIN)
+      const post = at.tidalSpan ? 0.08 : 0.03
+      for (let u = 0; u < len; u += at.tidalSpan ? len / 2 : 2) {
         const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
-        block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * 0.03, z: z + l * 0.03 })), y - 0.08, y + RAIL_TOP_M - 0.1, STEEL, SURF_PLAIN)
+        block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * post, z: z + l * post })), y - 0.08, y + top, STEEL, SURF_PLAIN)
       }
     }
     // Take both faces to the same skewed edges as the girders, including the abutment seats.
@@ -1615,10 +1627,10 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
       const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
       block(acc, ring, Math.min(baseFoot, seat - 2), seat, abutCol, abutCode)
     }
-    const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
+    const count = Math.ceil((b - a) / (at.tidalSpan ? 32 : PIER_PITCH_M)) - 1
     for (let k = 1; k <= count; k++) {
       let off = a + ((b - a) * k) / (count + 1)
-      const pierHalf = 0.85
+      const pierHalf = at.tidalSpan ? 1.35 : 0.85
       for (const s of streets) if (Math.abs(off - s.at) < s.half + 0.35) off = off < s.at ? s.at - s.half - 0.35 : s.at + s.half + 0.35
       if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half + 0.25)) continue
       const ring = [place(left + 0.75, off - pierHalf), place(right - 0.75, off - pierHalf), place(right - 0.75, off + pierHalf), place(left + 0.75, off + pierHalf)]
@@ -1631,7 +1643,9 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
         CONCRETE,
         EDGE_CONCRETE_CODE,
         capCol,
-        { footGrow: 0.34, footH: 1.3, capGrow: 0.26, capH: 0.7 }
+        at.tidalSpan
+          ? { allowBent: true, footGrow: 0.65, footH: 2.2, capGrow: 0.6, capH: 1.6 }
+          : { footGrow: 0.34, footH: 1.3, capGrow: 0.26, capH: 0.7 }
       )
     }
   }

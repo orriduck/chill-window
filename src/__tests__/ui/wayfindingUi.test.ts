@@ -44,7 +44,7 @@ describe('wayfinding station directory', () => {
     expect(row('saint-georges-qc')).toContain('To Québec City')
     expect(row('quebec-city')).toContain('To La Malbaie')
     expect(row('la-malbaie')).toContain('To Tadoussac')
-    expect(row('port-cartier')).toContain('Back to Baie-Comeau')
+    expect(row('sept-iles')).toContain('Back to Port-Cartier')
   })
 
   it('finds countries and local names, ignoring accents and case without changing route order', () => {

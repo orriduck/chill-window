@@ -42,7 +42,7 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     // its public network to the Québec extract, excluding service roads.
     const publicRoads = roads.filter((road) => road.cls < 9)
     if (line.id === 'la-malbaie-tadoussac') expect(publicRoads.length).toBeGreaterThanOrEqual(221)
-    else if (line.id === 'baie-comeau-port-cartier') {
+    else if (line.id === 'baie-comeau-port-cartier' || line.id === 'port-cartier-sept-iles') {
       // The bay crossing leaves town immediately. The forest reach has 40 public
       // street runs outside the station kits and separately modelled crossings.
       // Check coverage too, so splitting a road cannot hide a lost stretch.
@@ -52,8 +52,11 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
           lengthM += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
         }
       }
-      expect(publicRoads.length).toBeGreaterThanOrEqual(40)
-      expect(lengthM).toBeGreaterThan(20_500)
+      // The last 39.7 km include two tidal spans. The Québec extract
+      // supplies 76 public runs covering 37.05 km outside the station kits.
+      const septIles = line.id === 'port-cartier-sept-iles'
+      expect(publicRoads.length).toBeGreaterThanOrEqual(septIles ? 76 : 40)
+      expect(lengthM).toBeGreaterThan(septIles ? 37_000 : 20_500)
     } else expect(publicRoads.length).toBeGreaterThan(minPublicRoads)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
@@ -440,14 +443,14 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
 
   it('leaves room for the trains and for the traffic below them', () => {
     // `jackman-me-saint-georges-qc` crosses the 12 km Boundary Mountains Tunnel and Maine–Québec forest (23 OSM crossings).
-    const minimum = line.id === 'la-malbaie-tadoussac' ? 26 : line.id === 'jackman-me-saint-georges-qc' ? 20 : 45
+    const minimum = line.id === 'port-cartier-sept-iles' ? 14 : line.id === 'la-malbaie-tadoussac' ? 26 : line.id === 'jackman-me-saint-georges-qc' ? 20 : 45
     expect(list.length).toBeGreaterThanOrEqual(minimum)
     const faults: string[] = []
     const clear = (at: string, from: number, to: number, build: (acc: Built) => void) => faults.push(...inTrain(from - 60, to + 60, build).slice(0, 1).map((hit) => `${at} stands in the way of a train: ${hit}`))
     for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, m.past, m.past, (acc) => buildMouth(acc, m, place))
     for (const c of list) {
       const at = `${c.kind} at ${Math.round(c.points[c.mid].past)} m`
-      clear(at, c.from, c.to, (acc) => buildCrossing(acc, c, list, place))
+      clear(at, c.from, c.to, (acc) => buildCrossing(acc, c, list, line.id === 'port-cartier-sept-iles' && c.kind === 'water' ? { ...place, tidalSpan: true } : place))
       if (c.kind === 'under' && !c.low && c.crossesRail !== false) for (const lat of [-4, 2, 8]) {
         const street = crossingAt(c, lat)
         // A path beside a lake cannot go lower than its water.

@@ -1425,6 +1425,22 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     trunk: 'Côte-Nord · Port-Cartier',
     inKind: 'wilderness-overland'
   },
+  {
+    id: 'sept-iles',
+    name: 'Sept-Îles',
+    country: 'Canada',
+    lat: 50.2007416,
+    lon: -66.3657056,
+    tz: -5,
+    iana: 'America/Toronto',
+    elevM: 12,
+    profile: 'maritime-atlantic',
+    region: 'maritimes',
+    tier: 'hub',
+    operator: 'Transport ferroviaire Tshiuetin',
+    trunk: 'Québec North Shore and Labrador',
+    inKind: 'wilderness-overland'
+  },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },

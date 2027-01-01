@@ -405,6 +405,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":11615,"halfSpanM":180,"depthM":22,"sideM":16}]
   },
   {
+    id: 'port-cartier-sept-iles',
+    from: 'port-cartier',
+    to: 'sept-iles',
+    openSide: -1,
+    leadM: 0,
+    legM: 39666,
+    loadProfile: () => import('./port-cartier-sept-iles/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./port-cartier-sept-iles/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 39666, fitM: [8000,31666], easeOutM: 8000 },
+    scapeToM: 39400,
+    loadScape: () => import('./port-cartier-sept-iles/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,39400,-17.99]] })),
+    loadCrossings: () => import('./port-cartier-sept-iles/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./port-cartier-sept-iles/rivers').then((m) => m.RIVERS),
+    towns: () => import('./port-cartier-sept-iles/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./port-cartier-sept-iles/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'portland-freeport',
     from: 'portland-me',
     to: 'freeport',

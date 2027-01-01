@@ -3023,6 +3023,21 @@
    "committedBytes": 106638,
    "bytes": 90545,
    "png": 12843
+  },
+  "sept-iles": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "name-match",
+   "offsetFromTableM": 6,
+   "buildings": 406,
+   "rings": {
+    "A": 8,
+    "B": 398,
+    "C": 205
+   },
+   "committedBytes": 121481,
+   "bytes": 93321,
+   "png": 19779
   }
  },
  "visual": {

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "sept-iles",
+  "name": "Sept-Îles",
+  "tier": "tier1-hub",
+  "layout": "through",
+  "routeStationNumber": 173,
+  "travelBearingDeg": 51.3,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 1,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM":-211,"alongMaxM":48,"leftMinM":1.68,"leftMaxM":48},
+  "platforms": [
+    {"name":"platform0","role":"player","alongMin":-205,"alongMax":48,"leftMin":1.68,"leftMax":6.5}
+  ],
+  "excludeBoxes": [
+    {"name":"hall","alongMin":-20,"alongMax":20,"leftMin":6.5,"leftMax":48},
+    {"name":"platform0","alongMin":-211,"alongMax":48,"leftMin":1.65,"leftMax":6.5}
+  ],
+  "headhouse": {
+    "osmId":"way/72655232",
+    "style":"Orange ribbed metal passenger and baggage hall with a low snow roof and glazed central entrances. Heights and bay divisions estimated.",
+    "plinthDepthM":-2.4,
+    "eaveM":6.2,
+    "roofTopM":8.4
+  },
+  "signageAndFurniture": {
+    "operator":"Transport ferroviaire Tshiuetin",
+    "signPhotoRef":"https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg",
+    "signStyle":"via-rail-canada",
+    "trackLabels":["Voie 1"],
+    "verified":"estimated"
+  }
+}
