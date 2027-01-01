@@ -42,13 +42,17 @@ function cleveland() {
 
 function heights(mesh: ReturnType<typeof newAcc>, placer: KitPlacer, along: number, left: number) {
   const ray = new Ray(new Vector3(placer.fx * along + placer.lx * left, 40, placer.fz * along + placer.lz * left), new Vector3(0, -1, 0))
+  return hits(mesh, ray)
+}
+
+function hits(mesh: ReturnType<typeof newAcc>, ray: Ray, reach = Infinity) {
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
   const ys: number[] = []
   for (let i = 0; i < mesh.idx.length; i += 3) {
     a.fromArray(mesh.pos, 3 * mesh.idx[i])
     b.fromArray(mesh.pos, 3 * mesh.idx[i + 1])
     c.fromArray(mesh.pos, 3 * mesh.idx[i + 2])
-    if (ray.intersectTriangle(a, b, c, false, hit)) ys.push(hit.y)
+    if (ray.intersectTriangle(a, b, c, false, hit) && ray.origin.distanceTo(hit) < reach) ys.push(hit.y)
   }
   return ys
 }
@@ -64,9 +68,12 @@ it('leaves an open channel below both tracks on the Cuyahoga lift', () => {
   Array.from(buildWater(kit, placer, water, 10500))
   for (const right of [0, 4]) {
     expect(applyCrossings(0, leg.startS + centre, right, 0)).toBeLessThan(-5)
-    const surface = heights(water, placer, -1235, 56 - right)
-    expect(Math.max(...surface)).toBeCloseTo(-4.7, 1)
   }
+  // A local dip in the quay surface exposes a crack between it and the
+  // adjoining water. The cut belongs to the bed alone.
+  const levels = [0, 20, 40, 52, 56, 75, 100].map(left => Math.max(...heights(water, placer, -1235, left)))
+  expect(Math.max(...levels)).toBeLessThan(-0.3)
+  expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(0.15)
 }, 20_000)
 
 it('carries both Waterfront tracks above the main line without ballast banks', () => {
@@ -113,4 +120,30 @@ it('keeps the West 3rd walk, East 9th and Shoreway above the tracks and the lowe
   const walk = heights(roads, placer, -906, -182)
   expect(Math.max(...walk) - Math.min(...walk)).toBeGreaterThan(7)
   expect(heights(roads, placer, -950, 9).some(h => h > -1 && h < 0)).toBe(true)
+}, 30_000)
+
+it('joins the West 3rd and East 9th decks to their lakefront junctions without a drop', () => {
+  const { kit, placer, ex } = cleveland()
+  const roads = newAcc()
+  Array.from(buildRoads(kit, placer, ex, roads, 2000, { roadGraph: loadStationRoadGraph('cleveland'), omitCorridorRoads: true }))
+  for (const along of [-357, 334]) {
+    const road = [24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72]
+      .map(left => Math.max(...heights(roads, placer, along, left)))
+    for (let i = 1; i < road.length; i++) expect(Math.abs(road[i] - road[i - 1])).toBeLessThan(0.65)
+  }
+  const port = heights(roads, placer, -357, 58)
+  expect(Math.max(...port) - Math.min(...port)).toBeGreaterThan(4.5)
+  // A car in either lane must get through both spans without hitting a pier.
+  for (const along of [-354, -350]) {
+    const start = new Vector3(placer.fx * along - placer.lx * 65, 5, placer.fz * along - placer.lz * 65)
+    expect(hits(roads, new Ray(start, new Vector3(-placer.lx, 0, -placer.lz)), 26)).toHaveLength(0)
+  }
+  // The raised south ramp must still pass below both Shoreway decks.
+  for (const left of [-71, -75, -81, -85]) {
+    const crossing = heights(roads, placer, -352, left)
+    const soffit = Math.min(...crossing.filter(y => y > 5))
+    const street = Math.max(...crossing.filter(y => y <= 5))
+    expect(Number.isFinite(soffit - street)).toBe(true)
+    expect(soffit - street).toBeGreaterThan(4.6)
+  }
 }, 30_000)

@@ -3106,6 +3106,71 @@ function clipPolylineOutsideRadius(pts: [number, number][], minRadiusM: number):
   return out
 }
 
+// The station apron is flat. West 3rd and East 9th instead reach the
+// first intersections on high ground. Carry the bridge grade across the
+// setback stubs (some under a metre) and down the adjoining streets.
+function lakefrontApproaches(elev: SolvedRoadGraphElevations, edges: [number, number][][], junctions: [number, number][][]) {
+  // Street intersections in the survey frame, with estimated rise above
+  // the apron. The service lane through the port stays underneath.
+  const landings = [
+    [-357, 47, 5.5], [-357, 70, 5], [-357, 99, 3.8],
+    [-351, -88, 2.9], [-351, -99, 2.9], [-351, -108, 2.9],
+    [333, 39, 6.4], [332, 81, 5], [338, -60, 5.2]
+  ]
+  const rise = new Map<number, number>()
+  junctions.forEach((poly, j) => {
+    const landing = landings.find(([a, l]) => ringContains(poly, a, l))
+    if (landing) {
+      rise.set(j, landing[2])
+      elev.junctionDy[j] = landing[2]
+    }
+  })
+  // A bridge end and its connector have the same point, even when the
+  // bridge itself does not intersect the junction polygon.
+  const endRise = ([a, l]: [number, number], j: number) => {
+    if (Math.abs(a + 356.5) < 1 && Math.abs(l - 37.8) < 1) return 5.6
+    if (Math.abs(a + 352.4) < 1 && Math.abs(l + 51.5) < 1) return 5
+    if (Math.abs(a - 336.9) < 1 && Math.abs(l + 40.1) < 1) return 5.8
+    if (Math.abs(a - 333.8) < 1 && Math.abs(l - 27.6) < 1) return 6.4
+    if (Math.abs(a - 331) < 1 && l > 95 && l < 104) return 5
+    return rise.get(j) ?? 0
+  }
+  edges.forEach((pts, i) => {
+    if (pts.length < 2) return
+    // Both Shoreway carriageways cross the south ramp of West 3rd.
+    // Allow 3 m for the raised street, easing back to the mapped deck
+    // over 100 m on either side of the crossing.
+    if (elev.edgeIsBridge[i] && Math.abs(pts[0][0] - pts[pts.length - 1][0]) > 600) {
+      let distance = 0
+      for (let n = 1; n < pts.length; n++) {
+        const [x, y] = pts[n - 1], [u, v] = pts[n]
+        const length = Math.hypot(u - x, v - y)
+        const t = (-352 - x) / (u - x)
+        if (t >= 0 && t <= 1 && Math.abs(y + t * (v - y) + 79) < 8) {
+          const crossing = distance + t * length
+          const deck = elev.edgeDyAt[i]
+          elev.edgeDyAt[i] = (s, len) => {
+            const f = Math.min(1, Math.max(0, (Math.abs(s - crossing) - 18) / 100))
+            return deck(s, len) + 3 * (1 - f * f * (3 - 2 * f))
+          }
+          return
+        }
+        distance += length
+      }
+    }
+    const [j, k] = elev.edgeEndJunc[i]
+    const a = endRise(pts[0], j), b = endRise(pts[pts.length - 1], k)
+    if (!a && !b) return
+    if (a && b) elev.edgeIsBridge[i] = true
+    const original = elev.edgeDyAt[i]
+    elev.edgeDyAt[i] = (s, len) => {
+      const t = s / (len || 1)
+      const ramp = a && b ? a + (b - a) * t : Math.max(0, a - s * 0.08, b - (len - s) * 0.08)
+      return Math.max(ramp, original?.(s, len) ?? 0)
+    }
+  })
+}
+
 interface SolvedRoadGraphElevations {
   edgeDyAt: ((s: number, totalLen: number) => number)[]
   edgeIsBridge: boolean[]
@@ -5408,6 +5473,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   }
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
+  if (kit.id === 'cleveland') lakefrontApproaches(elev, edgePts, junctionPolys)
   const mappedTrack = trackGauge(kit, placer)
   let levelCrossings:RoadRailCrossing[]=[]
   if(kit.railGuide||rg.surfaceSurvey?.levelCrossings?.length) {
@@ -5874,7 +5940,12 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     return best
   }
   yield* layMappedDecks(mapped, kit, placer, ex, acc)
-  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, lowerRoadAt, inYard, parapets, supports, endSections, endFrames, endWidths, endLifts, endCuts:rg.surfaceSurvey?.cutSections, sourceSections:rg.surfaceSurvey?.roadSections, levelCrossings, pierExcludeBoxes: opts?.pierExcludeBoxes })
+  // The raised West 3rd approach is itself a deck, so the ground-road
+  // lookup misses it. Keep the Shoreway supports outside both kerbs.
+  const pierExcludeBoxes = kit.id === 'cleveland'
+    ? [...(opts?.pierExcludeBoxes ?? []), { along0: -360, along1: -344, left0: -96, left1: -62 }]
+    : opts?.pierExcludeBoxes
+  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, pierBlocked: mappedTrack, lowerRoadAt, inYard, parapets, supports, endSections, endFrames, endWidths, endLifts, endCuts:rg.surfaceSurvey?.cutSections, sourceSections:rg.surfaceSurvey?.roadSections, levelCrossings, pierExcludeBoxes })
 
   const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
   emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))
@@ -7159,8 +7230,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
     const level = placer.waterLevel?.(w)
-    // Only refine the lift channel. Long triangles spanning the quays would
-    // carry the Cuyahoga over the bed cut, almost up to the train.
+    // Keep the Cuyahoga continuous over the deep bed cut. The mapped
+    // river is a quay mesh, lowered another 1.1 m in the renderer.
     const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)
     // Long triangles from the Genesee bridge cut to the banks can dip
     // under the floodplain. Resolve the short transition beyond the outer deck.
@@ -7193,8 +7264,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       let idx = vertCache.get(key)
       if (idx === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        const inChannel = lift && Math.abs(a + 1227) < 75 && Math.abs(l - 55) < 30
-        let y = inChannel ? -4.7 : level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M
+        const inChannel = lift && Math.abs(a + 1227) < 100 && Math.abs(l - 55) < 80
+        let y = inChannel ? -0.6 : level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M
         if (channel?.y !== undefined) {
           const distance = Math.hypot(x - channel.x, z - channel.z)
           // Match the surveyed opening near the tracks and meet the rest of
