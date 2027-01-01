@@ -1,4 +1,4 @@
-import { buildBusCourt } from './busCourt'
+import { buildBusCourt, buildTrainWalk, PORTLAND_ENTRANCE } from './busCourt'
 import { buildPlatformEntry, type PlatformEntry } from './platformEntry'
 import type { Group } from 'three/webgpu'
 import { buildStreetSpan, type StreetSpan } from './streetSpan'
@@ -14,7 +14,7 @@ type BuildingKind = 'works' | 'garage' | 'house' | 'shed' | 'church' | 'plant' |
 interface Building {
   p: number[]; kind: BuildingKind; h: number
   /** OSM way represented in the station's optional Blender frontage model. */
-  frontage?: number
+  frontage?: number; walk?: boolean
   wall?: Surface; color?: string; roof?: string; roofColor?: string; eave?: number; cupolas?: number; gable?: string; post?: string
   /** Height of the underside of a building over the tracks. */
   base?: number
@@ -36,7 +36,7 @@ export interface StationPlan {
   buildings: Building[]; parts: Part[]
   /** Hall over both tracks and the platform at the right, in metres along the line. */
   hall?: [number, number]
-  roads: { p: number[]; w: number; main?: boolean; h?: number[]; bridge?: boolean; span?: StreetSpan }[]
+  roads: { p: number[]; w: number; main?: boolean; crossing?: boolean; h?: number[]; bridge?: boolean; span?: StreetSpan }[]
   paths: number[][]; parking: number[][]; water: number[][]; tracks: number[][]; fences: number[][]
   platforms: { p: number[]; line?: boolean }[]
   /** Platforms that the map does not show as an outline. */
@@ -191,6 +191,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 /** The same work in small steps, so that a moving train keeps its frame rate. */
 export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean, clearRoad?: (x: number, z: number) => boolean, landAt?: (along: number, left: number) => number): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
+  const portland = name === 'r2-portland-transportation-center'
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
   const lastAlong = firstAlong + rail.length - 1, { toRail, fromRail } = railFrame(rail, firstAlong)
@@ -245,9 +246,15 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     const steps = Math.max(1, Math.round((d.to - d.from) / 6)), s = d.side
     const y = top
     const access = accessFor(s)
+    const bays = portland && s < 0 ? plan.buildings.filter(b => b.walk) : []
+    const joint = (i: number) => {
+      const a = d.from + (d.to - d.from) * i / steps
+      if (!bays.length || Math.abs(a - PORTLAND_ENTRANCE) > 6) return a
+      return PORTLAND_ENTRANCE + (a <= PORTLAND_ENTRANCE ? -4 : 4)
+    }
     if (access) walks.push(...buildPlatformEntry(m, fromRail, access, d.outer, y, GROUND))
     for (let i = 0; i < steps; i++) {
-      const a = d.from + (d.to - d.from) * i / steps, b = d.from + (d.to - d.from) * (i + 1) / steps
+      const a = joint(i), b = joint(i + 1)
       const strip = (surface: Surface, l0: number, l1: number, h: number, hex?: string) =>
         m.cap(surface, [fromRail(a, l0), fromRail(b, l0), fromRail(b, l1), fromRail(a, l1)], h, hex)
       strip('paint', d.inner, d.inner + s * 0.12, y, '#c4c0b6')
@@ -260,7 +267,11 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
       face(d.inner, s > 0)
       face(d.outer, s < 0)
-      if (plan.high && !plan.hall && !access) {
+      if (bays.length && a <= PORTLAND_ENTRANCE && b > PORTLAND_ENTRANCE) {
+        walks.push(...buildTrainWalk(m, bays, [fromRail(a, d.outer), fromRail(b, d.outer)], GROUND, top))
+        const post = fromRail(a, d.outer - s * 0.12)
+        m.bar('paint', [post[0], y, post[1]], [post[0], y + 1.075, post[1]], 0.05, IRON)
+      } else if (plan.high && !plan.hall && !access) {
         const railL = d.outer - s * 0.12
         const post = fromRail(a, railL)
         m.bar('paint', [post[0], y, post[1]], [post[0], y + 1.075, post[1]], 0.05, IRON)
@@ -280,6 +291,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       else m.wall('paint', q, p, GROUND - 0.6, y, '#aaa69c')
     }
     for (let a = d.from + 9; a < d.to - 4; a += 22) {
+      // The gabled canopy has its own lights and posts.
+      if (portland && a + 9 > -69 && a < -37) continue
       if (access && a + 9 > access.opening[0] && a < access.rampEnd) continue
       const back = d.outer - s * 0.35, [x, z] = fromRail(a, back), r = rail[Math.round(a - firstAlong)]
       if (!plan.hall) lamp(m, x, y, z, [-r[2] * s, -r[3] * s])
@@ -375,7 +388,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const lots = plan.parking.map(points)
   const buildings = plan.buildings.map(b => ({ ...b, ring: orient(points(b.p)) }))
   for (const b of buildings) {
-    // The game has two tracks everywhere. A depot beside a single track moves out behind the platform.
+    // Keep the depot behind the outer edge of its platform.
     if (b.kind === 'depot' || b.kind === 'roof' && b.roof) {
       const at = b.ring.map(([x, z]) => toRail(x, z)), s = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1
       const from = Math.min(...at.map(q => q.along)), to = Math.max(...at.map(q => q.along))
@@ -395,8 +408,15 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     return Math.abs(left) < reach && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > track2) && !onDeck(along, left)
   }
 
-  const portland = name === 'r2-portland-transportation-center'
-  if (portland) walks.push(buildBusCourt(m, GROUND))
+  if (portland) {
+    walks.push(buildBusCourt(m, GROUND))
+    // Thompson's Point freight apron between the two pairs of stub sidings.
+    for (const [inner, outer] of [[6.7, 8.6], [14.6, 17.1]]) {
+      const strip = [fromRail(-150, inner), fromRail(-39, inner), fromRail(-39, outer), fromRail(-150, outer)]
+      m.cap('stone', strip, GROUND + 0.035, '#8e877d')
+      walks.push(strip.flat())
+    }
+  }
   for (const lot of lots) {
     yield
     // The far edge of the Portland commuter lot is 158 m off the line.
@@ -459,6 +479,12 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       buildStreetSpan(m, row, road.w, lift(0), road.span)
       continue
     }
+    // Thompsons Point Road crosses both tracks at grade. A single inset
+    // slab carries the road through the flangeway, below the rail heads.
+    if (road.crossing) {
+      ribbon(row, road.w, () => -0.045, 'asphalt_platform', undefined, inReach)
+      continue
+    }
     const raised = h?.some(v => v > 0.4)
     const keep = raised
       ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, 4.5))
@@ -484,7 +510,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         const ya = lift(i - 1) + (lift(i) - lift(i - 1)) * k / parts, yb = lift(i - 1) + (lift(i) - lift(i - 1)) * (k + 1) / parts
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, near = gap(toRail(mx, mz).left), was = open
         if (Math.max(ya, yb) < 0.5 || !keep(mx, mz, Math.min(ya, yb))) { open = undefined; continue }
-        open = near < (road.bridge ? 9 : 5) || !clearOfRail(mx, mz, w + 6)
+        // I-295 also spans the parallel siding and the path behind it.
+        open = (portland && road.bridge && near < 12 + w) || near < (road.bridge ? 9 : 5) || !clearOfRail(mx, mz, w + 6)
         // The closed end of each approach, and the beams between the two.
         if (was !== undefined && was !== open && gap(toRail(...a).left) > w * 0.5 + 2.4) {
           const [f, g]: Point[] = [1, -1].map(s => [a[0] + u[1] * w * s, a[1] - u[0] * w * s])
@@ -506,7 +533,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
     }
   }
-  for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)), 1.6, true)
+  for (const path of plan.paths) {
+    if (portland && path.at(-2) === plan.platforms[0].p[2] && path.at(-1) === plan.platforms[0].p[3]) continue
+    ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)), 1.6, true)
+  }
 
   function fenceRow(row: Point[], y: number, h: number, keep = (_x: number, _z: number) => true): void {
     for (let i = 1; i < row.length; i++) {
@@ -528,9 +558,13 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   for (const b of buildings) {
     yield
     // Retain the footprint for paths, cars and vegetation even with custom walls.
-    if (frontage && b.frontage) continue
+    if (b.walk || (frontage && b.frontage)) continue
     const at = b.ring.map(([x, z]) => toRail(x, z)), closest = at.reduce((x, y) => gap(y.left) < gap(x.left) ? y : x)
-    if (at.some(q => Math.abs(q.left) > REACH_M || q.along <= firstAlong + 1 || q.along >= lastAlong - 1)) continue
+    // Keep complete footprints that straddle the end of the playable
+    // line. The depot neighbour lies just past the last sampled rail row.
+    if (portland) {
+      if (!b.ring.every(([x, z]) => Math.hypot(x, z) < 245) || Math.abs(closest.left) > REACH_M) continue
+    } else if (at.some(q => Math.abs(q.left) > REACH_M || q.along <= firstAlong + 1 || q.along >= lastAlong - 1)) continue
     if (b.kind === 'canopy' || b.kind === 'roof') {
       const from = Math.min(...at.map(q => q.along)), to = Math.max(...at.map(q => q.along))
       const lefts = at.map(q => q.left), width = Math.max(...lefts) - Math.min(...lefts)
@@ -725,6 +759,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       if (i === n && !c.entry) continue
       let post = c.entry ? a : a + (c.to - c.from) / n / 2
       if (c.entry && post > c.entry.opening[0] && post < c.entry.opening[1]) post = c.entry.opening[1] + .35
+      if (portland && Math.abs(post - PORTLAND_ENTRANCE) < 4) post = PORTLAND_ENTRANCE + 4
       for (const l of c.entry ? [-.86, .86] : c.width > 3.4 ? [-0.1, 0.62] : [0.5]) {
         const [x, z] = fromRail(post, mid + s * l * half), u = direction(post)
         const base = c.entry && l > 0 ? GROUND : top
@@ -887,7 +922,11 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   }
   const station = m.build(name)
   if (frontage) station.add(frontage)
-  yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M), plan.singleTrack)
+  // The surveyed siding continues beyond the last passenger stop. Keep it
+  // through the grade crossing and up to the next mapped tangent.
+  const sideClear = (x: number, z: number) => clearOfRail(x, z, LINE_COPY_M)
+    || (portland && toRail(x, z).along === lastAlong && Math.hypot(x, z) < 175 && toRail(x, z).left > LINE_COPY_M)
+  yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, sideClear, plan.singleTrack)
   station.userData.decks = decks.map(d => {
     const steps = Math.max(1, Math.round((d.to - d.from) / 6))
     const innerEdge = Array.from({ length: steps + 1 }, (_, i) => fromRail(d.from + (d.to - d.from) * i / steps, d.inner))

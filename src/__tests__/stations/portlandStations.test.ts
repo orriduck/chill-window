@@ -21,15 +21,15 @@ const TOP_M = 5.4
 
 describe('Boston–Portland stations', () => {
   const sites = portlandStationSites
-  const audited = new Set([...sample(sites, 5), ...sites.filter(site => site.coast)])
+  const audited = new Set([...sample(sites, 5), ...sites.filter(site => site.coast || site.pack === 'r2-portland-transportation-center')])
   it.each([...audited].map(site => [site.pack!, site] as const))('%s stays clear of the running tracks, and its ditches and fences keep off every part', (pack, site) => {
     const plan = JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')) as StationPlan
     const { rows, first } = stationRail(site)
     // Brunswick's parallel track (way 1051912444) is on the left, with
     // variable separation. Check its surveyed clearance through both points.
     const siding = new Map<number, number>()
-    if (plan.singleTrack) {
-      expect(pack).toBe('r2-brunswick')
+    if (pack === 'r2-brunswick') {
+      expect(plan.singleTrack).toBe(true)
       const path = plan.tracks.find(t => t[0] === -115.7 && t[2] === -69.9)!
       for (let k = 2; k < path.length; k += 2) {
         const [a, x] = toRail(rows, path[k - 2], path[k - 1], 0)
@@ -110,6 +110,75 @@ describe('Boston–Portland stations', () => {
     expect(street).toBeLessThan(16)
     route.leg = 'north'
     expect(route.tunnel(s)).toBe(0)
+  })
+
+  describe('Portland Transportation Center', () => {
+    const site = portlandStationSites.find(s => s.pack === 'r2-portland-transportation-center')!
+    const plan: StationPlan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8'))
+    const { rows, first } = stationRail(site)
+    const group = buildStation(site.pack!, plan, rows, first)
+    function heights(x: number, z: number, surface: string) {
+      const ray = new Raycaster(new Vector3(x, 16, z), new Vector3(0, -1, 0))
+      return ray.intersectObject(group.getObjectByName(site.pack + surface)!).map(hit => hit.point.y)
+    }
+    function at(along: number, left: number): [number, number] {
+      const [x, z, lx, lz] = rows[along - first]
+      return [x + lx * left, z + lz * left]
+    }
+
+    it('puts the tactile edge beside the passenger train, clear of its swept width', () => {
+      for (const along of [-115, -60, -5]) {
+        expect(heights(...at(along, -1.85), '_paint').at(-1)).toBeCloseTo(0.97)
+        expect(heights(...at(along, -1.65), '_paint')).toEqual([])
+      }
+    })
+
+    it('leaves an open, level passage through the railing from the enclosed walk', () => {
+      for (const z of [-13, -15, -17, -18]) expect(heights(-35, z, '_stone')[0]).toBeCloseTo(0.96)
+      const [x, z] = at(-42, -4)
+      const [, , lx, lz] = rows[-42 - first]
+      const ray = new Raycaster(new Vector3(x, 1.51, z), new Vector3(-lx, 0, -lz), 0, 3)
+      expect(ray.intersectObject(group)).toHaveLength(0)
+      expect(heights(-21, 40, '_stone')[0]).toBeGreaterThan(0)
+      expect(heights(-21, 40, '_paint')[0]).toBeGreaterThan(3)
+    })
+
+    it('keeps lamps below or outside the canopy roof', () => {
+      const mesh = group.getObjectByName(site.pack + '_lamp_glow') as Mesh
+      const p = mesh.geometry.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const [row, left] = toRail(rows, p.getX(i), p.getZ(i), p.getY(i))
+        if (row + first >= -68 && row + first <= -39 && left > -5.5 && left < -2) expect(p.getY(i)).toBeLessThan(4)
+      }
+    })
+
+    it('retains the depot neighbour, retail warehouse and flat-roofed industrial annex', () => {
+      expect(heights(39, 95, '_roof_slate')[0]).toBeGreaterThan(3)
+      expect(heights(-80, -190, '_paint')[0]).toBeGreaterThan(3)
+      expect(heights(-48, -145, '_paint')[0]).toBeGreaterThan(3)
+      expect(heights(-48, -145, '_roof_slate')).toEqual([])
+    })
+
+    it('continues the siding past Thompsons Point Road and fills the freight apron', () => {
+      expect(heights(115, 77, 'TrackBeds')).toHaveLength(1)
+      for (const left of [7.6, 15]) expect(heights(...at(-90, left), '_stone')[0]).toBeCloseTo(-0.165)
+    })
+
+    it('carries the road across both tracks just below rail height', () => {
+      for (const left of [-3, 0, 2, 4.4, 6]) expect(heights(...at(53, left), '_asphalt_platform')[0]).toBeCloseTo(-0.045)
+    })
+
+    it('leaves air between the US 1A ramp and I-295 and clearance below the decks', () => {
+      expect(heights(...at(-289, 0), '_asphalt_platform')).toEqual([])
+      for (const left of [0, 5, 8]) {
+        for (const along of [-319, -297, -286]) {
+          expect(heights(...at(along, left), '_asphalt_platform')[0]).toBeGreaterThan(6.5)
+        }
+        const [x, z] = at(-329, left), [endX, endZ] = at(-275, left)
+        const ray = new Raycaster(new Vector3(x, 3, z), new Vector3(endX - x, 0, endZ - z).normalize(), 0, 54)
+        expect(ray.intersectObject(group.getObjectByName(site.pack + '_stone')!)).toHaveLength(0)
+      }
+    })
   })
 
   it('stops at Portland with the reference coach beside the platform', () => {

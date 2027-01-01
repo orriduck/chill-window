@@ -126,10 +126,11 @@
     ]
   },
   "r2-portland-transportation-center": {
-    "high": true,
-    "coveredWalk": { "way": 660608296, "widthM": 3.2, "heightM": 3.35, "openEndM": 16 },
+    "high": true, "singleTrack": true, "rampWidthM": 5.5, "gradeCrossing": 939354263,
+    "coveredWalk": { "way": 660608296, "branch": 1598513016, "widthM": 3.2, "heightM": 3.35, "openEndM": 16 },
     "buildings": {
       "30765961": { "kind": "depot", "h": 3.6, "wall": "brick", "roof": "hip", "eave": 0.8, "cupolas": 2, "gable": "#d9cdb8", "color": "#6b3529" },
+      "856423933": { "kind": "works", "roof": "flat", "wall": "brick" },
       "856423936": { "kind": "shed", "h": 3.2 },
       "1556158009": { "kind": "canopy", "roof": "gable", "color": "#5c646c", "post": "#59493c" }
     }
