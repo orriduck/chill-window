@@ -15,7 +15,7 @@ const parts = {
   customs: ['polar-checkpoint'], fence: ['polar-perimeter'], bridge: ['polar-viaduct'],
   island: ['polar-island'], maple: ['polar-lining'], sun: ['polar-lining-b'], seam: ['polar-border']
 } as const satisfies Record<string, readonly [ModelKey, string?]>
-type Part = keyof typeof parts
+type Part = keyof typeof parts | 'collar'
 const keys = [...new Set(Object.values(parts).map(p => p[0]))]
 const url = (key: ModelKey) => ASSET_MANIFEST[key].url
 type Sample = Pick<WorldSpline, 'sampleLocal'>
@@ -75,6 +75,7 @@ export function crossingMatrices(line: Sample, start: number, at: number) {
       origin.y -= MARINE_RAIL
       put('island', new THREE.Matrix4().makeBasis(x, up, z).setPosition(origin))
     }
+    if (Math.abs(at - joint) < 1800) put('collar', fit(joint - 0.5, joint + 0.5, 1, 0.58))
     const d = side * (at - borderM)
     for (let i = Math.max(0, Math.floor((d - 520) / 6)); i < RINGS_PER_SIDE && 6 * i < d + 520; i++) {
       const m = borderM + side * (15 + 6 * i)
@@ -83,6 +84,24 @@ export function crossingMatrices(line: Sample, start: number, at: number) {
   }
   if (Math.abs(at - borderM) < 540) put('seam', fit(borderM - 12, borderM + 12, 24, 0.58))
   return out
+}
+
+// The round island vault is taller but narrower than the elliptical bore.
+// A short concrete return closes both exposed end faces above the civil deck.
+export function vaultCollar() {
+  const face = new THREE.Shape()
+  face.moveTo(-7.3, -0.3)
+  face.lineTo(-5.25, -0.3)
+  for (let i = 0; i <= 32; i++) {
+    const angle = i * Math.PI / 32
+    face.lineTo(-5.25 * Math.cos(angle), 3.12 + 4.45 * Math.sin(angle))
+  }
+  face.lineTo(5.25, -0.3)
+  face.lineTo(7.3, -0.3)
+  face.lineTo(7.3, 8.75)
+  face.lineTo(-7.3, 8.75)
+  face.closePath()
+  return new THREE.ExtrudeGeometry(face, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
 }
 
 interface Batch { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }
@@ -102,6 +121,15 @@ export class DavisCrossing {
   }
 
   private create(part: Part): Batch[] {
+    if (part === 'collar') {
+      const mesh = new THREE.InstancedMesh(vaultCollar(), new THREE.MeshStandardNodeMaterial({ color: 0x74828a, roughness: 0.86 }), 1)
+      mesh.name = 'VaultCollar'
+      mesh.receiveShadow = true
+      this.group.add(mesh)
+      const batches = [{ mesh, local: new THREE.Matrix4() }]
+      this.batches.set(part, batches)
+      return batches
+    }
     const [key, name] = parts[part]
     const template = this.assets.getRegionTemplate(url(key))
     const root = name ? template?.getObjectByName(name) : template
@@ -176,7 +204,13 @@ export class DavisCrossing {
   }
 
   dispose() {
-    for (const batches of this.batches.values()) for (const { mesh } of batches) mesh.dispose()
+    for (const [part, batches] of this.batches) for (const { mesh } of batches) {
+      mesh.dispose()
+      if (part === 'collar') {
+        mesh.geometry.dispose()
+        ;(mesh.material as THREE.Material).dispose()
+      }
+    }
     this.group.clear()
     this.batches.clear()
     for (const mat of this.paint.values()) mat.dispose()

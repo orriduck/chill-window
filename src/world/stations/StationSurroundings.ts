@@ -1398,7 +1398,13 @@ export class StationSurroundingsSystem {
     const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
-    const bankGrade = kit.id === 'new-haven-union' ? (x: number, z: number) => {
+    // An ordinary quay drops only 1.1 m. Carry the bank all the way from
+    // the graded polar station pads to the mapped coastline at sea level.
+    const polar = kit.id === 'sisimiut' || kit.id === 'qikiqtarjuaq'
+    const bankGrade = polar ? (x: number, z: number) => {
+      if (Math.hypot(x, z) > 850) return undefined
+      return this.surface.sampleTerrainHeight(kit.anchor.x + x, kit.anchor.z + z) - kit.anchor.y
+    } : kit.id === 'new-haven-union' ? (x: number, z: number) => {
       const radius = Math.hypot(x, z)
       if (Math.abs(radius - 1557) > 180 && Math.abs(radius - 2310) > 180) return undefined
       const surface = this.surface.evaluateWorldSurface(kit.anchor.x + x, kit.anchor.z + z)

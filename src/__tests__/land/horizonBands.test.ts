@@ -15,7 +15,7 @@ import {
 import { REGION_IDS, type RegionId } from '../../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import type { StationKitData } from '../../world/stations/StationKitGeometry'
-import { STATION_KIT_IDS, type StationKitPanorama } from '../../world/stations/stationKits'
+import { decodeStationKitTerrain, STATION_KIT_IDS, type StationKitPanorama } from '../../world/stations/stationKits'
 import {
   PANORAMA_GROUND_V,
   PANORAMA_HEIGHT,
@@ -90,6 +90,16 @@ describe('closed city skyline rings', () => {
       const twice = stationPanoramaShapes({ ...kit, c: [] }, frame).shapes.filter(shape => shape.distM < 4_600 && shape.topDeg > 2)
       expect(twice.length, id).toBe(0)
     }
+  })
+
+  it('keeps the graded Sisimiut hillside out of the distant skyline', () => {
+    const kit = JSON.parse(readFileSync('public/stations/sisimiut.json', 'utf8')) as StationKitData
+    const dem = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/sisimiut.terrain.json', 'utf8')))
+    const frame = { fx: 1, fz: 0, lx: 0, lz: 1, travelBearingDeg: kit.travelBearingDeg }
+    const { terrain } = stationPanoramaShapes(kit, frame, dem)
+    // The surveyed distant ridges rise to about 10°, the original pad spur reached 40°.
+    expect(Math.max(...terrain)).toBeLessThan(11)
+    expect(Math.max(...terrain)).toBeGreaterThan(5)
   })
 
   it('closes the ring round every station kit: city or hills in every column, buildings in most of them', () => {

@@ -1,5 +1,5 @@
 import type { StationKitData } from './StationKitGeometry'
-import { stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
+import { sampleStationKitTerrain, stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
 
 type PanoramaCanvas = HTMLCanvasElement | OffscreenCanvas
 const terrainLayers = new WeakMap<PanoramaCanvas, PanoramaCanvas>()
@@ -283,7 +283,23 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
   shapes.sort((p, q) => q.distM - p.distM)
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
-  silhouetteColumns(kit.skyline?.terrain, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
+  // Sisimiut's survey includes the hillside replaced by the graded pad.
+  // Trace each bearing through the DEM beyond the site. Assigning nearby
+  // grid corners to individual 2° bins produces isolated spires.
+  let ridges = kit.skyline?.terrain
+  if (kit.id === 'sisimiut' && demTerrain) {
+    const radius = stationTerrainRadius(demTerrain)
+    ridges = Array.from({ length: TERRAIN_BIN_COUNT }, (_, i) => {
+      const az = ((i + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * Math.PI / 180
+      const along = Math.cos(az), left = -Math.sin(az)
+      let slope = 0
+      for (let d = 500; d <= radius; d += demTerrain.cellM / 2) {
+        slope = Math.max(slope, (sampleStationKitTerrain(demTerrain, along * d, left * d) - PANORAMA_EYE_M) / d)
+      }
+      return Math.atan(slope) * 180 / Math.PI
+    })
+  }
+  silhouetteColumns(ridges, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
   const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain)
   silhouetteColumns(kit.skyline?.mountains, f, (x, deg) => {
     if (deg <= terrain[x]) return

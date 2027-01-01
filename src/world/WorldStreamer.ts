@@ -1341,7 +1341,9 @@ export class WorldStreamer {
 
   /** Clip the open sheet inside the two armoured trenches without changing the shared water shader. */
   private updateTrench(s: number, m: number): void {
-    const portal = borderM + Math.sign(m - borderM) * (HALF_BORE + VAULT)
+    const side = Math.sign(m - borderM)
+    const mouth = borderM + side * HALF_BORE
+    const portal = mouth + side * VAULT
     if (Math.abs(m - portal) > 4000) {
       if (this.openWater) this.waterMesh.material = this.openWater
       return
@@ -1352,11 +1354,18 @@ export class WorldStreamer {
       const rel = positionWorld.xz.sub(this.trench.xy)
       const along = rel.dot(this.trench.zw)
       const across = rel.x.mul(this.trench.w).sub(rel.y.mul(this.trench.z))
-      mat.maskNode = abs(along).greaterThan(195).or(abs(across).greaterThan(8))
+      // Clip the whole vault below the island and the last 130 m of open
+      // ramp. The 10 m half-width includes the bow off the chord and walls.
+      mat.maskNode = abs(along).greaterThan((VAULT + 130) / 2 + 1).or(abs(across).greaterThan(10))
     }
     this.waterMesh.material = this.trenchWater
-    const p = this.spline.sampleLocal(s - m + portal)
-    this.trench.value.set(p.pos.x + p.flatRight.x * DOUBLE_TRACK_CENTER_LAT_M, p.pos.z + p.flatRight.z * DOUBLE_TRACK_CENTER_LAT_M, p.tangent.x, p.tangent.z)
+    const centre = (at: number) => {
+      const p = this.spline.sampleLocal(s - m + at)
+      return p.pos.clone().addScaledVector(p.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
+    }
+    const a = centre(mouth), b = centre(portal + side * 130)
+    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    this.trench.value.set((a.x + b.x) / 2, (a.z + b.z) / 2, (b.x - a.x) / length, (b.z - a.z) / length)
   }
 
   private createWaterMesh(): THREE.Mesh {

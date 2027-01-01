@@ -208,7 +208,9 @@ function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => 
   const acc = newAcc(), turn = corners(shores)
   for (const { a, b, out, len } of shores) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
-    if (Math.hypot(x, z) < CITY_M || dense(x, z)) wall(acc, a, b, out, len, turn.get(a)!, turn.get(b)!)
+    const grade = bankGrade?.(x, z)
+    const highBank = grade !== undefined && grade > (a[1] + b[1]) / 2 + COPING_UP_M
+    if (!highBank && (Math.hypot(x, z) < CITY_M || dense(x, z))) wall(acc, a, b, out, len, turn.get(a)!, turn.get(b)!)
     else bank(acc, a, b, turn.get(a)!, turn.get(b)!, len, banks, bankGrade)
   }
   return acc.idx.length > 0 ? accToGeometry(acc) : null

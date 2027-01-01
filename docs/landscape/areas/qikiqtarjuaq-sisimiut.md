@@ -50,7 +50,7 @@ The east coast margin is small. Verify the graded edge against the rendered shor
 
 ## Placement and profile
 
-Chainages below are runtime metres from Qikiqtarjuaq. The [polar kit](../polar-crossing-kit.md) and [Greenland kit](../greenland-elevated-station.md) provide all eight GLBs from `public/models/world/` through the versioned asset registry. They total 3,643,848 raw bytes, shared independently of the station packs. The track tool supplies both lines. The polar origin sits 2.1 m right of track 1. Greenland uses track 1 as origin, local +X left, +Z forward.
+Chainages below are runtime metres from Qikiqtarjuaq. The [polar kit](../polar-crossing-kit.md) and [Greenland kit](../greenland-elevated-station.md) provide all eight GLBs from `public/models/world/` through the versioned asset registry. They total 5,139,412 raw bytes, shared independently of the station packs. The track tool supplies both lines. The polar origin sits 2.1 m right of track 1. Greenland uses track 1 as origin, local +X left, +Z forward.
 
 | Chainage | Placement and rail profile |
 | --- | --- |
@@ -63,7 +63,7 @@ Chainages below are runtime metres from Qikiqtarjuaq. The [polar kit](../polar-c
 
 The design crossing is **275,986 m**, at 67.3586666667° N, 57.8725277778° W. It bisects the tube. See [Canadian Enclosure 5, point 37](https://www.treaty-accord.gc.ca/text-texte.aspx?id=104991), the [Danish coordinate list](https://um.dk/-/media/websites/umdk/danish-site/udenrigspolitik/folkeretten-og-menneskerettigheder/danmarks-traktater/bilag2.ashx#page=4) and [2022 boundary background](https://www.canada.ca/en/global-affairs/news/2022/06/boundary-dispute.html). The coordinate is a design reference only.
 
-The bridge–island–tunnel sequence borrows from Hong Kong–Zhuhai–Macao and Shenzhen–Zhongshan. The deep-water section is fictional. It suspends a tube above a simplified −120 m scene bed. The ~640 m saddle in the brief precludes treating this profile as an immersed tube resting directly on the natural seabed. No structural design or tidal simulation is implied. At an assumed +9 m high water, a 3.25 m rail-to-soffit offset gives 13.75 m clearance on the +26 deck and 4.38 m at island tips. The low Canadian approach relies on the graded bank. Inspect the ice collars and trench water mask at sea level.
+The bridge–island–tunnel sequence borrows from Hong Kong–Zhuhai–Macao and Shenzhen–Zhongshan. A one-metre concrete collar closes the change of vault profile at each mouth. The water mask spans the full island vault and the final 130 m of open ramp. The deep-water section is fictional. It suspends a tube above a simplified −120 m scene bed. The ~640 m saddle in the brief precludes treating this profile as an immersed tube resting directly on the natural seabed. No structural design or tidal simulation is implied. At an assumed +9 m high water, a 3.25 m rail-to-soffit offset gives 13.75 m clearance on the +26 deck and 4.38 m at island tips. The low Canadian approach relies on the graded bank. Inspect the ice collars and trench water mask at sea level.
 
 ## CPU packs and verifier handoff
 
@@ -78,4 +78,4 @@ Node decoded all eight GLBs and sampled both platforms, both portal transitions 
 
 1. Both `scene where` and `node tools/station-refs/runLeg.mjs qikiqtarjuaq-sisimiut --base origin/main` stop at `No open leg starts at qikiqtarjuaq`. The base lacks this leg. There are no strict P0/P1 totals or comparison rows. Supply a provisional-leg harness or use an authorized integration branch. Run strict checks over the whole crossing and resolve every current P0/P1 and any worsened row.
 2. In sequence, verify both directions at the listed chainages on WebGPU. Check the shore and tight forecourt view, double-track clearances, signage, raised bank, pier feet, roof transitions, water intrusion and the seam from moving INTERIOR and WINDOW. Inspect 13:00, 18:36 and 21:18 light, then run the full-frame review and landscape scorecard.
-3. Check cold entry and re-entry, missing asset fallback, both neighbouring handoffs, save/resume, console errors and 45 FPS pacing on a named machine. No GPU, performance, visual or release acceptance has run. Keep both stops closed pending verification.
+3. Check cold entry and re-entry, missing asset fallback, both neighbouring handoffs, save/resume, console errors and 45 FPS pacing on a named machine. The closed-leg preview does not establish full visual, performance or release acceptance. Keep both stops closed pending verification.

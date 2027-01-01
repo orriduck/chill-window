@@ -70,6 +70,20 @@ describe('water and its shores', () => {
     expect(water.contains(105, 5)).toBe(false)
   })
 
+  it('closes the Sisimiut bank between the sea and the elevated forecourt', () => {
+    const acc = newAcc()
+    for (const [x, z] of [[45, -80], [80, -80], [80, -55], [45, -55]]) {
+      pushVert(acc, x, -26, z, 0, 1, 0, [0, 0, 0], SURF_GLASS)
+    }
+    acc.idx.push(0, 2, 1, 0, 3, 2)
+    const shore = takeKitWater(accToGeometry(acc), new THREE.Matrix4(), true, () => false, () => -10)!
+    shore.walls!.computeBoundingBox()
+    const box = shore.walls!.boundingBox!
+    expect(box.max.y + 26).toBeGreaterThanOrEqual(16)
+    expect(box.min.y + 26).toBeLessThan(0)
+    expect(box.min.x).toBeGreaterThan(40)
+  })
+
   it('drops interior bank seams where two station water polygons overlap', () => {
     const acc = newAcc(), quad = (x0: number, z0: number, x1: number, z1: number) => {
       const at = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => pushVert(acc, a, 0, b, 0, 1, 0, [0, 0, 0], SURF_GLASS))

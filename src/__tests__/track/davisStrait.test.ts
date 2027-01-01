@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import { Matrix4, Vector3 } from 'three/webgpu'
+import { DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
 import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, sampleGlobalLocation } from '../../world/GlobalRailNetwork'
 import { sampleBorderCrossingAtS } from '../../world/borderCrossing'
 import { isStationOpen } from '../../world/openStations'
-import { crossingMatrices } from '../../world/polar/DavisCrossing'
+import { crossingMatrices, vaultCollar } from '../../world/polar/DavisCrossing'
 import { computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, WorldSpline } from '../../world/WorldSpline'
 
 const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'qikiqtarjuaq')!
@@ -70,4 +70,24 @@ it('meets the curved island decks at both ends and keeps the bore under the sea'
     }
   }
   expect(grade).toBeLessThan(0.01401)
+})
+
+it('seals both vault crowns without cutting into either train envelope', () => {
+  const collar = new Mesh(vaultCollar(), new MeshBasicMaterial({ side: DoubleSide }))
+  for (const side of [-1, 1]) {
+    const mouth = seam + side * 9996
+    const frame = map(mouth).get('collar')![0]
+    const through = (x: number, height: number) => {
+      const start = at(frame, x, height, side * 2)
+      const end = at(frame, x, height, -side * 2)
+      return new Raycaster(start, end.sub(start).normalize()).intersectObject(collar).length
+    }
+    collar.matrixAutoUpdate = false
+    collar.matrixWorld.copy(frame)
+    for (const x of [-3.72, 3.72]) expect(through(x, 5.6 + 0.58)).toBe(0)
+    expect(through(0, 8.3)).toBeGreaterThan(0)
+    expect(through(6.5, 3)).toBeGreaterThan(0)
+  }
+  collar.geometry.dispose()
+  collar.material.dispose()
 })
