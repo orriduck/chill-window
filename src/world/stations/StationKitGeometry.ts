@@ -76,6 +76,8 @@ export interface StationKitData {
   parking?: number[][]
   /** Ring A `highway=footway` polylines (<= 500 m): [x0, y0, x1, y1, ...] decimetres. */
   footways?: number[][]
+  /** Pedestrian spans between landings, same units as footways. */
+  footbridges?: number[][]
   /** Built share of a block up to which its open ground is gardens; small towns are greener than cities. */
   gardenCover?: number
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
@@ -1958,11 +1960,11 @@ function emitOctagonalShaft(acc: Acc, cx: number, cz: number, ux: number, uz: nu
 }
 
 /** Emits a solid 4-sided rectangular concrete collar/cap with optional top and underside faces. */
-function emitPierBox(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number], topCap: boolean, botCap: boolean): void {
+function emitPierBox(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number], topCap: boolean, botCap: boolean, halfDepth = half): void {
   if (y1 - y0 < 0.08) return
   const vx = -uz, vz = ux
-  const xs = [cx - ux * half - vx * half, cx + ux * half - vx * half, cx + ux * half + vx * half, cx - ux * half + vx * half]
-  const zs = [cz - uz * half - vz * half, cz + uz * half - vz * half, cz + uz * half + vz * half, cz - uz * half + vz * half]
+  const xs = [cx - ux * half - vx * halfDepth, cx + ux * half - vx * halfDepth, cx + ux * half + vx * halfDepth, cx - ux * half + vx * halfDepth]
+  const zs = [cz - uz * half - vz * halfDepth, cz + uz * half - vz * halfDepth, cz + uz * half + vz * halfDepth, cz - uz * half + vz * halfDepth]
   const ccw = signedArea(xs, zs) > 0
   const s = ccw ? 1 : -1
   for (let i = 0; i < 4; i++) {
@@ -3478,6 +3480,76 @@ function solveRoadGraphElevations(
   return { edgeDyAt, edgeIsBridge, edgeIsRailBridge, junctionDy, edgeEndJunc }
 }
 
+// I-75 splits into short OSM ways between the rail decks and the next
+// overpass. A 10 cm stub cannot take the 14 m drop. Carry both directions
+// down the same grade, including the two branches of the south merge.
+function toledoMotorway(pts: [number, number][][], rows: SerializedRoadGraph['edges'], elev: SolvedRoadGraphElevations): Set<number> {
+  const decks = new Set<number>()
+  // Distance along the south approach from the last rail span.
+  const height = ([a, l]: [number, number]) => Math.max(0, 14 - BRIDGE_MAX_RAMP_GRADE * Math.max(0, (a + 230) * 0.77 - (l + 73) * 0.64))
+  for (const [i, row] of pts.entries()) {
+    if (rows[i][0] !== 0 || row.length < 2) continue
+    const ends = [row[0], row[row.length - 1]]
+    if (!ends.some(([a, l]) => a >= -231 && a < -120 && l >= -131 && l < -55)) continue
+    const rise = ends.map((p, k) => {
+      const j = elev.edgeEndJunc[i][k]
+      if (j < 0 || p[0] > -120) return height(p)
+      // The merge occupies the setback between the three arms.
+      elev.junctionDy[j] = p[0] > -150 ? height([-130, -126]) : 14
+      return elev.junctionDy[j]
+    })
+    if (Math.min(...rise) > 0) {
+      elev.edgeIsBridge[i] = true
+      decks.add(i)
+      elev.edgeDyAt[i] = (s, len) => rise[0] + (rise[1] - rise[0]) * Math.min(1, s / Math.max(0.01, len))
+    } else {
+      elev.edgeDyAt[i] = (s, len) => Math.max(0, rise[0] - s * BRIDGE_MAX_RAMP_GRADE, rise[1] - (len - s) * BRIDGE_MAX_RAMP_GRADE)
+    }
+  }
+  return decks
+}
+
+// OSM 202357968 ends over the displaced running line. Carry the deck
+// across the last track, then descend through both short junction setbacks.
+// Connected streets share the same rise at each landing.
+function maumeeApproaches(pts: [number, number][][], elev: SolvedRoadGraphElevations): Set<number> {
+  const ramps = new Set<number>()
+  const span = pts.findIndex((row, i) => elev.edgeIsRailBridge[i] && row.some(([a, l]) => Math.hypot(a + 672, l + 160) < 2))
+  if (span < 0) return ramps
+  const links = new Map<string, number[]>(), rise = new Map<string, number>()
+  const ends = pts.map((row, i) => !row.length ? [] : [0, 1].map(k => {
+    const j = elev.edgeEndJunc[i][k], p = row[k ? row.length - 1 : 0]
+    const key = j >= 0 ? 'j' + j : p.join(',')
+    const edges = links.get(key) ?? []
+    edges.push(i)
+    links.set(key, edges)
+    return key
+  }))
+  const queue = [...ends[span]]
+  for (const key of queue) rise.set(key, 7.2)
+  for (const key of queue) {
+    if (key.startsWith('j')) elev.junctionDy[Number(key.slice(1))] = rise.get(key)!
+    for (const i of links.get(key)!) {
+      if (elev.edgeIsBridge[i]) continue
+      ramps.add(i)
+      const other = ends[i][ends[i][0] === key ? 1 : 0]
+      const h = rise.get(key)! - polylineLen2D(pts[i]) * BRIDGE_MAX_RAMP_GRADE
+      if (h > (rise.get(other) ?? 0)) {
+        rise.set(other, h)
+        queue.push(other)
+      }
+    }
+  }
+  for (const i of ramps) {
+    const [start, end] = ends[i].map(key => rise.get(key) ?? 0)
+    elev.edgeDyAt[i] = (s, len) => Math.max(0, start - s * BRIDGE_MAX_RAMP_GRADE, end - (len - s) * BRIDGE_MAX_RAMP_GRADE)
+    // Only the arms touching the span need a clear soffit over the tracks.
+    if (ends[i].some(key => ends[span].includes(key))) elev.edgeIsBridge[i] = elev.edgeIsRailBridge[i] = true
+  }
+  ramps.add(span)
+  return ramps
+}
+
 /** Triangulates and emits unified CCW junction fill polygons with plain asphalt (no lane dashes / gutter). */
 function emitJunctionPolygons(
   roadGraph: SerializedRoadGraph,
@@ -3493,7 +3565,8 @@ function emitJunctionPolygons(
   surfaceBridges?: ReadonlySet<number>,
   supports?: RoadSupportPlan[],
   junctionBoundaries?: ReadonlyMap<number, readonly RoadBoundary[]>,
-  levelCrossings:readonly RoadRailCrossing[]=[]
+  levelCrossings:readonly RoadRailCrossing[]=[],
+  retainedJunctions?: ReadonlySet<number>
 ): void {
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
@@ -3584,6 +3657,24 @@ function emitJunctionPolygons(
     }
 
     formCrossingPavement(acc,pavingStart,levelCrossings.filter(c=>c.edges.some(edge=>roadGraph.surfaceSurvey?.endJunctions?.[edge]?.includes(ji))),ROAD_MARK_CODE)
+    // At a landward end the retained side streets meet a solid abutment.
+    // Stop the masonry before the tracks and keep the span itself open.
+    if (retainedJunctions?.has(ji) && !crossesRail) {
+      const out = signedArea(xs, zs) > 0 ? 1 : -1
+      for (let k = 0; k < xs.length; k++) {
+        const m = (k + 1) % xs.length, dx = xs[m] - xs[k], dz = zs[m] - zs[k], len = Math.hypot(dx, dz)
+        if (len < 0.01) continue
+        const n: [number, number, number] = [out * dz / len, 0, -out * dx / len]
+        const v = [k, m, m, k].map((q, c) => {
+          const foot = placer.ground(xs[q], zs[q]).low - 0.35
+          const y = c < 2 ? foot : ys[q]
+          return pushVert(acc, xs[q], y, zs[q], ...n, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE, q === k ? 0 : len, y - foot)
+        })
+        orientTri(acc, v[0], v[1], v[2], n)
+        orientTri(acc, v[0], v[2], v[3], n)
+      }
+      continue
+    }
     // Elevated bridge junctions get a solid underside soffit cap and a central support pier (when off rail ballast).
     if (dy >= BRIDGE_PARAPET_MIN_DY_M) {
       const sBase = acc.pos.length / 3
@@ -5527,6 +5618,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
   if (kit.id === 'cleveland') lakefrontApproaches(elev, edgePts, junctionPolys)
+  const motorway = kit.id === 'toledo' ? toledoMotorway(edgePts, rg.edges, elev) : undefined
+  const maumee = kit.id === 'toledo' ? maumeeApproaches(edgePts, elev) : undefined
   const mappedTrack = trackGauge(kit, placer)
   let levelCrossings:RoadRailCrossing[]=[]
   if(kit.railGuide||rg.surfaceSurvey?.levelCrossings?.length) {
@@ -5688,6 +5781,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         half: dec.halfWidthM + (avenue ? 5 : 3.5), colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
       })
     }
+    // The Broadway and Maumee Avenue sidewalks share the road soffit.
+    if (kit.id === 'toledo' && isBridge) {
+      const broadway = dec.cls === 2 && pts.every(([a]) => a > -430 && a < -290)
+      const maumee = dec.cls === 4 && pts.every(([a]) => a > -690 && a < -645)
+      if (broadway || maumee) bands.unshift({
+        half: broadway ? 10.5 : 7.3, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
+      })
+    }
     // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
     // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
     if (kit.id === 'omaha' && isBridge) {
@@ -5709,7 +5810,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       surveyed: surfaces.edges.has(ei) || isDenver20th,
       gradeKnots:surfaces.knots.get(ei)?.map(s=>s-(free.pts===rawPts?0:free.fromM)),
       heightAt: innerLoopHeight ?? denver20thHeight ?? (surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined),
-      joined: [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
+      joined: maumee?.has(ei) || motorway?.has(ei) ? [true, true] : [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
   }
@@ -5744,6 +5845,45 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     })
   }
 
+  if (kit.id === 'toledo') {
+    // OSM 1250578284, Emerald Sidepath passes beneath both ramps.
+    paths.push({
+      pts: [[-275.5, 58.8], [-279.7, 56.8], [-303.2, 50.5], [-333.1, 43.4], [-359.4, 28.5]],
+      bands: [{ half: 1.6, colour: rgb(SERVICE_CURB_TOP_COLOUR), lift: FOOTWAY_LIFT_M }]
+    })
+  }
+  for (const row of kit.footbridges ?? []) {
+    const pts = outlineFromFlat(row, 0, 0.1)
+    const height = (placer.line(pts[0][0]).y ?? 0) + 7
+    const colour = rgb(BRIDGE_CONCRETE_COLOUR)
+    paths.push({
+      pts, bands: [{ half: 1.4, colour, lift: FOOTWAY_LIFT_M }],
+      noBallastCut: true, isBridge: true, isRailBridge: true, dyAt: () => 7, heightAt: () => height
+    })
+    // Land the walks outside the yard with a flight of 30 cm treads.
+    for (const end of [0, pts.length - 1]) {
+      const [a, l] = pts[end], [b, m] = pts[end ? end - 1 : 1]
+      const len = Math.hypot(a - b, l - m)
+      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+      // Turn the north stairs along Logan Street, away from each
+      // other, so neither flight lands in a traffic lane.
+      const turn = l > 0 ? (a < -248 ? -1 : 1) : 0
+      const da = turn ? turn / Math.hypot(1, 0.34) : (a - b) / len
+      const dl = turn ? da * 0.34 : (l - m) / len
+      const ux = placer.fx * da + placer.lx * dl, uz = placer.fz * da + placer.lz * dl
+      const base = placer.ground(x + 15 * ux, z + 15 * uz).high
+      box(acc, x, z, ux, uz, 1.55, 1.55, height - 0.5, height + FOOTWAY_LIFT_M, colour, SURF_PLAIN)
+      box(acc, x, z, ux, uz, 0.6, 0.9, placer.ground(x, z).low - 0.4, height - 0.45, colour, SURF_PLAIN)
+      box(acc, x + 15 * ux, z + 15 * uz, ux, uz, 1.55, 1.55, base - 0.35, base + FOOTWAY_LIFT_M, colour, SURF_PLAIN)
+      for (let i = 0; i < 40; i++) {
+        const run = 1.5 + (i + 0.5) * 0.3, top = height + FOOTWAY_LIFT_M + (base - height) * i / 40
+        box(acc, x + ux * run, z + uz * run, ux, uz, 0.15, 1.4, top - 0.45, top, colour, SURF_PLAIN)
+        for (const side of [-1.32, 1.32]) {
+          box(acc, x + ux * run - uz * side, z + uz * run + ux * side, ux, uz, 0.15, 0.08, top - 0.45, top + 0.95, colour, SURF_PLAIN)
+        }
+      }
+    }
+  }
   const mapped = mappedDecks(kit, placer, [...paths, ...farBridges])
   if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, layOnDecks(mapped, farBridges, placer), maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
 
@@ -5765,7 +5905,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   const parapets: RoadParapet[] | undefined = rg.surfaceSurvey ? [] : undefined
   const supports: RoadSupportPlan[] | undefined = rg.surfaceSurvey ? [] : undefined
-  const endSections: Map<number,(RoadBoundary & {x:number;z:number})[]> | undefined = rg.surfaceSurvey ? new Map() : undefined
+  const endSections: Map<number,(RoadBoundary & {x:number;z:number})[]> | undefined = rg.surfaceSurvey || motorway ? new Map() : undefined
   const endFrames=new Map<string,readonly [number,number]>()
   const endWidths=new Map<number,[number|undefined,number|undefined]>()
   const endLifts=new Map<number,[number|undefined,number|undefined]>()
@@ -6055,6 +6195,13 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   const surveyedBridgeJunctions = new Set([...surfaces.bridges].flatMap(ei => elev.edgeEndJunc[ei] ?? []))
+  const retainedJunctions = new Set<number>()
+  if (maumee) for (const edge of maumee) for (const j of elev.edgeEndJunc[edge]) {
+    if (j >= 0 && elev.junctionDy[j] > 0) {
+      surveyedBridgeJunctions.add(j)
+      retainedJunctions.add(j)
+    }
+  }
   const junctionBoundaries = new Map<number,RoadBoundary[]>()
   for(const [edge,sections] of endSections??[]) for(const end of [0,1]) {
     const ji=elev.edgeEndJunc[edge]?.[end],point=edgePts[edge]?.[end?edgePts[edge].length-1:0]
@@ -6064,7 +6211,36 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     if(Math.hypot(closest.x-x,closest.z-z)>.2) continue
     const arms=junctionBoundaries.get(ji)??[];arms.push(closest);junctionBoundaries.set(ji,arms)
   }
-  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, surfaces.junctions, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings)
+  // The fork over the yard meets three independently graded decks.
+  // Match the actual ribbon corners instead of levelling the intersection
+  // to the highest rail, and seat the ends on concrete diaphragms.
+  const junctionHeights = motorway ? new Map(surfaces.junctions) : surfaces.junctions
+  if (motorway) for (const [j, arms] of junctionBoundaries) {
+    if (rg.junctions[j][0] !== 0 || elev.junctionDy[j] < 7) continue
+    junctionHeights.set(j, elev.junctionDy[j])
+    // Continue the parapet around the outside of the merge. Each arm
+    // occupies a full edge of the setback polygon and must stay open.
+    const ring = junctionPolys[j].map(([a, l]) => junctionBoundaryPoint(
+      placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l, arms))
+    const heights = junctionRingHeights(ring, arms, elev.junctionDy[j] + roadLiftM(0))
+    for (const [k, a] of ring.entries()) {
+      const m = (k + 1) % ring.length, b = ring[m]
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+      const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2
+      if (len < 1 || arms.some(({ left, right }) =>
+        pointToSegDist2D(x, z, left[0], left[2], right[0], right[2]) < 1)) continue
+      emitPierBox(acc, x, z, dx / len, dz / len, len / 2, Math.min(heights[k], heights[m]) - 0.1,
+        (heights[k] + heights[m]) / 2 + BRIDGE_PARAPET_H_M, rgb(BRIDGE_CONCRETE_COLOUR), true, false, 0.14)
+    }
+    for (const { left: a, right: b } of arms) {
+      const dx = b[0] - a[0], dz = b[2] - a[2], width = Math.hypot(dx, dz)
+      if (width < 1) continue
+      const y = Math.min(a[1], b[1])
+      emitPierBox(acc, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, dx / width, dz / width,
+        width / 2, y - 1.05, y - 0.12, rgb(BRIDGE_CONCRETE_COLOUR), true, true, 0.65)
+    }
+  }
+  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, junctionHeights, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings, retainedJunctions)
   yield
 
   openRoadParapets(acc, parapets ?? [], ROAD_MARK_CODE)
@@ -7314,7 +7490,10 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
-    const level = placer.waterLevel?.(w)
+    // Maumee River at the swing span. The wide water triangles sample
+    // both banks and otherwise interpolate across the opening at rail height.
+    const maumee = kit.id === 'toledo' && ringContains(w.rings[0], 1010, -241)
+    const level = maumee ? -6.3 : placer.waterLevel?.(w)
     // Keep the Cuyahoga continuous over the deep bed cut. The mapped
     // river is a quay mesh, lowered another 1.1 m in the renderer.
     const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)

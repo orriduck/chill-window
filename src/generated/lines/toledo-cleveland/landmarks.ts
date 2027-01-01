@@ -9,7 +9,8 @@ import sanduskyBayBasculeBridgeUrl from './landmarks/sandusky-bay-bascule-bridge
 export const LANDMARKS: readonly LegLandmark[] = [
   {
     id: 'maumee-river-swing-bridge',
-    pastM: 1070,
+    pastM: 1070.5,
+    followTrack: true,
     lateralM: 0,
     yawDeg: 0,
     anchor: 'rail',

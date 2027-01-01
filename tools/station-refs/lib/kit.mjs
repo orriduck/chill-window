@@ -29,6 +29,7 @@
 //   ef: corridor far blocks, merged like bf [heightDm, x0, y0, ...] metres
 //   ct: corridor 250 m tiles [i, j, footprintPct]; corridor roads, water and green join roads, water and green
 //   rM: radius (m) to which roads, water and city ground are drawn (2 km without a corridor)
+import { toledoKit } from './toledo.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { deckFields } from './decks.mjs'
 import { join } from 'node:path'
@@ -929,6 +930,7 @@ export function writeKit(id, osmDir, outDir) {
     if (channel) channel.local = channel.local.map(jackmanBank)
   }
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
+  if (id === 'toledo') toledoKit(kit, osm)
   if (id === 'la-malbaie') pointeAuPic(kit)
   if (id === 'jackman-me') kit.rimTrees = jackmanRimTrees(osm, kit)
   if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)

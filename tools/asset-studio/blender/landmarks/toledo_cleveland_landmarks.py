@@ -16,7 +16,7 @@ Track clearance invariant on double-track corridor:
   Track 2 swept envelope: x in [-5.82, -2.58] (-4.20 +/- 1.62), y in [0.05, 5.80]
   All side trusses/towers stay strictly outside x in [-6.35, +2.15];
   all overhead portals/bracing stay strictly at y >= 6.80 m;
-  all decks/troughs stay strictly at y <= -0.95 m.
+  deck tops meet the bed at -0.32 m on the Maumee and stay below -0.95 m elsewhere.
 """
 import math
 from pathlib import Path
@@ -65,8 +65,10 @@ def build_maumee_river_swing_bridge(out_path: Path):
     xm = 0.5 * (x_left + x_right)  # -2.10
     z_min, z_max = -117.0, 117.0
 
-    # Ballast trough deck strictly below sleepers (y <= -1.00 m)
-    box(bm_deck, x_right - 0.50, x_left + 0.50, -1.85, -1.00, z_min, z_max)
+    # The bridge track has a shallow bed (BRIDGE_BED_Y). Seat it on
+    # the slab along the full grade, including the two approach spans.
+    for z in range(-117, 117, 9):
+        box(bm_deck, x_right - 0.50, x_left + 0.50, -1.85, -0.32, z, z + 9)
 
     # Central 108 m double-arm Pratt/Baltimore through-truss swing span (z in [-54..+54 m]) peaking over the central pivot drum
     def chord_y(z):
@@ -131,6 +133,13 @@ def build_maumee_river_swing_bridge(out_path: Path):
         box(bm_stone, x_right - 1.9, x_left + 1.9, -2.40, -1.72, zp - 2.45, zp + 2.45)
     for za, zb in ((-122.0, -116.5), (116.5, 122.0)):
         box(bm_stone, x_right - 2.6, x_left + 2.6, -16.0, -0.95, za, zb)
+        # Stepped limestone wings retain the short bank cut either side of
+        # each abutment. Keep the channel clear between the two end seats.
+        for side in (-1, 1):
+            for step in range(3):
+                start = xm + side * (7.3 + 5 * step)
+                x0, x1 = sorted((start, start + side * 5))
+                box(bm_stone, x0, x1, -9.0, -1.3 - 0.45 * step, za - 0.5, zb + 0.5)
 
     finish_bm_mesh("Maumee_SwingSteel", bm_steel, mat_steel, root, uv_scale=1.0)
     finish_bm_mesh("Maumee_LimestonePiers", bm_stone, mat_stone, root, uv_scale=1.0)

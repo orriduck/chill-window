@@ -1393,7 +1393,9 @@ export class StationSurroundingsSystem {
 
   /** Moves the mapped water out of a street mesh into the water of the game. */
   private addWater(kit: ActiveKit, streets: THREE.BufferGeometry, matrix: THREE.Matrix4, name: string): void {
-    const bedded = kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
+    // The Maumee already has a channel below the rail datum. Use the
+    // terrain-following banks, without dropping its water a second time.
+    const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
     const bankGrade = kit.id === 'new-haven-union' ? (x: number, z: number) => {

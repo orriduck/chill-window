@@ -14,6 +14,7 @@
 //      deterministic ramp/deck clearance profiles (+6.5 m rail / +3.0 m water, <= 6% max grade), and
 //      tunnel/layer<0 portal cut markers where subsurface ways meet surface roads.
 
+import { toledoStreets } from './toledo.mjs'
 import { gzipSync } from 'node:zlib'
 import { joinShortRoadJunctions } from './roadPolygonUnion.mjs'
 import { lineIndex, sampleWays } from '../../../scripts/lib/roadMetrics.mjs'
@@ -44,7 +45,8 @@ const RAIL_DECK_RISE_M = new Map([
   [94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8],
   [33104246, 7.2], [385064470, 7.2], [131813362, 6.8], [5640051, 6.8],
   [42044192, 6.9], [42044193, 6.9], [42044201, 6.9], [43149224, 6.9], [48732028, 6.9],
-  [8778640, 7.2], [38425599, 7.7], [38425616, 7.2], [38425714, 7.7], [561390597, 7.2], [1333462014, 7.7],
+  // I-75 and its ramps cross Broadway, which itself clears the Chicago Line.
+  [8778640, 14], [38425599, 14], [38425616, 14], [38425714, 7.7], [561390597, 14], [1333462014, 14],
   [202357968, 7.2], [329068558, 6.9], [329068560, 6.9], [91874001, 6.9], [91873975, 6.9],
   [24213605, 6.8],
   [699559420, 7.2], [30749677, 7.2],
@@ -1889,6 +1891,7 @@ export function buildGradeSeparation(edges, subsurfaceWays, { rails = [], water 
 export function compileRoadGraph(input, opts = {}) {
   const t0 = performance.now()
   const norm = normalizeRoadGraphInput(input)
+  if (input.osm?.id === 'toledo') toledoStreets(norm)
 
   // Pre-collect subsurface endpoints so Phase 1 does not prune or snap tunnel entrance roads
   const portalKeys = new Set()
