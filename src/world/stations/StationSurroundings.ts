@@ -697,10 +697,16 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const over = sidingDeckAt(stopS + along, left)
       return over === 'separate' ? 'separate' : over === 'under' ? 'shared' : undefined
     }
-    placer.underpass = (along, left, margin) => {
+    placer.underpass = (along, left, margin, forPier) => {
       // Keep piers out of the trail and the river, including the RTD N spans
       // to the right of the main tracks and the upstream B/G flyover.
       if (left > 220 && left < 315 && along > 1245 && along < 1325) return true
+      // Leave the whole cut open in the ground mesh. Piers can stand on
+      // the banks, outside the diagonal trail and the adjacent water channel.
+      if (forPier && Math.abs(left) < 35) {
+        const trail = 1508 - left * (left > 0 ? 1.25 : 0.85)
+        return along > trail - 6 - margin && along < trail + 49 + margin
+      }
       return along > 1460 - margin && along < 1605 + margin && Math.abs(left) < 35
     }
   }

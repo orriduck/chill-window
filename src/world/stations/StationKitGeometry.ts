@@ -205,7 +205,7 @@ export interface KitPlacer {
   /** A siding shares a road underpass or needs its own deck beside a river truss. */
   sidingDeck?(along: number, left: number): 'shared' | 'separate' | undefined
   /** Clearance under independent freight spans, including sidewalks. */
-  underpass?(along: number, left: number, margin: number): boolean
+  underpass?(along: number, left: number, margin: number, forPier?: boolean): boolean
   /** Beside a surveyed line: its rail top, metres to its left, how far the measured ground stands over the rail, and whether the line is in a cover. */
   surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
   /** Level of a mapped river at station coordinates. */
@@ -4205,7 +4205,7 @@ function emitRailWalls(acc: Acc, graph: KitTrackGraph, placer: KitPlacer): void 
 function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
   railDecks(acc, graph.runs, (x, z) => placer.ground(x, z).low, (x, z) => {
     const [ga, gl] = placer.track(x, z)
-    if (placer.underpass?.(ga, gl, RAIL_PIER_HALF_M)) return true
+    if (placer.underpass?.(ga, gl, RAIL_PIER_HALF_M, true)) return true
     if (placer.stationId === 'cleveland') {
       // Waterfront Line over Front Avenue (including both walks) and the
       // service drive. These are station streets, outside the line cuttings.
@@ -5498,6 +5498,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const edgeDecs = rg.edges.map(decodeKitRoad)
   const edgePts = rg.edges.map((row, i) => {
     const pts=outlineFromFlat(row,edgeDecs[i].coordOffset,.1),cuts=rg.surfaceSurvey?.cutPoints?.[i]
+    // At 20th Street the mapped service bridge ends above a traffic lane.
+    // Carry it to the far retaining wall and start its approach at the same joint.
+    if (kit.id === 'denver-union' && edgeDecs[i].cls === 9) {
+      for (const p of pts) if (Math.abs(p[0] - 453.5) < 0.05 && Math.abs(p[1] + 55.5) < 0.05) {
+        p[0] = DENVER_20TH_UNDERPASS_A_MAX + ABUTMENT_LEN_M + 0.5
+        p[1] = -54.9
+      }
+    }
     if(cuts?.length===2&&pts.length>=2) {pts[0]=[...cuts[0]];pts[pts.length-1]=[...cuts[1]]}
     return pts
   })

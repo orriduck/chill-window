@@ -20,6 +20,7 @@ const stop = getStationStopS(GLOBAL_LEGS.find(l => l.fromStationId === id)!.from
 const graph = {} as KitTrackGraph
 let rig: ReturnType<typeof createAuditRig>
 let placer: ReturnType<typeof makePlacer>
+const streets = newAcc()
 
 beforeAll(async () => {
   await loadScapes()
@@ -34,6 +35,9 @@ beforeAll(async () => {
   settleAuditRig(rig, stop)
   placer = makePlacer(rig.spline, rig.surface, stop, rig.spline.sampleLocal(stop).worldPos.clone())
   Array.from(buildKitTrackGraph(kit.rails!, placer, stationExclusion(id, stop, rig.spline), 2000, graph, [], kit.railDecks))
+  Array.from(buildRoads(kit, placer, stationExclusion(id, stop, rig.spline), streets, 1100, {
+    roadGraph: loadStationRoadGraph(id), omitCorridorRoads: true
+  }))
 }, 30_000)
 
 afterAll(() => {
@@ -83,11 +87,22 @@ it('keeps the service drive at rail level beneath the Wewatta walk', () => {
   expect(drive.points[drive.hi].lat).toBeGreaterThan(9)
 })
 
+it('keeps the service bridge abutment beyond the outside lane of 20th Street', () => {
+  // Probe from the right lane towards the retaining wall, two metres above the road.
+  const { fx, fz, lx, lz } = placer
+  const ray = new Ray(new Vector3(449 * fx - 55.5 * lx, -2, 449 * fz - 55.5 * lz), new Vector3(fx, 0, fz))
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
+  let clear = Infinity
+  for (let i = 0; i < streets.idx.length; i += 3) {
+    a.fromArray(streets.pos, 3 * streets.idx[i])
+    b.fromArray(streets.pos, 3 * streets.idx[i + 1])
+    c.fromArray(streets.pos, 3 * streets.idx[i + 2])
+    if (ray.intersectTriangle(a, b, c, false, hit)) clear = Math.min(clear, ray.origin.distanceTo(hit))
+  }
+  expect(clear).toBeCloseTo(458.2 - 449, 1)
+})
+
 it('carries the west walk of Park Avenue above the A Line and leaves the lower footway open', () => {
-  const streets = newAcc()
-  Array.from(buildRoads(kit, placer, stationExclusion(id, stop, rig.spline), streets, 1100, {
-    roadGraph: loadStationRoadGraph(id), omitCorridorRoads: true
-  }))
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
   const heights = (along: number, left: number) => {
     const { fx, fz, lx, lz } = placer
