@@ -50,6 +50,8 @@ export interface KitTrackPlacer {
 }
 
 export interface KitTrackExclusion {
+  /** A covered street supports the ballast at grade in station coordinates. */
+  onSlab?(along: number, left: number): boolean
   tracksAt?(along: number): number[]
   /** Other branches are supplied by the mapped graph, rather than a hub template. */
   nativeBranches?: readonly number[]
@@ -256,7 +258,7 @@ function nearestOnPolyline(p: [number, number], pts: [number, number][]): { d: n
 }
 
 /** Decode kit rail rows (decimetre [along, left] pairs) and snap way ends onto other ways. */
-function stitch(rows: readonly number[][], sourceNodes = false): { ways: [number, number][][]; endDegree: number[][]; snapped: number } {
+function stitch(rows: readonly number[][], sourceNodes: boolean, high: ReadonlySet<number>): { ways: [number, number][][]; endDegree: number[][]; snapped: number } {
   const ways = rows.map((r) => {
     const out: [number, number][] = []
     for (let i = 0; i + 1 < r.length; i += 2) out.push([r[i] / 10, r[i + 1] / 10])
@@ -278,7 +280,7 @@ function stitch(rows: readonly number[][], sourceNodes = false): { ways: [number
       ways.forEach((v, vi) => {
         if (vi === wi) return
         const n = nearestOnPolyline(w[i], v)
-        if (n.d < best.d) best = n
+        if (n.d < best.d && high.has(vi) === high.has(wi)) best = n
       })
       if (best.d > SNAP_M) continue
       const dx = best.q[0] - w[i][0], dy = best.q[1] - w[i][1]
@@ -421,6 +423,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     const len = wayLength.get(way) || 1, at = Math.min(len, Math.max(0, s))
     const ramp = Math.min(d[1] + at, d[2] + len - at) * DECK_GRADE, soft = 1.5
+    if (ramp < 0) return null
     const rise = ramp < DECK_RISE_M - soft ? ramp : ramp > DECK_RISE_M + soft ? DECK_RISE_M : ramp - (ramp - DECK_RISE_M + soft) ** 2 / (4 * soft)
     return { rise, base: ground[0] + ((ground[1] - ground[0]) * at) / len }
   }
@@ -455,7 +458,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   }
   const onBridge = (v: { openM?: number }) => v.openM !== undefined && v.openM < ABUTMENT_M
   const atEdge = (p: Sample) => Math.hypot(p.a, p.l) > maxDistM - EDGE_TOL_M
-  const { ways, endDegree, snapped } = stitch(rows, guide.length>0)
+  // A siding ending under a flyover must not snap to the track overhead.
+  const high = new Set(decks.filter((d) => Math.min(d[1], d[2]) * DECK_GRADE >= SURVEYED_ABOVE_M).map((d) => d[0]))
+  const { ways, endDegree, snapped } = stitch(rows, guide.length > 0, high)
   stats.snapped = snapped
   let work = 0
 
@@ -833,13 +838,14 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         const dx = qx - e.x, dz = qz - e.z, dy = qy - e.y
         if (Math.hypot(dx, dz) < 1e-4 && Math.abs(dy) < 1e-4) continue
         const total = pts[pts.length - 1].along
+        const elevatedJoin = high.has(pc.way) || high.has(link.pc.way)
         for (const p of pts) {
           const f = 1 - (side === 0 ? p.along : total - p.along) / SNAP_FADE_M
           if (f <= 0) continue
           p.x += dx * f
           p.z += dz * f
           p.y += dy * f
-          p.toe = placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
+          p.toe = (elevatedJoin && (p.rise ?? 0) > 1) || placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
@@ -992,6 +998,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const total = pts[pts.length - 1].along
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]
+      if (ex.onSlab?.(p.x * placer.fx + p.z * placer.fz, p.x * placer.lx + p.z * placer.lz)) {
+        p.toe = Math.max(p.toe, DECK_TOE_M)
+      }
       const inTaper = ends.some((e, side) => e === 'turnout' && (side === 0 ? p.along : total - p.along) <= TURNOUT_MAX_M + KIT_TRACK_STEP_M)
       if (!inTaper && onBallast(p.ga, p.gl, slopeAt(pts, i), alongSlope(pts, i))) stats.ballastOverlaps++
     }

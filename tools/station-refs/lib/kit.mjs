@@ -596,7 +596,38 @@ export function railDecksOf(osm) {
   const ways = rails.flatMap((r, row) => (deck(r) ? [{ row, m: len(r.local), ends: [node(r.local[0]), node(r.local.at(-1))] }] : []))
   for (const w of ways) for (const n of w.ends) n.ways.push(w)
   for (const r of rails) if (!deck(r)) for (const p of r.local) if (nodes.has(key(p))) nodes.get(key(p)).ground = true
-  const seen = new Set(), out = []
+  // The tagged spans start above live tracks. Follow the approach back to
+  // the foot of the ramp, even when it crosses an OSM way boundary.
+  const out = [], approach = new Map()
+  if (osm.id === 'zurich-hb') {
+    // SWISSIMAGE and OSM locate the crossings, not the elevations. At 4%
+    // allow 8 m before the Aussersihl yard and 4 m at Kohlendreieck.
+    // Metres from the bridge end, then connected ways walking away from it.
+    const ramps = [
+      [200, 107195602], [200, 107195609], [200, 107195617], [200, 107195620, 107195605],
+      [100, 354946078], [100, 192111002]
+    ]
+    for (const [reach, ...ids] of ramps) {
+      let end, foot, left = reach
+      for (const id of ids) {
+        const row = rails.findIndex((r) => r.id === 'way/' + id)
+        const line = rails[row]?.local
+        if (!line) throw new Error('Missing Zürich approach ' + id)
+        const a = key(line[0]), b = key(line.at(-1))
+        end ??= nodes.has(a) ? a : b
+        foot ??= nodes.get(end)
+        if (!foot || (end !== a && end !== b)) throw new Error('Detached Zürich approach ' + id)
+        approach.set(foot, reach)
+        const next = left - len(line)
+        // A negative distance leaves the ground part of a long way untouched.
+        const distances = end === a ? [left, next] : [next, left]
+        out.push([row, ...distances.map((v) => Math.round(v * 10) / 10), ...foot.p.map((v) => Math.round(v * 10)), 1000, 1000])
+        left = next
+        end = end === a ? b : a
+      }
+    }
+  }
+  const seen = new Set()
   for (const first of ways) {
     if (seen.has(first)) continue
     const group = [first]
@@ -611,7 +642,7 @@ export function railDecksOf(osm) {
     })
     for (const w of group) {
       const share = w.ends.map((n) => { const v = far.map((d) => 1 / Math.max(0.01, d.get(n)) ** 2), s = v.reduce((x, y) => x + y, 0); return v.map((x) => Math.round((x / s) * 1000)) })
-      out.push([w.row, ...w.ends.map((n) => Math.round(Math.min(...far.map((d) => d.get(n))))), ...feet.flatMap((n, i) => (share[0][i] || share[1][i] ? [...n.p.map((v) => Math.round(v * 10)), share[0][i], share[1][i]] : []))])
+      out.push([w.row, ...w.ends.map((n) => Math.round(Math.min(...far.map((d, i) => d.get(n) + (approach.get(feet[i]) ?? 0))))), ...feet.flatMap((n, i) => (share[0][i] || share[1][i] ? [...n.p.map((v) => Math.round(v * 10)), share[0][i], share[1][i]] : []))])
     }
   }
   return out.sort((a, b) => a[0] - b[0])
