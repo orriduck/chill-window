@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { emitTurnoutHardware, switchGear, turnoutSteel } from '../stations/turnoutHardware'
 import { trackJoints, type RailJoint } from './railJoints'
 import { networkSwitches } from '../stations/trackSwitches'
-import { countryAtS } from './GlobalRailNetwork'
+import { countryAtS, getLegAtDistance } from './GlobalRailNetwork'
 import type { PortlandRoute } from './boston/portland/route'
 import { hasOverheadLine } from './electrification'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
@@ -12,8 +12,9 @@ import { terminusFoldNear, type TerminusFold } from './terminus'
 import { BRIDGE_BED_Y } from './trackBedPattern'
 import { isLongSleeper, sleeperGeometry } from './sleeperGeometry'
 import { SLEEPER_POSE, writeSleeper } from './trackGeometry'
-import { TrackNetwork, type NetTrack } from './trackNetwork'
-import { SleeperPoses, facesNormal, sleeperPitch, type TrackNode, type TrackSink } from './trackSection'
+import { GUARD_RAIL_DROP_M, GUARD_RAIL_MIN_M, LONG_BRIDGE_M, guardOffset, guardRailsVersion, guardShapeAt, guardedBridges } from './guardRails'
+import { TrackNetwork, lerpNode, type NetTrack } from './trackNetwork'
+import { RAIL_FOOT_HALF_M, RAIL_HEAD_HALF_M, RAIL_HEIGHT_M, STEEL_GUARD, SleeperPoses, emitTrackRails, facesNormal, sleeperPitch, type TrackNode, type TrackSink } from './trackSection'
 import { concreteSleeperWeightAtS, sleeperKindAtS, type SleeperKind } from './trackside/sleepers'
 import { signalClearanceSitesInRange } from './ForestFraming'
 import type { WorldSpline } from './WorldSpline'
@@ -69,6 +70,8 @@ const SLOT_QUADS = 96
 const BED_SLOTS = 340
 const RAIL_SLOTS = 640
 const REANCHOR_M = 4_000
+/** A guard rail keeps this far from a stop: the platform is shorter. */
+const GUARD_STOP_M = 340
 const MOVED_M = 0.002
 
 const floorTile = (s: number): number => Math.floor(s / TILE_M) * TILE_M
@@ -276,15 +279,87 @@ export class LineLayer {
     return strands.flatMap(({ leg, from, to }) => this.onLeg(leg, () => [from, to].flatMap((s) => { const p = this.source.spline.sampleWorldPosition(s, new THREE.Vector3()); return [p.x, p.y, p.z, this.source.secondElsewhere(s) ? 0 : secondTrackAt(this.source.spline, s)?.m ?? 0] })))
   }
 
-  forget(): void { this.partedAt.clear() }
+  forget(): void { this.partedAt.clear(); this.guarded.clear() }
+
+  /** Free stretches of each bridge. A bridge of 4 km is too long to search again for every piece. */
+  private readonly guarded = new Map<string, [number, number][]>()
+  forgetGuardRails(): void { this.guarded.clear() }
 
   /** Changes when another track joins or leaves the line here. */
   joinsOf({ strands }: Tile): string {
-    return strands.map(({ from, to }) => {
+    return strands.map(({ leg, from, to }) => {
       let out = ''
       for (let s = from; s < to; s += STEP_M) for (let k = 0; k < 4; k++) if (lineJoined(s, k > 1, k % 2 === 1)) out += `${s - from}.${k},`
-      return out
+      return out + this.onLeg(leg, () => [false, true].map((second) => this.guardRuns(from, to, second).join()).join(';'))
     }).join('|')
+  }
+
+  /**
+   * Guard rails of one track that touch a part of the route, from closed end to closed end. They stop before a platform, a
+   * street on the level, a switch, and the place where the track itself ends.
+   */
+  private guardRuns(from: number, to: number, second: boolean): [number, number][] {
+    const { spline } = this.source, route = spline.portland, mid = (from + to) / 2, reach = 64
+    const { bridges, streets } = guardedBridges(from, to)
+    if (route) bridges.push(...route.longBridges(from - reach, to + reach, LONG_BRIDGE_M))
+    if (!bridges.length) return []
+    const fold = spline.bostonDeparture ? null : terminusFoldNear(mid, PART_MAX_M), special = [...(fold ? this.foldTile(fold).strands : []), ...(route ? this.forkTile(route).strands : [])]
+    const { leadM } = guardShapeAt(mid)
+    // One pair goes on between two bridges that stand close together.
+    const joined = bridges.sort((a, b) => a.from - b.from).reduce<typeof bridges>((out, b) => {
+      const last = out[out.length - 1]
+      if (last && b.from - last.to < 3 * leadM) last.to = Math.max(last.to, b.to)
+      else out.push({ ...b })
+      return out
+    }, [])
+    const free = (s: number): boolean => {
+      const { leg, localS } = getLegAtDistance(s)
+      return localS > GUARD_STOP_M && leg.lengthM - localS > GUARD_STOP_M && !streets.some((r) => s > r.from && s < r.to) && !route?.nearLevelCrossing(s)
+        && !special.some((k) => s > k.from && s < k.to) && !this.source.outside(s) && !lineJoined(s, second, true) && !lineJoined(s, second, false)
+        && (!second || (!this.source.secondElsewhere(s) && secondTrackAt(spline, s) !== null))
+    }
+    return joined.flatMap((b) => {
+      const key = `${route?.leg ?? ''}${second}${b.from}:${b.to}`, known = this.guarded.get(key)
+      if (known) return known
+      const runs: [number, number][] = [], a = b.from - leadM, e = b.to + leadM, n = Math.ceil((e - a) / STEP_M)
+      let open: number | null = null
+      for (let i = 0; i <= n + 1; i++) {
+        const s = a + ((e - a) * i) / n, ok = i <= n && free(s)
+        if (ok) open ??= i
+        else if (open !== null) {
+          // Cut short, it ends one step before the obstacle.
+          const p = a + ((e - a) * (open ? open + 1 : 0)) / n, q = i > n ? e : s - (2 * (e - a)) / n
+          if (q - p >= GUARD_RAIL_MIN_M) runs.push([p, q])
+          open = null
+        }
+      }
+      this.guarded.set(key, runs)
+      return runs
+    }).filter(([p, q]) => q > from && p < to)
+  }
+
+  /** The guard rails of one track of a piece. */
+  private layGuardRails(track: NetTrack & { s0: number; second: boolean }, { leg, from, to }: Strand, push: (v: V3[], n: V3[]) => void): void {
+    const { nodes, s0 } = track, first = nodes[0].along + s0, last = nodes[nodes.length - 1].along + s0
+    for (const [a, b] of this.onLeg(leg, () => this.guardRuns(from, to, track.second))) {
+      const lo = Math.max(a, from, first), hi = Math.min(b, to, last), shape = guardShapeAt((a + b) / 2)
+      if (hi - lo < END_M) continue
+      const at = [...new Set([lo, hi, ...nodes.map((n) => n.along + s0), ...shape.nose.flatMap(([d]) => [a + d, b - d])])].filter((s) => s >= lo && s <= hi).sort((u, v) => u - v)
+      let k = 1
+      const poses = at.map((s) => {
+        while (k < nodes.length - 1 && nodes[k].along + s0 < s) k++
+        const p = nodes[k - 1], q = nodes[k]
+        return { n: lerpNode(p, q, (s - s0 - p.along) / (q.along - p.along)), off: guardOffset(shape, Math.min(s - a, b - s)) }
+      })
+      for (const side of [-1, 1]) {
+        const rail = poses.map(({ n, off }): TrackNode => ({ ...n, x: n.x + n.px * off * side, y: n.y + (n.cant ?? 0) * off * side - GUARD_RAIL_DROP_M, z: n.z + n.pz * off * side }))
+        for (let i = 1; i < rail.length; i++) if (at[i] - at[i - 1] > 1e-3) emitTrackRails(rail[i - 1], rail[i], { quad: (_, v, n) => push(v, n) }, [0])
+        for (const [n, way, closed] of [[rail[0], -1, lo === a], [rail[rail.length - 1], 1, hi === b]] as const) if (closed) {
+          const out: V3 = [-n.pz * way, 0, n.px * way], point = (across: number, y: number): V3 => [n.x + n.px * across, n.y + y + across * (n.cant ?? 0), n.z + n.pz * across]
+          for (const [half, y0, y1] of [[RAIL_HEAD_HALF_M, -RAIL_HEIGHT_M, 0], [RAIL_FOOT_HALF_M, -RAIL_HEIGHT_M, -0.15]]) push([point(-half, y0), point(half, y0), point(half, y1), point(-half, y1)], [out, out, out, out])
+        }
+      }
+    }
   }
 
   /** The part of the other branch of a folded line that runs beside a piece. */
@@ -295,7 +370,7 @@ export class LineLayer {
   }
 
   /** The tracks of a piece as a network; `own` tells which part of a track the piece draws. */
-  network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number; second: (track: number) => boolean } {
+  network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number; second: (track: number) => boolean; drawn: readonly { track: NetTrack & { s0: number; second: boolean }; strand: Strand }[] } {
     const { fold, strands } = tile, near = fold ?? (this.source.spline.bostonDeparture ? null : terminusFoldNear(strands[0].from, SHARED_WAY_M)), foldS = near?.foldS
     const p = this.onLeg(strands[0].leg, () => this.source.spline.sampleWorldPosition(strands[0].from, new THREE.Vector3())), origin: V3 = [p.x, p.y, p.z]
     const other = near && tile.out !== undefined ? { fold: near, out: tile.out } : undefined
@@ -319,11 +394,11 @@ export class LineLayer {
     strands.forEach((strand, i) => lay(strand, i > 0, true))
     if (beside && beside.from >= near!.foldS) lay(beside, false, false)
     const net = new TrackNetwork(tracks)
-    return { net, origin, own: (t, along) => { const k = range[t], s = along + tracks[t].s0; return k !== null && s >= k.from - 1e-6 && s < k.to - 1e-6 }, sAt: (t, along) => along + tracks[t].s0, second: (t) => tracks[t].second }
+    return { net, origin, own: (t, along) => { const k = range[t], s = along + tracks[t].s0; return k !== null && s >= k.from - 1e-6 && s < k.to - 1e-6 }, sAt: (t, along) => along + tracks[t].s0, second: (t) => tracks[t].second, drawn: tracks.flatMap((track, t) => { const strand = range[t]; return strand ? [{ track, strand }] : [] }) }
   }
 
   *lay(tile: Tile): Generator<void, LinePiece, void> {
-    const { net, origin, own, sAt, second } = this.network(tile), switches: LineSwitch[] = []
+    const { net, origin, own, sAt, second, drawn } = this.network(tile), switches: LineSwitch[] = []
     yield
     const bed: number[] = [], rail: number[] = [], timber = new SleeperPoses(), concrete = new SleeperPoses(), scrap = new SleeperPoses()
     let kind = 0
@@ -343,6 +418,10 @@ export class LineLayer {
     if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along), (on) => { const s = sAt(on, 0); return switchGear(countryAtS(s), hasOverheadLine(s), true) })) {
       for (const [track, along] of [[site.on, site.onAlong], [site.track, site.trackAlong]]) if (!second(track)) switches.push({ s: sAt(track, along), side: site.branchSign })
       emitTurnoutHardware(site, { quad: (a, b, c, d, n, part) => { const steel = turnoutSteel(part, n[1]); push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[steel, 0], [steel, 0], [steel, 0], [steel, 0]]) } })
+      yield
+    }
+    if (!tile.fold && !tile.fork) for (const { track, strand } of drawn) {
+      this.layGuardRails(track, strand, (v, n) => push('railSide', v, n, [[STEEL_GUARD, 0], [STEEL_GUARD, 0], [STEEL_GUARD, 0], [STEEL_GUARD, 0]]))
       yield
     }
     return { origin, bed: Float32Array.from(bed), rail: Float32Array.from(rail), timber: Float32Array.from(timber.data), concrete: Float32Array.from(concrete.data), switches }
@@ -443,6 +522,7 @@ export class LineTracks {
       this.dropAll()
       this.anchor[0] = NaN
     }
+    this.layer.forgetGuardRails()
     this.want = this.layer.tiles(s - (heading > 0 ? LINE_BACK_M : LINE_AHEAD_M), s + (heading > 0 ? LINE_AHEAD_M : LINE_BACK_M), s, other).sort((a, b) => a.near - b.near)
     const keys = new Map(this.want.map((t) => [t.key, t]))
     for (const [key, piece] of this.laid) {
@@ -468,8 +548,10 @@ export class LineTracks {
   /** Lays the pieces that are missing, for about `budgetMs`. */
   step(budgetMs: number): void {
     this.place()
-    if (this.joins !== lineJoinsVersion()) {
-      this.joins = lineJoinsVersion()
+    const joins = lineJoinsVersion() + guardRailsVersion()
+    if (this.joins !== joins) {
+      this.joins = joins
+      this.layer.forgetGuardRails()
       for (const piece of this.laid.values()) if (piece.joins !== this.layer.joinsOf(piece.tile)) piece.joins = 'stale'
       this.work = null
     }

@@ -70,7 +70,7 @@ interface Hit { track: number; a: number; d: number; along: number; y: number; c
 const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 const cellKey = (i: number, j: number): number => (i + 65_536) * 131_072 + (j + 65_536)
 const stretch = ({ pitchM = SLEEPER_PITCH_M }: NetTrack): number => SLEEPER_PITCH_M / pitchM
-const lerpNode = (p: TrackNode, q: TrackNode, t: number): TrackNode => {
+export const lerpNode = (p: TrackNode, q: TrackNode, t: number): TrackNode => {
   const m = (a: number, b: number) => a + (b - a) * t, px = m(p.px, q.px), pz = m(p.pz, q.pz), l = Math.hypot(px, pz) || 1
   return { x: m(p.x, q.x), y: m(p.y, q.y), z: m(p.z, q.z), px: px / l, pz: pz / l, along: m(p.along, q.along), toeY: m(p.toeY, q.toeY), cant: m(p.cant ?? 0, q.cant ?? 0) }
 }

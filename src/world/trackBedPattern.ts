@@ -127,6 +127,17 @@ const RAIL_TOP_MAX_HALF_M = 0.3
 /** The rusty side of a rail in a far view. */
 export const RAIL_FAR_SIDE_COLOUR = '#3b2f28'
 
+/** Metres that one pixel covers at this vertex. */
+function pixelM(): FloatNode {
+  const depth = cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(positionGeometry, 1))).z.negate().max(0)
+  return depth.mul(2).div(abs((cameraProjectionMatrix as FloatNode).element(1).element(1)).mul(screenSize.y))
+}
+
+/** A guard rail sinks into the stones between these pixel sizes: its head is then one pixel wide or less. */
+const GUARD_FADE_PX_M = [0.07, 0.15] as const
+const GUARD_SINK_M = 0.24
+export const guardRailSink = (isGuard: FloatNode): FloatNode => smoothstep(GUARD_FADE_PX_M[0], GUARD_FADE_PX_M[1], pixelM()).mul(GUARD_SINK_M).mul(isGuard)
+
 /**
  * A rail head is 72 mm wide: from far it is less than a pixel, and its bright band and brown sides mix to the grey of the
  * stones. An aerial photo shows a dark rusty line, often with a bright core. So the head grows with the pixel. `steel` is
@@ -136,8 +147,7 @@ export const RAIL_FAR_SIDE_COLOUR = '#3b2f28'
 export function farRailTop(steel: FloatNode, isTop: FloatNode): { position: FloatNode; across: FloatNode; far: FloatNode } {
   const rule = (key: keyof RailDistanceRule) => mix(float(RAIL_DISTANCE_WINDOW[key]), float(RAIL_DISTANCE_OUTSIDE[key]), uOutsideView)
   const lean = normalGeometry.xz.length(), moves = isTop.mul(step(0.2, lean)).mul(step(lean, 0.5))
-  const depth = cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(positionGeometry, 1))).z.negate().max(0)
-  const px = depth.mul(2).div(abs((cameraProjectionMatrix as FloatNode).element(1).element(1)).mul(screenSize.y))
+  const px = pixelM()
   const half = px.sub(rule('trueUntilPxM')).max(0).mul(rule('growth')).add(RAIL_HEAD_HALF_M).min(RAIL_TOP_MAX_HALF_M)
   const out = normalGeometry.xz.div(lean.max(1e-3)).mul(half.sub(RAIL_HEAD_HALF_M)).mul(moves)
   const core = px.mul(rule('coreHalfPx')).div(RAIL_HEAD_HALF_M).max(1)
