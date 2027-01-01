@@ -3,7 +3,7 @@ import { CROSSINGS } from '../../generated/lines/saint-georges-qc-quebec-city/cr
 import { decodeCrossings } from '../../world/crossings'
 import { buildCrossing } from '../../world/stations/legCrossings'
 import { buildTownRoad, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
-import { newAcc, ROAD_MARK_CODE, roadLiftM } from '../../world/stations/StationKitGeometry'
+import { newAcc, ROAD_MARK_CODE, roadLiftM, smoothLockedVerticalProfile } from '../../world/stations/StationKitGeometry'
 // @ts-expect-error untyped build tool
 import { clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
 
@@ -107,4 +107,38 @@ it('keeps a climb with a flat summit attached to the lower Hudson junction in ei
       expect(rise / (r.along - p.along)).toBeLessThan(0.26)
     }
   }
+})
+
+it('keeps a long hillside grounded on both sides of a short DEM spike in either direction', () => {
+  const ground = (x: number) => 40 + 0.17 * x + (Math.abs(x - 240) < 3 ? 8 : 0)
+  for (const points of [[[0, 0], [0, 480]], [[0, 480], [0, 0]]] as TownRoad['points'][]) {
+    const road: TownRoad = { points, cls: 6, halfM: 3, oneway: false, from: 0, to: 0 }
+    const layout = prepareRoadTileLayout([road], world, ground)
+    buildTownRoad(newAcc(), road, world, ground, anchor, -Infinity, undefined, layout)
+    const rows = layout.laid.get(road)!.samples.filter(r => r !== null)
+    expect(rows.some(r => Math.abs(r.x - 240) < 3)).toBe(true)
+    for (const r of rows) {
+      expect(r.left).toBeGreaterThanOrEqual(ground(r.x) - 0.001)
+      if (Math.abs(r.x - 240) > 32) expect(r.left - ground(r.x)).toBeLessThanOrEqual(2.1)
+    }
+  }
+})
+
+it('keeps the approach to an isolated cliff beyond a locked junction', () => {
+  const along = Array.from({ length: 101 }, (_, i) => i * 4)
+  const floor = along.map(x => 0.18 * Math.min(x, 200) + (x >= 300 ? 7 : 0))
+  const road = floor.slice()
+  const locks = along.map(x => x % 200 === 0)
+  smoothLockedVerticalProfile(along, road, locks, 0.08, floor, { reachM: 24, raiseM: 4 })
+  expect(road[50]).toBe(floor[50])
+  // The climb before the junction must not release the approach after it.
+  expect(road[75] - road[74]).toBeLessThan(4)
+})
+
+it('spans a short trench when a separate climb fits the overall grade budget', () => {
+  const along = Array.from({ length: 101 }, (_, i) => i * 4)
+  const floor = along.map(x => 0.18 * Math.min(x, 80) - (Math.abs(x - 300) < 12 ? 18 : 0))
+  const road = floor.slice()
+  smoothLockedVerticalProfile(along, road, along.map(x => x === 0 || x === 400), 0.08, floor, { reachM: 24, raiseM: 4 })
+  expect(road[75]).toBeGreaterThanOrEqual(floor[72] - 12 * 0.08 - 0.001)
 })
