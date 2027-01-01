@@ -94,6 +94,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/world/city-block-a.glb": "1904e97a",
   "/models/world/city-block-b.glb": "9891de1e",
   "/models/world/city-block-c.glb": "3415db27",
+  "/models/world/greenland_station_kit.glb": "c0b148e1",
   "/models/world/hokkaido-house-flat.glb": "e7ce78fd",
   "/models/world/hokkaido-house-gable.glb": "7c008523",
   "/models/world/level-crossing.glb": "ea8c49ef",

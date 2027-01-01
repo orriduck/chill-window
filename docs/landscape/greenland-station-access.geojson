@@ -1,0 +1,308 @@
+{
+  "type": "FeatureCollection",
+  "name": "Greenland proposed station access · #611",
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0) via Geofabrik Greenland 2026-12-31T21:24:20Z. Station anchors from the #611 corridor proposal.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sisimiut → Aqqusinersuaq (proposed)",
+        "kind": "station_access_road",
+        "station": "sisimiut",
+        "stationNumber": 22,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -53.6736,
+          66.9394
+        ],
+        "connection": "Aqqusinersuaq",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/180999187",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -53.6736,
+            66.9394
+          ],
+          [
+            -53.6729015,
+            66.9393473
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kangerlussuaq → Marius Olsen-ip Aqq. (proposed)",
+        "kind": "station_access_road",
+        "station": "kangerlussuaq",
+        "stationNumber": 23,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -50.6892,
+          67.0086
+        ],
+        "connection": "Marius Olsen-ip Aqq.",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/355250455",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -50.6892,
+            67.0086
+          ],
+          [
+            -50.6892203,
+            67.008738
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Maniitsoq → Narsannguaq (proposed)",
+        "kind": "station_access_road",
+        "station": "maniitsoq",
+        "stationNumber": 24,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -52.9,
+          65.4167
+        ],
+        "connection": "Narsannguaq",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/512613728",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -52.8996974,
+            65.416736
+          ],
+          [
+            -52.8981519,
+            65.4165572
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nuuk → Imaneq (proposed)",
+        "kind": "station_access_road",
+        "station": "nuuk-greenland",
+        "stationNumber": 25,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -51.7389,
+          64.175
+        ],
+        "connection": "Imaneq",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/85628068",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -51.7388587,
+            64.175
+          ],
+          [
+            -51.7386803,
+            64.1751111
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Paamiut → Orthorssuup Aqq. (proposed)",
+        "kind": "station_access_road",
+        "station": "paamiut",
+        "stationNumber": 26,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -49.6678,
+          61.9944
+        ],
+        "connection": "Orthorssuup Aqq.",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/182081935",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -49.6677042,
+            61.994391
+          ],
+          [
+            -49.667727,
+            61.9940838
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Qaqortoq → Torvevej (proposed)",
+        "kind": "station_access_road",
+        "station": "qaqortoq",
+        "stationNumber": 27,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -46.0353,
+          60.7189
+        ],
+        "connection": "Torvevej",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/510809304",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -46.0351897,
+            60.7189
+          ],
+          [
+            -46.0351205,
+            60.7184608
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Prins Christian Sund → Local service track (proposed)",
+        "kind": "station_access_road",
+        "station": "prins-christian-sund",
+        "stationNumber": 28,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -43.1667,
+          60.0567
+        ],
+        "connection": "Local service track",
+        "targetKind": "local_track",
+        "osmWay": "https://www.openstreetmap.org/way/1302562015",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -43.1667,
+            60.0567
+          ],
+          [
+            -43.1662468,
+            60.0561667
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Skjoldungen → Possible fjord landing (proposed)",
+        "kind": "station_access_road",
+        "station": "skjoldungen-halt",
+        "stationNumber": 29,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -41.4833,
+          63.2333
+        ],
+        "connection": "Possible fjord landing",
+        "targetKind": "unverified_landing",
+        "osmWay": null,
+        "stroke": "#b98310",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -41.4711,
+            63.2359
+          ],
+          [
+            -41.4718,
+            63.23561
+          ],
+          [
+            -41.4725,
+            63.23545
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tasiilaq → Ujuaap Aqq. (proposed)",
+        "kind": "station_access_road",
+        "station": "tasiilaq",
+        "stationNumber": 30,
+        "status": "proposed",
+        "alignment": "illustrative",
+        "corridorAnchor": [
+          -37.6336,
+          65.6135
+        ],
+        "connection": "Ujuaap Aqq.",
+        "targetKind": "town_street",
+        "osmWay": "https://www.openstreetmap.org/way/879479954",
+        "stroke": "#b53a25",
+        "stroke-width": 4
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -37.6336,
+            65.6135
+          ],
+          [
+            -37.6333927,
+            65.6134687
+          ]
+        ]
+      }
+    }
+  ]
+}

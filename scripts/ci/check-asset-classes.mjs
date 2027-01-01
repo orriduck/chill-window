@@ -11,7 +11,8 @@ const MB = 1024 * 1024
 export const ASSET_CLASS_CAPS = {
   sharedBytes: 30 * MB,
   fleetBytes: 12 * MB,
-  regionalBytes: 4 * MB,
+  // #611 adds the polar crossing and Greenland station kits. Both load on demand and stay out of the boot set.
+  regionalBytes: 6 * MB,
   legBytes: 120 * MB
 }
 
