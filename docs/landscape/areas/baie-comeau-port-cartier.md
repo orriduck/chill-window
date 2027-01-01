@@ -6,16 +6,21 @@
 
 | Metres from Baie-Comeau | Alignment and evidence |
 | --- | --- |
-| 0 | Provisional issue anchor at 49.22, −68.15, 35 m. The initial tangent points 358.37° true. Retie it to the upstream platform when integrating the sections. |
-| 0–133,169 | Proposed route. The controls avoid the tidal polygon and trace inland headlands. The line crosses the Franquelin at 32,705 m, Godbout at 49,947 m and Pentecôte at 93,813, 94,455 and 94,910 m. |
-| 133,169–146,015 | From 50.0741946, −66.9728797 east of Rivière aux Rochers, follow OSM ways 73584688, 73905737, 73905763, 73905728 and [73905790](https://www.openstreetmap.org/way/73905790). Cross the Dominique around 142,670 m. |
-| 146,015 | Port-Cartier at 50.0332647, −66.8274365, 18 m, platform bearing 118.5° true. The town-side railway tangent is about 3.06 km east of the planning pin. |
+| 0 | Baie-Comeau at 49.2249801, −68.1492016, 21.4 m, bearing 88.7° true. Follow the SOPOR departure and its proposed continuation. |
+| 1,965–5,596 | Cross Baie des Anglais on a rising viaduct. Both shores follow the mapped tidal polygon. |
+| 5,596–133,056 | Proposed inland alignment with crossings at Franquelin (32,592 m), Godbout (49,834 m) and Pentecôte (93,700, 94,343 and 94,798 m). |
+| 133,056–145,903 | From 50.0741946, −66.9728797 east of Rivière aux Rochers, follow OSM ways 73584688, 73905737, 73905763, 73905728 and [73905790](https://www.openstreetmap.org/way/73905790). Cross the Dominique around 142,557 m. |
+| 145,903 | Port-Cartier at 50.0332647, −66.8274365, 18 m, platform bearing 118.5° true. The town-side railway tangent is about 3.06 km east of the planning pin. |
 
 Checked 2027-01-01 using the [Québec extract](https://download.geofabrik.de/north-america/canada/quebec.html), © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright), and [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Zoom 14 samples give relative relief along the line. Cross-sections use zoom 12 land heights and mapped forest, settlements and coast. Islands remain holes in the St Lawrence. The profile limits grade to 18‰ and holds level landings. Proposed deck heights across the Pentecôte and Riverin valleys let the descent begin inside the plateau. Tunnel portals, bridge ends and stream widths are estimates.
+
+The 145,903 m survey occupies 145,867 m between game stops. The 18‰ limit and the plateau relief lead to 16 proposed tunnels covering 76.47 km. The longest runs from km 74.39 to 92.00. The survey also includes 23 bridge runs covering 19.36 km. The largest difference in the 2 km ground check is over tidal water, where the deck rises towards the eastern bluff. The proposed line includes no passenger service claim.
 
 ## Passenger stop
 
 The passenger hall, island platform and bilingual signs are original proposals on the freight alignment. The red-trimmed zinc hall faces [service way 1523586528](https://www.openstreetmap.org/way/1523586528) near [Boulevard du Portage-des-Mousses](https://www.openstreetmap.org/way/32969072). The entry walk meets the service road at the near edge. Stairs from the hall apron lead over the second track on an enclosed bridge with its underside at 6.35 m. Separate shelters flank the platform stairs.
+
+The first 100 samples of the outbound ore spur are surveyed. The remaining points continue the last tangent for the spline transition beyond the playable stop. Replace them with the next route survey when the line opens eastwards. Wall heights and tree spacing are estimates. The loading art adapts [Harfang’s Port Cartier 2](https://commons.wikimedia.org/wiki/File:Port_Cartier_2.jpg) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 The station kit owns the coastline to 500 m beyond the projected end of the mapped ore yard. The continuation toward Sept-Îles must extend the estuary with its own alignment and include [water relation 1140853](https://www.openstreetmap.org/relation/1140853) beyond the yard. Verify that handoff, the approach bridges and the Baie-Comeau tie-in when the neighbouring sections arrive. The loading portrait, framing and credit await a clean, licensed source.
 
@@ -34,6 +39,10 @@ node "$R/lib/railProfile.mjs" "$L" pc.json.gz
 uv run --with numpy --with pyproj --with pillow python "$R/legscape.py" "$L" pc.json.gz merged.jsonl
 node "$R/rebakeLeg.mjs" "$L" --profile pc.json.gz --extract leg.osm.pbf --steps crossings,roads,towns --keep
 uv run "$R/rideways.py" "$L" pc.json.gz
+uv run --with pillow "$R/trackside.py" "$L" pc.json.gz open
+node "$R/cartierFit.mjs"
+uv run "$R/cartier.py" --arrival pc.json.gz
+node tools/station-packs/trackCuts.mjs port-cartier
 ```
 
-Before the Baie-Comeau survey lands, the projection reads only `frame.origin` from its OSM card. Use the provisional anchor in a temporary card and discard it afterwards. For Port-Cartier, retain the surveyed track and the station corridor. After refreshing the corridor, run `uv run tools/station-refs/cartier.py --station` before `npm run refs:stations -- kit --only port-cartier`. Build the Blender hero from `tools/asset-studio/blender/stations/port_cartier.py`. Station packs are local build products.
+For Port-Cartier, retain the surveyed track and the station corridor. After refreshing the corridor, run `uv run tools/station-refs/cartier.py --station` before `npm run refs:stations -- kit --only port-cartier`. Build the Blender hero from `tools/asset-studio/blender/stations/port_cartier.py`. Station packs are local build products.

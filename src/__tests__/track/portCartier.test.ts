@@ -31,7 +31,7 @@ describe('Baie-Comeau to Port-Cartier', () => {
       for (let i = 4; i < river.length; i += 2) {
         if (river[i - 2] * river[i] >= 0) continue
         const s = (river[i - 3] + river[i - 1]) / 2
-        if ((s > 93000 && s < 95000) || (s > 142500 && s < 142800)) crossings.push(s)
+        if ((s > 93500 && s < 94890) || (s > 142400 && s < 142700)) crossings.push(s)
       }
     }
     expect(crossings).toHaveLength(4)

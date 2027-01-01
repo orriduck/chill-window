@@ -161,3 +161,5 @@ Baie-Comeau loading portrait. Painted adaptation of [Quai principal du port de B
 ### Port-Cartier and the North Shore approach (2027-01-01)
 
 The [Cartier main line](https://www.openstreetmap.org/way/73905790), adjacent [service road](https://www.openstreetmap.org/way/1523586528) and shoreline come from [Geofabrik Québec](https://download.geofabrik.de/north-america/canada/quebec.html), © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) supply relief. The [area notes](docs/landscape/areas/baie-comeau-port-cartier.md) distinguish the proposed passenger facilities and western alignment from mapped freight rail.
+
+The Port-Cartier loading portrait adapts [Port Cartier 2.jpg](https://commons.wikimedia.org/wiki/File:Port_Cartier_2.jpg) by Harfang. The industrial approach is repainted in evening rain. Source and adaptation are under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

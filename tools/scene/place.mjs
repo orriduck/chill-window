@@ -73,7 +73,7 @@ export async function openPlace(scene, km, left, reach, map = mapAround) {
   // At the station dot even the heading can be too far off to seed a track.
   const bent = tracks.length ? fitMap(own, real, tracks) : null
   const initial = bent && (fitStiff(own, real, bent, plan) ?? bent)
-  const fit = initial?.ok ? initial : fitNewHaven(leg, spot, plan, east, own, real, initial) ?? initial
+  const fit = initial?.ok ? initial : fitStationFrame(leg, spot, plan, east, own, real, initial) ?? initial
   if (!fit) throw new Error('The map has no track through this place')
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
   const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, spreadM, share, streets, ok, bearing } = fit
@@ -83,13 +83,14 @@ export async function openPlace(scene, km, left, reach, map = mapAround) {
   }
 }
 
-// The itinerary doglegs back to the rounded New Haven dot. In the throat
-// that can seed the street fit from a train facing the opposite direction.
+// At New Haven and Port-Cartier the itinerary turns at the station dot.
+// This can seed the street fit from a train facing the opposite direction.
 // Retry from the platform survey, still scoring against the same real streets.
-function fitNewHaven(leg, spot, plan, east, own, real, initial) {
-  const stop = leg.from === 'new-haven-union' ? leg.fromS : leg.to === 'new-haven-union' ? leg.toS : null
+function fitStationFrame(leg, spot, plan, east, own, real, initial) {
+  const id = [leg.from, leg.to].find(name => name === 'new-haven-union' || name === 'port-cartier')
+  const stop = id === leg.from ? leg.fromS : id === leg.to ? leg.toS : null
   if (stop === null || Math.abs(stop - spot.s) > 600) return null
-  const { frame } = JSON.parse(readFileSync(join(ROOT, 'docs/landscape/stations/osm/new-haven-union.json'), 'utf8'))
+  const { frame } = JSON.parse(readFileSync(join(ROOT, `docs/landscape/stations/osm/${id}.json`), 'utf8'))
   const [lat, lon] = frame.origin, [e, n] = east({ lat, lon }), b = frame.travelBearingDeg * Math.PI / 180
   const [oa, ol] = plan.toPicture([stop - spot.s, 0]), [ua, ul] = plan.toPicture([stop - spot.s, 1])
   const toEast = (q) => {
