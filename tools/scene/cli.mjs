@@ -7,7 +7,7 @@ import { ROOT } from '../station-refs/lib/paths.mjs'
 import { openGame, VIEWS } from './game.mjs'
 import { marked, sheet, svg } from './picture.mjs'
 import { legName, openPlace, openScene, routeAt, spotAt } from './place.mjs'
-import { buildingsOf, guides, junctionSurface, landOf, streetsOf, treesOf } from './plan.mjs'
+import { buildingsOf, greensOf, guides, junctionSurface, landOf, streetsOf, treesOf } from './plan.mjs'
 import { aerial, landHeights, streetPhotos } from './refs.mjs'
 
 const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
@@ -107,6 +107,7 @@ async function lists() {
   const p = await at()
   known.streets ??= streetsOf(p)
   known.buildings ??= buildingsOf(p, known.photos)
+  known.greens ??= greensOf(p)
   known.trees ??= treesOf(p)
   known.surfaces ??= known.streets.junctions.slice(0, number('junctions', 2)).map((j) => junctionSurface(j))
   return known
@@ -133,6 +134,7 @@ async function guide() {
   }
   const t = lists0.trees
   save('trees.json', {
+    greens: lists0.greens.map(({ ring, ...r }) => ({ ...r, ring: ring.map((q) => q.map((v) => Number(v.toFixed(1)))) })),
     woods: t.woods.map(({ ring, ...r }) => ({ ...r, ring: ring.map((q) => q.map((v) => Number(v.toFixed(1)))) })),
     rows: t.rows.map(({ points, ...r }) => ({ ...r, points: points.map((q) => q.map((v) => Number(v.toFixed(1)))) })),
     points: t.points,
@@ -144,8 +146,8 @@ async function guide() {
   await over(known.air.image, `aerial-guide${look}.jpg`, { game: true }, known.air.source)
   await over(await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#26302a' } }).png().toBuffer(), 'plan.jpg', { game: false, fill: true }, { credit: '© OpenStreetMap contributors', licence: 'ODbL 1.0' })
   await sheet(cells, 3, 640, 640, join(dir, `guide${look}.jpg`))
-  console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, game ${(p.plan.trees ?? []).length}`)
-  console.log('guide lines: pink rail and clearance, cyan real building, green real wood/row/tree (dashed: scrub), lime dashed game tree, orange dashes game, red real but not drawn; white kerbs by street width')
+  console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, green ${lists0.greens.length} areas, game ${(p.plan.trees ?? []).length}`)
+  console.log('guide lines: pink rail and clearance, cyan real building, mint dashed green space (park/garden/meadow/lawn), green real wood/row/tree (dashed: scrub), lime dashed game tree, orange dashes game, red real but not drawn; white kerbs by street width')
 }
 
 async function roads() {
