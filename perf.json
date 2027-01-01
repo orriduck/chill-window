@@ -1,0 +1,71 @@
+{
+ "machine": "Apple M1 Max",
+ "seconds": 20,
+ "rides": {
+  "seat": {
+   "frames": 877,
+   "seconds": 20.08,
+   "fps": 43.67,
+   "heldShare": 0.79,
+   "worstSecondFps": 41,
+   "p50Ms": 16.7,
+   "p95Ms": 33.4,
+   "p99Ms": 33.4,
+   "maxMs": 33.5,
+   "hitches": 0,
+   "severeHitches": 0,
+   "hitchesPerMin": 0,
+   "draws": 229,
+   "triangles": 2173930,
+   "fromS": 36995852.943433225,
+   "toS": 36996895.97258733,
+   "end": {
+    "backend": "WebGPU",
+    "trainS": 36996896,
+    "dpr": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "cameraMode": "window",
+    "speedKmh": 190.7,
+    "stationPhase": "cruising",
+    "frames": 1,
+    "kits": []
+   }
+  },
+  "chase": {
+   "frames": 842,
+   "seconds": 20.13,
+   "fps": 41.82,
+   "heldShare": 0.47,
+   "worstSecondFps": 38.71,
+   "p50Ms": 16.7,
+   "p95Ms": 33.4,
+   "p99Ms": 33.4,
+   "maxMs": 33.4,
+   "hitches": 0,
+   "severeHitches": 0,
+   "hitchesPerMin": 0,
+   "draws": 178,
+   "triangles": 2251742,
+   "fromS": 36995852.06970185,
+   "toS": 36996897.81364273,
+   "end": {
+    "backend": "WebGPU",
+    "trainS": 36996897.8,
+    "dpr": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "cameraMode": "exterior",
+    "speedKmh": 190.8,
+    "stationPhase": "cruising",
+    "frames": 0,
+    "kits": []
+   }
+  }
+ },
+ "errors": []
+}

@@ -1,0 +1,86 @@
+{
+ "base": "cf2e1aa21d55e1e363a2843c7548810abcd12b99",
+ "head": "e3fb26a71cfd36f0523519dbc771f457c614a257",
+ "line": "sept-iles-oreway",
+ "preview": "Appended Oreway to the open section only in the two isolated verification builds.",
+ "mainComparison": "No open leg starts at sept-iles on main.",
+ "cpu": {
+  "before": {
+   "P0": 2,
+   "P1": 9,
+   "P2": 7
+  },
+  "now": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 1
+  },
+  "added": 0,
+  "gone": 17,
+  "worsened": 0,
+  "fresh": 0
+ },
+ "levels": {
+  "before": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 205
+  },
+  "now": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 172
+  },
+  "added": 21,
+  "gone": 54,
+  "worsened": 61,
+  "fresh": 82
+ },
+ "combined": {
+  "before": {
+   "P0": 2,
+   "P1": 9,
+   "P2": 212
+  },
+  "now": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 173
+  },
+  "added": 21,
+  "gone": 71,
+  "worsened": 61,
+  "fresh": 82
+ },
+ "centresKm": [
+  4.94,
+  17.65,
+  18.45,
+  61.44,
+  82.989,
+  103.813,
+  163.67,
+  212.03,
+  230.295,
+  299.991
+ ],
+ "halfM": 300,
+ "checks": {
+  "before": {
+   "right": 6,
+   "wrong": 0,
+   "not sure": 0,
+   "hidden": 0
+  },
+  "now": {
+   "right": 6,
+   "wrong": 0,
+   "not sure": 0,
+   "hidden": 0
+  }
+ },
+ "warnings": [
+  "[Terrain voids/grade] 1698 steep height jump(s) (> 120 m, max 339 m) in scape.ts",
+  "[Windowed suspects] Departure (0–5 km): 1 suspect(s) [streets-collide:1]"
+ ]
+}

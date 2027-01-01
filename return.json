@@ -1,0 +1,55 @@
+{
+ "errors": [],
+ "atEntry": {
+  "backend": "WebGPU",
+  "s": 37234868.2,
+  "next": "Sept-Îles",
+  "phase": "cruising",
+  "speed": 60.00000000000001,
+  "mode": "window",
+  "portrait": "sept-iles",
+  "save": {
+   "goesBack": true,
+   "routeDistanceM": 37219508.2,
+   "visitedStationIds": [
+    "sept-iles",
+    "oreway"
+   ],
+   "backgroundTrack": null
+  }
+ },
+ "exterior": {
+  "backend": "WebGPU",
+  "s": 37234791.14939805,
+  "next": "Sept-Îles",
+  "phase": "cruising",
+  "speed": 59.620268133089326,
+  "mode": "exterior",
+  "save": {
+   "goesBack": true,
+   "routeDistanceM": 37219440.5,
+   "visitedStationIds": [
+    "sept-iles",
+    "oreway"
+   ],
+   "backgroundTrack": null
+  }
+ },
+ "later": {
+  "backend": "WebGPU",
+  "s": 37234632.76485233,
+  "next": "Sept-Îles",
+  "phase": "cruising",
+  "speed": 59.37602132264964,
+  "mode": "exterior",
+  "save": {
+   "goesBack": true,
+   "routeDistanceM": 37219274.7,
+   "visitedStationIds": [
+    "sept-iles",
+    "oreway"
+   ],
+   "backgroundTrack": null
+  }
+ }
+}

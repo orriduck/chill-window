@@ -1,0 +1,72 @@
+{
+  "head": "999de01ccd0af2645c8419116a30a62cce883eca",
+  "previousHead": "e3fb26a71cfd36f0523519dbc771f457c614a257",
+  "date": "2027-01-01",
+  "machine": "Apple M1 Max",
+  "guide": "guide.jpg",
+  "open": 39,
+  "total": 194,
+  "backend": "WebGPU",
+  "views": [
+    {
+      "image": "station-chase-day.jpg",
+      "km": 299.991,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 234
+    },
+    {
+      "image": "station-overhead-day.jpg",
+      "km": 299.991,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 21
+    },
+    {
+      "image": "station-seat0-day.jpg",
+      "km": 299.991,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 61
+    },
+    {
+      "image": "station-seat1-day.jpg",
+      "km": 299.991,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 60
+    },
+    {
+      "image": "tunnel1-south-day.jpg",
+      "km": 17.65,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 355
+    },
+    {
+      "image": "tunnel2-north-day.jpg",
+      "km": 104.211,
+      "solarHour": 13,
+      "viewport": [
+        1280,
+        720
+      ],
+      "framesSinceRead": 63
+    }
+  ]
+}

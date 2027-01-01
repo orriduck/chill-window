@@ -1,0 +1,50 @@
+{
+ "base": "156deddd5f02961b014cf05d4084bd605e2e408a",
+ "line": "port-cartier-sept-iles",
+ "head": "e3fb26a71cfd36f0523519dbc771f457c614a257",
+ "km": 39.676,
+ "halfM": 300,
+ "combined": {
+  "before": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 19
+  },
+  "now": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 19
+  },
+  "added": 0,
+  "gone": 0,
+  "worsened": 0,
+  "fresh": 0
+ },
+ "cpu": {
+  "before": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 7
+  },
+  "now": {
+   "P0": 0,
+   "P1": 0,
+   "P2": 7
+  },
+  "added": 0,
+  "gone": 0,
+  "worsened": 0,
+  "fresh": 0
+ },
+ "warnings": [
+  "[Station bearings] port-cartier: track axis (118.5°) is within 6.4° of perpendicular to route chord (34.9°) — chord dot-product flips risk 180° reversal; verify against traced rail & satellite",
+  "[Terrain voids/grade] 13 steep height jump(s) (> 120 m, max 154.5 m) in scape.ts",
+  "[Windowed suspects] Highway cls1 over (13.13 ± 0.5 km, 1x): 2 suspect(s) [highway-uneven:2]"
+ ],
+ "diff": {
+  "added": [],
+  "fresh": [],
+  "gone": [],
+  "worsened": []
+ }
+}

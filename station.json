@@ -1,0 +1,245 @@
+{
+ "limits": {
+  "triangles": 850000,
+  "platformTriangles": 1100000,
+  "drawCalls": 220,
+  "avgMs": 24,
+  "p95Ms": 34,
+  "maxMs": 50
+ },
+ "shots": [
+  {
+   "id": "arrive",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 44.89,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 194,
+   "triangles": 2671463,
+   "trianglesMax": 2860612,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "depart",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 44.8,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 241,
+   "triangles": 2639140,
+   "trianglesMax": 2815776,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 104,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 104
+    }
+   }
+  },
+  {
+   "id": "exterior",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.16,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 139,
+   "triangles": 2439829,
+   "trianglesMax": 2580404,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "skyline",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.17,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 197,
+   "triangles": 2607938,
+   "trianglesMax": 2796638,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "top-2km",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.2,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 167,
+   "triangles": 2332296,
+   "trianglesMax": 2391471,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "aerial",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.2,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 181,
+   "triangles": 2413686,
+   "trianglesMax": 2554261,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "horizon-0",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.2,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "drawCalls": 192,
+   "triangles": 2553365,
+   "trianglesMax": 2693940,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "horizon-90",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.19,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 196,
+   "triangles": 2594056,
+   "trianglesMax": 2734631,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "horizon-180",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 44.99,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 187,
+   "triangles": 2461911,
+   "trianglesMax": 2602486,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  },
+  {
+   "id": "horizon-270",
+   "backend": "WebGPU",
+   "frames": 120,
+   "fps": 45.2,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "drawCalls": 189,
+   "triangles": 2485079,
+   "trianglesMax": 2625654,
+   "groundContact": {
+    "floatingTreeCount": 0,
+    "outOfTerrainBoundsTrees": 0,
+    "maxTreeGapM": 0,
+    "checkedTrees": 0,
+    "byTier": {
+     "near": 0,
+     "mid": 0,
+     "far": 0
+    }
+   }
+  }
+ ],
+ "failures": [
+  "arrive: mean 2671463 triangles > 850000",
+  "depart: mean 2639140 triangles > 850000",
+  "depart: max 241 draw calls > 220",
+  "exterior: mean 2439829 triangles > 850000",
+  "skyline: mean 2607938 triangles > 850000",
+  "top-2km: mean 2332296 triangles > 850000",
+  "aerial: mean 2413686 triangles > 850000",
+  "horizon-0: mean 2553365 triangles > 850000",
+  "horizon-90: mean 2594056 triangles > 850000",
+  "horizon-180: mean 2461911 triangles > 850000",
+  "horizon-270: mean 2485079 triangles > 850000"
+ ]
+}

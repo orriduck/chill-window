@@ -1,0 +1,953 @@
+{
+ "observations": {},
+ "errors": [],
+ "seq": [
+  {
+   "name": "station-chase-day",
+   "km": 299.991,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37234896,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 174,
+   "kits": [
+    {
+     "id": "oreway",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "station-overhead-day",
+   "km": 299.991,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37234896,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 21,
+   "kits": [
+    {
+     "id": "oreway",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "station-platform-day",
+   "km": 299.991,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37234896,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 21,
+   "kits": [
+    {
+     "id": "oreway",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "station-seat0-day",
+   "km": 299.991,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37234896,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "window",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 62,
+   "kits": [
+    {
+     "id": "oreway",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "station-seat1-day",
+   "km": 299.991,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37234896,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "window",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 59,
+   "kits": [
+    {
+     "id": "oreway",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "moisie-bridge-day",
+   "km": 18.45,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 351,
+   "kits": []
+  },
+  {
+   "name": "moisie-chase-day",
+   "km": 18.45,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "moisie-bridge-golden",
+   "km": 18.45,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 25,
+   "kits": []
+  },
+  {
+   "name": "moisie-chase-golden",
+   "km": 18.45,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 25,
+   "kits": []
+  },
+  {
+   "name": "moisie-bridge-night",
+   "km": 18.45,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "moisie-chase-night",
+   "km": 18.45,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36953355,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 173.2,
+   "stationPhase": "cruising",
+   "frames": 22,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-south-day",
+   "km": 17.65,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36952555,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 72,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-south-golden",
+   "km": 17.65,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36952555,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-south-night",
+   "km": 17.65,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36952555,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 22,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-north-day",
+   "km": 18.315,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36953220,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 73,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-north-golden",
+   "km": 18.315,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36953220,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 24,
+   "kits": []
+  },
+  {
+   "name": "tunnel1-north-night",
+   "km": 18.315,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36953220,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 21,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-south-day",
+   "km": 103.805,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37038710,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 63,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-south-golden",
+   "km": 103.805,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 37038710,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 24,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-south-night",
+   "km": 103.805,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 37038710,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 24,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-north-day",
+   "km": 104.211,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37039116,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 72,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-north-golden",
+   "km": 104.211,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 37039116,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "tunnel2-north-night",
+   "km": 104.211,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 37039116,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 154,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "canyon-bridge-day",
+   "km": 61.44,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 171,
+   "kits": []
+  },
+  {
+   "name": "canyon-chase-day",
+   "km": 61.44,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "canyon-bridge-golden",
+   "km": 61.44,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 24,
+   "kits": []
+  },
+  {
+   "name": "canyon-chase-golden",
+   "km": 61.44,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "canyon-bridge-night",
+   "km": 61.44,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "canyon-chase-night",
+   "km": 61.44,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36996345,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 21,
+   "kits": []
+  },
+  {
+   "name": "tributary-bridge-day",
+   "km": 60.89,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36995795,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 73,
+   "kits": []
+  },
+  {
+   "name": "tributary-bridge-golden",
+   "km": 60.89,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 36995795,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 23,
+   "kits": []
+  },
+  {
+   "name": "tributary-bridge-night",
+   "km": 60.89,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 36995795,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 22,
+   "kits": []
+  },
+  {
+   "name": "river83-bridge-day",
+   "km": 82.989,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37017894,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 171,
+   "kits": []
+  },
+  {
+   "name": "river83-bridge-golden",
+   "km": 82.989,
+   "solarHour": 18.65,
+   "backend": "WebGPU",
+   "trainS": 37017894,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 27,
+   "kits": []
+  },
+  {
+   "name": "river83-bridge-night",
+   "km": 82.989,
+   "solarHour": 21.4,
+   "backend": "WebGPU",
+   "trainS": 37017894,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 22,
+   "kits": []
+  },
+  {
+   "name": "service-road-day",
+   "km": 4.94,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36939845,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 366,
+   "kits": [
+    {
+     "id": "sept-iles",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "service-aerial-day",
+   "km": 4.94,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36939845,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 24,
+   "kits": [
+    {
+     "id": "sept-iles",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "sept-iles-north-day",
+   "km": 0,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36934905,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 275,
+   "kits": [
+    {
+     "id": "sept-iles",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "sept-iles-overhead-day",
+   "km": 0,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36934905,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 60,
+   "stationPhase": "cruising",
+   "frames": 25,
+   "kits": [
+    {
+     "id": "sept-iles",
+     "state": "ready",
+     "reveal": 1
+    }
+   ]
+  },
+  {
+   "name": "km64.852-bridge-day",
+   "km": 64.852,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36999757,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 176,
+   "kits": []
+  },
+  {
+   "name": "km163.674-bridge-day",
+   "km": 163.674,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37098579,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 148,
+   "kits": []
+  },
+  {
+   "name": "km212.033-bridge-day",
+   "km": 212.033,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37146938,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 157,
+   "kits": []
+  },
+  {
+   "name": "km219.844-bridge-day",
+   "km": 219.844,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37154749,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 175.2,
+   "stationPhase": "cruising",
+   "frames": 157,
+   "kits": []
+  },
+  {
+   "name": "km232.768-bridge-day",
+   "km": 232.768,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37167673,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 168.3,
+   "stationPhase": "cruising",
+   "frames": 144,
+   "kits": []
+  },
+  {
+   "name": "km283.521-bridge-day",
+   "km": 283.521,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37218426,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 154,
+   "kits": []
+  },
+  {
+   "name": "ride-interior-0",
+   "backend": "WebGPU",
+   "trainS": 36953319.1,
+   "dpr": 1,
+   "viewport": [
+    960,
+    540
+   ],
+   "cameraMode": "window",
+   "speedKmh": 156.4,
+   "stationPhase": "cruising",
+   "frames": 520,
+   "kits": []
+  },
+  {
+   "name": "ride-interior-1",
+   "backend": "WebGPU",
+   "trainS": 36953437.3,
+   "dpr": 1,
+   "viewport": [
+    960,
+    540
+   ],
+   "cameraMode": "window",
+   "speedKmh": 160.8,
+   "stationPhase": "cruising",
+   "frames": 114,
+   "kits": []
+  },
+  {
+   "name": "ride-interior-2",
+   "backend": "WebGPU",
+   "trainS": 36953558.5,
+   "dpr": 1,
+   "viewport": [
+    960,
+    540
+   ],
+   "cameraMode": "window",
+   "speedKmh": 163.1,
+   "stationPhase": "cruising",
+   "frames": 118,
+   "kits": []
+  },
+  {
+   "name": "ride-interior-3",
+   "backend": "WebGPU",
+   "trainS": 36953680.4,
+   "dpr": 1,
+   "viewport": [
+    960,
+    540
+   ],
+   "cameraMode": "window",
+   "speedKmh": 162.2,
+   "stationPhase": "cruising",
+   "frames": 118,
+   "kits": []
+  },
+  {
+   "name": "bend-overview-day",
+   "km": 31.3,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36966205,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 162,
+   "stationPhase": "cruising",
+   "frames": 426,
+   "kits": []
+  },
+  {
+   "name": "bend-chase-day",
+   "km": 31.3,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 36966205,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 162,
+   "stationPhase": "cruising",
+   "frames": 25,
+   "kits": []
+  },
+  {
+   "name": "service230-road-day",
+   "km": 230.295,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37165200,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 185,
+   "kits": []
+  },
+  {
+   "name": "service230-aerial-day",
+   "km": 230.295,
+   "solarHour": 13,
+   "backend": "WebGPU",
+   "trainS": 37165200,
+   "dpr": 1,
+   "viewport": [
+    1280,
+    720
+   ],
+   "cameraMode": "exterior",
+   "speedKmh": 192,
+   "stationPhase": "cruising",
+   "frames": 22,
+   "kits": []
+  }
+ ]
+}
