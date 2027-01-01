@@ -1,7 +1,8 @@
 /** What the ground really is: the open point cloud and the near-infrared photo of a place, read per point. */
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
 import sharp from 'sharp'
 import { cachePath } from '../station-refs/lib/http.mjs'
 import { ROOT } from '../station-refs/lib/paths.mjs'
@@ -22,11 +23,11 @@ const frame = ({ lat, lon }, half) => { const k = Math.cos((lat * Math.PI) / 180
 const round = ({ lat, lon }) => ({ lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) })
 
 /** Heights and classes of the point cloud: `(latLon) => { land, deck, low, top, water, house, plant }`, null where no cloud is open. */
-export function pointCloud(middle, half) {
+export async function pointCloud(middle, half) {
   const c = round(middle), cloud = CLOUDS.find(({ box: [s, w, n, e] }) => c.lat > s && c.lat < n && c.lon > w && c.lon < e)
   if (!cloud) return null
   const r = Math.ceil(half / 50) * 50, path = cachePath('scene-cloud', `${cloud.id},${c.lat},${c.lon},${r},1`, 'bin')
-  if (!existsSync(path)) { mkdirSync(dirname(path), { recursive: true }); execFileSync('uv', ['run', ...(process.env.UV_OFFLINE ? ['--offline'] : []), '-q', join(ROOT, 'tools/scene/lidar.py'), cloud.id, String(c.lat), String(c.lon), String(r), path], { stdio: ['ignore', 'ignore', 'pipe'] }) }
+  if (!existsSync(path)) { mkdirSync(dirname(path), { recursive: true }); await promisify(execFile)('uv', ['run', ...(process.env.UV_OFFLINE ? ['--offline'] : []), '-q', join(ROOT, 'tools/scene/lidar.py'), cloud.id, String(c.lat), String(c.lon), String(r), path]) }
   const raw = readFileSync(path), grid = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), n = 2 * r, { at } = frame(c, r)
   const read = (p) => { const [x, y] = at(p), i = Math.floor(x + r), j = Math.floor(r - y); return i < 0 || j < 0 || i >= n || j >= n ? null : Object.fromEntries(LAYERS.map((key, l) => [key, grid[l * n * n + j * n + i]])) }
   return { source: { kind: 'point cloud', name: `USGS 3DEP ${cloud.id}`, licence: 'public domain', credit: 'U.S. Geological Survey', mayPublish: true }, read }

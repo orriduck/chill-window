@@ -4,6 +4,7 @@ import type { CityLotRow } from '../../stations/cityLots'
 import type { ProfiledCrossing } from '../../stations/legCrossings'
 import type { PortlandRoute } from './route'
 import type { Leg } from './track'
+import type { TownRoad } from '../../stations/legRoads'
 import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } from '../../crossings'
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
@@ -62,11 +63,46 @@ const roadPaint = roadMarkingColours('USA')
 // flat roads and B26's floating stone-walled asphalt ramp under B25).
 const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[] = [
   [2935, 3045], // B15 parallel green-girder overpasses (r2-pike-3080)
-  [3350, 3435], // B17 overpass (r2-pike-3660)
   [4610, 4635], // B22 overpass (r2-pike-4820)
   [4845, 4875], // B24 skew bridge (r2-pike-4820)
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
+
+// The flat part of a baked deck that the bridges of the map carry on from: its sides, its ends and its road over the rail.
+const RAMP_GAP_M = 5
+const CARRIED_DECKS = [{ fromD: 3402.5, toD: 3417.5, left: -56.5, right: 65, topM: 8.19 }] // Bowker Overpass (r2-pike-3660)
+
+/** A bridge without the part that lies on the baked deck, or null where it does not touch one. */
+function beyondDeck(road: TownRoad): TownRoad[] | null {
+  const deck = CARRIED_DECKS.find(k => LEAD_M - road.to < k.toD + RAMP_GAP_M && LEAD_M - road.from > k.fromD - RAMP_GAP_M && road.points.some(([p, l]) => LEAD_M - p > k.fromD - 15 && LEAD_M - p < k.toD + 15 && l > k.left - 1 && l < k.right))
+  if (!deck) return null
+  const inside = ([p, l]: readonly [number, number], rimM: number) => LEAD_M - p > deck.fromD - rimM && LEAD_M - p < deck.toD + rimM && l > deck.left - rimM && l < deck.right, on = (q: readonly [number, number]) => inside(q, 0)
+  /** A slip road that ends just beside the deck goes on to it. */
+  const reach = (road: TownRoad): TownRoad => {
+    const points = road.points.map(([p, l]): [number, number] => [p, l]), onto = ([p, l]: [number, number]): [number, number] => [Math.min(LEAD_M - deck.fromD - 0.1, Math.max(LEAD_M - deck.toD + 0.1, p)), Math.max(deck.left + 0.1, l)]
+    for (const end of [0, 1]) { const q = end ? points.at(-1)! : points[0]; if (!on(q) && inside(q, RAMP_GAP_M)) points.splice(end ? points.length : 0, 0, onto(q)) }
+    return { ...road, points }
+  }
+  road = reach(road)
+  const out: TownRoad[] = []
+  let run: [number, number][] = [], start: number | null = null
+  const close = (end: number | null) => {
+    if (run.length > 1) out.push({ ...road, points: run, from: Math.min(...run.map(q => q[0])), to: Math.max(...run.map(q => q[0])), deckM: [start, end] })
+    run = []; start = null
+  }
+  for (let i = 1; i < road.points.length; i++) {
+    const a = road.points[i - 1], b = road.points[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2))
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const q: [number, number] = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]
+      if (!on(q)) { if (k === 0 || k === n || !run.length) run.push(q) }
+      else if (run.length) { run.push(q); close(deck.topM) }
+      else if (k < n || i < road.points.length - 1) { const next: [number, number] = [a[0] + (b[0] - a[0]) * Math.min(n, k + 1) / n, a[1] + (b[1] - a[1]) * Math.min(n, k + 1) / n]; if (!on(next)) { run = [q]; start = deck.topM } }
+    }
+  }
+  close(null)
+  if (!out.some(r => r.deckM?.some(h => h !== null)) && !road.points.some(on)) return null
+  return out.filter(r => r.points.some(([, l]) => l < -25))
+}
 
 const land = (leg: Leg) => async () => {
   const [lots, houses, { decodeCityLots, decodeTrees }, { decodeCityHouses }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('../../stations/cityLots'), import('../../stations/cityHouses')])
@@ -143,6 +179,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
           kept.push(road)
           continue
         }
+        const carried = beyondDeck(road)
+        if (carried) { kept.push(...carried); continue }
         const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
         const overlapsBand = BAKED_WEST_BRIDGE_BANDS.some(([a, b]) => toD >= a && fromD <= b)
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)

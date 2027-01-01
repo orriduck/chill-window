@@ -15,6 +15,7 @@ export const STEP_M = 1.5
 const DECK_M = 2.5
 /** A way in the game lies this near to the real one. */
 const ASIDE_M = 5
+const NEAR_DECK_M = 10, NEAR_LAND_M = 20
 const TRACE_M = 45, TRACE_STEP_M = 1.5, CLIMB_M = 0.35, GAP_COST = 0.9, MANY = 60
 /** The gap in the game may be off by this much, or by this share of it. */
 const OFF_M = 1.5, OFF = 0.35
@@ -68,17 +69,23 @@ export function realLevels(place, half, cloud) {
   return { ways, rows: all.map((c) => {
     const cells = []
     if (cloud) for (let a = -2; a <= 2; a++) for (let l = -2; l <= 2; l++) { const v = cloud.read(latLon([c.at[0] + a, c.at[1] + l])); if (v) cells.push(v) }
-    const of = (key) => { const v = cells.map((q) => q[key]).filter(Number.isFinite); return v.length >= 3 ? median(v) : null }, deck = of('deck'), low = of('low'), land = of('land') ?? landBeside(c, cloud, latLon)
+    const of = (key) => { const v = cells.map((q) => q[key]).filter(Number.isFinite); return v.length >= 3 ? median(v) : null }, here = of('land'), low = of('low'), deck = of('deck') ?? here, land = here !== null && deck - here >= DECK_M ? here : landBeside(c, cloud, latLon) ?? here
     const others = all.filter((o) => o !== c && hypot(o.at, c.at) < 9), tiers = new Set([c, ...others].flatMap((o) => [o.upper.level, o.lower.level])), buried = c.lower.tunnel && !(low ?? null)
     if (buried) return { ...c, sure: true, buried: true, gapM: null }
     if (!cloud) return { ...c, sure: true, gapM: null, why: 'no point cloud here' }
-    if (deck === null) return { ...c, sure: false, gapM: null, why: 'the map has a bridge, the point cloud shows no deck' }
-    const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land), gapM = at(c.upper) - at(c.lower)
-    if (!Number.isFinite(gapM)) return { ...c, sure: false, gapM: null, why: 'no height for the lower way' }
-    return gapM < DECK_M ? { ...c, sure: false, gapM, why: `the point cloud shows only ${gapM.toFixed(1)} m between them` } : { ...c, sure: true, gapM }
+    const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
+    let gapM = deck === null ? null : at(c.upper) - at(c.lower)
+    if (!(gapM >= DECK_M)) gapM = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75) - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
+    if (gapM >= DECK_M) return { ...c, sure: true, gapM }
+    // A long cover hides the railway or the highway under it, and the map has no joint there.
+    if (c.lower.rail || /^(motorway|trunk)/.test(c.lower.cls)) return { ...c, sure: true, gapM: null, why: 'covered: only the map tells the order' }
+    return { ...c, sure: false, gapM: null, why: Number.isFinite(gapM) ? `the map has a bridge, the point cloud only ${gapM.toFixed(1)} m between them` : 'the map has a bridge, the point cloud no height' }
   }) }
 }
-/** Under a wide deck the cloud sees no land: it stands beside it, along the lower way. */
+/** Heights of the land or the deck along a way on both sides of a place on it. */
+const roundabout = (way, at, farM, cloud, latLon) => trail(way.points, at, farM).flatMap((p) => { const v = cloud.read(latLon(p)), y = v && (Number.isFinite(v.deck) ? v.deck : v.land); return Number.isFinite(y) ? [y] : [] })
+const quantile = (v, q) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))] : NaN)
+/** Under a wide deck the cloud sees no land, and it takes some decks for land: the land stands beside them, along the lower way. */
 function landBeside({ at, lower }, cloud, latLon) {
   const near = trail(lower.points, at, 40).flatMap((p) => { const v = cloud?.read(latLon(p)); return v && Number.isFinite(v.land) && !Number.isFinite(v.deck) ? [[hypot(p, at), v.land]] : [] }).sort((a, b) => a[0] - b[0]).slice(0, 8)
   return near.length >= 3 ? median(near.map((n) => n[1])) : null
