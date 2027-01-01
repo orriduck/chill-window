@@ -30,6 +30,7 @@ import { CabinScreens } from './CabinScreens'
 import { SbbPidDisplay } from './SbbPidDisplay'
 import { buildCabinSigns, buildRackLuggage, buildTableKettle, removeTeaServiceCarafe } from './cabinDetails'
 import { buildWindowSurrounds } from './WindowSurround'
+import { SEAT_AT_TABLE_M, SEAT_IN_ROW_M, type WindowSeats } from './windowReflection'
 import { createCrossedSteamGeometry } from './windowWeatherFx'
 
 export type TrainCarRole = 'loco' | 'rear-loco' | CarriageId
@@ -681,7 +682,7 @@ function mountCoachShellFromGlb(
   wheelPivots: THREE.Object3D[],
   curtainPanels: BuiltCarriage['curtainPanels'],
   slidingDoors: SlidingDoorPanel[],
-  options?: { skipCurtains?: boolean; compartments?: boolean; upper?: boolean; aisleX?: number }
+  options?: { skipCurtains?: boolean; compartments?: boolean; upper?: boolean; aisleX?: number; seats?: WindowSeats }
 ): {
   shellRoot: THREE.Group
   nightShell?: BuiltCarriage['nightShell']
@@ -1021,12 +1022,12 @@ function mountCoachShellFromGlb(
     }
   }
   if (windowLeft) {
-    palette.bindCutawayGlbSubtree(windowLeft, cutawayUniforms.wallLeft)
+    palette.bindCutawayGlbSubtree(windowLeft, cutawayUniforms.wallLeft, { seats: options?.seats })
     mergeStaticMeshesByMaterial(windowLeft, isSlidingDoorPane)
     disableSubtreeShadowCasting(windowLeft)
   }
   if (windowRight) {
-    palette.bindCutawayGlbSubtree(windowRight, cutawayUniforms.wallRight)
+    palette.bindCutawayGlbSubtree(windowRight, cutawayUniforms.wallRight, { seats: options?.seats })
     mergeStaticMeshesByMaterial(windowRight, isSlidingDoorPane)
     disableSubtreeShadowCasting(windowRight)
   }
@@ -1245,6 +1246,21 @@ export function buildPanoramaLoungeCar(
     wallRight: uniform(1.0)
   }
 
+  // Only the Swiss 2+1 saloon has seats on plinths. The aisle is level with the seats elsewhere.
+  const level = !duplex && (paired || !palette.swiss)
+  const floorH = level ? 0.075 : 0
+  const PLINTH_H = duplex ? 0 : level ? floorH : 0.065
+  const { upholsteryHex, secondUpholsteryHex = upholsteryHex, headrestAccentHex: headrestHex } = palette.spec.interiorPalette
+  const windowSeats: WindowSeats = {
+    x: rowSeats[0],
+    halfWidth: Math.min(0.5, seatW ?? 0.5) / 2,
+    floorY: CARRIAGE_FLOOR_Y + PLINTH_H + (duplex ? tgvDeckShift(upper) : 0),
+    deckGap: duplex ? TGV_DECK_GAP_M : 10,
+    rows: !palette.swiss,
+    upholsteryHex: role === 'second' ? secondUpholsteryHex : upholsteryHex,
+    headrestHex
+  }
+
   const { shellRoot, cutawayNodes, shellSockets, usingBlender, windowPanes, exteriorBogieNodes } = mountCoachShellFromGlb(
     'coach-lounge',
     assets,
@@ -1253,7 +1269,7 @@ export function buildPanoramaLoungeCar(
     wheelPivots,
     curtainPanels,
     slidingDoors,
-    { upper, aisleX }
+    { upper, aisleX, seats: windowSeats }
   )
   root.add(shellRoot)
   const resolvedSockets = new Map<string, ResolvedSocketTransform>(shellSockets)
@@ -1275,9 +1291,6 @@ export function buildPanoramaLoungeCar(
   lampsGroup.userData.interactiveKind = 'lamp'
   interior.add(lampsGroup)
 
-  // Only the Swiss 2+1 saloon has seats on plinths. The aisle is level with the seats elsewhere.
-  const level = !duplex && (paired || !palette.swiss)
-  const floorH = level ? 0.075 : 0
   const rug = new THREE.Mesh(new THREE.BoxGeometry(aisleW, 0.014, 15.2), palette.rugNordic)
   rug.position.set(aisleX, floorH + 0.007, 0)
   rug.receiveShadow = true
@@ -1285,7 +1298,6 @@ export function buildPanoramaLoungeCar(
 
   const deck = saloonDeck(rowSeats, CARRIAGE_FLOOR_Y)
   const loungeSeats = deck.seats
-  const PLINTH_H = duplex ? 0 : level ? floorH : 0.065
   if (level) {
     const floor = cabinModule(assets, palette, 'level_floor')
     if (floor) staticFurniture.add(floor)
@@ -1320,7 +1332,7 @@ export function buildPanoramaLoungeCar(
         const chair = cloneInteriorGlb(assets, chairKey, palette, { upholsteryVariant: uphVariant })
         chairScale ||= seatW ? Math.min(1, seatW / new THREE.Box3().setFromObject(chair).getSize(new THREE.Vector3()).x) : 1
         chair.scale.x = chairScale
-        chair.position.set(x, PLINTH_H, bz - facingZ * (row ? .54 : .82))
+        chair.position.set(x, PLINTH_H, bz - facingZ * (row ? SEAT_IN_ROW_M : SEAT_AT_TABLE_M))
         chair.rotation.y = (row ? towardsFront : facingZ) === 1 ? 0 : Math.PI
         deck.register(chair, bz, 2 * i + (facingZ > 0 ? 1 : 2), row ? towardsFront : facingZ)
         // The throw rests on the adjacent bay's identical cushion, leaving both hero chairs free.
@@ -1456,7 +1468,7 @@ export function buildPanoramaLoungeCar(
         if (bz === 6.6 && x < 0) continue
         for (const facing of [1, -1] as const) {
           const seat = cloneInteriorGlb(assets, chairKey, palette, { upholsteryVariant: paired ? 'secondary' : 'primary' })
-          seat.position.set(x, 0, bz - facing * .82)
+          seat.position.set(x, 0, bz - facing * SEAT_AT_TABLE_M)
           seat.rotation.y = facing > 0 ? 0 : Math.PI
           opposite.register(seat, bz, 2 * i + (facing > 0 ? 1 : 2), facing)
           other.add(seat)

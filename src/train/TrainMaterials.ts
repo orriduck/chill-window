@@ -1,5 +1,5 @@
 import { cabinLayout, DEFAULT_PLAYER_TRAIN_ID } from '../rolling-stock/playerFleet'
-import type { FleetModelId, InteriorPaletteSpec } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 import { getTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import * as THREE from 'three/webgpu'
 import {
@@ -9,17 +9,14 @@ import {
   cos,
   diffuseColor,
   float,
-  Fn,
   fract,
   mix,
-  modelWorldMatrixInverse,
   normalView,
   normalWorld,
   positionLocal,
   positionViewDirection,
   positionWorld,
   pow,
-  reflect,
   sin,
   smoothstep,
   step,
@@ -28,13 +25,13 @@ import {
   uv,
   vec2,
   vec3,
-  vec4,
   vertexColor
 } from 'three/tsl'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
 import { CANONICAL_CABIN_STYLE } from './cabinThemes'
+import { windowSeatReflection, type WindowSeats } from './windowReflection'
 import { applyPaintFinish, createSkyReflectionUniforms, type SkyReflectionUniforms } from './paintFinish'
 import {
   buildBeverageSteamMaterial,
@@ -170,57 +167,12 @@ export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, share
   mat.aoNode = float(0.65)
 }
 
-function cabinWindowGhost(shared: TrainSharedUniforms, palette: InteriorPaletteSpec) {
-  const centre = new THREE.Vector3()
-  const paneCentre = uniform(centre).onObjectUpdate(({ object }) => {
-    const geometry = (object as THREE.Mesh).geometry
-    if (!geometry.boundingBox) geometry.computeBoundingBox()
-    return geometry.boundingBox?.getCenter(centre) ?? centre.set(0, 0, 0)
-  })
-  return Fn(() => {
-    const view = cameraPosition.sub(positionWorld).normalize().toVar()
-    const facing = abs(normalWorld.dot(view)).clamp(0, 1).toVar()
-    // Assets.dequantizeLoadedScene bakes the leaf transform: glazing vertices are carriage-local metres.
-    const ray = reflect(view.negate(), normalWorld).transformDirection(modelWorldMatrixInverse).toVar()
-    // Keep Z in the carriage frame: re-centring every pane slides the reflected furniture
-    // to a new origin at each opening. Only Y follows the row's floor/window height.
-    const pane = vec2(positionLocal.y.sub(paneCentre.y), positionLocal.z).toVar()
-    const across = ray.x.negate().max(0.08).toVar()
-    // A single cabin plane keeps seat crowns, bolsters and wall piers at one coherent depth.
-    // Its mirrored image has positive virtual depth behind the glass, never a surface UV offset.
-    const cabin = pane.add(ray.yz.mul(float(0.85).div(across))).toVar()
-    const bay = abs(fract(cabin.y.div(2.2).add(0.5)).sub(0.5)).mul(2.2).toVar()
-    // Elliptical distance fields provide a continuous crown and rounded shoulders rather
-    // than independent axis-aligned clips. The 10–20 cm falloff represents defocused glazing ghosts.
-    const seatOffset = vec2(bay.sub(0.78), cabin.x.add(0.55)).toVar()
-    const seatRadius = seatOffset.div(vec2(0.34, 0.52)).length().toVar()
-    const seat = float(1).sub(smoothstep(0.65, 1.15, seatRadius)).toVar()
-    const headrest = smoothstep(-0.52, -0.22, cabin.x).toVar()
-    const bolster = smoothstep(0.10, 0.28, abs(seatOffset.x)).toVar()
-    const pillarRadius = vec2(bay.sub(1.1).div(0.20), cabin.x.add(0.25).div(0.95)).length().toVar()
-    const pillar = float(1).sub(smoothstep(0.50, 1.15, pillarRadius)).toVar()
-    const radiance = mix(color(palette.upholsteryHex), color(palette.headrestAccentHex), headrest.max(bolster))
-      .mul(seat.mul(0.75))
-      .add(color(palette.wallHex).mul(pillar.mul(0.30))).toVar()
-    // Two glass-air faces (n ~= 1.5): Schlick Fresnel with internal bounces, capped to preserve the view.
-    const interfaceReflectance = pow(float(1).sub(facing), 5).mul(0.96).add(0.04).toVar()
-    const cabinLight = shared.uDaylight.clamp(0, 1).toVar()
-    const grazing = pow(float(1).sub(facing), 2).toVar()
-    // Bright outdoor transmission dominates by day. Keep head-on day ghosts at a few percent;
-    // grazing views and a lit cabin after dark can reveal the reflection without a tinted sheet.
-    const visibility = mix(shared.uInteriorGlow.mul(0.65), grazing.mul(0.24).add(0.32), cabinLight).toVar()
-    const reflectance = interfaceReflectance.mul(2).div(interfaceReflectance.add(1)).min(0.14)
-      .mul(visibility)
-      .mul(shared.uIsInteriorView).toVar()
-    return vec4(radiance.mul(reflectance), seat.max(pillar).mul(reflectance))
-  })()
-}
-
 export function createWindowGlazingMaterial(
   shared: TrainSharedUniforms,
   uPartOpacity: THREE.UniformNode<'float', number>,
   isSkylight = false,
-  palette = getTrainModelSpec(DEFAULT_PLAYER_TRAIN_ID).interiorPalette
+  palette = getTrainModelSpec(DEFAULT_PLAYER_TRAIN_ID).interiorPalette,
+  seats?: WindowSeats
 ): THREE.MeshPhysicalNodeMaterial {
   const mat = new THREE.MeshPhysicalNodeMaterial({
     color: '#1e2e3b',
@@ -369,13 +321,11 @@ export function createWindowGlazingMaterial(
     .add(precipGlintCol)
     .mul(float(1.0).sub(frit))
 
-  // Cabin ghosts replace a little transmission, as dielectric glass does, without a render pass.
-  const ghost = isSkylight ? vec4(0) : cabinWindowGhost(shared, palette)
+  const reflection = seats && !isSkylight ? windowSeatReflection(shared, seats) : vec3(0)
   const clearGlass = float(1).sub(frit)
   const fritRim = frit.mul(clearGlass).mul(4)
   const fritSheen = color(palette.wallHex).mul(fritRim.mul(fresnel.mul(0.025).add(0.012)))
     .mul(shared.uDaylight.add(shared.uInteriorGlow).clamp(0, 1)).mul(isInterior)
-  // Clear central glazing; only the reflected silhouettes attenuate the exterior a little more.
   const daylight = shared.uDaylight.clamp(0, 1)
   const baseAlpha = mix(float(isSkylight ? 0.14 : 0.34), mix(float(isSkylight ? 0.04 : 0.014), float(isSkylight ? 0.05 : 0.035), daylight), isInterior)
   const fresnelAlpha = fresnel.mul(mix(float(0.32), float(0.022), isInterior))
@@ -390,14 +340,13 @@ export function createWindowGlazingMaterial(
     .add(lampGhostRaw.mul(0.85))
     .add(edgeWarmReflect.mul(0.65))
     .add(warmGlowStrength.mul(0.34))
-    .add(ghost.a.mul(clearGlass))
     .clamp(0.0, 0.88)
     .max(frit.mul(0.96))
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
   // Normal alpha blending already multiplies emission by paneAlpha. Divide out that factor
   // so a 4% Fresnel reflection is not accidentally reduced to 4% of 4% again.
   mat.emissiveNode = glazingEmission
-    .add(ghost.rgb.mul(mix(float(0.08), float(1), clearGlass)).div(paneAlpha.max(0.02)))
+    .add(reflection.mul(mix(float(0.08), float(1), clearGlass)).div(paneAlpha.max(0.02)))
     .add(fritSheen)
 
   return mat
@@ -1433,9 +1382,10 @@ export class TrainMaterialPalette {
     options?: {
       isSkylightGlass?: boolean
       interactiveKind?: 'curtain'
+      seats?: WindowSeats
     }
   ): void {
-    const winMat = createWindowGlazingMaterial(this.shared, uOpacity, false, this.spec.interiorPalette)
+    const winMat = createWindowGlazingMaterial(this.shared, uOpacity, false, this.spec.interiorPalette, options?.seats)
     const skyMat = createWindowGlazingMaterial(this.shared, uOpacity, true, this.spec.interiorPalette)
     const cache = new Map<string, THREE.MeshStandardNodeMaterial>()
 
