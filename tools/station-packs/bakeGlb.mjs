@@ -595,6 +595,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // Both channels of the tidal Koksoak share the line's sea-level datum.
+  // Inland ponds on the plateau still take their own local terrain levels.
+  if (id === 'kuujjuaq') placer.waterLevel = w =>
+    geomMod.ringContains(w.rings[0], -2500, 0) ? -39 : undefined
   // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
   // Its sea level is independent of the inland lakes on the mill plateau.
   if (id === 'baie-comeau') placer.waterLevel = w =>

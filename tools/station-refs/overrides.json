@@ -21,6 +21,12 @@
     "travelBearingDeg": 0,
     "note": "Proposed customs stop north of town, heading into the channel west of the ridge."
   },
+  "kuujjuaq": {
+    "lat": 58.1163,
+    "lon": -68.3696,
+    "travelBearingDeg": 350,
+    "note": "Proposed #611 through stop on the west bank of the Koksoak, east of way 1561751093. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,
