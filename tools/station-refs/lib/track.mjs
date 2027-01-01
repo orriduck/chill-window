@@ -25,6 +25,10 @@ const LINE_VIA = {
   },
   // CanVec nodes in the remote Menihek approaches have coarse-angle joins.
   menihek: { maxTurnDeg: 28, maxRate: 5e-5 },
+  schefferville: {
+    straightM: [188, 40], rampM: 48, maxTurnDeg: 32,
+    inbound: [54.722673, -66.7561416]
+  },
   // Both ends of this short freight branch lie inside the 10 km search.
   'baie-comeau': {
     inbound: [49.2131364, -68.222296], outbound: [49.2327957, -68.1353521],

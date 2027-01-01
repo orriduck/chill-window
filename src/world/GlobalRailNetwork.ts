@@ -204,6 +204,8 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
   // The Northern Land branch and freight sidings fan out west of the junction.
   if (COMPACT_STATIONS[safe - 1].id === 'emeril-junction') return -1
+  // The Chemin de la Gare passenger hall stands east (right) of the inbound railway.
+  if (COMPACT_STATIONS[safe - 1].id === 'schefferville') return -1
   // Both closed Baffin stops use left platforms in the northbound frame.
   if (['pangnirtung', 'qikiqtarjuaq'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
@@ -1503,7 +1505,14 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
     inKind: 'wilderness-overland'
   },
-  // Closed #611 stops between the provisional links to Menihek and Nuuk.
+  {
+    id: 'schefferville', name: 'Schefferville', country: 'Canada', reversal: 'through-reverse',
+    lat: 54.8152016, lon: -66.8352623, elevM: 521,
+    tz: -5, iana: 'America/Toronto', profile: 'maritime-atlantic', region: 'maritimes',
+    tier: 'regional', operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
+    inKind: 'real-osm'
+  },
+  // Closed #611 stops between the provisional links to Schefferville and Nuuk.
   {
     id: 'pangnirtung', name: 'Pangnirtung', localName: 'ᐸᖕᓂᖅᑑᖅ', country: 'Canada',
     lat: 66.1573, lon: -65.6635, elevM: 25,

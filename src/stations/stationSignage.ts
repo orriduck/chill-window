@@ -482,6 +482,14 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Site aerial only. Nameplate, shelters and island boarding layout are game adaptations pending platform photographs.'
   },
+  schefferville: {
+    id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',
+    secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN', trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'CHEMIN DE LA GARE →',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Schefferville_Railway_Station._-_49894669637.jpg',
+    verified: 'estimated',
+    note: 'Board layout and text adapted; the 2011 photo confirms blue and cream station cladding, not a legible nameplate.'
+  },
   'sept-iles': {
     id: 'sept-iles',
     style: 'via-rail-canada',

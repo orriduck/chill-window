@@ -80,6 +80,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'oreway',
   'emeril-junction',
   'menihek',
+  'schefferville',
   'denver-union'
 ]
 
