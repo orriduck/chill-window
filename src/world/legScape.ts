@@ -338,6 +338,17 @@ function hillOverBore(ground: Trackside, y: number, past: number, lateralM: numb
   return y + (hill - y) * Math.max(closed, Math.min(1, Math.max(0, Math.abs(lateralM) - bed) / GROUND_FROM_BED_M))
 }
 
+// The coarse survey cannot resolve the crest between its 32 and 55 m columns.
+// Carry the minimum rock cover to the shoulder, then follow the slope down.
+const BLUFF_SHOULDER_M = 40
+
+// A bluff has land above the roof on one side and a valley on the other.
+// Look past the first two coarse DEM samples, which can both lie in the cutting.
+function bluffShare(scape: LegScape, past: number): number {
+  const left = heightAt(scape, past, -55).h, right = heightAt(scape, past, 55).h
+  return ease((Math.max(left, right) - BORE_ROOF_M) / BORE_ROOF_M) * ease((BORE_ROOF_M - Math.min(left, right)) / BORE_ROOF_M)
+}
+
 function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, tunnel: number, line?: LineSamples | null): number {
   const { scape, past } = locate(s), lat = Math.abs(lateralM)
   if (!scape) return y
@@ -347,12 +358,15 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const lake = lakeAt(scape, past)
   const waterBridge = openWaterBridgeShare(scape, past, trackElev, lake)
   const bedOpen = Math.max(ease((lat - bed) / BED_FADE_M), waterBridge)
-  const w = share * bedOpen * (1 - tunnel * (1 - ease((lat - 60) / 160)))
   const bore = tunnel > 0 && scape.ground ? tracksideShare(scape.ground, past, lateralM) : 0
-  if (w <= 0 && bore <= 0) return y
+  // A fine survey already spans the bore. Only replace the synthetic hood where it lacks one.
+  const hood = tunnel * (1 - ease((lat - 60) / 160))
+  const bluff = hood > 0 && bore < 1 ? bluffShare(scape, past) : 0
+  const w = share * bedOpen * (1 - hood * (1 - bluff))
+  if (w <= 0 && bore <= 0 && bluff <= 0) return y
   let own = heightAt(scape, past, lateralM)
   const nearOff = scape.offsets[0] ?? 16
-  if (waterBridge > 0 && lat < nearOff) {
+  if ((waterBridge > 0 || bluff > 0) && lat < nearOff) {
     const hL = heightAt(scape, past, -nearOff).h
     const hR = heightAt(scape, past, nearOff).h
     const t = (lateralM + nearOff) / (2 * nearOff)
@@ -367,7 +381,19 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
-  const open = y + (trackElev + h + rough + roll - y) * w
+  let open = y + (trackElev + h + rough + roll - y) * w
+  if (bluff > 0) {
+    const out = Math.max(0, lat - BLUFF_SHOULDER_M)
+    const floor = BORE_ROOF_M - out * (scape.l.line.steepForest ? CUT_SLOPE : BORE_GRADE)
+    // Rejoin the measured slope by the next broad sample at 90 m.
+    const crown = Math.max(floor, h + rough + roll)
+    // Trim the artificial peaks beside the portal before the bore closes.
+    // Only raise low land once the train is inside, keeping the mouth open.
+    const closed = open > trackElev + crown
+      ? ease(tunnel / BORE_FROM)
+      : ease((tunnel - BORE_FROM) / (1 - BORE_FROM))
+    open += (trackElev + crown - open) * share * bluff * closed * (1 - ease(out / 50))
+  }
   if (bore > 0) return open + (hillOverBore(scape.ground!, y, past, lateralM, trackElev, tunnel, evaluateTrack2LateralOffset(s), bed) - open) * bore
   const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, Math.max(0, lat - bed) / GROUND_FROM_BED_M) * (1 - waterBridge) : open
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land

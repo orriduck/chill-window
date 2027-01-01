@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { GLOBAL_LEGS, getStationStopS } from '../../world/GlobalRailNetwork'
 import { legLineAt, loadScapes } from '../../world/legScape'
-import { decodeCrossings } from '../../world/crossings'
+import { applyCrossingsList, decodeCrossings } from '../../world/crossings'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
 import { roadGround } from '../../world/stations/legRoads'
@@ -74,4 +74,36 @@ it('clears the km 29.892 underpass ramp cut, smooths the km 44.084/44.516 cliff 
 
   // Flat riverside Rattenberg east portal (km 44.897, 83 m left) stays near real valley floor instead of the tunnel dome.
   expect(heightAt(44_897, -83)).toBeLessThan(-5)
+})
+
+it('supports the whole Schlossberg footprint above the bore and drops to the riverside on the left only', async () => {
+  const { s, spline, surface } = await sampleIbkLeg(44_765)
+  const height = (along: number, right: number) => surface.sampleRing0TriangleHeight(s + along, right).y
+  // Projected corners of way/838839302. Over a bore the foundation extends only 20 cm.
+  const corners = [[-17, -34.5], [-20.7, -25.8], [20.3, -18.2], [16.2, -9.6]]
+  const levels = corners.map(([along, right]) => height(along, right))
+  expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(0.2)
+  const rail = spline.sampleLocal(s).worldPos.y
+  expect(height(0, -60)).toBeLessThan(rail)
+  expect(height(0, 60)).toBeGreaterThan(rail + 20)
+  for (let d = -55; d <= 110; d += 6) {
+    for (const right of [-4, 0, 4, 7.5]) expect(height(d, right) - spline.sampleLocal(s + d).worldPos.y).toBeGreaterThan(8)
+  }
+})
+
+it('blends the B171 cut back into the cliff without a step at the edge of grading', async () => {
+  const { line, toGame } = await sampleIbkLeg(44_516)
+  const road = decodeCrossings(line.crossings!, toGame).find(c => c.kind === 'under' && c.from < 44_516 && c.to > 44_516)!
+  // Read the cut before the local road bench is applied, against a level cliff top.
+  const cliff = (past: number) => applyCrossingsList(55, past, 48, 0, [road])
+  expect(Math.abs(cliff(44_511) - cliff(44_512))).toBeLessThan(1)
+  expect(cliff(44_565)).toBeCloseTo(32.7, 0)
+})
+
+it('keeps both shoulders of the Rattenberg east portal near the roof without closing the entrance', async () => {
+  const { s, spline, surface } = await sampleIbkLeg(44_886)
+  const aboveRail = (along: number, right: number) =>
+    surface.sampleRing0TriangleHeight(s + along, right).y - spline.sampleLocal(s + along).worldPos.y
+  for (const right of [-12, 16]) expect(aboveRail(0, right)).toBeLessThan(10)
+  expect(aboveRail(10, 0)).toBeLessThan(1)
 })
