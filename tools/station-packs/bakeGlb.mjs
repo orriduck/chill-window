@@ -84,7 +84,23 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const survey = existsSync(surveyPath) ? JSON.parse(readFileSync(surveyPath, 'utf8')) : null
   const sourcePath=join(rootDir,'docs/landscape/stations/road-registration',`${id}-road-shapes.json`)
   const sourceGeometry=existsSync(sourcePath)?JSON.parse(readFileSync(sourcePath,'utf8')):undefined
-  const graph = serializeRoadGraph(compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) }), survey)
+  const network = compileRoadGraph({ streets, osm, sourceGeometry }, { surveyedForks: Boolean(survey) })
+  if (id === 'omaha') {
+    // Keep the junctions and their approach edges. Only the five ribbons
+    // between setbacks are owned by the leg underpasses (omaha.py).
+    for (const e of network.edges) {
+      const pts = e.trimmedPts
+      if (!pts?.length) continue
+      const left = pts.map(p => p[1])
+      if ((e.osmId === 30499783 && Math.min(...left) < 0) ||
+          (e.osmId === 165687932 && Math.min(...left) < -100) ||
+          [30497238, 757092965, 30495276].includes(e.osmId)) {
+        e.trimmedPts = []
+        e.collapsed = true
+      }
+    }
+  }
+  const graph = serializeRoadGraph(network, survey)
   if (id === 'providence') removeProvidenceRepeatBars(graph)
   if (NEC_FIX_STATIONS.has(id)) return applyNecRoadGraphFixes(id, graph)
   return graph
