@@ -180,6 +180,7 @@ const KIND_MUSEUM = 18
  * position, shape and spacing. The game line may curve away from the real one; `track` says where it is.
  */
 export interface KitPlacer {
+  readonly stationId?: string
   readonly fx: number
   readonly fz: number
   readonly lx: number
@@ -4100,6 +4101,15 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
   railDecks(acc, graph.runs, (x, z) => placer.ground(x, z).low, (x, z) => {
     const [ga, gl] = placer.track(x, z)
     if (placer.underpass?.(ga, gl, RAIL_PIER_HALF_M)) return true
+    if (placer.stationId === 'cleveland') {
+      // Waterfront Line over Front Avenue (including both walks) and the
+      // service drive. These are station streets, outside the line cuttings.
+      const a = x * placer.fx + z * placer.fz, l = x * placer.lx + z * placer.lz
+      const foot = RAIL_PIER_HALF_M + 0.22
+      if (pointToSegDist2D(a, l, -956, -25.5, -902.6, -25.3) < 9 + foot ||
+          pointToSegDist2D(a, l, -902.6, -25.3, -855.7, -32) < 9 + foot ||
+          pointToSegDist2D(a, l, -957.7, -0.2, -941.6, 19.6) < 2 + foot) return true
+    }
     if (gameTracksAt(ex, ga).some((t) => Math.abs(t - gl) < RAIL_PIER_CLEAR_M)) return true
     const own = placer.surveyed?.(x, z)
     return Boolean(own && own.left < RAIL_PIER_CLEAR_M && own.left > -RAIL_PIER_CLEAR_M - TERMINUS_TRACK_SPACING_M)
@@ -4737,6 +4747,7 @@ export function* buildFootways(
   water: ReturnType<typeof kitWater>,
   inYard?: (x: number, z: number) => boolean
 ): Generator<void, void, void> {
+  const reach = kit.id === 'cleveland' ? 1050 : RING_A_APRON_MAX_DIST_M
   const footways = kit.footways
   if (!footways?.length) return
   yield
@@ -4752,7 +4763,7 @@ export function* buildFootways(
     const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
-      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > RING_A_APRON_MAX_DIST_M + 30) continue
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > reach + 30) continue
       const pad = dec.halfWidthM + 1
       const ga0 = Math.floor((Math.min(a0, a1) - pad) / cellM), ga1 = Math.floor((Math.max(a0, a1) + pad) / cellM)
       const gl0 = Math.floor((Math.min(l0, l1) - pad) / cellM), gl1 = Math.floor((Math.max(l0, l1) + pad) / cellM)
@@ -4779,7 +4790,7 @@ export function* buildFootways(
   }
 
   const clearAt = (a: number, l: number): boolean => {
-    if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M + 2 || water.contains(a, l)) return false
+    if (Math.hypot(a, l) > reach + 2 || water.contains(a, l)) return false
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     if (yardCheck(x, z)) return false
     const [ga, gl] = streetTrack(placer, x, z)
@@ -4809,8 +4820,11 @@ export function* buildFootways(
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
       const segLen = Math.hypot(a1 - a0, l1 - l0)
-      if (segLen < 0.4 || Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > RING_A_APRON_MAX_DIST_M) continue
-      const steps = Math.max(1, Math.ceil(segLen / 6))
+      if (segLen < 0.4 || Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > reach) continue
+      // Resolve the short curb returns on both sides of the refuge island
+      // under the Shoreway. A six-metre step drops a whole walk at the kerb.
+      const refuge = kit.id === 'cleveland' && Math.abs(a0 + 906) < 2 && Math.abs(l0 + 176) < 15
+      const steps = Math.max(1, Math.ceil(segLen / (refuge ? 0.5 : 6)))
       const ta = (a1 - a0) / segLen, tl = (l1 - l0) / segLen
       const pa = -tl, pl = ta
       const rNx = placer.fx * pa + placer.lx * pl
@@ -5535,6 +5549,12 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
     const bands: RibbonBand[] = [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }]
+    // West 3rd spans the freight yard and the port access road. The
+    // east walk (OSM 1285605628–34) runs 11–12 m from the road centre.
+    if (kit.id === 'cleveland' && isBridge && dec.cls === 4 &&
+        pts.every(([a, l]) => a >= -358 && a <= -352 && l >= -52 && l <= 66)) {
+      bands.unshift({ half: 13, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true })
+    }
     // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
     // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
     if (kit.id === 'omaha' && isBridge) {
@@ -7139,6 +7159,9 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
     const level = placer.waterLevel?.(w)
+    // Only refine the lift channel. Long triangles spanning the quays would
+    // carry the Cuyahoga over the bed cut, almost up to the train.
+    const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)
     // Long triangles from the Genesee bridge cut to the banks can dip
     // under the floodplain. Resolve the short transition beyond the outer deck.
     const genesee = kit.id === 'rochester' && w.a0 < -400 && w.a1 > -650 && w.l0 < 80 && w.l1 > -100
@@ -7170,7 +7193,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       let idx = vertCache.get(key)
       if (idx === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        let y = level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M
+        const inChannel = lift && Math.abs(a + 1227) < 75 && Math.abs(l - 55) < 30
+        let y = inChannel ? -4.7 : level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M
         if (channel?.y !== undefined) {
           const distance = Math.hypot(x - channel.x, z - channel.z)
           // Match the surveyed opening near the tracks and meet the rest of
@@ -7182,11 +7206,15 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       }
       return idx
     }
+    const long = (d2: number, a: [number, number], b: [number, number]) =>
+      d2 > maxE2 || (lift && d2 > 12 ** 2 &&
+        Math.min(a[0], b[0]) < -1137 && Math.max(a[0], b[0]) > -1317 &&
+        Math.min(a[1], b[1]) < 105 && Math.max(a[1], b[1]) > 5)
     const refine = (p0: [number, number], p1: [number, number], p2: [number, number], depth: number): void => {
       const d01 = (p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2
       const d12 = (p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2
       const d20 = (p0[0] - p2[0]) ** 2 + (p0[1] - p2[1]) ** 2
-      const l01 = d01 > maxE2, l12 = d12 > maxE2, l20 = d20 > maxE2
+      const l01 = long(d01, p0, p1), l12 = long(d12, p1, p2), l20 = long(d20, p2, p0)
       const count = (l01 ? 1 : 0) + (l12 ? 1 : 0) + (l20 ? 1 : 0)
       if (count === 0 || depth >= 8) {
         upTri(acc, vertOf(p0[0], p0[1]), vertOf(p1[0], p1[1]), vertOf(p2[0], p2[1]))
