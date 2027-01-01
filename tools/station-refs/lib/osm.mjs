@@ -113,7 +113,11 @@ function loadOverrides() {
 export async function resolveStation(st, { refresh = false, elements = null } = {}) {
   const override = loadOverrides()[st.id]
   if (override?.lat != null) {
-    return { lat: override.lat, lon: override.lon, method: 'override', note: override.note, offsetFromTableM: Math.round(haversineM(st.lat, st.lon, override.lat, override.lon)) }
+    return {
+      lat: override.lat, lon: override.lon, method: 'override', note: override.note,
+      ...(override.travelBearingDeg == null ? {} : { axis: { bearingDeg: override.travelBearingDeg, source: override.note } }),
+      offsetFromTableM: Math.round(haversineM(st.lat, st.lon, override.lat, override.lon))
+    }
   }
   const path = cachePath('osm-resolve', st.id)
   let data = refresh || elements ? undefined : readCache(path)

@@ -338,13 +338,15 @@ export function computeTunnelStyle(s: number): TunnelStyle | null {
     for (const seg of leg.segments) {
       if (seg.kind !== 'tunnel' && seg.kind !== 'subsea') continue
       const style: TunnelStyle = seg.kind === 'subsea' ? 'subsea' : 'mountain'
-      const rampM = style === 'subsea' ? 760 : 700
+      const rampM = seg.subseaBoreKm !== undefined ? 20 : style === 'subsea' ? 760 : 700
       if (localS >= seg.startM - rampM && localS <= seg.endM + rampM) {
         if (style === 'subsea') return 'subsea'
         fallback = style
       }
     }
     if (fallback) return fallback
+    // A surveyed approach may cross rock tunnels before its subsea segment.
+    if (leg.legKind === 'subsea-tunnel' && surveyedTunnelFactor(s) > 0) return 'mountain'
   }
   if (leg.tunnelRangeInLeg) return leg.tunnelStyle ?? 'mountain'
   return surveyedTunnelFactor(s) > 0 ? 'mountain' : null
@@ -359,9 +361,9 @@ function computeTunnelInnerMassif(s: number): number {
       const f = smootherstep(seg.startM + 4, seg.startM + 68, localS) * (1.0 - smootherstep(seg.endM - 68, seg.endM - 4, localS))
       best = Math.max(best, f)
     }
-    return best
+    if (best || leg.legKind !== 'subsea-tunnel' || !surveyedTunnelFactor(s)) return best
   }
-  if (!leg.tunnelRangeInLeg) {
+  if (!leg.tunnelRangeInLeg || leg.segments.length > 0) {
     const at = isCityCover(s) ? null : surveyedLineAt(s)
     return at ? departureInnerMassif(at.l.profile!, surveyPast(at.l, at.past)) : 0
   }

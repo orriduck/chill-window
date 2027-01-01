@@ -427,6 +427,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'Pointe-au-Pic timber platform shelter. The bilingual sign uses the game’s Canadian palette.'
   },
+  tadoussac: {
+    id: 'tadoussac',
+    style: 'via-rail-canada',
+    primary: 'Tadoussac, QC',
+    secondary: 'SAGUENAY · CÔTE-NORD',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'RUE DES PIONNIERS · VILLAGE',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG',
+    verified: 'estimated',
+    note: 'Proposed bay platform. Bilingual board adapted from the Québec City station.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',

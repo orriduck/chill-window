@@ -1,0 +1,55 @@
+{
+  "from": "la-malbaie",
+  "to": "tadoussac",
+  "legM": 73481,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, estimated relief and designed grades",
+  "railCredit": "proposed alignment from issue #611 on OSM shoreline and Route 138 control points",
+  "openSide": 1,
+  "leadM": 0,
+  "trace": {
+    "stop": "la-malbaie", "source": "terrarium",
+    "via": [
+      [47.6245188,-70.1414497],[47.62712,-70.14048],[47.63,-70.142],
+      [47.64,-70.15],[47.649,-70.149],[47.6575,-70.133],
+      [47.6655,-70.118],[47.675,-70.092],[47.688,-70.056],
+      [47.7,-70.03],[47.723,-70.006],[47.742,-69.979],
+      [47.754,-69.964],[47.762,-69.945],[47.772,-69.918],
+      [47.801,-69.907],[47.817,-69.899],[47.837,-69.884],
+      [47.856,-69.872],[47.875,-69.862],[47.896,-69.839],
+      [47.919,-69.819],[47.941,-69.822],[47.96,-69.821],
+      [47.982,-69.801],[48.01,-69.782],[48.032,-69.783],
+      [48.057,-69.774],[48.08,-69.775],[48.112,-69.779],
+      [48.135,-69.774],[48.148,-69.759],[48.148,-69.744],
+      [48.14394,-69.72142],[48.142757,-69.71142]
+    ]
+  },
+  "arrive": {"surveyM":73481,"fitM":[8000,55000],"easeOutM":8000},
+  "profile": {
+    "reachM": 73481,
+    "tunnels": [[4447,8527],[13397,16827],[23257,28187],[37087,38937],[40817,46477],[49657,55077],[57727,59197],[60117,63117],[63317,73317]],
+    "bridges": [[540,1060],[2627,3827],[21867,22647],[34157,34557],[55527,56197]],
+    "lazy": true, "secondDifferences": true,
+    "path": "Pointe-au-Pic, Saint-Siméon, Saguenay crossing and Tadoussac (proposed)",
+    "sharedM": 0, "partM": 0, "lowM": 0, "sigmaM": 65
+  },
+  "scape": {
+    "completeWaterRelations": true,
+    "lazy": true, "fromM": 1500, "toM": 73000, "box": [405000,5265000,457000,5343000], "stepM": 100,
+    "lakes": [{
+      "names": ["Estuaire moyen du Fleuve Saint-Laurent","Rivière Saguenay"],
+      "levelM": 0.01, "crossingM": 68617, "overStopM": -7.3, "fromM": 1500, "toM": 73000
+    }]
+  },
+  "towns": {
+    "fromM": 1500, "farLeftM": 850, "farRightM": 850, "buildingTags": true, "looks": [[0,"new_england"]],
+    "toM": 71981, "riversToM": 71981, "riversFromM": 1500, "rivers": {"Rivière Malbaie":150,"Rivière Noire":55,"Rivière Port au Persil":14,"Rivière aux Canards":12,"Rivière aux Rochers":18}
+  },
+  "crossings": {
+    "source": "terrarium", "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[1500,63317]], "under": [[1500,63317]], "inferredLevelRanges": [[1500,63317]],
+    "underM": {"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "subways": [], "gradeSeparatedRoadsOnly": true, "mappedRiverBridges": true, "trimLevelBridges": true, "trackSpacingM": 4.2
+  },
+  "roads": {"fromM":1500,"toM":71981,"reachM":[[0,500],[71981,500]],"widths":"mapped","skipDriveways":true,"skipDeadEndService":true}
+}

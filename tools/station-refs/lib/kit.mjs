@@ -509,6 +509,8 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
   for (const r of corridor?.roads ?? []) pushRoad(r, true)
   const water = []
   for (const w of osmWater) {
+    // The derived coastline duplicates the entire St Lawrence polygon at Tadoussac.
+    if (osm.id === 'tadoussac' && corridorWater.has('relation/2427871') && w.id.startsWith('coastline/')) continue
     if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
     for (const rings of waterAreas(w.local)) water.push(rings.map((r) => ringPts(r, dm)))
   }

@@ -1072,6 +1072,8 @@ interface CompactStationRow {
   inKind?: LegKind
   /** Optional ordered engineering segments for the inbound leg (`[0, lengthM]`). */
   inSegments?: readonly CompactLegSegmentInput[]
+  /** A surveyed bore beyond the distance-fit interval, anchored to the arrival stop. */
+  arrivalBore?: { exitBeforeStopM: number; subseaBoreKm: number; bathymetryDepthM: number }
   /** Inbound special link label (e.g. `'Bering Strait Subsea Tunnel'`). */
   specialLink?: string
   hasPier?: boolean
@@ -1391,6 +1393,13 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
       { kind: 'tunnel', share: 73 / 137129 },
       { kind: 'rail', share: 23954 / 137129 }
     ]
+  },
+  {
+    id: 'tadoussac', name: 'Tadoussac', country: 'Canada',
+    lat: 48.142757, lon: -69.71142, tz: -5, iana: 'America/Toronto', elevM: 23.1,
+    profile: 'maritime-atlantic', tier: 'regional', trunk: 'Charlevoix · Côte-Nord',
+    inKind: 'subsea-tunnel', specialLink: 'Saguenay Fjord Tunnel',
+    arrivalBore: { exitBeforeStopM: 164, subseaBoreKm: 10, bathymetryDepthM: 240 }
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
@@ -1720,6 +1729,19 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }
         : generic
+    // The profile owns the grades and cover. Keep the lining and location metadata
+    // on those same portals even when the route grid changes the leg length.
+    if (toRow.arrivalBore) {
+      const { exitBeforeStopM, subseaBoreKm, bathymetryDepthM } = toRow.arrivalBore
+      const endM = lengthM - exitBeforeStopM, startM = endM - subseaBoreKm * 1000
+      structs.tunnelStyle = 'subsea'
+      structs.tunnelRangeInLeg = [startM, endM]
+      structs.segments = [
+        { kind: 'rail', startM: 0, endM: startM, gorgeCarve: false },
+        { kind: 'subsea', startM, endM, subseaBoreKm, bathymetryDepthM, gorgeCarve: false },
+        { kind: 'rail', startM: endM, endM: lengthM, gorgeCarve: false }
+      ]
+    }
     const realDistanceKm = Math.round(lengthM / 1000)
     const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 
