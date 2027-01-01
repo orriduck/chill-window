@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { CROSSINGS } from '../../generated/lines/brunswick-waterville-me/crossings'
 import { ROADS } from '../../generated/lines/brunswick-waterville-me/roads'
 import { decodeCrossings } from '../../world/crossings'
-import { decodeRoads } from '../../world/stations/legRoads'
+import { GLOBAL_LEGS, getStationStopS } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
+import { decodeRoads, roadGround } from '../../world/stations/legRoads'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { WorldSpline } from '../../world/WorldSpline'
 
 const crossings = decodeCrossings(CROSSINGS, (m) => m, true)
 const town = decodeRoads(ROADS)
@@ -49,5 +53,36 @@ describe('brunswick-waterville-me Wave 4C data repairs', () => {
     expect(bench).toBeDefined()
     expect(bench![4]).toBeCloseTo(-4.7, 1)
     expect(bench![7]).toBeCloseTo(-4.7, 1)
+  })
+
+  it('benches the Station Hill Road dead-end approach at km 71.96 so it stays on the hillside', async () => {
+    expect(CROSSINGS.roadGrades).toBeDefined()
+    const bench = CROSSINGS.roadGrades!.find((g) => Math.abs(g[2] - 71945.0) < 1)
+    expect(bench).toBeDefined()
+
+    await loadScapes()
+    const leg = GLOBAL_LEGS.find((l) => l.fromStationId === 'brunswick')!
+    const baseS = getStationStopS(leg.fromStationIndex + 1)
+    const spline = new WorldSpline(baseS + 71959)
+    spline.recenterOriginImmediate(baseS + 71959)
+    const surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(baseS + 71959)
+    const ground = roadGround(surface)
+
+    const sampleAt = (pastM: number, rightM: number) => {
+      const { worldPos, flatLeft } = spline.sampleLocal(baseS + pastM)
+      const p = worldPos.clone().addScaledVector(flatLeft, -rightM)
+      return ground(p.x, p.z) - worldPos.y
+    }
+
+    // Keep the last 14 m climb from r=14.5 m to r=29.0 m below the 24 % hillside threshold
+    // in smoothLockedVerticalProfile so the road is not lifted into a 58 % cliff.
+    const hEnd = sampleAt(71958.9, 14.5)
+    const hMid = sampleAt(71963.7, 21.8)
+    const hTop = sampleAt(71968.4, 29.0)
+    const run = Math.hypot(71968.4 - 71958.9, 29.0 - 14.5)
+    expect(Math.abs(hMid - hEnd) / (run * 0.5)).toBeLessThan(0.24)
+    expect(Math.abs(hTop - hMid) / (run * 0.5)).toBeLessThan(0.24)
+    expect(Math.abs(hTop - hEnd) / run).toBeLessThan(0.24)
   })
 })
