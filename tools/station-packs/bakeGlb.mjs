@@ -586,6 +586,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // Keep the Arnaud estuary on the same sea plane as the surveyed deck.
+  // The inland ponds retain their own levels.
+  if (id === 'kangirsuk') placer.waterLevel = w =>
+    geomMod.ringContains(w.rings[0], -2500, 0) ? -45 : undefined
   // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
   // Its sea level is independent of the inland lakes on the mill plateau.
   if (id === 'baie-comeau') placer.waterLevel = w =>

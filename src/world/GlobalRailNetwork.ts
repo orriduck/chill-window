@@ -202,6 +202,9 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
   // The port service road runs along the south (right) rail shoulder.
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
+  // Kuujjuaq on the left and the village side of Kangirsuk on the right, northbound.
+  if (COMPACT_STATIONS[safe - 1].id === 'kuujjuaq') return 1
+  if (COMPACT_STATIONS[safe - 1].id === 'kangirsuk') return -1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -252,6 +255,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'ungava'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -961,6 +965,33 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  // #611. Use Kuujjuaq normals as the regional proxy used in the
+  // Kangirsuk project study. Keep the treeless coast out of the island profile.
+  ungava: {
+    region: 'north-atlantic',
+    operator: 'Nunavik (proposed)',
+    trunkName: 'Kuujjuaq – Kangirsuk',
+    climateZone: 'Subarctic Maritime',
+    regionName: 'Nunavik · Ungava Bay',
+    corridorSubtitle: 'Ungava Bay · Tundra & Tidal Estuaries',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.22, marsh: 0.2, riverForest: 0, steppe: 0.2, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -24.7, julMeanC: 11.8, normalsElevM: 40,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   'north-atlantic': {
     region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
@@ -1439,6 +1470,21 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     tier: 'hub',
     operator: 'Transport ferroviaire Tshiuetin',
     trunk: 'Québec North Shore and Labrador',
+    inKind: 'wilderness-overland'
+  },
+  // Closed #611 through stops. Kuujjuaq shares its datum and tangent with #965.
+  {
+    id: 'kuujjuaq', name: 'Kuujjuaq', country: 'Canada',
+    lat: 58.1163, lon: -68.3696, elevM: 39,
+    tz: -5, iana: 'America/Toronto', profile: 'ungava',
+    tier: 'regional', trunk: 'Schefferville – Kuujjuaq',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'kangirsuk', name: 'Kangirsuk', country: 'Canada',
+    lat: 60.0244, lon: -70.042, elevM: 45,
+    tz: -5, iana: 'America/Toronto', profile: 'ungava',
+    tier: 'halt',
     inKind: 'wilderness-overland'
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },

@@ -1,4 +1,10 @@
 {
+  "kangirsuk": {
+    "lat": 60.0244,
+    "lon": -70.042,
+    "travelBearingDeg": 10,
+    "note": "Proposed #611 stop west of the village on the north shore of the Arnaud estuary. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

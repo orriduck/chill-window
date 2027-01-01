@@ -274,6 +274,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
+    id: 'kuujjuaq-kangirsuk',
+    from: 'kuujjuaq',
+    to: 'kangirsuk',
+    openSide: 0,
+    leadM: 0,
+    legM: 276203,
+    startLiftM: 27.2,
+    loadProfile: () => import('./kuujjuaq-kangirsuk/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./kuujjuaq-kangirsuk/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 276203, fitM: [10000,266203], easeOutM: 10000 },
+    scapeToM: 276200,
+    loadScape: () => import('./kuujjuaq-kangirsuk/scape').then((m) => ({ ...m.SCAPE, lakes: [[6830,8160,21],[8160,9270,30.3],[13670,15440,81.2],[16580,18500,46.4],[19860,22240,37],[22240,23180,37],[23180,24560,37.2],[26380,28190,77.5],[29050,30260,107.8],[30260,30805,105.9],[30805,31785,99.1],[31785,32510,107.8],[32510,33825,96],[33825,35240,109.6],[39970,45950,57.4],[49460,52640,97.2],[58840,60610,173.3],[63930,67090,138.3],[71070,72720,129.2],[77800,80270,152.3],[83980,85175,59.6],[85175,86640,59.6],[112960,114780,-9.1],[125280,132220,-39],[137600,139510,-12.7],[172490,174385,7.4],[174385,176180,6.4],[224560,226680,35.7],[234010,235680,14.7],[246740,248710,33.9],[255880,257920,37.9],[268680,276203,-39]] })),
+    loadCrossings: () => import('./kuujjuaq-kangirsuk/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./kuujjuaq-kangirsuk/towns').then((m) => m.TOWNS),
+    looks: [[0,"ungava"]],
+    roads: () => import('./kuujjuaq-kangirsuk/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'la-malbaie-tadoussac',
     from: 'la-malbaie',
     to: 'tadoussac',
