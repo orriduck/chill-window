@@ -56,6 +56,12 @@ def write(name, rows, start, end, origin=0, cross_streets=()):
     # A cut ends at a junction, where the road does not rise to the bank.
     # Keep the grade across both curbs and the coarse terrain triangles.
     grades = []
+    # Apply side streets first so their shoulders cannot raise the
+    # depressed through lanes immediately before the intersection.
+    for rail, sections in cross_streets:
+        pts = np.array(sections, dtype=float)
+        pts[:, 2] -= rail + 0.25
+        grades.append([8, 23, *pts.round(2).ravel().tolist()])
     for c, r in rows:
         if c["way"]["path"]:
             continue
@@ -63,10 +69,6 @@ def write(name, rows, start, end, origin=0, cross_streets=()):
         pts = r["pts"].copy()
         pts[:, 2] -= 0.25
         grades.append([flat, flat + 28, *pts.round(2).ravel().tolist()])
-    for rail, sections in cross_streets:
-        pts = np.array(sections, dtype=float)
-        pts[:, 2] -= rail + 0.25
-        grades.append([8, 23, *pts.round(2).ravel().tolist()])
     block = re.search(r"  roadGrades: \[\n(.*?)  \],\n", text, re.S)
     previous = block[1].splitlines() if block else []
     keep = [line for line in previous if not start < json.loads(line.strip().rstrip(","))[2] < end]

@@ -58,7 +58,7 @@ it('leaves 14th, 13th, both directions of 7th and Pierce open under the Omaha ma
 it('keeps Omaha roads below the banks all the way to their junctions', () => {
   const stop = getStationStopS(getStationIndexById('omaha'))
   for (const [along, right, drop] of [[-476, -80, 7.6], [-528, 13.5, 7.3], [-384.5, -64, 6.9],
-    [224, -146, 10], [231, -147, 9.9], [356.7, 30.6, 2.9], [642.5, -60, 10.5]]) {
+    [224, -146, 10], [231, -147, 9.9], [304, 33, 4.6], [356.7, 30.6, 2.9], [642.5, -60, 10.5]]) {
     const road = applyCrossings(0, stop + along, right, 0)
     expect(road, 'cut at ' + along).toBeLessThanOrEqual(-drop)
     expect(road, 'road support at ' + along).toBeGreaterThan(-drop - 0.6)
