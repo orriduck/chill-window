@@ -1,0 +1,7 @@
+// wrongPlaces.mjs DIR leg from to: at each wrong crossing, what the game draws on a 5 m ring, and the cloud
+import {readFileSync} from 'node:fs';import {openScene,openPlace} from '../../../scene/place.mjs';import {pointCloud} from '../../../scene/ground.mjs';import {openSquares,toSurvey} from '../../../station-refs/portland/drawn.mjs'
+const [dir,leg,from,to,src=dir]=process.argv.slice(2),s=await openScene(leg==='west'?'boston-south-allston':'boston-south-portland-me'),P={},C={},D=await openSquares(leg,dir)
+for(const r of JSON.parse(readFileSync(`${src}/${leg}/layers.json`)).levels.filter(r=>r.state==='wrong'&&r.km>=+from&&r.km<=+to)){const K=Math.round((r.km-r.at[0]/1000)*10)/10,p=P[K]??=await openPlace(s,K,0,300),c=C[K]??=await pointCloud(p.toLatLon([0,0]),435),bed=[-20,-10,10,20].map(a=>c.read(p.toLatLon(p.plan.fromPicture([a,0])))?.land).find(Number.isFinite)
+const line=[[0,0],[4,0],[-4,0],[0,4],[0,-4]].map(([a,l])=>{const g=p.toLatLon(p.plan.fromPicture([r.at[0]+a,r.at[1]+l]));const v=c.read(g);return D.map(d=>(d.stack(toSurvey([g.lon,g.lat]))??[]).map(([h,k])=>k[0]+h.toFixed(1)).join(' ')).find(Boolean)+' <'+['deck','low','land'].map(k=>Number.isFinite(v?.[k])?v[k].toFixed(1):'-').join('/')+'>'})
+console.log(r.km.toFixed(3),r.left.toFixed(0),r.fault,r.upper,'/',r.lower,'real',r.realM?.toFixed(1),'game',r.gameM?.toFixed(1),'bed',bed?.toFixed(1),'\n   ',line.join(' | '))}
+process.exit(0)
