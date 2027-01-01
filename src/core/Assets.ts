@@ -419,6 +419,7 @@ export type ModelKey =
   | 'observatory'
   | 'tunnel-portal'
   | 'level-crossing'
+  | 'northeast-kit'
   | 'boulder-crag-a'
   | 'boulder-crag-b'
   | 'nordic-car'
@@ -528,6 +529,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   lighthouse: { url: withAssetVersion('/models/world/lighthouse.glb'), wave: 2, category: 'world' },
   observatory: { url: withAssetVersion('/models/world/observatory.glb'), wave: 2, category: 'world' },
   'tunnel-portal': { url: withAssetVersion('/models/world/tunnel-portal.glb'), wave: 2, category: 'world' },
+  'northeast-kit': { url: withAssetVersion('/models/world/northeast.glb'), wave: 'region', region: 'us-northeast', category: 'world' },
   'level-crossing': { url: withAssetVersion('/models/world/level-crossing.glb'), wave: 2, category: 'world' },
   'boulder-crag-a': { url: withAssetVersion('/models/world/boulder-crag-a.glb'), wave: 2, category: 'world' },
   'boulder-crag-b': { url: withAssetVersion('/models/world/boulder-crag-b.glb'), wave: 2, category: 'world' },

@@ -4,6 +4,7 @@ import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../leg
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
 import { registerSceneryPoint } from '../sceneryRegistration'
 import { crossingsOf, decodeCrossings, mouthsOf, openingOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
+import { secondTrackAt } from '../secondTrack'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { RING0_MAX_LATERAL_M } from '../UnifiedWorldSurface'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
@@ -21,6 +22,7 @@ import { accToGeometry, box, buildTownHouse, newAcc, SURF_PLAIN, type Acc, type 
 import type { FootprintObb2D } from './usUrbanMatch'
 import type { UsTownLots } from './usTownLots'
 import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
+import { loadNortheast, northeast, NortheastKit } from './northeastKit'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
@@ -95,6 +97,7 @@ export interface TownLine {
   id?: string
   /** Starting station id, used to resolve country road markings & facade masonry rules when not overridden. */
   from?: string
+  to?: string
   towns?: () => Promise<TownData>
   /** Streets between the houses. */
   roads?: () => Promise<RoadData>
@@ -140,6 +143,11 @@ function lineCountry(line: TownLine | null): string | undefined {
 function isBrickCountry(country: string | undefined): boolean {
   return country === 'USA' || country === 'Canada' || country === 'United Kingdom'
 }
+export interface CrossingResources {
+  assets: import('../../core/Assets').AssetRegistry | null
+  secondElsewhere(s: number): boolean
+}
+
 /** One leg of a route that is not at its place on the world loop. `on` runs with the line of the leg. */
 export interface TownLeg {
   leg: Leg
@@ -680,6 +688,7 @@ export class LegTowns {
   private rivers: readonly River[] = []
   private crossings: readonly Crossing[] = []
   private mouths: readonly TunnelMouth[] = []
+  private northeastParts?: Awaited<ReturnType<typeof loadNortheast>>
   private builder: typeof import('./legCrossings') | null = null
   /** Trees and grass keep off the streets and off their crossings. */
   private clearings: TownRoads | null = null
@@ -709,7 +718,8 @@ export class LegTowns {
     private readonly ownLeg: () => TownLeg | false | null = () => null,
     private readonly layer: 'line' | 'fork' = 'line',
     private readonly uDaylight?: THREE.Node<'float'>,
-    private readonly cars?: () => { geos: StreetPropGeometries; material: THREE.Material }
+    private readonly cars?: () => { geos: StreetPropGeometries; material: THREE.Material },
+    private readonly crossingResources?: CrossingResources
   ) {
     this.group.name = 'LegTowns'
   }
@@ -876,13 +886,15 @@ export class LegTowns {
       line.landmarks?.(),
       lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
       loadLegGroundPolys(line.id).catch(() => []),
-      line.land?.()
+      line.land?.(),
+      northeast(line.from) && (!line.to || northeast(line.to)) ? loadNortheast(this.crossingResources?.assets) : undefined
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city, northeastParts]) => {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
         this.city = city ?? null
+        this.northeastParts = northeastParts
         const own = this.ownLeg()
         const runInLeg = <T>(fn: () => T): T => (own ? own.on(fn) : fn())
         // world(), placeHouse() and tile anchors already use absolute worldPos.
@@ -1358,6 +1370,9 @@ export class LegTowns {
     yield
     buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))
+    const kit = this.northeastParts && new NortheastKit(this.northeastParts)
+    const runningTrack = (past: number) => this.crossingResources?.secondElsewhere(baseS + past)
+      ? 0 : secondTrackAt(this.spline, baseS + past)?.m ?? 0
     const steelBridges = isBrickCountry(lineCountry(this.line))
     const electrified = this.line?.electrified
     for (const c of this.crossings) {
@@ -1384,8 +1399,14 @@ export class LegTowns {
         (this.line?.id === 'new-haven-providence' && Math.abs(past - 2510.5) < 2))
       // Project only the local crossing context. Sampling the opposite end of a
       // long leg can rebase the spline while this tile still uses its old anchor.
-      this.builder?.buildCrossing(streets, c, tileCrossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      const place = crossingPlace(c)
+      if (kit && c.kind === 'level' && !c.stationJoin) {
+        place.northeast = kit
+        place.track2 = runningTrack
+      }
+      this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
+    kit?.mount(tile.group)
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
       yield

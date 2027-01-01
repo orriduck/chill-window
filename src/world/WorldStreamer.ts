@@ -1585,7 +1585,9 @@ export class WorldStreamer {
             this.heroStationBinder,
             undefined,
             undefined,
-            (tex) => this.releaseTerrainRoadSplat(tex)
+            (tex) => this.releaseTerrainRoadSplat(tex),
+            undefined, undefined,
+            { assets: this.assets, secondElsewhere: s => this.secondTrackInModel(s) }
           )
           this.stationSurroundings.setYardTrainBinder(this.yardTrainBinder)
           this.stationSurroundings.setRingVisible(this.stationRingFlags)

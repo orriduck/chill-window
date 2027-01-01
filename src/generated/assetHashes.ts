@@ -100,6 +100,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/world/lighthouse.glb": "7f4f6aa5",
   "/models/world/marsh-reeds.glb": "55afbec4",
   "/models/world/nordic-car.glb": "85714313",
+  "/models/world/northeast.glb": "6b472402",
   "/models/world/observatory.glb": "9dbbb5ba",
   "/models/world/tunnel-portal.glb": "dc6812e8",
   "/textures/foliage/bark_birch_albedo.ktx2": "080e272c",

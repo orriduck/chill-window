@@ -1,3 +1,4 @@
+import { platformSites, type PlatformSite } from '../../stations/northeastKit'
 import { buildBusCourt, buildTrainWalk, PORTLAND_ENTRANCE } from './busCourt'
 import { buildPlatformEntry, type PlatformEntry } from './platformEntry'
 import type { Group } from 'three/webgpu'
@@ -241,6 +242,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     m.cap(surface, r, y)
     r.forEach((q, i) => m.wall('paint', q, r[(i + 1) % r.length], GROUND - 0.6, y, side))
   }
+  const furniture: PlatformSite[] = []
   for (const d of decks) {
     yield
     const steps = Math.max(1, Math.round((d.to - d.from) / 6)), s = d.side
@@ -304,9 +306,15 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         m.signBoard(bx, y + 1.88, bz, u, 2.4, 0.60, 0.06, IRON)
       }
     }
+    const raisedStart = Math.abs(d.from) > Math.abs(d.to) ? d.from + 6 : d.to - 20
+    if (!plan.hall) furniture.push(...platformSites(d.from, d.to, d.inner, d.outer, y, fromRail, a =>
+      !(access && a > access.opening[0] - 2 && a < access.rampEnd + 2) &&
+      !(portland && Math.abs(a - PORTLAND_ENTRANCE) < 7) &&
+      !plan.parts.some(p => p.part === 'shelter' && p.side === s && a > p.from - 2 && a < p.to + 2) &&
+      (plan.high || d.to - d.from <= 90 || a < raisedStart - 2 || a > raisedStart + 16)))
     // A low platform has one short high part for step-free boarding.
     if (!plan.high && d.to - d.from > 90) {
-      const a = Math.abs(d.from) > Math.abs(d.to) ? d.from + 6 : d.to - 20, u = direction(a + 7), c = fromRail(a + 7, d.inner + s * 1.5)
+      const a = raisedStart, u = direction(a + 7), c = fromRail(a + 7, d.inner + s * 1.5)
       m.box('paint', c[0], y, c[1], u, 14, PLATFORM_HIGH_M - y, 2.6, '#b3aea2')
       for (const h of [0.5, 1]) {
         const p = fromRail(a, d.inner + s * 2.75), q = fromRail(a + 14, d.inner + s * 2.75)
@@ -927,6 +935,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const sideClear = (x: number, z: number) => clearOfRail(x, z, LINE_COPY_M)
     || (portland && toRail(x, z).along === lastAlong && Math.hypot(x, z) < 175 && toRail(x, z).left > LINE_COPY_M)
   yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, sideClear, plan.singleTrack)
+  station.userData.platformSites = furniture
   station.userData.decks = decks.map(d => {
     const steps = Math.max(1, Math.round((d.to - d.from) / 6))
     const innerEdge = Array.from({ length: steps + 1 }, (_, i) => fromRail(d.from + (d.to - d.from) * i / steps, d.inner))

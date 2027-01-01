@@ -905,7 +905,8 @@ export class StationSurroundingsSystem {
     private readonly decodeRoadSplat: (bytes: ArrayBuffer) => Promise<THREE.Texture | null> = decodeRoadSplatTexture,
     private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null,
     private readonly fetchCorridor = stationKitCorridor,
-    private readonly fetchLandmarks: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitLandmarks : async () => null
+    private readonly fetchLandmarks: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitLandmarks : async () => null,
+    crossingResources?: import('./LegTowns').CrossingResources
   ) {
     this.group.name = 'StationSurroundings'
     this.uDaylight = uniforms.uDaylight
@@ -918,8 +919,8 @@ export class StationSurroundingsSystem {
     this.lotVehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, true)
     this.rooftopMat = createRooftopMaterial(uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal)
     const townCars = () => ({ geos: this.getVehicleGeos(), material: this.lotVehicleMat })
-    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight, townCars)
-    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight, townCars)
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight, townCars, crossingResources)
+    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight, townCars, crossingResources)
     this.bindHero = bindHero
   }
 

@@ -1,3 +1,4 @@
+import { bindNortheastPlatform, heroSites, northeast } from '../world/stations/northeastKit'
 import { southOrigin } from '../world/boston/ProvidenceApproach'
 import { BRANCH_HANDOFF_KEEP_M, branchHandoffForStation } from '../world/boston/portland/StationScenes'
 import * as THREE from 'three/webgpu'
@@ -2822,7 +2823,11 @@ export class StationManager {
       this.lastTravelerStationIdx = -1
     }
 
+    const sites = heroRoot.userData.platformSites ??
+      (desc && desc.stationTier === 'regional' && northeast(stationId) ? heroSites(heroRoot, desc.platformSide) : [])
+    const removeProps = sites.length ? bindNortheastPlatform(heroRoot, sites, this.assets) : undefined
     return () => {
+      removeProps?.()
       if (signMat) this.corridorSignMats.delete(signMat)
       const cur = this.heroOverrides.get(stationId)
       if (cur?.signMat === signMat && cur?.pidBoard === pidBoard) {
