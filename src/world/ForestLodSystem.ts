@@ -42,7 +42,7 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, insideStationKitYard, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, insideStationKitYard, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitLandAt, stationKitTreeKeep, stationKitTrees, legTrees } from './stations/stationKits'
 import { roadBlocksGreenery, roadClearanceVersion } from './roadClearance'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
@@ -703,6 +703,7 @@ export class ForestLodSystem {
   private roadVersion = roadClearanceVersion()
   private readonly staleSlices = new Set<number>()
   private kitTreesBySlice = new Map<number, number[]>()
+  private legTreesBySlice = new Map<number, number[]>()
   private pendingSliceQueue: number[] = []
   private lastCenterSlice = Number.NaN
   private needsRepack = true
@@ -1567,14 +1568,17 @@ export class ForestLodSystem {
 
   private indexKitTrees(): void {
     this.kitTreesBySlice = new Map()
-    const t = stationKitTrees()
-    if (!t) return
-    for (let i = 0; i + 3 < t.length; i += 4) {
-      const sl = Math.floor(t[i + 2] / TREE_SLICE_STEP_M)
-      const list = this.kitTreesBySlice.get(sl)
-      if (list) list.push(i)
-      else this.kitTreesBySlice.set(sl, [i])
+    this.legTreesBySlice = new Map()
+    const put = (into: Map<number, number[]>, t: Float64Array) => {
+      for (let i = 0; i + 3 < t.length; i += 4) {
+        const sl = Math.floor(t[i + 2] / TREE_SLICE_STEP_M), list = into.get(sl)
+        if (list) list.push(t[i], t[i + 1], t[i + 3])
+        else into.set(sl, [t[i], t[i + 1], t[i + 3]])
+      }
     }
+    const kit = stationKitTrees()
+    if (kit) put(this.kitTreesBySlice, kit)
+    for (const t of legTrees()) put(this.legTreesBySlice, t)
   }
 
   public stepsDone = 0
@@ -1961,13 +1965,13 @@ export class ForestLodSystem {
       bWorldXYZ[bIdx].push(wx, anchorY - 0.58, wz)
       bBasis9[bIdx].push(cy * spScale, 0, -syaw * spScale, 0, spScale, 0, syaw * spScale, 0, cy * spScale)
     }
-    const kitTrees = stationKitTrees()
-    for (const t of kitTrees && (usesKit || nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south') ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+    const mapped = [...usesKit ? this.kitTreesBySlice.get(sl) ?? [] : [], ...this.legTreesBySlice.get(sl) ?? []]
+    for (let t = 0; t < mapped.length; t += 3) {
       yield
-      const wx = kitTrees![t], wz = kitTrees![t + 1]
-      if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
+      const wx = mapped[t], wz = mapped[t + 1]
+      if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M))) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
-      plant(wx, wz, kitTrees![t + 3], surface.lateralM, surface.nearestS)
+      plant(wx, wz, mapped[t + 2], surface.lateralM, surface.nearestS)
     }
     const midK = KNOTS / 2
     for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {

@@ -28,7 +28,7 @@ import { layCityHouses } from './cityHouses'
 import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
-import { nearStationKitTrack, setLegTreeWater, setStationKitTreesFor, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
+import { nearStationKitTrack, setLegTreeWater, setLegTreesFor, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -899,7 +899,7 @@ export class LegTowns {
           )
         }
         this.houses = houses
-        if (city) setStationKitTreesFor(this.treeKey, runInLeg(() => this.cityTrees(city.trees)))
+        if (city) setLegTreesFor(this.treeKey, runInLeg(() => this.cityTrees(city.trees)))
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
         this.landmarks = (landmarks ?? []).map((lm) => ({ ...lm, past: toGame(lm.pastM) }))
         this.rivers = riversOfLine(line, toGame)
@@ -931,7 +931,7 @@ export class LegTowns {
     this.line = null
     this.houses = null
     this.city = null
-    setStationKitTreesFor(this.treeKey, null)
+    setLegTreesFor(this.treeKey, null)
     this.roads = null
     this.signs?.dispose()
     this.signs = undefined

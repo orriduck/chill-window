@@ -2,12 +2,14 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5", "pillow", "scipy", "shapely"]
 # ///
-"""Paved city or green land around the Boston lines, from OSM -> src/world/boston/portland/cityGround.json.
+"""Paved city or green land around the Boston lines, from OSM and the open aerial photo -> src/world/boston/portland/cityGround.json.
 
   uv run tools/station-refs/portland/cityGround.py <ground.geojsonl>
 
 ground.geojsonl: `osmium tags-filter massachusetts.osm.pbf a/landuse a/leisure a/natural` in the box below, exported with osmium.
 One bit for each cell in the frame of the survey (x west of the line at Boston South, z along it). 1 is paved.
+The near infrared of the USGS/NAIP photo (public domain) tells grass and tree crowns from roofs and asphalt. The tiles stay in
+.cache/boston-green/, with greenery.npz, which cityLots.py reads for the yards and the trees.
 """
 import base64
 import json

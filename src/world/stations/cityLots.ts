@@ -15,11 +15,13 @@ export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][];
 /** Street class of a drive: plain asphalt without marks. */
 const DRIVE_CLS = 9
 const KERB_M = 0.11, SKIRT_M = 0.4
-const LIFT_M: Record<number, number> = { [WALK]: roadLiftM(6) + KERB_M, [DRIVE]: 0.15, [LOT]: 0.13 }
+const LIFT_M: Record<number, number> = { [WALK]: roadLiftM(6) + KERB_M, [DRIVE]: 0.21, [LOT]: 0.18, [COURT]: 0.21, [YARD]: 0.23 }
 const LIFT_ELSE_M = 0.11
 const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
 /** Longer edges are split, so that an area follows the ground. */
-const EDGE_M = 9
+const EDGE_M = 9, FINE_EDGE_M = 4
+/** Steeper land is a bank or the foot of a wall, and no one paves it. */
+const STEEPEST = 0.28
 /** The lot material reads the frame of the stalls from the span of a corner beyond this number. */
 export const STALL_SPAN_M = 2_013
 const LOTS_PER_CLOCK_CHECK = 24
@@ -62,14 +64,19 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
       }
       return v
     }
-    const half = (a: THREE.Vector2, b: THREE.Vector2): THREE.Vector2 | null => a.distanceTo(b) > EDGE_M ? new THREE.Vector2((a.x + b.x) / 2, (a.y + b.y) / 2) : null
+    const edgeM = drive ? FINE_EDGE_M : EDGE_M
+    const half = (a: THREE.Vector2, b: THREE.Vector2): THREE.Vector2 | null => a.distanceTo(b) > edgeM ? new THREE.Vector2((a.x + b.x) / 2, (a.y + b.y) / 2) : null
+    const slope = (a: THREE.Vector2, b: THREE.Vector2, e: THREE.Vector2): number => {
+      const ux = b.x - a.x, uz = b.y - a.y, vx = e.x - a.x, vz = e.y - a.y, area = ux * vz - uz * vx, h = y(b) - y(a), k = y(e) - y(a)
+      return Math.abs(area) < 0.02 ? 0 : Math.hypot(h * vz - k * uz, k * ux - h * vx) / Math.abs(area)
+    }
     const lay = (a: THREE.Vector2, b: THREE.Vector2, e: THREE.Vector2): void => {
       const ab = half(a, b), be = half(b, e), ea = half(e, a)
       if (ab && be && ea) { lay(a, ab, ea); lay(ab, b, be); lay(ea, be, e); lay(ab, be, ea) }
       else if (ab) { lay(a, ab, e); lay(ab, b, e) }
       else if (be) { lay(b, be, a); lay(be, e, a) }
       else if (ea) { lay(e, ea, b); lay(ea, a, b) }
-      else if ([a, b, e].every((p) => y(p) >= dryM)) upTri(acc, vert(a), vert(b), vert(e))
+      else if ([a, b, e].every((p) => y(p) >= dryM) && slope(a, b, e) < STEEPEST) upTri(acc, vert(a), vert(b), vert(e))
     }
     const flat = rings.flat()
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) lay(flat[i], flat[j], flat[k])

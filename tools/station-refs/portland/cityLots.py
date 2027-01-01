@@ -25,7 +25,7 @@ WALK_M = {2: 3.2, 3: 3.0, 4: 2.7, 5: 2.4, 6: 2.4}
 RAIL_M, REACH_M, DRIVE_M, FINE_M = 7.5, 330, 2.9, .12
 # Two rows of stalls back to back with half an aisle on each side, as the lot material paints them; cars stand this near to a line.
 BAY_M, PITCH_M, CARS_M, FULL = 2.75, 16.5, 150, .58
-PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 190, 12, 2_985, 170, 6.5, 2
+BRIDGE_SIDE_M, PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 6, 190, 12, 2_985, 170, 6.5, 2
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -48,11 +48,12 @@ lines = {leg: LineString([q[1:] for q in v['line']]) for leg, v in d['legs'].ite
 reach = unary_union([l.buffer(REACH_M, cap_style='flat') for l in lines.values()])
 bed = unary_union([LineString(p).buffer(RAIL_M) for p in d['rails'] if len(p) > 1])
 solid = unary_union([Polygon(q).buffer(.05) for q in d['solid']])
-streets, sides = [], []
+streets, sides, raised = [], [], []
 for s in d['streets']:
     line = LineString(s['p'])
     if not line.intersects(reach): continue
     streets.append(line.buffer(s['half'], cap_style='round', join_style='round'))
+    if s['bridge']: raised.append(line.buffer(s['half'] + BRIDGE_SIDE_M))
     if not s['bridge'] and s['cls'] in WALK_M: sides.append(line.buffer(s['half'] + WALK_M[s['cls']], cap_style='flat', join_style='round'))
 road = unary_union(streets)
 
@@ -129,7 +130,7 @@ for r in range(int((z0 - gz) // CELL_M), int((z1 - gz) // CELL_M) + 1):
 lawns = unary_union([grass, unary_union(cells).buffer(1.5).buffer(-1.5).simplify(1.5)])
 plaza = LineString([q[1:] for q in d['legs']['west']['line'] if q[0] <= PLAZA_M]).buffer(PAVE_M, cap_style='flat')
 open_land = unary_union([l.buffer(PAVE_M, cap_style='flat') for l in lines.values()]).intersection(free).difference(unary_union([l.buffer(RAILSIDE_M) for l in lines.values()]))
-for p in polygons(open_land.difference(unary_union([taken, lawns])).buffer(-.5).buffer(.5).simplify(.3)):
+for p in polygons(open_land.difference(unary_union([taken, lawns, road.buffer(.8), *raised])).buffer(-.5).buffer(.5).simplify(.3)):
     # Over the cover of the Turnpike the land is plazas. Elsewhere it is yards, lanes and loading bays.
     if p.area > 12: out.append((SQUARE if p.intersects(plaza) else YARD, p, None, []))
 # Trees: those on the map, then the crowns on the photo. A trunk stands this far from a kerb and from the wall of a cutting.

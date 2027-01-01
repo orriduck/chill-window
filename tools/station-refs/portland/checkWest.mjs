@@ -94,7 +94,7 @@ export async function planCheck() {
       const survey = ([lon, lat]) => { const e = (lon - SURVEY.lon) * SURVEY.m * Math.cos(SURVEY.lat * Math.PI / 180), n = (lat - SURVEY.lat) * SURVEY.m; return [n * SIN - e * COS, n * COS + e * SIN] }
       const map = JSON.parse(readFileSync(MAP)).filter(w => STREET.test(w.highway) && (w.tunnel ?? 'no') === 'no').flatMap(w => { const p = w.points.map(survey); return p.slice(1).map((q, i) => ({ p: p[i], q, half: 0 })) })
       const plans = json('sites.json').filter(s => s.leg === 'west' && s.pack).flatMap(s => json('stationPlans', `${s.pack}.json`).roads.map(({ p, w }) => { const at = frame(s.d); return Array.from({ length: p.length / 2 - 1 }, (_, i) => ({ p: at(p[2 * i], p[2 * i + 1]), q: at(p[2 * i + 2], p[2 * i + 3]), half: w / 2 })) }).flat())
-      const drawn = town.roads.filter(r => LEAD_M - r.to < CUT[1] && LEAD_M - r.from > OVER_M).map(r => ({ r, parts: r.points.slice(1).map((p, i) => ({ p: place(r.points[i]), q: place(p), half: r.halfM })) }))
+      const drawn = town.roads.filter(r => LEAD_M - r.to < CUT[1] && LEAD_M - r.from > OVER_M - 100).map(r => ({ r, parts: r.points.slice(1).map((p, i) => ({ p: place(r.points[i]), q: place(p), half: r.halfM })) }))
       for (const { r, parts } of drawn) for (const [end, before] of [[0, 1], [r.points.length - 1, r.points.length - 2]]) {
         const [past, lat] = r.points[end], d = LEAD_M - past
         if (d < OVER_M || d > CUT[1] - 20 || Math.abs(lat) > END_WITHIN_M) continue
