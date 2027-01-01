@@ -1,7 +1,7 @@
 import { ForestGroundShade, groundShadeBySurface } from './ForestGroundShade'
 import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
-import { finishSteps, type Steps } from '../core/slicedWork'
-import { refineTerrainSteps, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
+import { finishSteps, runSteps, type Steps } from '../core/slicedWork'
+import { refineTerrainSteps, terrainNormalSteps, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
 import * as THREE from 'three/webgpu'
 import { openFieldShare } from './openFields'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -22,7 +22,14 @@ export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint 
 const FOLD_MASK_PITCH_M = 16
 /** Ring 1 stays level over the first rows of Ring 0 after the return, so the join has no gap. */
 const FOLD_OVERLAP_M = 42
-const RING2_REFRESH_ROWS_PER_FRAME = 3 // ~603 verts/frame (~0.8–1.1 ms) on idle frames -> full 201-row sweep in ~1.5 s at 45 fps
+/** One frame of work on the next rings beside a mapped river bank. It doubles for each of these metres that the train is ahead, up to the limit. */
+const BANK_BUDGET_MS = 4
+const BANK_LAG_M = 64
+const BANK_BUDGET_MAX_MS = 12
+const SLIDE_ROWS_PER_STEP = 16
+/** Each move also measures some rows of Ring 2 again, so that the sweep ends in time without an idle frame. */
+const REFRESH_STEPS_PER_MOVE = 4
+const RING2_REFRESH_ROWS_PER_FRAME = 3 // 603 points on each idle frame: the 201 rows take about 1.5 s at 45 fps
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
@@ -87,6 +94,10 @@ export class ConcentricTerrainSystem {
   private readonly surface: UnifiedWorldSurface
   public readonly ring1: ConcentricRingBuffer
   public readonly ring2: ConcentricRingBuffer
+
+  /** Beside a mapped river bank a move of the rings is built here, a part in each frame, while the rings in view stay. */
+  private spare: readonly [ConcentricRingBuffer, ConcentricRingBuffer] | null = null
+  private next: { steps: Steps; frame: string; window: string; moves: [boolean, boolean]; rows: number } | null = null
 
   private lastRing0MinS = Number.NaN
   private lastRing0MaxS = Number.NaN
@@ -301,6 +312,7 @@ export class ConcentricTerrainSystem {
   }
 
   public *rebuildSteps(focusS: number, focusWorldPos: THREE.Vector3, ring0MinS: number, ring0MaxS: number): Steps {
+    this.next = null
     this.ring1.built = false
     this.ring2.built = false
     this.lastRing0MinS = Number.NaN
@@ -341,6 +353,15 @@ export class ConcentricTerrainSystem {
       force || !this.ring1.built || r1CX !== this.ring1.centerWX || r1CZ !== this.ring1.centerWZ
     const ring2WantsShift =
       force || !this.ring2.built || r2CX !== this.ring2.centerWX || r2CZ !== this.ring2.centerWZ
+
+    if (!force && this.ring1.built && this.ring2.built && hasStationKitTerrainSourceWater()) {
+      this.updateBesideBank(focusS, [r1CX, r1CZ], [r2CX, r2CZ], [ring1WantsShift, ring2WantsShift], ring0MinS, ring0MaxS, `${ring0MinS}:${ring0MaxS}:${armEnds}`, ring0WindowChanged)
+      this.lastRing0MinS = ring0MinS
+      this.lastRing0MaxS = ring0MaxS
+      this.lastArmEnds = armEnds
+      return
+    }
+    this.next = null
 
     // Strict Ring 1 vs Ring 2 Staggering:
     // During live cruising (`!force`), NEVER rebuild Ring 1 and Ring 2 on the same frame!
@@ -412,7 +433,11 @@ export class ConcentricTerrainSystem {
         // Fast O(N) recess-only update for Ring 2 inner seam (zero surface evaluations -> ~0.10ms!)
         this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, false)
       } else if (this.ring2.built && this.ring2RefreshRow < this.ring2.vertsPerSide) {
-        this.refreshRing2Rows(RING2_REFRESH_ROWS_PER_FRAME, ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ)
+        this.refreshRing2Rows(this.ring2)
+        if (this.ring2RefreshDirty && this.ring2RefreshRow >= this.ring2.vertsPerSide) {
+          this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, true)
+          this.ring2RefreshDirty = false
+        }
       }
     }
 
@@ -420,21 +445,125 @@ export class ConcentricTerrainSystem {
     this.lastRing0MaxS = ring0MaxS
     this.lastArmEnds = armEnds
 
-    // Keep mesh local positions exact against spline floating-origin offset
+    this.placeMeshes()
+  }
+
+  private updateBesideBank(
+    focusS: number, to1: [number, number], to2: [number, number], moves: [boolean, boolean],
+    ring0MinS: number, ring0MaxS: number, window: string, windowChanged: boolean
+  ): void {
+    const { ring1, ring2 } = this, frame = this.mappedShoreFrame()
+    const sync = () => this.surface.syncActiveRingBounds({
+      focusS, ring0MinS, ring0MaxS,
+      ring1CenterWX: ring1.centerWX, ring1CenterWZ: ring1.centerWZ, ring2CenterWX: ring2.centerWX, ring2CenterWZ: ring2.centerWZ
+    })
+    sync()
+    if (this.next && this.next.frame !== frame) {
+      this.next = null
+      this.ring2RefreshRow = 0
+    }
+    // Ring 0 has its new ends in this frame, so the hole under it moves in this frame too.
+    if (windowChanged) this.applyRecessAndMarkDirty(ring1, 'ring1', ring0MinS, ring0MaxS, ring1.centerWX, ring1.centerWZ, false)
+
+    const cacheCenterS = this.surface.getCacheBounds()?.centerS ?? Number.NaN
+    if (cacheCenterS !== this.lastRing2CacheCenterS) {
+      this.lastRing2CacheCenterS = cacheCenterS
+      this.ring2RefreshRow = 0
+    }
+    const refreshed = this.ring2RefreshDirty && this.ring2RefreshRow >= ring2.vertsPerSide
+    if (!this.next && (moves[0] || moves[1] || refreshed)) {
+      this.ring2RefreshDirty = false
+      this.next = { steps: this.nextRingSteps(to1, to2, moves, ring0MinS, ring0MaxS), frame, window, moves, rows: Math.round((to2[1] - ring2.centerWZ) / ring2.gridStep) }
+    }
+    const { next } = this
+    if (!next) {
+      if (this.ring2RefreshRow < ring2.vertsPerSide) this.refreshRing2Rows(ring2)
+    } else if (runSteps(next.steps, Math.min(BANK_BUDGET_MAX_MS, BANK_BUDGET_MS * 2 ** Math.floor(Math.hypot(to1[0] - ring1.centerWX, to1[1] - ring1.centerWZ) / BANK_LAG_M)))) {
+      const [spare1, spare2] = this.spare!
+      if (next.moves[0]) {
+        if (next.window !== window) this.applyRecessAndMarkDirty(spare1, 'ring1', ring0MinS, ring0MaxS, spare1.centerWX, spare1.centerWZ, false)
+        this.show(ring1, spare1)
+        this.ring1Rebuilds++
+      }
+      this.show(ring2, spare2)
+      this.ring2RefreshDirty = false
+      if (next.moves[1]) {
+        this.ring2Rebuilds++
+        this.ring2RefreshRow = Math.max(0, Math.min(ring2.vertsPerSide, this.ring2RefreshRow - next.rows))
+      }
+      this.next = null
+      sync()
+    }
+    this.placeMeshes()
+  }
+
+  private *nextRingSteps(to1: [number, number], to2: [number, number], moves: [boolean, boolean], ring0MinS: number, ring0MaxS: number): Steps {
+    this.spare ??= [this.ring1, this.ring2].map((ring) => this.createRingBuffer(`${ring.name}_Next`, ring.gridStep, ring.halfExtent, ring.mesh.material as THREE.Material, ring.mesh.receiveShadow)) as [ConcentricRingBuffer, ConcentricRingBuffer]
+    const [ring1, ring2] = this.spare
+    yield
+    if (moves[0]) {
+      this.copyRing(this.ring1, ring1)
+      yield* this.fillRingIncremental(ring1, to1[0], to1[1], 'ring1', ring0MinS, ring0MaxS, to1[0], to1[1], false)
+    }
+    yield
+    this.copyRing(this.ring2, ring2)
+    for (let i = 0; i < REFRESH_STEPS_PER_MOVE && this.ring2RefreshRow < ring2.vertsPerSide; i++) {
+      yield
+      this.refreshRing2Rows(ring2)
+    }
+    yield
+    const [x, z] = moves[0] ? to1 : [this.ring1.centerWX, this.ring1.centerWZ]
+    if (moves[1]) yield* this.fillRingIncremental(ring2, to2[0], to2[1], 'ring2', ring0MinS, ring0MaxS, x, z, false)
+    else yield* this.recessSteps(ring2, 'ring2', ring0MinS, ring0MaxS, x, z, true)
+  }
+
+  private copyRing(from: ConcentricRingBuffer, to: ConcentricRingBuffer): void {
+    for (const k of ['rawHeights', 'nearestSArr', 'lateralArr', 'normals', 'biomeData', 'patchData'] as const) to[k].set(from[k])
+    to.rawExactHeights = from.rawExactHeights.slice()
+    to.tmpRawExactHeights = new Float64Array(from.rawExactHeights.length)
+    Object.assign(to, { centerWX: from.centerWX, centerWZ: from.centerWZ, built: from.built })
+    const exact = this.nativeExactFrames.get(from), cache = this.shoreRefinementCaches.get(from)
+    if (exact === undefined) this.nativeExactFrames.delete(to)
+    else this.nativeExactFrames.set(to, exact)
+    if (!cache) return
+    const own = this.shoreRefinementCaches.get(to) ?? terrainRefinementCache()
+    // Both rings read the cells that are built. Only the layout of them is its own.
+    own.cells = cache.cells
+    if (own.frame !== cache.frame) delete own.layout
+    own.frame = cache.frame
+    this.shoreRefinementCaches.set(to, own)
+  }
+
+  /** Puts the built ring in view. Its old buffers take the next move. */
+  private show(ring: ConcentricRingBuffer, built: ConcentricRingBuffer): void {
+    const { mesh, name } = ring, { mesh: spareMesh, name: spareName } = built, old = { ...ring }
+    Object.assign(ring, built, { mesh, name })
+    Object.assign(built, old, { mesh: spareMesh, name: spareName })
+    ;[mesh.geometry, spareMesh.geometry] = [spareMesh.geometry, mesh.geometry]
+    ;[mesh.userData.sourceShoreBase, spareMesh.userData.sourceShoreBase] = [spareMesh.userData.sourceShoreBase, mesh.userData.sourceShoreBase]
+    const swap = <T>(of: WeakMap<ConcentricRingBuffer, T>): void => {
+      const a = of.get(ring), b = of.get(built)
+      if (b === undefined) of.delete(ring)
+      else of.set(ring, b)
+      if (a === undefined) of.delete(built)
+      else of.set(built, a)
+    }
+    swap(this.nativeExactFrames)
+    swap(this.shoreRefinementAdjacency)
+    swap(this.shoreRefinementBuffers)
+    swap(this.shoreRefinementNormals)
+    swap(this.shoreRefinementCaches)
+  }
+
+  /** Keep mesh local positions exact against spline floating-origin offset. */
+  private placeMeshes(): void {
     const ox = this.spline.originOffset.x
     const oz = this.spline.originOffset.z
     this.ring1.mesh.position.set(this.ring1.centerWX - ox, 0, this.ring1.centerWZ - oz)
     this.ring2.mesh.position.set(this.ring2.centerWX - ox, 0, this.ring2.centerWZ - oz)
   }
 
-  private refreshRing2Rows(
-    rowCount: number,
-    ring0MinS: number,
-    ring0MaxS: number,
-    r1CX: number,
-    r1CZ: number
-  ): void {
-    const ring = this.ring2
+  private refreshRing2Rows(ring: ConcentricRingBuffer): void {
     this.ensureNativeExactFrame(ring)
     const {
       vertsPerSide,
@@ -450,7 +579,7 @@ export class ConcentricTerrainSystem {
       centerWZ
     } = ring
     const halfCells = cells * 0.5
-    const endRow = Math.min(vertsPerSide, this.ring2RefreshRow + rowCount)
+    const endRow = Math.min(vertsPerSide, this.ring2RefreshRow + RING2_REFRESH_ROWS_PER_FRAME)
 
     for (let iz = this.ring2RefreshRow; iz < endRow; iz++) {
       const wz = centerWZ + (iz - halfCells) * gridStep
@@ -487,10 +616,6 @@ export class ConcentricTerrainSystem {
     }
 
     this.ring2RefreshRow = endRow
-    if (this.ring2RefreshRow >= vertsPerSide && this.ring2RefreshDirty) {
-      this.applyRecessAndMarkDirty(ring, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, true)
-      this.ring2RefreshDirty = false
-    }
   }
 
   private *fillRingIncremental(
@@ -552,6 +677,7 @@ export class ConcentricTerrainSystem {
       tmpPatch.set(patchData)
 
       for (let iz = 0; iz < vertsPerSide; iz++) {
+        if (iz % SLIDE_ROWS_PER_STEP === 0) yield
         const srcZ = iz + dzCells
         const zValid = srcZ >= 0 && srcZ < vertsPerSide
         const wz = centerWZ + (iz - halfCells) * gridStep
@@ -608,7 +734,7 @@ export class ConcentricTerrainSystem {
           }
         }
       }
-      this.applyRecessAndMarkDirty(
+      yield* this.recessSteps(
         ring,
         kind,
         ring0MinS,
@@ -655,8 +781,13 @@ export class ConcentricTerrainSystem {
   }
 
   private applyRecessAndMarkDirty(ring: ConcentricRingBuffer, ...rest: [kind: 'ring1' | 'ring2', ring0MinS: number, ring0MaxS: number, r1CX: number, r1CZ: number, recomputeNormalsAndAttrs: boolean, slideDx?: number, slideDz?: number]): void {
+    finishSteps(this.recessSteps(ring, ...rest))
+  }
+
+  private *recessSteps(ring: ConcentricRingBuffer, ...rest: Parameters<ConcentricTerrainSystem['applyRecess']> extends [unknown, ...infer R] ? R : never): Steps {
+    yield
     this.applyRecess(ring, ...rest)
-    finishSteps(this.refineMappedShore(ring))
+    yield* this.refineMappedShore(ring)
   }
 
   private applyRecess(
@@ -903,7 +1034,7 @@ export class ConcentricTerrainSystem {
       uv: {array:base.getAttribute('uv').array,itemSize:2},
       aBiomeData: {array:ring.biomeData,itemSize:4}, aPatchData: {array:ring.patchData,itemSize:4}
     }
-    const refined = yield* refineTerrainSteps(ring.centerWX-half*step,ring.centerWZ-half*step,ring.cells,step,ring.centerWX,ring.centerWZ,ring.positions,ring.rawHeights,base.getIndex()!.array,attributes,(x,z)=>this.surface.evaluateWorldSurface(x,z).height,near,cache,frame,this.nativeExactFrames?.get(ring)===frame?ring.rawExactHeights:undefined)
+    const refined = yield* refineTerrainSteps(ring.centerWX-half*step,ring.centerWZ-half*step,ring.cells,step,ring.centerWX,ring.centerWZ,ring.positions,ring.rawHeights,base.getIndex()!.array,attributes,(x,z)=>this.surface.evaluateWorldSurface(x,z).height,near,cache,frame,this.nativeExactFrames?.get(ring)===frame?ring.rawExactHeights:undefined,ring.gridStep===RING1_GRID_STEP_M)
     if(!refined)return
     let buffers=this.shoreRefinementBuffers.get(ring)
     if(!buffers){buffers=new Map();this.shoreRefinementBuffers.set(ring,buffers)}
@@ -925,8 +1056,10 @@ export class ConcentricTerrainSystem {
       Object.assign(cache.stats,{normalVerticesUpdated:result.vertices,normalFaceVisits:result.faceVisits})
       if(result.vertices)normal.needsUpdate=true
     }else{
-      base.computeVertexNormals()
-      this.shoreRefinementAdjacency.set(ring,terrainNormalAdjacency(ring.cells,refined.positions.length/3,refined.indices))
+      yield* terrainNormalSteps(refined.positions,refined.indices,normal.array as Float32Array)
+      normal.needsUpdate=true
+      yield
+      this.shoreRefinementAdjacency.set(ring,terrainNormalAdjacency(ring.cells,refined.positions.length/3,refined.topology??refined.indices))
       Object.assign(cache.stats,{normalVerticesUpdated:refined.positions.length/3,normalFaceVisits:refined.indices.length/3})
     }
   }
@@ -950,6 +1083,7 @@ export class ConcentricTerrainSystem {
     groundShadeBySurface.delete(this.surface)
     this.ring1.mesh.geometry.dispose()
     this.ring2.mesh.geometry.dispose()
+    for (const ring of this.spare ?? []) ring.mesh.geometry.dispose()
     disposeObject3D(this.group)
   }
 }

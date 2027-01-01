@@ -95,6 +95,7 @@ To prove a breaker, break the real thing: call `device.destroy()` for a loss (th
 
 - **A full `Map` is a slow cache.** `map.delete(map.keys().next().value)` walks all deleted slots first, so each miss of a full cache costs more and more. Use `PointCache` (`src/world/pointCache.ts`) for coordinates, or clear the map.
 - **A cache key holds only what changes the result.** The river bank at Québec had the centre of the projection cache in its key. That centre moves every 768 m and changes no height, but each move built 4,600 cells again and stopped the ride for about 4 s. Measure at 192 km/h in the seat view, in a cold session: the ride from a jump can hide it.
+- **Build the next one behind the one in view.** A piece that the rider sees and that takes more than about 5 ms goes into spare buffers, a part in each frame, and is shown in one swap when it is complete (`updateBesideBank` in `ConcentricTerrainSystem.ts`). Only what must change together with something else, such as the hole under the near ground, runs in the same frame. Test that the result equals a build in one go.
 - **Never put big data in `texture.userData`.** `Texture.clone()` sends it through JSON. Decoded pixels there cost 3 s at each start.
 - `vite preview` serves the packed files from `dist` also with another `--outDir`. Build into `dist` before you measure.
 
