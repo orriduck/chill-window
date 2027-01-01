@@ -578,17 +578,27 @@ export function denver20thUnderpassDrop(along: number, left: number): number | n
  */
 export const DENVER_20TH_TERRAIN_MARGIN_A_M = 34
 export const DENVER_20TH_TERRAIN_MARGIN_L_M = 16
+export const DENVER_20TH_TERRAIN_TAPER_A_M = 16
 
 export function denver20thTerrainDrop(along: number, left: number): number | null {
-  if (along < DENVER_20TH_UNDERPASS_A_MIN - DENVER_20TH_TERRAIN_MARGIN_A_M ||
-      along > DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M) return null
+  if (along < DENVER_20TH_UNDERPASS_A_MIN - DENVER_20TH_TERRAIN_MARGIN_A_M - DENVER_20TH_TERRAIN_TAPER_A_M ||
+      along > DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M + DENVER_20TH_TERRAIN_TAPER_A_M) return null
   const absL = Math.abs(left - DENVER_20TH_UNDERPASS_CENTER_L)
   const outerL = DENVER_20TH_UNDERPASS_RAMP_END_L + DENVER_20TH_TERRAIN_MARGIN_L_M
   if (absL > outerL) return null
+  const pastA = Math.max(
+    0,
+    DENVER_20TH_UNDERPASS_A_MIN - DENVER_20TH_TERRAIN_MARGIN_A_M - along,
+    along - (DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M)
+  )
+  const aWeight = 1 - pastA / DENVER_20TH_TERRAIN_TAPER_A_M
   const t = absL <= DENVER_20TH_UNDERPASS_TROUGH_HALF_L + 4
     ? 1
     : Math.max(0, (DENVER_20TH_UNDERPASS_RAMP_END_L - absL) / (DENVER_20TH_UNDERPASS_RAMP_END_L - (DENVER_20TH_UNDERPASS_TROUGH_HALF_L + 4)))
-  return -DENVER_20TH_UNDERPASS_DROP_M * t - 0.65
+  const lPadWeight = absL <= DENVER_20TH_UNDERPASS_RAMP_END_L
+    ? 1
+    : (outerL - absL) / DENVER_20TH_TERRAIN_MARGIN_L_M
+  return (-DENVER_20TH_UNDERPASS_DROP_M * t - 0.65 * lPadWeight) * aWeight
 }
 
 export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos, foot?: LineFoot): number {

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { buildServiceBuildingGuard, newAcc } from '../../world/stations/StationKitGeometry'
 import { buildYardCatenary, newYardWires } from '../../world/stations/yardCatenary'
 import {
+  DENVER_20TH_TERRAIN_MARGIN_A_M,
+  DENVER_20TH_TERRAIN_MARGIN_L_M,
+  DENVER_20TH_TERRAIN_TAPER_A_M,
+  DENVER_20TH_UNDERPASS_A_MAX,
+  DENVER_20TH_UNDERPASS_A_MIN,
   DENVER_20TH_UNDERPASS_CENTER_L,
   DENVER_20TH_UNDERPASS_DROP_M,
   DENVER_20TH_UNDERPASS_RAMP_END_L,
   DENVER_20TH_UNDERPASS_TROUGH_HALF_L,
+  denver20thTerrainDrop,
   denver20thUnderpassDrop
 } from '../../world/stations/stationKits'
 import type { KitExclusion, KitPlacer } from '../../world/stations/StationKitGeometry'
@@ -91,5 +97,37 @@ describe('Denver closeup fixes', () => {
     expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L - DENVER_20TH_UNDERPASS_RAMP_END_L)).toBeCloseTo(0, 6)
     expect(denver20thUnderpassDrop(446, DENVER_20TH_UNDERPASS_CENTER_L + DENVER_20TH_UNDERPASS_RAMP_END_L + 1)).toBeNull()
     expect(denver20thUnderpassDrop(430, DENVER_20TH_UNDERPASS_CENTER_L)).toBeNull()
+  })
+
+  it('denver20thTerrainDrop preserves the depressed floor while tapering smoothly without 6 m cliffs', () => {
+    const aStart = DENVER_20TH_UNDERPASS_A_MIN - DENVER_20TH_TERRAIN_MARGIN_A_M - DENVER_20TH_TERRAIN_TAPER_A_M
+    const aEnd = DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M + DENVER_20TH_TERRAIN_TAPER_A_M
+    const lOuter = DENVER_20TH_UNDERPASS_RAMP_END_L + DENVER_20TH_TERRAIN_MARGIN_L_M
+
+    expect(denver20thTerrainDrop(446, -18)).toBeCloseTo(-DENVER_20TH_UNDERPASS_DROP_M - 0.65, 6)
+    expect(denver20thTerrainDrop(DENVER_20TH_UNDERPASS_A_MAX + DENVER_20TH_TERRAIN_MARGIN_A_M, -18)).toBeCloseTo(-DENVER_20TH_UNDERPASS_DROP_M - 0.65, 6)
+    expect(denver20thTerrainDrop(aEnd, -18)).toBeCloseTo(0, 6)
+    expect(denver20thTerrainDrop(aEnd + 0.1, -18)).toBeNull()
+    expect(denver20thTerrainDrop(aStart - 0.1, -18)).toBeNull()
+    expect(denver20thTerrainDrop(446, DENVER_20TH_UNDERPASS_CENTER_L + lOuter)).toBeCloseTo(0, 6)
+    expect(denver20thTerrainDrop(446, DENVER_20TH_UNDERPASS_CENTER_L + lOuter + 0.1)).toBeNull()
+
+    // No 6 m step anywhere across the terrain depression footprint (matches LAND_STEP_M = 6 m in openLine.mjs).
+    for (let l = DENVER_20TH_UNDERPASS_CENTER_L - lOuter; l <= DENVER_20TH_UNDERPASS_CENTER_L + lOuter; l += 6) {
+      let prev = 0
+      for (let a = aStart - 6; a <= aEnd + 6; a += 6) {
+        const y = denver20thTerrainDrop(a, l) ?? 0
+        expect(Math.abs(y - prev), `step along at a=${a}, l=${l}`).toBeLessThan(6.0)
+        prev = y
+      }
+    }
+    for (let a = aStart; a <= aEnd; a += 6) {
+      let prev = 0
+      for (let l = DENVER_20TH_UNDERPASS_CENTER_L - lOuter - 6; l <= DENVER_20TH_UNDERPASS_CENTER_L + lOuter + 6; l += 6) {
+        const y = denver20thTerrainDrop(a, l) ?? 0
+        expect(Math.abs(y - prev), `step left at a=${a}, l=${l}`).toBeLessThan(6.0)
+        prev = y
+      }
+    }
   })
 })
