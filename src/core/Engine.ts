@@ -561,6 +561,8 @@ export interface ChillWindowEngineHandle {
   projectStationPointsForTest: (id: string, flat: number[]) => number[] | null
   /** Instance count per street prop kind of the loaded kit. */
   getStationStreetPropsForTest: () => Record<string, number>
+  /** Read-only list of placed game trees (`ForestLodSystem`) in `[along, left, radiusM, speciesId]` around `(s0, left0)`. */
+  getTreesForTest: (s0: number, way: number, left0?: number, reachM?: number) => [number, number, number, string][]
   /** Visible world meshes per landscape layer: triangles, instancing and which texture maps their materials sample. */
   getLandscapeMaterialAuditForTest: () => MaterialAuditRow[]
   /** The same audit for the trains: the carriage the player sits in, the rest of the consist, the passing train. */
@@ -4651,6 +4653,43 @@ export class Engine {
         return this.worldStreamer.getStationSurroundingsForTest()?.projectForTest(id, flat, cam) ?? null
       },
       getStationStreetPropsForTest: () => this.worldStreamer.getStationSurroundingsForTest()?.streetPropsForTest() ?? {},
+      getTreesForTest: (s0, way, left0 = 0, reachM = 200) => {
+        const forest = this.worldStreamer.forestLod as unknown as {
+          sliceCache?: Map<number, { buckets: { count: number; speciesIdx: Uint8Array; worldXYZ: Float64Array; basis9: Float32Array; sphereWX: number; sphereWZ: number; sphereRadius: number }[] }>
+          poolList?: { spec: { id: string; radiusM: number } }[]
+        }
+        const slices = forest?.sliceCache
+        const pools = forest?.poolList
+        if (!slices || !pools) return []
+        const surf = this.worldStreamer.unifiedSurface
+        const smp = this.spline.sampleLocal(s0)
+        const ox = smp.worldPos.x + smp.flatLeft.x * left0 * way
+        const oz = smp.worldPos.z + smp.flatLeft.z * left0 * way
+        const pad = Math.max(reachM, 1) * 1.4
+        const out: [number, number, number, string][] = []
+        for (const slice of slices.values()) {
+          for (const bucket of slice.buckets) {
+            if (bucket.count === 0) continue
+            if (Math.hypot(bucket.sphereWX - ox, bucket.sphereWZ - oz) > bucket.sphereRadius + pad) continue
+            for (let i = 0; i < bucket.count; i++) {
+              const off = i * 3
+              const wx = bucket.worldXYZ[off]
+              const wz = bucket.worldXYZ[off + 2]
+              if (Math.abs(wx - ox) > pad || Math.abs(wz - oz) > pad) continue
+              const p = surf.projectWorldXZToSpline(wx, wz)
+              const along = (p.s - s0) * way
+              const left = -p.lateralM * way
+              if (Math.abs(along) > reachM || Math.abs(left - left0) > reachM) continue
+              const spec = pools[bucket.speciesIdx[i]]?.spec
+              const off9 = i * 9
+              const scale = Math.hypot(bucket.basis9[off9], bucket.basis9[off9 + 2])
+              const radiusM = Number(((spec?.radiusM ?? 3.2) * (scale > 0 ? scale : 1)).toFixed(2))
+              out.push([Number(along.toFixed(1)), Number(left.toFixed(1)), radiusM, spec?.id ?? 'tree'])
+            }
+          }
+        }
+        return out
+      },
       jumpToStationApproach: (stationIndex?: number) => {
         if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, useTrainStore.getState().targetCruiseKmh)
         this.stationMotion.jumpToStationApproach(stationIndex)

@@ -94,6 +94,14 @@ export async function openGame({ url, port, width = 960, height = 540, dpr = 1, 
     return shoot(spot, { position: [-0.5, left, up, 'land'], lookAt: [0, left, 0, 'land'], fov }, 30, [size, size])
   }
 
+  /** Placed game trees inside the square of `half` metres round `[0, left]` at `spot`: `[along, left, radiusM, kind][]`. */
+  async function trees(spot, half, left = 0) {
+    return page.evaluate(({ s, way, left, half }) => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      return e.getTreesForTest ? e.getTreesForTest(s, way, left, half) : []
+    }, { s: spot.s, way: spot.way, left, half })
+  }
+
   /** Rides on at the frame cap and measures it: from the seat, or from a free camera that goes with the train. */
   async function ride(view, seconds) {
     const r = await page.evaluate(async ({ pose, seconds }) => {
@@ -119,7 +127,7 @@ export async function openGame({ url, port, width = 960, height = 540, dpr = 1, 
   }
 
   return {
-    stand, shoot, above, ride, errors, url: url ?? preview.url, get page() { return page },
+    stand, shoot, above, trees, ride, errors, url: url ?? preview.url, get page() { return page },
     async close() { await browser.close(); preview?.stop() }
   }
 }

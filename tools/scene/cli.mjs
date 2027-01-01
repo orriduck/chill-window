@@ -7,7 +7,7 @@ import { ROOT } from '../station-refs/lib/paths.mjs'
 import { openGame, VIEWS } from './game.mjs'
 import { marked, sheet, svg } from './picture.mjs'
 import { legName, openPlace, openScene, routeAt, spotAt } from './place.mjs'
-import { buildingsOf, guides, junctionSurface, landOf, streetsOf } from './plan.mjs'
+import { buildingsOf, guides, junctionSurface, landOf, streetsOf, treesOf } from './plan.mjs'
 import { aerial, landHeights, streetPhotos } from './refs.mjs'
 
 const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
@@ -29,6 +29,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 --half M         half the width of the square round the place (150)
 --junctions N    draw the surfaces of the N nearest junctions (2; needs uv)
 --map-only       guide without the game
+--no-trees       omit real and game tree overlays from guide
 --sharp          a sharper aerial photo for your eye only, where the open one is coarse (the USA has 1 m)
 --from KM --to KM --step M   the stretch of a scan (250 m)
 --views LIST     ${Object.keys(VIEWS).join(', ')} (left,right,chase,ground,high)
@@ -43,7 +44,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 Example:  npm run scene -- all zurich-sargans --at 30.0`
 
 const argv = process.argv.slice(2), flag = (name) => argv.includes(`--${name}`), option = (name, or) => { const i = argv.indexOf(`--${name}`); return i < 0 ? or : argv[i + 1] }
-const BARE = ['map-only', 'sharp', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
+const BARE = ['map-only', 'no-trees', 'sharp', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
 const [command, name] = words, number = (key, or) => { const v = Number(option(key, or)); if (!Number.isFinite(v)) throw new Error(`--${key} needs a number`); return v }, numbers = (key, or) => String(option(key, or)).split(',').map(Number)
 const SIZE = 1_000, CELL = [480, 270]
 
@@ -106,13 +107,15 @@ async function lists() {
   const p = await at()
   known.streets ??= streetsOf(p)
   known.buildings ??= buildingsOf(p, known.photos)
+  known.trees ??= treesOf(p)
   known.surfaces ??= known.streets.junctions.slice(0, number('junctions', 2)).map((j) => junctionSurface(j))
   return known
 }
 
 async function guide() {
-  const p = await at(), lists0 = await lists(), k = SIZE / 2 / half, straight = (q) => { const [a, l] = p.plan.toPicture(q); return [SIZE / 2 - l * k, SIZE / 2 - a * k] }, cells = [], over = async (input, file, how, source) => {
-    await sharp(input).composite([{ input: svg(SIZE, SIZE, guides(p, lists0, straight, k, SIZE, how)) }, ...(source ? [credit(source)] : [])]).jpeg({ quality: 90 }).toFile(join(dir, file))
+  const showTrees = !flag('no-trees')
+  const p = await at(), lists0 = await lists(), shownLists = showTrees ? lists0 : { ...lists0, trees: null }, k = SIZE / 2 / half, straight = (q) => { const [a, l] = p.plan.toPicture(q); return [SIZE / 2 - l * k, SIZE / 2 - a * k] }, cells = [], over = async (input, file, how, source) => {
+    await sharp(input).composite([{ input: svg(SIZE, SIZE, guides(p, shownLists, straight, k, SIZE, how)) }, ...(source ? [credit(source)] : [])]).jpeg({ quality: 90 }).toFile(join(dir, file))
     cells.push({ input: join(dir, file), text: '' })
   }
   await where()
@@ -121,17 +124,28 @@ async function guide() {
   const look = known.air.source.mayPublish ? '' : '-LOOK-ONLY'
   if (!flag('map-only')) {
     const g = await play(), spot = await g.stand(spotAt(scene, km, left)), top = await g.above(spot, half, left, SIZE)
+    p.plan.trees = showTrees ? await g.trees(spot, half, left) : []
     await sharp(top).jpeg({ quality: 90 }).toFile(join(dir, 'game.jpg'))
     await over(top, 'game-guide.jpg', { game: false })
     await sharp(top).composite([{ input: await sharp(known.air.image).ensureAlpha(0.5).png().toBuffer() }, credit(known.air.source)]).jpeg({ quality: 90 }).toFile(join(dir, `game-over-aerial${look}.jpg`))
     cells.push({ input: join(dir, `game-over-aerial${look}.jpg`), text: 'aerial photo over the game, half and half' })
     cells.unshift({ input: top, text: `game, km ${km}, ahead is up, ${2 * half} m wide` })
   }
+  const t = lists0.trees
+  save('trees.json', {
+    woods: t.woods.map(({ ring, ...r }) => ({ ...r, ring: ring.map((q) => q.map((v) => Number(v.toFixed(1)))) })),
+    rows: t.rows.map(({ points, ...r }) => ({ ...r, points: points.map((q) => q.map((v) => Number(v.toFixed(1)))) })),
+    points: t.points,
+    game: (p.plan.trees ?? []).map(([along, l, radiusM, kind]) => ({ along, left: l, radiusM, kind })),
+    coveredLayers: ['ForestLodSystem (procedural corridor & horizon forest, ForestFraming, fieldRowTrees, stationKitTrees: OSM/rim/verge/fill)'],
+    uncoveredLayers: ['GroundCoverRing (grass, heather/juniper/bracken shrubs, marsh reeds — not trees)']
+  })
   cells.push({ input: await sharp(known.air.image).composite([credit(known.air.source)]).png().toBuffer(), text: `aerial photo, ${known.air.source.name}` })
   await over(known.air.image, `aerial-guide${look}.jpg`, { game: true }, known.air.source)
   await over(await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#26302a' } }).png().toBuffer(), 'plan.jpg', { game: false, fill: true }, { credit: '© OpenStreetMap contributors', licence: 'ODbL 1.0' })
   await sheet(cells, 3, 640, 640, join(dir, `guide${look}.jpg`))
-  console.log('guide lines: pink rail and clearance, cyan real building, orange dashes game, red real but not drawn; white kerbs by street width')
+  console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, game ${(p.plan.trees ?? []).length}`)
+  console.log('guide lines: pink rail and clearance, cyan real building, green real wood/row/tree (dashed: scrub), lime dashed game tree, orange dashes game, red real but not drawn; white kerbs by street width')
 }
 
 async function roads() {
