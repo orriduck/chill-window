@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["numpy", "scipy", "osqp==1.1.3"]
 # ///
-"""Settle the Charlevoix S bend against the surveyed centreline without moving the crossover.
+"""Fit a curved approach against its surveyed centreline while preserving the straight platform.
 
 The bridge lead and the tight yard turnout are shorter than the game's minimum
 radius permits. Fit the whole bend together, rather than steering toward one
@@ -23,20 +23,25 @@ unit = delta / length[:, None]
 tree = cKDTree(line[:-1] + delta / 2)
 # 8 m bins, starting just past the 490 m stub. The first unclamped bin
 # spans 490..504. Curvature is in radians per km to condition the solve.
-k = np.array(out["kappa"][62:], dtype=float) / 1000
+port = "straightBins" in out
+first = out.get("straightBins", 62)
+k = np.array(out["kappa"][first:], dtype=float) / 1000
 n = len(k)
-s = np.arange(n) * 8 + 504
+s = (np.arange(n) + first + 1) * 8
 I = sp.eye(n, format="csc")
 D = I - sp.diags(np.ones(n - 1), -1, shape=(n, n))
 step = np.ones(n) * 8
-step[0] = 14
+if not port:
+    step[0] = 14
+heading = out.get("heading", np.pi)
+origin = first * 8 * np.array([np.cos(heading), np.sin(heading)]) if port else np.array([-455.907, -4.20])
 
 
 def path(k):
     # Integrate from the 34 m buffer, subtracting the 490 m return and
     # allowing 93 mm of longitudinal shortening in its 4.2 m crossover.
-    h = np.pi + np.cumsum(step * k / 1000) - step * k / 2000
-    pos = np.array([-455.907, -4.20]) + np.cumsum(
+    h = heading + np.cumsum(step * k / 1000) - step * k / 2000
+    pos = origin + np.cumsum(
         step[:, None] * np.stack([np.cos(h), np.sin(h)], axis=1), axis=0
     )
     idx = tree.query(pos, k=4)[1]
@@ -83,15 +88,16 @@ for it in range(19):
     )
     q = v.T @ (w * err) + np.r_[np.zeros(3 * n), (0.001 * I + 0.45 * D.T @ D) @ k]
     z = np.zeros(3 * n)
-    lim = np.ones(n) * 0.568
+    lim = np.ones(n) * (0.48 if port else 0.568)
+    bound = 4.92 if port else 5.24
     lim[0] = 0.19
     model = osqp.OSQP()
     model.setup(
         P=P.tocsc(),
         q=q,
         A=A,
-        l=np.r_[z, -5.24 - k, -lim - D @ k],
-        u=np.r_[z, 5.24 - k, lim - D @ k],
+        l=np.r_[z, -bound - k, -lim - D @ k],
+        u=np.r_[z, bound - k, lim - D @ k],
         verbose=False,
         max_iter=4400,
         eps_abs=1e-5,
@@ -101,10 +107,10 @@ for it in range(19):
     if r.info.status_val not in (1, 2, 7) or not np.isfinite(r.x).all():
         raise ValueError(r.info.status)
     k += r.x[-n:] * (0.75 if it < 7 else 0.35)
-out["kappa"][62:] = np.diff(np.r_[0, np.rint(np.cumsum(k * 1000))]).astype(int).tolist()
+out["kappa"][first:] = np.diff(np.r_[0, np.rint(np.cumsum(k * 1000))]).astype(int).tolist()
 
 # Round integrated heading, so individual 1e-6 / m errors cannot accumulate.
-table = np.array(out["kappa"][62:])
+table = np.array(out["kappa"][first:])
 if abs(table).max() > 5263 or abs(np.diff(table)).max() > 600:
     raise ValueError("Charlevoix fit exceeds the track envelope")
 print(json.dumps(table.tolist()))

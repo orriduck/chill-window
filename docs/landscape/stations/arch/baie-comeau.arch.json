@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "baie-comeau",
+  "name": "Baie-Comeau",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 172,
+  "travelBearingDeg": 88.7,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 1,
+  "realPlatformCount": 0,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM":-201,"alongMaxM":34,"leftMinM":1.68,"leftMaxM":25},
+  "platforms": [
+    {"name":"platform0","role":"player","alongMin":-195,"alongMax":34,"leftMin":1.68,"leftMax":6.8}
+  ],
+  "excludeBoxes": [
+    {"name":"quai","alongMin":-201,"alongMax":34,"leftMin":1.68,"leftMax":6.8},
+    {"name":"gare","alongMin":-28,"alongMax":20,"leftMin":6.8,"leftMax":25}
+  ],
+  "headhouse": {
+    "style":"Proposed freight-port passenger pavilion with brick piers, steel storm canopy, ribbed zinc roofs and a glazed harbour lookout.",
+    "plinthDepthM":-2.8,"eaveM":5.5,"roofTopM":9.6
+  },
+  "signageAndFurniture": {
+    "operator":"Côte-Nord",
+    "signStyle":"via-rail-canada",
+    "trackLabels":["Voie 1 / Track 1"],
+    "verified":"proposed"
+  }
+}

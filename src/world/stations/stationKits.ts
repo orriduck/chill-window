@@ -74,6 +74,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'quebec-city',
   'la-malbaie',
   'tadoussac',
+  'baie-comeau',
   'denver-union'
 ]
 
@@ -131,6 +132,13 @@ export const MEASURED_KIT_RELEASE_M = 15_000
 /** True when a station kit at `stopS` should be mounted at `trainS` (tightened to ±13.5/15 km on measured open lines). */
 export function stationKitInActiveRange(id: string, stopS: number, trainS: number, rangeM: number): boolean {
   const along = alongFromStop(trainS, stopS)
+  // The rigid Tadoussac estuary crosses the inland alignment beyond the
+  // village. Hand scenery to the measured line at its 1.5 km road boundary
+  // before the harbour mask can cut a hole in the high ground.
+  if (id === 'tadoussac' && along > 0) {
+    const reach = rangeM >= STATION_KIT_RELEASE_M ? 1_500 : 1_200
+    return along <= Math.min(rangeM, reach)
+  }
   const limit = hasMeasuredSide(id, along)
     ? (rangeM >= STATION_KIT_RELEASE_M ? MEASURED_KIT_RELEASE_M : MEASURED_KIT_LOAD_M)
     : rangeM

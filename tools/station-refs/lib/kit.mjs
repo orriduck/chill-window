@@ -877,6 +877,18 @@ export function writeKit(id, osmDir, outDir) {
   }
   const out = join(outDir, `${id}.json`)
   keepAdded(kit, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null)
+  if (id === 'baie-comeau') {
+    // The running line already owns the SOPOR approach through the port bend.
+    const branch = new Set(['way/320431825', 'way/612299865', 'way/80394580', 'way/80395415', 'way/320431331'])
+    const rails = osm.rails.filter(isKitRail)
+    kit.railMain = rails.flatMap((r, i) => branch.has(r.id) ? [i] : [])
+    // Round the mill spur's 12° kink between the two 20 m chords. Five
+    // samples of the quadratic fillet move the apex 0.3 m and keep both joins.
+    const spur = kit.rails[rails.findIndex(r => r.id === 'way/80395152')]
+    const apex = spur?.findIndex((a, i) => i % 2 === 0 && a === -3459 && spur[i + 1] === -90)
+    if (!(apex > 0)) throw new Error('Check the Baie-Comeau mill spur against the new rails')
+    spur.splice(apex, 2, -3492, -123, -3475, -107, -3459, -93, -3442, -79, -3425, -68)
+  }
   mkdirSync(outDir, { recursive: true })
   const fronts = join(osmDir, '..', 'frontages', `${id}.json`)
   const body = JSON.stringify(existsSync(fronts) ? joinFrontages(osm, kit, JSON.parse(readFileSync(fronts, 'utf8'))) : kit)

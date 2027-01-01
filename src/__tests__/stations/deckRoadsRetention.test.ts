@@ -68,7 +68,7 @@ describe('selectDeckRoads global station retention', () => {
       .filter((f) => f.endsWith('.json') && !f.endsWith('.terrain.json'))
       .map((f) => f.slice(0, -5))
       .sort()
-    expect(ids.length).toBe(65)
+    expect(ids.length).toBe(66)
 
     let totalRows = 0
     let totalGzBytes = 0

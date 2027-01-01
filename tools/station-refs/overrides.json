@@ -5,6 +5,11 @@
     "travelBearingDeg": 100,
     "note": "Proposed station on the bay terrace parallel to Rue des Pionniers, east of the school. No existing rail through the town."
   },
+  "baie-comeau": {
+    "lat": 49.2249801,
+    "lon": -68.1492016,
+    "note": "Proposed passenger stop at the join of SOPOR ways 612299865 and 80394580, west of Avenue De Maisonneuve."
+  },
   "yozgat": {
     "lat": 39.758201,
     "lon": 34.840114,
