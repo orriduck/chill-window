@@ -29,6 +29,8 @@ interface BostonBridgeData extends CrossingData {
   singleSpans?: readonly number[]
   /** Crossing centre, two bearing offsets, rise and remaining approach piers, in metres. */
   throughArches?: readonly (readonly number[])[]
+  /** Centre marks of bridges whose street goes on over a measured bank from the first (0) or the last (1) point. */
+  banks?: readonly (readonly [number, number])[]
 }
 
 const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBridgeData>) => () => loader().then(d => {
@@ -45,6 +47,11 @@ const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBr
     if (!c) throw new Error(`Missing arch bridge at ${m}`)
     c.arch = { start, end, rise }
     c.legs = [start, end, ...approaches]
+  }
+  for (const [m, end] of d.banks ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing banked bridge at ${m}`)
+    c.banked = [end === 0 || !!c.banked?.[0], end === 1 || !!c.banked?.[1]]
   }
   // Both directions of Soldiers Field Road share the same graded cut.
   for (const m of d.gradedCuts ?? []) {

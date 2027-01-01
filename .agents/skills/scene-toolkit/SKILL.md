@@ -30,6 +30,8 @@ flowchart LR
 
 Guide lines: pink is the rail, the chainage and the clearance. Cyan is a real building. Soft mint dashed fill is a real green space (park, garden, recreation ground, pitch, golf course, grass, meadow, village green, orchard, vineyard, allotments, cemetery, grassland). Green translucent fill is a real wood/forest (dashed outline: scrub), green dotted line is a real tree row, and green circles are mapped single trees. Bright lime dashed circles are game-placed trees (`ForestLodSystem`, saved with green spaces in `trees.json`). Orange dashes are game-drawn streets and houses. Red is real and not drawn. Lines on both sides of a street are its edges. Pass `--no-trees` to hide tree overlays on `guide` (green-space boundaries stay visible).
 
+`layers` checks the two basics of a stretch, before any detail: which way is on top at each crossing and by how much, and what each piece of ground is. See [Levels and ground](#levels-and-ground).
+
 Other commands: `shot` takes one picture from your own camera, `fps` measures a ride from the seat and from outside, `draw mark` puts red boxes on a picture, `draw pair` puts before and after side by side, `draw sheet` makes a contact sheet.
 
 ## One worked example
@@ -42,6 +44,28 @@ npm run scene -- roads boston-south-allston --at 1.95,-30 --half 130          # 
 ```
 
 The first command writes `guide.jpg`, `roads.json`, `buildings.json`, `photos.jpg`, `heights.jpg`, `scan.jpg` and `report.md`. Read `report.md`, then open `guide.jpg`.
+
+## Levels and ground
+
+```sh
+npm run build
+npm run scene -- layers boston-south-portland-me --from 6.1 --to 12.1 --out /tmp/levels/north          # squares of 600 m, the game from above and the real place
+npm run scene -- layers boston-south-portland-me --from 6.1 --to 12.1 --out /tmp/levels/north --again  # judges the same pictures again, without the game
+node tools/station-refs/runLeg.mjs boston-portland --levels /tmp/levels/north                          # each fault with its km, in the report of the line
+```
+
+| Question | Real | Game |
+| --- | --- | --- |
+| Which way is on top, and by how much | Bridge, tunnel and layer of the map; deck and land of the USGS point cloud | Every surface that it draws, one above the other |
+| What is this ground | Map areas and streets; houses and water of the point cloud; near infrared of the open photo | The names and colours of its meshes |
+
+- A crossing is `right`, `wrong` (`order`, `flat`, `height`, `broken`, `not drawn`), `hidden` in a tunnel, or `not sure` where the sources do not agree. Do not guess a place that is not sure.
+- Measured point clouds are listed in `CLOUDS` of `tools/scene/ground.mjs`. Without one only the map tells the order.
+- Under a wide viaduct the cloud does not see the lower way. Then the check judges the order, not the height.
+- Before you believe a wrong place, look at what the game draws there. A wrong name or colour rule of the check looks the same as a fault of the game.
+- Compare before and after with the same check: run `--again` on both folders after each change of `layers.mjs`.
+- `layers` reads the built game (`dist`) and the sources through Vite. Do not change the shape of a data file while it starts, or it waits for ever.
+- A second worktree needs `public/packs`, which git ignores: copy the folder, or the kits are missing.
 
 ## Rules
 

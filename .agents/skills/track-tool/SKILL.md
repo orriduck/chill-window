@@ -22,6 +22,7 @@ Status: the tool lays every track of the game: the running lines, the station ki
 | `src/world/lineTracks.ts` | The running lines around the train, in tiles of 60 m |
 | `src/world/secondTrack.ts` | Where the running line has a second track, and how far it lies from the first |
 | `src/world/lineJoins.ts` | Places where a track joins a running line |
+| `src/world/stations/sideRails.ts` | Railways beside the line out of Boston (main lines, yards, metro), from `sideRails.json` |
 | `src/world/trackBedPattern.ts` | Look of ballast and sleepers, near and far |
 | `src/world/sleeperGeometry.ts` | Solid sleepers with plates, clips and spikes, one shape per kind |
 | `src/world/stations/kitTrackLay.ts`, `kitTrackWorker.ts`, `kitTrackJob.ts` | Lays the tracks of one kit in a web worker |
@@ -172,6 +173,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - A track can start in the middle of a segment of its neighbour. Split the neighbour there first.
 - When a whole three.js buffer changes, list it as a range too, or old tracks stay in view.
 - 3D sleepers of the running lines end 320 m from the middle of the train. A camera farther ahead sees none.
+- A railway beside the line takes its height from the point cloud, with at most 3.5 % grade and one height where two tracks meet. Else it climbs onto a road deck over it. Where the land model covers it (under a wide bridge), `sideCuts.json` cuts the land. The cut comes last, after the banks of the streets.
 - A street under or over a yard stops at the first track (`betweenTracks`).
 - The check list measures along the axis of the stop, not along the line. On a curve the two differ.
 - New tracks beside a finished line meet things made for an empty bank: deck ends, banks up to a deck, stairs, masts, railings, tunnel mouths. Look at each one, from the seat and from above.

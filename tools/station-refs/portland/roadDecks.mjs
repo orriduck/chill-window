@@ -27,6 +27,8 @@ const KEEP_M = 10
 /** Two bridges that meet differ by less than this, or one of them was read on the wrong deck. */
 const JOINT_M = 1, ROUNDS = 4, SAME_JOINT_M = 4
 const MAP_NEAR_M = 6
+/** The road of a bridge over the line lies at least this high over both tracks: the deck and the room of the train. */
+const OVER_TRAIN_M = 6.75, TRACKS_M = [-2, 0, 3, 6], OVER_TRAIN_REACH_M = 45
 /** Share of a bridge that the cloud must show as a deck. The ramps of a bridge over the line lie on banks. */
 const MIN_SEEN = 0.5, MIN_SEEN_OVER = 0.1
 /** The cloud takes some wide bridges for land. Such land stands this high over the lowest land within this way of its middle. */
@@ -104,7 +106,13 @@ for (const b of known) {
   }
   const total = b.samples.at(-1).run, n = Math.max(1, Math.round(total / KEEP_M)), row = b.crossing ? b.crossing.points.map((p) => overRail(p.run)) : Array.from({ length: n + 1 }, (_, k) => overRail((total * k) / n))
   if (!row.every(Number.isFinite)) continue
-  if (b.crossing) over.push({ ...b, row })
+  if (b.crossing) {
+    const at = (lat) => { const pts = b.crossing.points; for (let i = 1; i < pts.length; i++) { const [p, q] = [pts[i - 1], pts[i]]; if ((p.lat - lat) * (q.lat - lat) <= 0 && p.lat !== q.lat) return row[i - 1] + ((row[i] - row[i - 1]) * (lat - p.lat)) / (q.lat - p.lat) } return Infinity }
+    const lift = Math.max(0, Math.ceil(OVER_TRAIN_M * 10 - Math.min(...TRACKS_M.map(at))))
+    const ends = [b.crossing.points[0].lat, b.crossing.points.at(-1).lat].map(Math.abs)
+    // The ends stay on their streets.
+    over.push({ ...b, row: row.map((v, i) => { const lat = b.crossing.points[i].lat, far = ends[Number(Math.sign(lat) === Math.sign(b.crossing.points.at(-1).lat))]; return v + Math.round(lift * Math.min(1, Math.max(0, (far - Math.abs(lat)) / Math.max(1, far - OVER_TRAIN_REACH_M)))) }) })
+  }
   else rows.push([deckKey(b.points), row])
 }
 const met = joints.filter((j) => j.all.length > 1), jumps = met.filter((j) => { const v = j.all.map(heightOf); return Math.max(...v) - Math.min(...v) > JOINT_M })
@@ -118,7 +126,8 @@ if (!rest.includes('--dry-run') && over.length) {
     if (row) { bytes.writeInt16LE(row[0], at + 13); for (let k = 1; k < count; k++) bytes.writeInt8(Math.max(-127, Math.min(127, row[k] - row[k - 1])), at + 15 + (k - 1) * 3 + 2) }
     at += 15 + (count - 1) * 3
   }
-  writeFileSync(towns('Crossings'), text.replace(data, bytes.toString('base64')))
+  const banks = over.flatMap(({ crossing }) => [crossing.points[0], crossing.points.at(-1)].flatMap((p, end) => (approaches.some((b) => [b.points[0], b.points.at(-1)].some((q) => hypot(q, [p.past, p.lat]) < SAME_JOINT_M)) ? [[crossing.points[crossing.mid].past, end]] : [])))
+  writeFileSync(towns('Crossings'), text.replace(data, bytes.toString('base64')).replace(/\n  banks: .*/, '').replace(/\n  data: /, `\n  banks: ${JSON.stringify(banks)},\n  data: `))
 }
 if (!rest.includes('--dry-run')) writeFileSync(towns('Decks'), `// Made by tools/station-refs/portland/roadDecks.mjs from the USGS 3DEP point cloud (public domain): the ends of a bridge, then its height over the rail in 0.1 m at even steps.
 export const DECKS: Readonly<Record<string, readonly number[]>> = {

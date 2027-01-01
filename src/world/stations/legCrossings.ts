@@ -8,6 +8,8 @@ export interface ProfiledCrossing extends Crossing {
   arch?: { start: number; end: number; rise: number }
   gradedCut?: boolean
   levelApproach?: boolean
+  /** Whether the street goes on at its measured height, over a bank, from its first and from its last point. */
+  banked?: readonly [boolean, boolean]
 }
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
@@ -612,7 +614,8 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
             const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
             const l = lInBed ? mid : lRaw
             const r = rInBed ? mid : rRaw
-            const topG = Math.max(l, mid, r) + lift - anchor.y
+            const bank = c.banked?.[s.run < r0 ? 0 : 1] ? deckY : -Infinity
+            const topG = Math.max(l, mid, r, bank - lift + anchor.y) + lift - anchor.y
             // The common Memorial Drive slab straddles the crown of the
             // approach embankment. Keep both edges above the crown.
             const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0

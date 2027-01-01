@@ -84,7 +84,7 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(deck.points[deck.lo].lat).toBeLessThan(-13)
     expect(deck.points[deck.hi].lat).toBeGreaterThan(17)
     expect(deck.legs).toEqual([])
-    expect(Math.min(...deck.points.slice(deck.lo, deck.hi + 1).map(p => p.h))).toBeGreaterThan(6)
+    expect(Math.min(...deck.points.slice(deck.lo, deck.hi + 1).map(p => p.h))).toBeGreaterThan(6.5)
   })
 
   it('draws nearly all the houses of Haverhill on its slopes, and its streets on the land', () => {
