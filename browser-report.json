@@ -1,0 +1,517 @@
+{
+  "errors": [],
+  "views": {
+    "desktop-1440-picker": {
+      "width": 1440,
+      "height": 900,
+      "scroll": 1440,
+      "footer": {
+        "left": 150,
+        "right": 1290,
+        "bottom": 855
+      },
+      "buttons": [
+        {
+          "text": "Toward\n→ Zürich HB",
+          "pressed": "false",
+          "left": 150,
+          "right": 654.109375,
+          "top": 803,
+          "bottom": 855,
+          "height": 52,
+          "scroll": 504,
+          "clientWidth": 504,
+          "width": 504.109375
+        },
+        {
+          "text": "Toward\n→ Innsbruck Hbf",
+          "pressed": "true",
+          "left": 654.109375,
+          "right": 1158.234375,
+          "top": 803,
+          "bottom": 855,
+          "height": 52,
+          "scroll": 503,
+          "clientWidth": 503,
+          "width": 504.125
+        },
+        {
+          "text": "Start here",
+          "pressed": null,
+          "left": 1158.234375,
+          "right": 1290,
+          "top": 803,
+          "bottom": 855,
+          "height": 52,
+          "scroll": 132,
+          "clientWidth": 132,
+          "width": 131.765625
+        }
+      ]
+    },
+    "desktop-1280-picker": {
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "footer": {
+        "left": 70,
+        "right": 1210,
+        "bottom": 684
+      },
+      "buttons": [
+        {
+          "text": "Toward\n→ Zürich HB",
+          "pressed": "true",
+          "left": 70,
+          "right": 574.109375,
+          "top": 632,
+          "bottom": 684,
+          "height": 52,
+          "scroll": 504,
+          "clientWidth": 504,
+          "width": 504.109375
+        },
+        {
+          "text": "Toward\n→ Innsbruck Hbf",
+          "pressed": "false",
+          "left": 574.109375,
+          "right": 1078.234375,
+          "top": 632,
+          "bottom": 684,
+          "height": 52,
+          "scroll": 503,
+          "clientWidth": 503,
+          "width": 504.125
+        },
+        {
+          "text": "Start here",
+          "pressed": null,
+          "left": 1078.234375,
+          "right": 1210,
+          "top": 632,
+          "bottom": 684,
+          "height": 52,
+          "scroll": 132,
+          "clientWidth": 132,
+          "width": 131.765625
+        }
+      ]
+    },
+    "mobile-390-picker": {
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "footer": {
+        "left": 0,
+        "right": 390,
+        "bottom": 844
+      },
+      "buttons": [
+        {
+          "text": "Toward\n→ Zürich HB",
+          "pressed": "true",
+          "left": 0,
+          "right": 195,
+          "top": 740,
+          "bottom": 792,
+          "height": 52,
+          "scroll": 195,
+          "clientWidth": 195,
+          "width": 195
+        },
+        {
+          "text": "Toward\n→ Innsbruck Hbf",
+          "pressed": "false",
+          "left": 195,
+          "right": 390,
+          "top": 740,
+          "bottom": 792,
+          "height": 52,
+          "scroll": 194,
+          "clientWidth": 194,
+          "width": 195
+        },
+        {
+          "text": "Start here",
+          "pressed": null,
+          "left": 0,
+          "right": 390,
+          "top": 792,
+          "bottom": 844,
+          "height": 52,
+          "scroll": 390,
+          "clientWidth": 390,
+          "width": 390
+        }
+      ]
+    },
+    "mobile-long-destinations": {
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "footer": {
+        "left": 0,
+        "right": 390,
+        "bottom": 844
+      },
+      "buttons": [
+        {
+          "text": "Toward\n→ Rochester",
+          "pressed": "false",
+          "left": 0,
+          "right": 195,
+          "top": 740,
+          "bottom": 792,
+          "height": 52,
+          "scroll": 195,
+          "clientWidth": 195,
+          "width": 195
+        },
+        {
+          "text": "Toward\n→ Albany-Rensselaer",
+          "pressed": "true",
+          "left": 195,
+          "right": 390,
+          "top": 740,
+          "bottom": 792,
+          "height": 52,
+          "scroll": 194,
+          "clientWidth": 194,
+          "width": 195
+        },
+        {
+          "text": "Start here",
+          "pressed": null,
+          "left": 0,
+          "right": 390,
+          "top": 792,
+          "bottom": 844,
+          "height": 52,
+          "scroll": 390,
+          "clientWidth": 390,
+          "width": 390
+        }
+      ]
+    },
+    "mobile-terminal": {
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "footer": {
+        "left": 0,
+        "right": 390,
+        "bottom": 844
+      },
+      "buttons": [
+        {
+          "text": "Toward\n→ Innsbruck Hbf",
+          "pressed": "true",
+          "left": 0,
+          "right": 390,
+          "top": 740,
+          "bottom": 792,
+          "height": 52,
+          "scroll": 390,
+          "clientWidth": 390,
+          "width": 390
+        },
+        {
+          "text": "Start here",
+          "pressed": null,
+          "left": 0,
+          "right": 390,
+          "top": 792,
+          "bottom": 844,
+          "height": 52,
+          "scroll": 390,
+          "clientWidth": 390,
+          "width": 390
+        }
+      ]
+    }
+  },
+  "rides": {
+    "1": {
+      "at": {
+        "s": 90072,
+        "next": "Sargans",
+        "id": "sargans",
+        "left": 0,
+        "speed": 0,
+        "phase": "dwelling",
+        "hud": "Sargans, Switzerland\nDep 2:00\nDep :\n04:38\n:\n-3\n°C\n0\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 347,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "before": {
+        "s": 90076.2515587256,
+        "next": "Innsbruck Hbf",
+        "id": "innsbruck-hbf",
+        "left": 190109.7484412744,
+        "speed": 5.5919553970989675,
+        "phase": "departing",
+        "hud": "NextInnsbruck Hbf, Austria\nETA 1h 13m\nETA h m\n04:38\n:\n-3\n°C\n5\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 439,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "after": {
+        "s": 90134.41261911577,
+        "next": "Innsbruck Hbf",
+        "id": "innsbruck-hbf",
+        "left": 190051.58738088422,
+        "speed": 29.457414169068908,
+        "phase": "departing",
+        "hud": "NextInnsbruck Hbf, Austria\nETA 1h 13m\nETA h m\n04:38\n:\n-3\n°C\n29\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 416,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "returned": {
+        "s": 90144.64861531762,
+        "next": "Innsbruck Hbf",
+        "id": "innsbruck-hbf",
+        "left": 190041.35138468238,
+        "speed": 32.241899296370065,
+        "phase": "departing",
+        "hud": "NextInnsbruck Hbf, Austria\nETA 1h 13m\nETA h m\n04:38\n:\n-3\n°C\n32\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 419,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "saved": {
+        "routeDistanceM": 91215.8,
+        "visitedStationIds": [
+          "zurich-hb",
+          "sargans"
+        ],
+        "backgroundTrack": null
+      },
+      "standby": "Chill Window Standby\nNextInnsbruck Hbf, Austria\nCurrent location\nSwitzerlandAlps\n1h13m\nhm\n04:38\n:\nResume\nStations"
+    },
+    "-1": {
+      "at": {
+        "s": 90072,
+        "next": "Sargans",
+        "id": "sargans",
+        "left": 0,
+        "speed": 0,
+        "phase": "dwelling",
+        "hud": "Sargans, Switzerland\nDep 2:00\nDep :\n04:38\n:\n-3\n°C\n0\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 351,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "before": {
+        "s": 90067.74860555587,
+        "next": "Zürich HB",
+        "id": "zurich-hb",
+        "left": 89834.09860555588,
+        "speed": 5.591816729613957,
+        "phase": "departing",
+        "hud": "NextZürich HB, Switzerland\nETA 39\nETA min\n04:39\n:\n-3\n°C\n6\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 350,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "after": {
+        "s": 90009.17784379587,
+        "next": "Zürich HB",
+        "id": "zurich-hb",
+        "left": 89775.52784379588,
+        "speed": 29.573057959858016,
+        "phase": "departing",
+        "hud": "NextZürich HB, Switzerland\nETA 39\nETA min\n04:39\n:\n-4\n°C\n30\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 349,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "returned": {
+        "s": 89999.39126364746,
+        "next": "Zürich HB",
+        "id": "zurich-hb",
+        "left": 89765.74126364746,
+        "speed": 32.23125924969728,
+        "phase": "departing",
+        "hud": "NextZürich HB, Switzerland\nETA 39\nETA min\n04:39\n:\n-4\n°C\n32\nkm/h",
+        "backend": "WebGPU",
+        "drawCalls": 348,
+        "camera": {
+          "mode": "window",
+          "isTransitioning": false,
+          "transitionProgress": 1,
+          "terrainHeightAtCam": 94.14,
+          "clearanceM": 2.89,
+          "avoidLift": 0
+        }
+      },
+      "saved": {
+        "goesBack": true,
+        "routeDistanceM": 91088.1,
+        "visitedStationIds": [
+          "zurich-hb",
+          "sargans"
+        ],
+        "backgroundTrack": null
+      },
+      "standby": "Chill Window Standby\nNextZürich HB, Switzerland\nCurrent location\nSwitzerlandAlps\n39m\nm\n04:39\n:\nResume\nStations"
+    }
+  },
+  "reload": {
+    "resumed": {
+      "s": 89979.70524315478,
+      "next": "Zürich HB",
+      "id": "zurich-hb",
+      "left": 89746.05524315478,
+      "speed": 59.977044995109516,
+      "phase": "cruising",
+      "hud": "NextZürich HB, Switzerland\nETA 39\nETA min\n04:39\n:\n-4\n°C\n60\nkm/h",
+      "backend": "WebGPU",
+      "drawCalls": 348,
+      "camera": {
+        "mode": "window",
+        "isTransitioning": false,
+        "transitionProgress": 1,
+        "terrainHeightAtCam": 94.14,
+        "clearanceM": 2.89,
+        "avoidLift": 0
+      }
+    },
+    "later": {
+      "s": 89937.59410184536,
+      "next": "Zürich HB",
+      "id": "zurich-hb",
+      "left": 89703.94410184537,
+      "speed": 59.71792532327793,
+      "phase": "cruising",
+      "hud": "NextZürich HB, Switzerland\nETA 39\nETA min\n04:39\n:\n-4\n°C\n60\nkm/h",
+      "backend": "WebGPU",
+      "drawCalls": 345,
+      "camera": {
+        "mode": "window",
+        "isTransitioning": false,
+        "transitionProgress": 1,
+        "terrainHeightAtCam": 94.14,
+        "clearanceM": 2.89,
+        "avoidLift": 0
+      }
+    }
+  },
+  "verifiedHead": "51d51103eddf15eabcfa1c0dd3351926d461ff26",
+  "baseHead": "e32d8a88fc99dc62ab45259c66c6a0396f7da9c1",
+  "verifiedAt": "2027-01-01T03:41:52.103957+00:00",
+  "captureMethod": "Native UI input in Chrome WebGPU; desktop and mobile viewport layouts; standby uses the app lifecycle hook, not physical OS suspension.",
+  "screenshots": [
+    {
+      "file": "desktop-1440-picker.jpg",
+      "sha256": "1422bd5823f5ee7e6e2646f580d530fff823e54e8793ec56f4fb15c3ca7cc40d"
+    },
+    {
+      "file": "desktop-1280-picker.jpg",
+      "sha256": "4efba88f07fea295e2b448974bab9510911f4c0f47869cbd7d0d3d6b941a511e"
+    },
+    {
+      "file": "mobile-390-picker.jpg",
+      "sha256": "07bb572475197a413b34bced155a0d642c8d2400511f73042ff4bb688ab5be0f"
+    },
+    {
+      "file": "mobile-long-destinations.jpg",
+      "sha256": "c316eb6b43e60a85abc4c93e294c1b509463d96ecd60b1be6d5fd9c0fe290650"
+    },
+    {
+      "file": "mobile-terminal.jpg",
+      "sha256": "0a083f5c613f4534afa2638eb2dd483b7214900530de2ca875f3635b0bd1154c"
+    },
+    {
+      "file": "boarding-forward.jpg",
+      "sha256": "457fde3b79178dcb8a094e846733f4aa78be034503f45fde178ca126f5660f72"
+    },
+    {
+      "file": "boarding-reverse.jpg",
+      "sha256": "7f13e395a091ab88be2461797835494ae5b66e4e61d10ce5ce43e27eba4ddf7b"
+    },
+    {
+      "file": "ride-forward-before.jpg",
+      "sha256": "6ea3a7c73807dd1417bf8a1206c2c9cd86d1c4463c7217927e0741c7a4b078a5"
+    },
+    {
+      "file": "ride-forward.jpg",
+      "sha256": "932a6aa54dbfcc41707c955f326d38367df59408f884130f7ac4859666a6f4ab"
+    },
+    {
+      "file": "ride-reverse-before.jpg",
+      "sha256": "f421e3c8ce3920dbf3509ff40f7f0102a254a50779a7fb05178645589140f718"
+    },
+    {
+      "file": "ride-reverse.jpg",
+      "sha256": "ebd016c018a29cdff43c8d48bb683bf03da7fab723dbcd23e7511aff5b0b65cc"
+    },
+    {
+      "file": "ride-reverse-reload.jpg",
+      "sha256": "e2811d196432423243a633b33b75edd20661f9ea905639e0fce326525f61dd38"
+    }
+  ],
+  "checks": {
+    "coreFocused": "39/39 pass",
+    "uiFocused": "37/37 pass",
+    "finalUiDirectionBoardingRerun": "52/52 pass",
+    "typecheck": "pass",
+    "docs": "pass",
+    "build": "pass",
+    "budgets": "pass (unchanged code/assets)",
+    "releaseFiles": "pass",
+    "wranglerDryRun": "pass",
+    "testAreas": "357 pass / 17 red: core, stations, ui",
+    "fullReleaseTests": "1000 pass / 32 red in unmodified scenery/track assertions, host timeouts and Python 3.9 checks"
+  }
+}
