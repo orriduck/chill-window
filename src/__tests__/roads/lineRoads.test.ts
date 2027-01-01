@@ -40,9 +40,21 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     const minPublicRoads = line.id === 'jackman-me-saint-georges-qc' ? 350 : 600
     // The proposed Saguenay line runs mostly under forest and water. Pin
     // its public network to the Québec extract, excluding service roads.
-    const publicRoads = roads.filter((road) => road.cls < 9).length
-    if (line.id === 'la-malbaie-tadoussac') expect(publicRoads).toBeGreaterThanOrEqual(221)
-    else expect(publicRoads).toBeGreaterThan(minPublicRoads)
+    const publicRoads = roads.filter((road) => road.cls < 9)
+    if (line.id === 'la-malbaie-tadoussac') expect(publicRoads.length).toBeGreaterThanOrEqual(221)
+    else if (line.id === 'baie-comeau-port-cartier') {
+      // The bay crossing leaves town immediately. The forest reach has 40 public
+      // street runs outside the station kits and separately modelled crossings.
+      // Check coverage too, so splitting a road cannot hide a lost stretch.
+      let lengthM = 0
+      for (const { points } of publicRoads) {
+        for (let i = 1; i < points.length; i++) {
+          lengthM += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+        }
+      }
+      expect(publicRoads.length).toBeGreaterThanOrEqual(40)
+      expect(lengthM).toBeGreaterThan(20_500)
+    } else expect(publicRoads.length).toBeGreaterThan(minPublicRoads)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
     for (const road of roads) road.points.forEach(([past, side], i) => {
