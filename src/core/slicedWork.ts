@@ -4,6 +4,15 @@ export type Steps<T = void> = Generator<void, T, void>
 /** One frame of loading work. It stays under the 50 ms of a long task, so that the bar moves and Cancel answers. */
 export const LOADING_SLICE_MS = 30
 
+/** Scenery work of one frame on a ride. At 45 frames per second it leaves most of the 22 ms to the train and the picture. */
+export const FRAME_WORK_MS = 6
+
+/**
+ * Time for work that can wait, in a frame where other scenery work took `usedMs`. `due` goes from 0 to 1 as the place comes near
+ * where the work must be done: the share grows with it, so the work never starves.
+ */
+export const spareMs = (usedMs: number, due: number): number => Math.max(FRAME_WORK_MS - usedMs, 1 + 3 * due)
+
 export function finishSteps<T>(steps: Steps<T>): T {
   for (;;) {
     const r = steps.next()

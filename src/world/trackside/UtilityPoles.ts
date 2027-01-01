@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { InstanceStage } from '../../core/instanceStage'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { GLOBAL_STATIONS, countryAtS, getLegAtDistance, getStationStopS } from '../GlobalRailNetwork'
 import { legScapeCover, legWaterY } from '../legScape'
 import { roadBlocksFence } from '../roadClearance'
@@ -113,6 +115,7 @@ export class UtilityPoles {
   readonly group = new THREE.Group()
   private readonly material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
   private readonly poles = new THREE.InstancedMesh(buildUtilityPoleGeometry(), this.material, MAX_POLES)
+  private readonly staged = new InstanceStage(this.poles)
   private readonly wires: WireRibbon
 
   constructor(wireMaterial: THREE.Material) {
@@ -145,15 +148,20 @@ export class UtilityPoles {
   }
 
   rebuild(centerS: number, ctx: UtilityPoleContext): void {
+    finishSteps(this.rebuildSteps(centerS, ctx))()
+  }
+
+  *rebuildSteps(centerS: number, ctx: UtilityPoleContext): Steps<() => void> {
     const m = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3()
     let n = 0, last: { x: number; y: number; z: number; rx: number; rz: number; s: number } | null = null
     this.wires.start()
     for (let k = Math.ceil((centerS - BACK_M) / POLE_PITCH_M); k <= (centerS + AHEAD_M) / POLE_PITCH_M && n < MAX_POLES; k++) {
+      yield
       const s = k * POLE_PITCH_M, p = this.site(s, ctx)
       if (!p) continue
       const lean = Math.sin(k * 12.9898), lean2 = Math.sin(k * 78.233)
       euler.set(lean * 0.014, Math.atan2(-p.rz, p.rx) + lean2 * 0.03, lean2 * 0.014, 'YXZ')
-      this.poles.setMatrixAt(n++, m.compose(at.set(p.x, p.y, p.z), turn.setFromEuler(euler), size.setScalar(1)))
+      this.staged.setMatrixAt(n++, m.compose(at.set(p.x, p.y, p.z), turn.setFromEuler(euler), size.setScalar(1)))
       // A line jumps a road or a yard track, but not a gap of more than one pole.
       if (last && s - last.s <= 2 * POLE_PITCH_M && Math.abs(s - centerS) < WIRE_FADE_END_M + 2 * POLE_PITCH_M) for (const [across, height, sag, share] of WIRES) {
         const a = [last.x + last.rx * across, last.y + height, last.z + last.rz * across], b = [p.x + p.rx * across, p.y + height, p.z + p.rz * across]
@@ -163,10 +171,10 @@ export class UtilityPoles {
       }
       last = { ...p, s }
     }
-    this.wires.finish()
-    this.poles.count = n
-    this.poles.visible = n > 0
-    if (n > 0) this.poles.instanceMatrix.needsUpdate = true
+    return () => {
+      this.wires.finish()
+      this.staged.show(n)
+    }
   }
 
   dispose(): void {

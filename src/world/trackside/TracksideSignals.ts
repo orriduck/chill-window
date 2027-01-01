@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, float, mix, normalView, positionViewDirection, pow, uniform, uv, vec3 } from 'three/tsl'
+import { InstanceStage } from '../../core/instanceStage'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
 import { countryAtS, getNearestStationAtDistance, sceneryMarks, stationZoneCapAtS } from '../GlobalRailNetwork'
 import { isTerminusStationIndex } from '../terminus'
@@ -245,6 +247,23 @@ export interface SignalPlacementContext {
 
 const FAMILY_INDEX = new Map<SignalFamily, number>(SIGNAL_FAMILIES.map((f, i) => [f, i]))
 
+interface Placement { pool: PlacedSignalRecord[]; matrices: Float32Array; bases: Float32Array }
+
+const newPlacement = (): Placement => ({
+  pool: Array.from({ length: MAX_PLACED_SIGNALS }, () => ({
+    s: 0,
+    track: 1,
+    role: 'block',
+    family: 'de',
+    stopS: undefined,
+    isTerminus: false,
+    speedLimitKmh: 160,
+    aspect: 'clear'
+  })),
+  matrices: new Float32Array(MAX_PLACED_SIGNALS * 16),
+  bases: new Float32Array(MAX_PLACED_SIGNALS * 16)
+})
+
 /**
  * Pooled per-country signal bodies plus one shared optical-lens emissive lamp mesh.
  * Signal bodies rebuild when the chunk window steps; live aspects and dusk/night optical
@@ -253,6 +272,7 @@ const FAMILY_INDEX = new Map<SignalFamily, number>(SIGNAL_FAMILIES.map((f, i) =>
 export class TracksideSignals {
   readonly group = new THREE.Group()
   private readonly bodies = new Map<SignalFamily, THREE.InstancedMesh>()
+  private readonly staged = new Map<SignalFamily, InstanceStage>()
   private readonly lamps: THREE.InstancedMesh
   private readonly bodyMat: THREE.MeshStandardNodeMaterial
   private readonly lampMat: THREE.MeshBasicNodeMaterial
@@ -263,19 +283,10 @@ export class TracksideSignals {
   private readonly uDuskGlow = uniform(0.16)
 
   // Pre-allocated placement pool & scratch math (zero runtime allocations on aspect updates)
-  private readonly placedPool: PlacedSignalRecord[] = Array.from({ length: MAX_PLACED_SIGNALS }, () => ({
-    s: 0,
-    track: 1,
-    role: 'block',
-    family: 'de',
-    stopS: undefined,
-    isTerminus: false,
-    speedLimitKmh: 160,
-    aspect: 'clear'
-  }))
-  private readonly placedMatrices = new Float32Array(MAX_PLACED_SIGNALS * 16)
-  private readonly placedBases = new Float32Array(MAX_PLACED_SIGNALS * 16)
+  private placed: Placement = newPlacement()
   private placedCount = 0
+  /** The placement that the next rebuild fills; it changes places with the one in view. */
+  private spare: Placement = newPlacement()
   private readonly bodyCounts = new Uint16Array(SIGNAL_FAMILIES.length)
   private readonly scratchBasis = new THREE.Matrix4()
   private readonly scratchM = new THREE.Matrix4()
@@ -309,6 +320,7 @@ export class TracksideSignals {
       mesh.castShadow = false
       mesh.receiveShadow = false
       this.bodies.set(family, mesh)
+      this.staged.set(family, new InstanceStage(mesh))
       this.group.add(mesh)
     }
 
@@ -390,7 +402,7 @@ export class TracksideSignals {
   } {
     const aspects: Array<{ s: number; track: 1 | 2; role: SignalRole; aspect: LiveSignalAspect }> = []
     for (let i = 0; i < this.placedCount; i++) {
-      const r = this.placedPool[i]
+      const r = this.placed.pool[i]
       aspects.push({ s: r.s, track: r.track, role: r.role, aspect: r.aspect })
     }
     return {
@@ -409,7 +421,7 @@ export class TracksideSignals {
 
     let dirty = forceRepack
     for (let i = 0; i < this.placedCount; i++) {
-      const rec = this.placedPool[i]
+      const rec = this.placed.pool[i]
       const nextAspect = evaluateLiveSignalAspect(rec, state)
       if (rec.aspect !== nextAspect) {
         rec.aspect = nextAspect
@@ -427,12 +439,12 @@ export class TracksideSignals {
     const scl = this.scratchScale
 
     for (let i = 0; i < this.placedCount; i++) {
-      const rec = this.placedPool[i]
+      const rec = this.placed.pool[i]
       const style = getSignalStyle(rec.family)
       const litLamps = style.aspectLamps[rec.aspect]
       if (lampCount + litLamps.length > MAX_LAMPS) break
-      m.fromArray(this.placedMatrices, i * 16)
-      basis.fromArray(this.placedBases, i * 16)
+      m.fromArray(this.placed.matrices, i * 16)
+      basis.fromArray(this.placed.bases, i * 16)
       scl.set(style.lampRadius, style.lampRadius, style.lampRadius)
       for (let j = 0; j < litLamps.length; j++) {
         const spec = litLamps[j]
@@ -456,6 +468,11 @@ export class TracksideSignals {
   }
 
   rebuild(minS: number, maxS: number, ctx: SignalPlacementContext): void {
+    finishSteps(this.rebuildSteps(minS, maxS, ctx))()
+  }
+
+  *rebuildSteps(minS: number, maxS: number, ctx: SignalPlacementContext): Steps<() => void> {
+    const { spare } = this
     this.bodyCounts.fill(0)
     let placed = 0
     const basis = this.scratchBasis
@@ -466,6 +483,7 @@ export class TracksideSignals {
     const pos = this.scratchPos
 
     for (const site of signalSitesInRange(minS, maxS)) {
+      yield
       if (placed >= MAX_PLACED_SIGNALS) break
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp)) continue
@@ -481,11 +499,10 @@ export class TracksideSignals {
       pos.set(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.28, smp.pos.z + smp.flatRight.z * lat)
       basis.makeBasis(side, up, fwd)
       m.copy(basis).setPosition(pos)
-      const body = this.bodies.get(family)!
-      body.setMatrixAt(n, m)
+      this.staged.get(family)!.setMatrixAt(n, m)
       this.bodyCounts[famIdx] = n + 1
 
-      const rec = this.placedPool[placed]
+      const rec = spare.pool[placed]
       rec.s = site.s
       rec.track = site.track
       rec.role = site.role
@@ -493,22 +510,18 @@ export class TracksideSignals {
       rec.stopS = site.stopS
       rec.isTerminus = Boolean(site.isTerminus)
       rec.speedLimitKmh = site.speedLimitKmh ?? 160
-      m.toArray(this.placedMatrices, placed * 16)
-      basis.toArray(this.placedBases, placed * 16)
+      m.toArray(spare.matrices, placed * 16)
+      basis.toArray(spare.bases, placed * 16)
       placed++
     }
 
-    this.placedCount = placed
-    for (let i = 0; i < SIGNAL_FAMILIES.length; i++) {
-      const family = SIGNAL_FAMILIES[i]
-      const mesh = this.bodies.get(family)!
-      const n = this.bodyCounts[i]
-      mesh.count = n
-      mesh.visible = n > 0
-      if (n > 0) mesh.instanceMatrix.needsUpdate = true
+    return () => {
+      this.spare = this.placed
+      this.placed = spare
+      this.placedCount = placed
+      for (let i = 0; i < SIGNAL_FAMILIES.length; i++) this.staged.get(SIGNAL_FAMILIES[i])!.show(this.bodyCounts[i])
+      this.updateAspects(this.liveState, true)
     }
-
-    this.updateAspects(this.liveState, true)
   }
 
   dispose(): void {

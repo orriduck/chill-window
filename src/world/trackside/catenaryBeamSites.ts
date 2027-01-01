@@ -1,3 +1,4 @@
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { GLOBAL_STATIONS, getStationStopS } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
 import { legHousesNear } from '../stations/houseFootprints'
@@ -44,12 +45,15 @@ function beamAt(line: CatenaryLine, s: number, style: BeamStyle): BeamSite | nul
 }
 
 /** Places of the beams in [minS, maxS], in order. */
-export function beamSites(line: CatenaryLine, minS: number, maxS: number): BeamSite[] {
+export const beamSites = (line: CatenaryLine, minS: number, maxS: number): BeamSite[] => finishSteps(beamSiteSteps(line, minS, maxS))
+
+export function* beamSiteSteps(line: CatenaryLine, minS: number, maxS: number): Steps<BeamSite[]> {
   const out: BeamSite[] = []
   if (!beamStyleAt(minS) && !beamStyleAt(maxS) && !beamStyleAt((minS + maxS) / 2)) return out
   for (const [style, pitch] of [['lattice', LATTICE_PITCH_M], ['portal', PORTAL_PITCH_M]] as const) {
     for (let s = Math.ceil((minS - PHASE_M) / pitch) * pitch + PHASE_M; s <= maxS; s += pitch) {
       const site = beamStyleAt(s) === style ? beamAt(line, s, style) : null
+      yield
       if (site) out.push(site)
     }
   }

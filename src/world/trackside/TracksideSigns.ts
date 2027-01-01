@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu'
+import { InstanceStage, type InstanceSink } from '../../core/instanceStage'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { borderCrossingsInRange } from '../borderCrossing'
 import { GLOBAL_LOOP_LENGTH_M, SCENERY_LOOP_M, countryAtS, getNearestStationAtDistance, sceneryMarks } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
@@ -273,6 +275,7 @@ export class TracksideSigns {
   private readonly postGeom = new THREE.CylinderGeometry(1, 1, 1, 8).translate(0, 0.5, 0)
   private readonly boxGeom = new THREE.BoxGeometry(1, 1, 1)
 
+  private readonly staged: Record<'posts' | 'plates' | 'segments', InstanceStage>
   // Hoisted scratch math for zero runtime allocations inside rebuild()
   private readonly up = new THREE.Vector3(0, 1, 0)
   private readonly zAxis = new THREE.Vector3(0, 0, 1)
@@ -296,10 +299,11 @@ export class TracksideSigns {
     this.plates = makeMesh(this.boxGeom, this.mat, MAX_PLATES, 'TracksideSignPlates')
     this.segments = makeMesh(this.boxGeom, this.inkMat, MAX_SEGMENTS, 'TracksideSignNumerals')
     this.group.add(this.posts, this.plates, this.segments)
+    this.staged = { posts: new InstanceStage(this.posts), plates: new InstanceStage(this.plates), segments: new InstanceStage(this.segments) }
   }
 
   private put(
-    mesh: THREE.InstancedMesh,
+    mesh: InstanceSink,
     i: number,
     x: number,
     y: number,
@@ -331,12 +335,18 @@ export class TracksideSigns {
   }
 
   rebuild(minS: number, maxS: number, ctx: SignPlacementContext): void {
+    finishSteps(this.rebuildSteps(minS, maxS, ctx))()
+  }
+
+  *rebuildSteps(minS: number, maxS: number, ctx: SignPlacementContext): Steps<() => void> {
+    const { posts, plates, segments } = this.staged
     let nPost = 0
     let nPlate = 0
     let nSeg = 0
 
     // 1. Primary distance posts, speed boards & neutral-section POWER OFF / POWER ON boards
     for (const site of signSitesInRange(minS, maxS)) {
+      yield
       const isPowerBoard = site.kind === 'power-off' || site.kind === 'power-on'
       const segNeed = isPowerBoard ? 16 : site.label.length * 7
       if (nPost >= MAX_POSTS || nPlate + 4 > MAX_PLATES || nSeg + segNeed > MAX_SEGMENTS) break
@@ -355,14 +365,14 @@ export class TracksideSigns {
 
       const plateY = look.postH - look.plateH * 0.5
       const rotZ = look.diamond ? Math.PI * 0.25 : 0
-      this.put(this.posts, nPost++, 0, 0, 0.04, look.postR, look.postH - 0.02, look.postR, look.postColor)
+      this.put(posts, nPost++, 0, 0, 0.04, look.postR, look.postH - 0.02, look.postR, look.postColor)
       // Concrete foundation collar + rear mounting bracket
-      this.put(this.plates, nPlate++, 0, 0.09, 0.04, 0.22, 0.18, 0.22, C_PLINTH)
-      this.put(this.plates, nPlate++, 0, plateY, 0.015, look.plateW * 0.65, 0.055, 0.04, C_CLAMP)
+      this.put(plates, nPlate++, 0, 0.09, 0.04, 0.22, 0.18, 0.22, C_PLINTH)
+      this.put(plates, nPlate++, 0, plateY, 0.015, look.plateW * 0.65, 0.055, 0.04, C_CLAMP)
       if (look.border) {
-        this.put(this.plates, nPlate++, 0, plateY, -0.01, look.plateW + 0.055, look.plateH + 0.055, 0.02, look.border, rotZ)
+        this.put(plates, nPlate++, 0, plateY, -0.01, look.plateW + 0.055, look.plateH + 0.055, 0.02, look.border, rotZ)
       }
-      this.put(this.plates, nPlate++, 0, plateY, -0.03, look.plateW, look.plateH, 0.025, look.face, rotZ)
+      this.put(plates, nPlate++, 0, plateY, -0.03, look.plateW, look.plateH, 0.025, look.face, rotZ)
 
       if (site.kind === 'power-off') {
         // High-contrast 'OFF' block glyphs (+x is left when facing approaching train along -z)
@@ -370,21 +380,21 @@ export class TracksideSigns {
         const h = 0.22
         const halfH = h * 0.5 - stroke * 0.5
         // 'O' at cx = +0.20
-        this.put(this.segments, nSeg++, 0.252, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.20, plateY - halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.252, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.20, plateY - halfH, -0.048, 0.138, stroke, 0.008, look.ink)
         // 'F' at cx = 0.0
-        this.put(this.segments, nSeg++, 0.052, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.0, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.012, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.052, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.0, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.012, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
         // 'F' at cx = -0.20
-        this.put(this.segments, nSeg++, -0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, -0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
-        this.put(this.segments, nSeg++, -0.188, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.188, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
         // Top/bottom broken-breaker indicator bars (UIC EL1 cue)
-        this.put(this.segments, nSeg++, 0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
-        this.put(this.segments, nSeg++, -0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
         continue
       }
 
@@ -394,16 +404,16 @@ export class TracksideSigns {
         const h = 0.22
         const halfH = h * 0.5 - stroke * 0.5
         // 'O' at cx = +0.13
-        this.put(this.segments, nSeg++, 0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.13, plateY + halfH, -0.048, 0.146, stroke, 0.008, look.ink)
-        this.put(this.segments, nSeg++, 0.13, plateY - halfH, -0.048, 0.146, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.13, plateY + halfH, -0.048, 0.146, stroke, 0.008, look.ink)
+        this.put(segments, nSeg++, 0.13, plateY - halfH, -0.048, 0.146, stroke, 0.008, look.ink)
         // 'N' at cx = -0.13
-        this.put(this.segments, nSeg++, -0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, -0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
-        this.put(this.segments, nSeg++, -0.13, plateY, -0.048, stroke, 0.23, 0.008, look.ink, -0.52)
+        this.put(segments, nSeg++, -0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(segments, nSeg++, -0.13, plateY, -0.048, stroke, 0.23, 0.008, look.ink, -0.52)
         // Continuous closed-breaker top bar (UIC EL2 cue)
-        this.put(this.segments, nSeg++, 0, plateY + 0.165, -0.048, 0.58, 0.026, 0.008, look.ink)
+        this.put(segments, nSeg++, 0, plateY + 0.165, -0.048, 0.58, 0.026, 0.008, look.ink)
         continue
       }
 
@@ -421,7 +431,7 @@ export class TracksideSigns {
           const x = cx - sx * digitW
           const y = plateY + sy * digitH * 0.5
           this.put(
-            this.segments,
+            segments,
             nSeg++,
             x,
             y,
@@ -437,6 +447,7 @@ export class TracksideSigns {
 
     // 2. Micro-details: approach countdown chevron boards, whistle boards & 200 m hectometre bollards
     for (const site of microDetailSitesInRange(minS, maxS)) {
+      yield
       if (nPost >= MAX_POSTS || nPlate + 3 > MAX_PLATES || nSeg + 5 > MAX_SEGMENTS) break
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp) || ctx.nearLevelCrossing?.(site.s)) continue
@@ -444,22 +455,22 @@ export class TracksideSigns {
       if (site.kind === 'hectometre') {
         if (!this.setBaseFrame(site.s, smp, site.track, BOLLARD_LAT_M, ctx.track2LateralM(site.s))) continue
         const darkBody = site.family === 'ch' || site.family === 'de'
-        this.put(this.posts, nPost++, 0, 0, 0.02, 0.042, 0.72, 0.042, darkBody ? '#2a2c30' : '#d8d6d0')
-        this.put(this.plates, nPlate++, 0, 0.58, -0.022, 0.14, 0.12, 0.02, darkBody ? C_WHITE : C_BLACK)
-        this.put(this.plates, nPlate++, 0, 0.43, -0.02, 0.14, 0.045, 0.018, C_AMBER_CAP)
+        this.put(posts, nPost++, 0, 0, 0.02, 0.042, 0.72, 0.042, darkBody ? '#2a2c30' : '#d8d6d0')
+        this.put(plates, nPlate++, 0, 0.58, -0.022, 0.14, 0.12, 0.02, darkBody ? C_WHITE : C_BLACK)
+        this.put(plates, nPlate++, 0, 0.43, -0.02, 0.14, 0.045, 0.018, C_AMBER_CAP)
       } else if (site.kind === 'countdown') {
         if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
         const postH = 1.65
         const plateH = 0.78
         const plateW = 0.28
         const plateY = postH - plateH * 0.5
-        this.put(this.posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
-        this.put(this.plates, nPlate++, 0, plateY, -0.01, plateW + 0.04, plateH + 0.04, 0.018, C_BLACK)
-        this.put(this.plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
+        this.put(posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
+        this.put(plates, nPlate++, 0, plateY, -0.01, plateW + 0.04, plateH + 0.04, 0.018, C_BLACK)
+        this.put(plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
         // 1, 2, or 3 diagonal black countdown stripes (Ne 3 / Repere style)
         for (let st = 0; st < site.value; st++) {
           const sy = plateY + (st - (site.value - 1) * 0.5) * 0.2
-          this.put(this.segments, nSeg++, 0, sy, -0.044, plateW * 0.86, 0.065, 0.008, C_BLACK, 0.36)
+          this.put(segments, nSeg++, 0, sy, -0.044, plateW * 0.86, 0.065, 0.008, C_BLACK, 0.36)
         }
       } else {
         // Whistle board ('P' / 'W' compact trackside marker before station throat)
@@ -468,28 +479,21 @@ export class TracksideSigns {
         const plateW = 0.34
         const plateH = 0.46
         const plateY = postH - plateH * 0.5
-        this.put(this.posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
-        this.put(this.plates, nPlate++, 0, plateY, -0.01, plateW + 0.045, plateH + 0.045, 0.018, C_BLACK)
-        this.put(this.plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
+        this.put(posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
+        this.put(plates, nPlate++, 0, plateY, -0.01, plateW + 0.045, plateH + 0.045, 0.018, C_BLACK)
+        this.put(plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
         // Crisp 'P' glyph built from 4 bar segments (0 extra draw calls)
-        this.put(this.segments, nSeg++, 0.065, plateY, -0.044, 0.042, 0.28, 0.008, C_BLACK)
-        this.put(this.segments, nSeg++, 0.0, plateY + 0.115, -0.044, 0.14, 0.042, 0.008, C_BLACK)
-        this.put(this.segments, nSeg++, 0.0, plateY + 0.005, -0.044, 0.14, 0.042, 0.008, C_BLACK)
-        this.put(this.segments, nSeg++, -0.055, plateY + 0.06, -0.044, 0.042, 0.13, 0.008, C_BLACK)
+        this.put(segments, nSeg++, 0.065, plateY, -0.044, 0.042, 0.28, 0.008, C_BLACK)
+        this.put(segments, nSeg++, 0.0, plateY + 0.115, -0.044, 0.14, 0.042, 0.008, C_BLACK)
+        this.put(segments, nSeg++, 0.0, plateY + 0.005, -0.044, 0.14, 0.042, 0.008, C_BLACK)
+        this.put(segments, nSeg++, -0.055, plateY + 0.06, -0.044, 0.042, 0.13, 0.008, C_BLACK)
       }
     }
 
-    for (const [mesh, n] of [
-      [this.posts, nPost],
-      [this.plates, nPlate],
-      [this.segments, nSeg]
-    ] as const) {
-      mesh.count = n
-      mesh.visible = n > 0
-      if (n > 0) {
-        mesh.instanceMatrix.needsUpdate = true
-        mesh.instanceColor!.needsUpdate = true
-      }
+    return () => {
+      posts.show(nPost)
+      plates.show(nPlate)
+      segments.show(nSeg)
     }
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import {
   abs,
   attribute,
@@ -20,8 +21,8 @@ import { DOUBLE_TRACK_CENTER_LAT_M, getLegAtDistance, sceneryFloor } from '../Gl
 import { roadBlocksFence } from '../roadClearance'
 import { trackGrassShare } from '../trackClearance'
 import { clearOfTracks, onStationKitViaduct, underStationKitOverpass, underYardGantry } from '../stations/stationKits'
-import { beamSites } from './catenaryBeamSites'
-import { CONTACT_Y, MAST_SLOT_M, MESSENGER_Y, catenarySites } from './catenaryMast'
+import { beamSiteSteps } from './catenaryBeamSites'
+import { CONTACT_Y, MAST_SLOT_M, MESSENGER_Y, catenarySiteSteps } from './catenaryMast'
 import { onGreatBridge } from '../regions/LegStructures'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
@@ -294,21 +295,32 @@ export class RailwayContinuitySystem {
   }
 
   rebuild(centerS: number, ctx: RailwayContinuityContext, minS = centerS - 960): void {
-    this.rebuildOverheadWires(centerS, ctx)
-    this.rebuildChainLinkFence(centerS, ctx)
-    this.rebuildGuardrails(centerS, ctx, minS)
+    finishSteps(this.rebuildSteps(centerS, ctx, minS))()
   }
 
-  private rebuildOverheadWires(centerS: number, ctx: RailwayContinuityContext): void {
+  /** Geometry may be written in place: the renderer uploads it only after `needsUpdate`, in the function that this returns. */
+  *rebuildSteps(centerS: number, ctx: RailwayContinuityContext, minS = centerS - 960): Steps<() => void> {
+    const wires = yield* this.overheadWireSteps(centerS, ctx)
+    const fence = yield* this.chainLinkFenceSteps(centerS, ctx)
+    const rails = yield* this.guardrailSteps(centerS, ctx, minS)
+    return () => {
+      wires()
+      fence()
+      rails()
+    }
+  }
+
+  private *overheadWireSteps(centerS: number, ctx: RailwayContinuityContext): Steps<() => void> {
     const stepM = 4
     const startS = Math.floor((centerS - WIRE_GEOM_BACK_M) / stepM) * stepM
     const endS = Math.ceil((centerS + WIRE_GEOM_AHEAD_M) / stepM) * stepM
-    const supports = catenarySites(ctx, startS - MAST_SLOT_M, endS + MAST_SLOT_M).map((site) => site.s)
-    for (const { s } of beamSites(ctx, startS - BEAM_SPAN_M, endS + BEAM_SPAN_M)) supports.push(s)
+    const supports = (yield* catenarySiteSteps(ctx, startS - MAST_SLOT_M, endS + MAST_SLOT_M)).map((site) => site.s)
+    for (const { s } of yield* beamSiteSteps(ctx, startS - BEAM_SPAN_M, endS + BEAM_SPAN_M)) supports.push(s)
     for (let s = Math.floor(startS / 30) * 30 + 15; s <= endS; s += 30) if (underYardGantry(s)) supports.push(s)
     supports.sort((a, b) => a - b)
     const decks: number[] = []
     for (let s = startS; s <= endS; s += stepM) {
+      yield
       const { worldPos } = ctx.sampleLocal(s)
       if (underStationKitOverpass(worldPos.x, worldPos.z, worldPos.y)) decks.push(s)
     }
@@ -329,6 +341,7 @@ export class RailwayContinuitySystem {
     this.wires.start()
     let prevSmp: SplineSample | null = null
     for (let s = startS; s <= endS; s += stepM) {
+      yield
       const smp = ctx.sampleLocal(s)
       if (prevSmp) {
         const isSteelTruss = prevSmp.viaductFactor > 0.35 && prevSmp.bridgeVariant === 'steel-truss'
@@ -353,10 +366,10 @@ export class RailwayContinuitySystem {
       prevSmp = smp
     }
 
-    this.wires.finish()
+    return () => this.wires.finish()
   }
 
-  private rebuildChainLinkFence(centerS: number, ctx: RailwayContinuityContext): void {
+  private *chainLinkFenceSteps(centerS: number, ctx: RailwayContinuityContext): Steps<() => void> {
     const geom = this.fenceMesh.geometry
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
@@ -375,6 +388,7 @@ export class RailwayContinuitySystem {
     // while city limits and shoulder height still apply independently per side.
     const knots: SplineSample[] = []
     for (let s = startS; s <= endS; s += FENCE_STEP_M) {
+      yield
       if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s) || isSurveyedCorridor(s)) continue
       const smp = ctx.sampleLocal(s)
       if (smp.tunnelFactor > 0.18 || smp.viaductFactor > 0.22 ||
@@ -398,6 +412,7 @@ export class RailwayContinuitySystem {
       let runStartU = 0
       let runEndU = 0
       for (const smp of knots) {
+        yield
         const s = smp.s
         if (smp.stationFactor > 0.08 && !ctx.stationFence?.(s, side)) continue
         const lat = side < 0 ? -FENCE_LATERAL_OFFSET_M : ctx.track2LateralM(s) + FENCE_LATERAL_OFFSET_M
@@ -456,12 +471,14 @@ export class RailwayContinuitySystem {
       if (runFirstQuad >= 0) flushRun(runFirstQuad, quadCount - 1, runStartU, runEndU)
     }
 
-    posAttr.needsUpdate = true
-    normAttr.needsUpdate = true
-    uvAttr.needsUpdate = true
-    runSpanAttr.needsUpdate = true
-    geom.setDrawRange(0, quadCount * 6)
-    this.fenceMesh.visible = quadCount > 0
+    return () => {
+      posAttr.needsUpdate = true
+      normAttr.needsUpdate = true
+      uvAttr.needsUpdate = true
+      runSpanAttr.needsUpdate = true
+      geom.setDrawRange(0, quadCount * 6)
+      this.fenceMesh.visible = quadCount > 0
+    }
   }
 
   private sampleGuardrailPoint(
@@ -503,7 +520,7 @@ export class RailwayContinuitySystem {
     return { s, lat, baseY, topY: baseY + 1.02, midY: baseY + 0.56 }
   }
 
-  private rebuildGuardrails(centerS: number, ctx: RailwayContinuityContext, minS = centerS - 960): void {
+  private *guardrailSteps(centerS: number, ctx: RailwayContinuityContext, minS: number): Steps<() => void> {
     const hGeom = this.handrailMesh.geometry
     const hPosAttr = hGeom.getAttribute('position') as THREE.BufferAttribute
     const hNormAttr = hGeom.getAttribute('normal') as THREE.BufferAttribute
@@ -531,6 +548,7 @@ export class RailwayContinuitySystem {
     const last = Math.ceil((centerS + BRIDGE_AHEAD_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
     const knots: SplineSample[] = []
     for (let s = first; s <= last; s += GUARDRAIL_STEP_M) {
+      yield
       if (s < startS || s > endS) {
         const v = computeViaductFactor(s)
         if (v === 0) continue
@@ -549,6 +567,7 @@ export class RailwayContinuitySystem {
 
       for (const smp of knots) {
         if (hQuad + 6 > maxRailQuads || pQuad >= this.maxGuardSegs) break
+        yield
         const s = smp.s
         const cur = this.sampleGuardrailPoint(s, side, smp, ctx)
         if (!cur) {
@@ -624,19 +643,21 @@ export class RailwayContinuitySystem {
       }
     }
 
-    // The bound includes a full deck in both directions. Upload only drawn vertices.
-    for (const attr of [hPosAttr, hNormAttr, hUvAttr, pPosAttr, pNormAttr, pUvAttr]) {
-      const quads = attr === hPosAttr || attr === hNormAttr || attr === hUvAttr ? hQuad : pQuad
-      attr.clearUpdateRanges()
-      if (quads === 0) continue
-      attr.addUpdateRange(0, quads * 4 * attr.itemSize)
-      attr.needsUpdate = true
-    }
-    hGeom.setDrawRange(0, hQuad * 6)
-    this.handrailMesh.visible = hQuad > 0
+    return () => {
+      // The bound includes a full deck in both directions. Upload only drawn vertices.
+      for (const attr of [hPosAttr, hNormAttr, hUvAttr, pPosAttr, pNormAttr, pUvAttr]) {
+        const quads = attr === hPosAttr || attr === hNormAttr || attr === hUvAttr ? hQuad : pQuad
+        attr.clearUpdateRanges()
+        if (quads === 0) continue
+        attr.addUpdateRange(0, quads * 4 * attr.itemSize)
+        attr.needsUpdate = true
+      }
+      hGeom.setDrawRange(0, hQuad * 6)
+      this.handrailMesh.visible = hQuad > 0
 
-    pGeom.setDrawRange(0, pQuad * 6)
-    this.postsMesh.visible = pQuad > 0
+      pGeom.setDrawRange(0, pQuad * 6)
+      this.postsMesh.visible = pQuad > 0
+    }
   }
 
   getDiagnosticsForTest(): {

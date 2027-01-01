@@ -1,6 +1,7 @@
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
-import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, type Steps } from '../core/slicedWork'
+import { InstanceStage } from '../core/instanceStage'
+import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, spareMs, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn,
@@ -89,7 +90,7 @@ import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS, legWaterY } from './legScape'
 import { crossingBreaksFence, portlandCrossingsVersion } from './crossings'
 import { hasOverheadLine } from './electrification'
-import { MAST_LAT_M, buildCatenaryMastGeometry, catenarySites } from './trackside/catenaryMast'
+import { MAST_LAT_M, buildCatenaryMastGeometry, catenarySiteSteps } from './trackside/catenaryMast'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -211,6 +212,9 @@ const NORTH_CHUNK = 1e8
 /** No fence stands this far past the switch. */
 const FORK_FENCE_GAP_M = 130
 const MAX_SNOW_FENCES = 260
+/** Past this share of the chunk a moving train keeps the work on hand. Roads and tracks that arrive then get their own build after the edge. */
+const PROPS_EDGE_NEAR = 0.6
+const PROPS_MOVING_MS = 3
 const MAX_CRAGS_PER_VARIANT = 300
 const TOTAL_RING0_CHUNKS = RING0_BACK_CHUNKS + RING0_AHEAD_CHUNKS + 1
 const STEPS_PER_CHUNK = 10
@@ -369,6 +373,16 @@ const SHORE_STEP_S = 1 / 45
 const BANK_GREEN = new THREE.Color('#2b3a22'), BANK_BARE = new THREE.Color('#4a4032'), BANK_SNOW = new THREE.Color('#8d99a4')
 
 /** One leg of the Portland route just past the switch at Allston. */
+interface PropsJob {
+  centerChunk: number
+  minChunk: number
+  frame: string
+  scene: string
+  origin: THREE.Vector3
+  steps: Steps<() => void>
+  show: (() => void) | null
+}
+
 interface ForkArm {
   leg: Leg
   origin: THREE.Vector3
@@ -429,12 +443,13 @@ export class WorldStreamer {
     hasOverhead: (s: number) => this.spline.portland?.overhead(s) ?? (this.spline.bostonDeparture || hasOverheadLine(s)),
     stationFence: (s: number, side: -1 | 1) => this.spline.portland?.stationFence(s, side) ?? false
   }
-  private tracksideRange: [number, number, number] | null = null
-  /** The tracks of a stop arrive after the fence, which may not stand on them. */
-  private fencedVersion = -1
+  private props: PropsJob | null = null
+  private shownProps: PropsJob | null = null
   private tracksideDisposed = false
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
+  private readonly stagedMasts: InstanceStage
+  private readonly stagedFences: InstanceStage
   private readonly cragGeomA: THREE.BufferGeometry
   private readonly cragGeomB: THREE.BufferGeometry
   private readonly cragMeshA: THREE.InstancedMesh
@@ -550,8 +565,6 @@ export class WorldStreamer {
   private get chunksAhead(): number { return this.windowHeading > 0 ? CHUNK_AHEAD_COUNT : CHUNK_BACK_COUNT }
   private get ring0Back(): number { return this.windowHeading > 0 ? RING0_BACK_CHUNKS : RING0_AHEAD_CHUNKS }
   private get ring0Ahead(): number { return this.windowHeading > 0 ? RING0_AHEAD_CHUNKS : RING0_BACK_CHUNKS }
-  private yardGantryVersion = yardGantriesVersion()
-  private overpassVersion = stationKitOverpassesVersion()
   private pendingCorridorStage: 0 | 3 | 4 = 0
   private pendingCorridorMeta: {
     centerChunk: number
@@ -781,6 +794,8 @@ export class WorldStreamer {
     this.fenceMesh.frustumCulled = false
     this.fenceMesh.receiveShadow = true
     this.fenceMesh.castShadow = false
+    this.stagedMasts = new InstanceStage(this.mastMesh)
+    this.stagedFences = new InstanceStage(this.fenceMesh)
 
     this.cragGeomA = extractFirstMeshGeometry(this.assets, 'boulder-crag-a', 1).geometry
     this.cragGeomB = extractFirstMeshGeometry(this.assets, 'boulder-crag-b', 2).geometry
@@ -814,7 +829,7 @@ export class WorldStreamer {
       if (this.tracksideDisposed) return
       this.trackside = new Trackside()
       this.pooledPropsGroup.add(...this.trackside.groups)
-      this.rebuildTrackside()
+      if (this.shownProps && Number.isFinite(this.lastCenterChunk)) this.rebuildPooledInstancesOnly(this.lastCenterChunk)
     })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
 
@@ -1933,7 +1948,6 @@ export class WorldStreamer {
     const tLine0 = performance.now()
     this.lineTracks.step(this.covered ? LOADING_SLICE_MS / 3 : LINE_TRACK_MS)
     this.lastTimings.lineTracksMs = performance.now() - tLine0
-    if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion() + roadClearanceVersion()) this.rebuildTrackside()
 
     // Never over the lower land that is still in view.
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
@@ -2069,7 +2083,7 @@ export class WorldStreamer {
 
       if (changed) {
         this.moveLineTracks(centerChunk)
-        // Stage 0 (this frame): Fast Ring 0 terrain +1 sliding-window update (~0.5ms!)
+        // Stage 0 (this frame): Ring 0 terrain +1 sliding-window update
         this.rebuildPooledTerrainOnly(centerChunk)
         // Amortize instanced props (Stage 3) and new chunk builds (Stage 4)!
         this.pendingCorridorStage = 3
@@ -2083,10 +2097,10 @@ export class WorldStreamer {
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
     } else if (this.pendingCorridorStage === 3 && this.pendingCorridorMeta) {
-      // Stage 3: Update pooled sleepers, catenary masts, snow fences & crags (~1.2ms)
+      // Stage 3: show the masts, fences, crags and trackside of the new window
       const tChunk0 = performance.now()
       const meta = this.pendingCorridorMeta
-      this.rebuildPooledInstancesOnly(meta.centerChunk, meta.minChunk, meta.maxChunk, atmosphereInfo.camera)
+      this.moveProps(meta.centerChunk, atmosphereInfo.camera)
       if (meta.pendingBuildChunks.length > 0) {
         this.pendingCorridorStage = 4
       } else {
@@ -2119,10 +2133,6 @@ export class WorldStreamer {
         if (meta.landmarksChanged) this.onChunksChanged?.()
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
-    } else if (this.yardGantryVersion !== yardGantriesVersion() || this.overpassVersion !== stationKitOverpassesVersion()) {
-      this.yardGantryVersion = yardGantriesVersion()
-      this.overpassVersion = stationKitOverpassesVersion()
-      this.rebuildPooledInstancesOnly(centerChunk, centerChunk - this.chunksBack, centerChunk + this.chunksAhead, atmosphereInfo.camera)
     } else if (atmosphereInfo.camera) {
       atmosphereInfo.camera.getWorldDirection(this.tmpCragCamDir)
       if (
@@ -2134,6 +2144,11 @@ export class WorldStreamer {
         this.packVisibleCrags(atmosphereInfo.camera)
         this.lastTimings.cragPackMs = performance.now() - tCrag0
       }
+    }
+    if (this.pendingCorridorStage !== 3) {
+      const tProps0 = performance.now()
+      this.stepProps(trainS, atmosphereInfo.speedMs ?? 0, tProps0 - tUpdateStart, atmosphereInfo.camera)
+      this.lastTimings.chunkRebuildMs += performance.now() - tProps0
     }
     this.lastTimings.miscMs = Math.max(
       0,
@@ -2256,7 +2271,7 @@ export class WorldStreamer {
     }
 
     void this.asyncCompile?.(this.chunksGroup, true)
-    this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, camera)
+    this.rebuildPooledCorridorProps(centerChunk, camera)
 
     yield
     yield* this.forestLod.rebuildSteps(trainS, focusSmp.pos, camera)
@@ -2274,11 +2289,9 @@ export class WorldStreamer {
    */
   private rebuildPooledCorridorProps(
     centerChunk: number,
-    minChunk: number,
-    maxChunk: number,
     camera?: THREE.Camera
   ): void {
-    this.rebuildPooledInstancesOnly(centerChunk, minChunk, maxChunk, camera)
+    this.rebuildPooledInstancesOnly(centerChunk, camera)
     this.rebuildPooledTerrainOnly(centerChunk)
     this.moveLineTracks(centerChunk)
     this.lineTracks.finish()
@@ -2456,13 +2469,77 @@ export class WorldStreamer {
     return leg && this.spline.portland ? this.spline.portland.onLeg(leg, fn) : fn()
   }
 
-  private rebuildPooledInstancesOnly(
-    centerChunk: number,
-    minChunk: number,
-    maxChunk: number,
-    camera?: THREE.Camera
-  ): void {
-    this.pooledPropsGroup.position.set(0, 0, 0)
+  private propsFrame(): string {
+    return `${this.spline.getRebaseVersion()}:${this.spline.getFrameVersion()}:${this.spline.portland?.leg}:${this.arms.length}`
+  }
+
+  /** Roads, tracks and bridges that arrived after a build may cut its fences and lines. */
+  private propsScene(): string {
+    return `${trackClearanceVersion()}:${roadClearanceVersion()}:${yardGantriesVersion()}:${stationKitOverpassesVersion()}`
+  }
+
+  private startProps(centerChunk: number): void {
+    const minChunk = centerChunk - this.chunksBack, maxChunk = centerChunk + this.chunksAhead
+    this.props = {
+      centerChunk, minChunk, frame: this.propsFrame(), scene: this.propsScene(), origin: this.spline.originOffset.clone(),
+      steps: this.pooledInstanceSteps(centerChunk, minChunk, maxChunk), show: null
+    }
+  }
+
+  private showProps(camera?: THREE.Camera): void {
+    const job = this.props!
+    job.show ??= finishSteps(job.steps)
+    job.show()
+    this.pooledPropsGroup.position.copy(job.origin).sub(this.spline.originOffset)
+    this.shownProps = job
+    this.props = null
+    this.cragsNeedRepack = true
+    this.packVisibleCrags(camera)
+  }
+
+  /** True if the work on hand fits the window of `centerChunk` as it is now. */
+  private propsFit(centerChunk: number): boolean {
+    const job = this.props
+    return job !== null && job.centerChunk === centerChunk && job.minChunk === centerChunk - this.chunksBack &&
+      job.frame === this.propsFrame() && (job.show !== null || job.origin.equals(this.spline.originOffset))
+  }
+
+  /** The window moved to `centerChunk`. Its props are ready as a rule: `stepProps` builds them while the train is still in the chunk before. */
+  private moveProps(centerChunk: number, camera?: THREE.Camera): void {
+    if (this.propsFit(centerChunk)) this.showProps(camera)
+    // At a turn the same places stay in view: only the far ends of the window change places.
+    else if (this.shownProps?.centerChunk === centerChunk && this.shownProps.frame === this.propsFrame()) this.startProps(centerChunk)
+    else this.rebuildPooledInstancesOnly(centerChunk, camera)
+  }
+
+  private stepProps(trainS: number, speedMs: number, usedMs: number, camera?: THREE.Camera): void {
+    const here = this.lastCenterChunk, shown = this.shownProps
+    if (!shown || shown.centerChunk !== here) return
+    const along = trainS / CHUNK_LENGTH_M - here, due = this.windowHeading > 0 ? along : 1 - along, next = here + this.windowHeading
+    const scene = this.propsScene(), edgeNear = due > PROPS_EDGE_NEAR && speedMs > PROPS_MOVING_MS
+    if (this.props && (!this.propsFit(this.props.centerChunk) || (this.props.scene !== scene && !edgeNear))) this.props = null
+    if (!this.props) {
+      const old = shown.scene !== scene || shown.minChunk !== here - this.chunksBack
+      this.startProps(old && !edgeNear ? here : next)
+    }
+    const job = this.props!
+    if (!job.show) {
+      const end = performance.now() + spareMs(usedMs, due)
+      do {
+        const step = job.steps.next()
+        if (step.done) job.show = step.value
+      } while (!job.show && performance.now() < end)
+    }
+    if (job.show && job.centerChunk === here) this.showProps(camera)
+  }
+
+  private rebuildPooledInstancesOnly(centerChunk: number, camera?: THREE.Camera): void {
+    this.startProps(centerChunk)
+    this.showProps(camera)
+  }
+
+  /** Builds out of view. Nothing changes on the screen before the function that this returns is called. */
+  private *pooledInstanceSteps(centerChunk: number, minChunk: number, maxChunk: number): Steps<() => void> {
 
     let mastCount = 0
     let fenceCount = 0
@@ -2485,7 +2562,8 @@ export class WorldStreamer {
     const cragMinChunk = centerChunk - 7
     const cragMaxChunk = centerChunk + 11
 
-    for (let idx = minChunk; idx <= maxChunk; idx++) {
+    for (let idx = Math.max(minChunk, cragMinChunk); idx <= Math.min(maxChunk, cragMaxChunk); idx++) {
+      yield
       const sStart = idx * CHUNK_LENGTH_M
       const sEnd = sStart + CHUNK_LENGTH_M
       const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
@@ -2507,6 +2585,7 @@ export class WorldStreamer {
         !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.unifiedSurface.getStopWorldPos())
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
+          yield
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
           if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT || legLineAt(s, 1)?.line.fieldFence === false || [0, 0.5, 1].some((f) => crossingBreaksFence(s + f * SNOW_FENCE_BAY_M))) continue
           const smp = this.spline.sampleLocal(s)
@@ -2521,15 +2600,15 @@ export class WorldStreamer {
           leftFlat.set(fwdFlat.z, 0, -fwdFlat.x).normalize()
           basis.makeBasis(leftFlat, up, fwdFlat)
           mat.copy(basis).setPosition(pos)
-          this.fenceMesh.setMatrixAt(fenceCount++, mat)
+          this.stagedFences.setMatrixAt(fenceCount++, mat)
         }
       }
 
       // Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
-      if (idx >= cragMinChunk && idx <= cragMaxChunk) for (const { key, leg } of this.legsInChunk(idx)) if (!this.cragChunkCache.has(key)) this.onLeg(leg, () => {
+      for (const { key, leg } of this.legsInChunk(idx)) if (!this.cragChunkCache.has(key)) {
         const items: CachedCragItem[] = []
         const candidateRocks = 22, seed = sceneryIndex(idx, CHUNK_LENGTH_M)
-        for (let i = 0; i < candidateRocks; i++) {
+        const placeRock = (i: number): void => {
           const r1 = hash2D(seed * 9.31 + i * 1.37, 21.1)
           const r2 = hash2D(seed * 4.17 + i * 2.29, 33.7)
           const r3 = hash2D(seed * 6.91 + i * 0.87, 47.3)
@@ -2540,36 +2619,36 @@ export class WorldStreamer {
           const minLat = side > 0 ? 11.4 : 8.2
           const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
-          if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
-          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s)) continue
+          if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) return
+          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s)) return
           const smp = this.spline.sampleLocal(s)
           // Never float boulders over/near a tunnel portal cut where the Ring 0 mesh drops away.
-          if (smp.tunnelFactor > 0.25) continue
+          if (smp.tunnelFactor > 0.25) return
           const platLat = lateral * -getStationPlatformSideAtS(s)
-          if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
-          if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) continue
+          if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) return
+          if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) return
           const segIdx = getLegAtDistance(s).segIndex
           const crS = getSegmentLevelCrossingS(segIdx)
-          if (crS !== null && Math.abs(s - crS) < 24 && Math.abs(lateral) < 32) continue
+          if (crS !== null && Math.abs(s - crS) < 24 && Math.abs(lateral) < 32) return
 
           if (leg) {
             const land = this.unifiedSurface.evaluateWorldSurface(smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral)
-            if (land.leg && (land.leg !== leg || Math.abs(land.lateralM) < minLat)) continue
+            if (land.leg && (land.leg !== leg || Math.abs(land.lateralM) < minLat)) return
           }
 
-          if (this.unifiedSurface.paved(smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral)) continue
+          if (this.unifiedSurface.paved(smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral)) return
 
           const groundTri = this.unifiedSurface.sampleRing0TriangleHeight(s, lateral)
           const y = groundTri.y
-          if (smp.fjordWeight > 0.25 && y < -0.5) continue
+          if (smp.fjordWeight > 0.25 && y < -0.5) return
           const waterY = legWaterY(s)
-          if (Number.isFinite(waterY) && y <= waterY + 0.4) continue
+          if (Number.isFinite(waterY) && y <= waterY + 0.4) return
 
           const slopeApprox = groundTri.slope
           const land = legScapeCover(s, lateral)
-          if (land && (land.lake || slopeApprox < 0.3)) continue
+          if (land && (land.lake || slopeApprox < 0.3)) return
           const isHeadland = smp.fjordWeight > 0.25 && y < 4.5
-          if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) continue
+          if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) return
 
           const sc = slopeApprox > 0.36 ? 1.25 + r3 * 2.5 : 0.78 + r3 * 1.75
           const footR = sc * 2.0
@@ -2578,15 +2657,15 @@ export class WorldStreamer {
             for (const [ds, dl] of [[-footR, 0], [footR, 0], [0, -footR], [0, footR]] as const) {
               if (legScapeCover(s + ds, lateral + dl)?.lake) { overWater = true; break }
             }
-            if (overWater) continue
+            if (overWater) return
           }
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
           const rx = smp.worldPos.x + smp.flatRight.x * lateral
           const rz = smp.worldPos.z + smp.flatRight.z * lateral
-          if (insideStationKitCity(s, rx, rz, this.unifiedSurface.getStopWorldPos())) continue
-          if (legHousesNear(s, s)?.near(rx, rz, sc * 2.8 + 2.0)) continue
+          if (insideStationKitCity(s, rx, rz, this.unifiedSurface.getStopWorldPos())) return
+          if (legHousesNear(s, s)?.near(rx, rz, sc * 2.8 + 2.0)) return
           const py = y - embedDepth
           quat.setFromAxisAngle(up, r2 * Math.PI * 2)
           scale.set(sc * (0.95 + r1 * 0.32), sc * (1.08 + r4 * 0.52), sc * (0.92 + r2 * 0.28))
@@ -2602,12 +2681,16 @@ export class WorldStreamer {
             radius: sc * 2.8 + 2.0
           })
         }
+        for (let i = 0; i < candidateRocks; i++) {
+          yield
+          this.onLeg(leg, () => placeRock(i))
+        }
         this.cragChunkCache.set(key, items)
-      })
+      }
     }
 
     // One mast beside each track; the wires of the lazy trackside chunk hang on the same places.
-    for (const { smp, right } of catenarySites(this.tracksideCtx, centerS - CATENARY_BACK_M, centerS + CATENARY_AHEAD_M)) {
+    for (const { smp, right } of yield* catenarySiteSteps(this.tracksideCtx, centerS - CATENARY_BACK_M, centerS + CATENARY_AHEAD_M)) {
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
       leftFlat.crossVectors(up, fwdFlat).normalize()
       for (const side of right === null ? [1] : [1, -1]) {
@@ -2618,30 +2701,16 @@ export class WorldStreamer {
           leftFlat.negate()
           fwdFlat.negate()
         }
-        this.mastMesh.setMatrixAt(mastCount++, basis.makeBasis(leftFlat, up, fwdFlat).setPosition(pos))
+        this.stagedMasts.setMatrixAt(mastCount++, basis.makeBasis(leftFlat, up, fwdFlat).setPosition(pos))
       }
     }
 
-    this.mastMesh.count = mastCount
-    this.mastMesh.visible = mastCount > 0
-    if (mastCount > 0) this.mastMesh.instanceMatrix.needsUpdate = true
-
-    this.fenceMesh.count = fenceCount
-    this.fenceMesh.visible = fenceCount > 0
-    if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
-
-    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, centerS]
-    this.rebuildTrackside()
-
-    this.cragsNeedRepack = true
-    this.packVisibleCrags(camera)
-  }
-
-  private rebuildTrackside(): void {
-    if (!this.trackside || !this.tracksideRange) return
-    const [from, to, centerS] = this.tracksideRange
-    this.trackside.rebuild(from, to, this.tracksideCtx, centerS)
-    this.fencedVersion = trackClearanceVersion() + roadClearanceVersion()
+    const trackside = this.trackside && (yield* this.trackside.rebuildSteps(minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, this.tracksideCtx, centerS))
+    return () => {
+      this.stagedMasts.show(mastCount)
+      this.stagedFences.show(fenceCount)
+      trackside?.()
+    }
   }
 
   private packVisibleCrags(camera?: THREE.Camera): void {

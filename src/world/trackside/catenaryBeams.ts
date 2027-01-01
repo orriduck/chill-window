@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { beamSites, type BeamSite, type BeamStyle } from './catenaryBeamSites'
+import { InstanceStage } from '../../core/instanceStage'
+import { finishSteps, type Steps } from '../../core/slicedWork'
+import { beamSiteSteps, type BeamSite, type BeamStyle } from './catenaryBeamSites'
 import { CONTACT_Y, MESSENGER_Y, type CatenaryLine } from './catenaryMast'
 import { box, cyl, insulator, tube } from './paintedParts'
 
@@ -78,6 +80,7 @@ export class CatenaryBeams {
   private readonly material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.25 })
   private readonly parts: Record<BeamStyle, { leg: THREE.InstancedMesh; panel: THREE.InstancedMesh }>
   private readonly hangers: THREE.InstancedMesh
+  private readonly staged = new Map<THREE.InstancedMesh, InstanceStage>()
 
   constructor() {
     this.group.name = 'CatenaryBeams'
@@ -90,6 +93,7 @@ export class CatenaryBeams {
       m.frustumCulled = false
       m.receiveShadow = true
       this.group.add(m)
+      this.staged.set(m, new InstanceStage(m))
       return m
     }
     this.parts = {
@@ -100,17 +104,22 @@ export class CatenaryBeams {
   }
 
   rebuild(centerS: number, line: CatenaryLine): void {
-    const all = [...Object.values(this.parts).flatMap(({ leg, panel }) => [leg, panel]), this.hangers]
-    for (const m of all) m.count = 0
+    finishSteps(this.rebuildSteps(centerS, line))()
+  }
+
+  *rebuildSteps(centerS: number, line: CatenaryLine): Steps<() => void> {
+    const counts = new Map<InstanceStage, number>([...this.staged.values()].map((stage) => [stage, 0]))
     const m = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3()
     const put = (mesh: THREE.InstancedMesh, { smp }: BeamSite, lat: number, stretch = 1, turn = 1) => {
-      if (mesh.count >= mesh.instanceMatrix.count) return
+      const stage = this.staged.get(mesh)!, n = counts.get(stage)!
+      if (n >= stage.max) return
       x.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(turn)
       z.crossVectors(x, up)
       m.makeBasis(x.multiplyScalar(stretch), up, z).setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y, smp.pos.z + smp.flatRight.z * lat)
-      mesh.setMatrixAt(mesh.count++, m)
+      stage.setMatrixAt(n, m)
+      counts.set(stage, n + 1)
     }
-    for (const site of beamSites(line, centerS - BACK_M, centerS + AHEAD_M)) {
+    for (const site of yield* beamSiteSteps(line, centerS - BACK_M, centerS + AHEAD_M)) {
       const { leg, panel } = this.parts[site.style], [from, to] = site.legs, n = Math.max(1, Math.round((to - from) / PANEL_M)), stretch = (to - from) / n / PANEL_M
       put(leg, site, from)
       put(leg, site, to)
@@ -118,10 +127,7 @@ export class CatenaryBeams {
       put(this.hangers, site, 0, 1, -1)
       if (site.right !== null) put(this.hangers, site, site.right)
     }
-    for (const mesh of all) {
-      mesh.visible = mesh.count > 0
-      if (mesh.count) mesh.instanceMatrix.needsUpdate = true
-    }
+    return () => { for (const [stage, n] of counts) stage.show(n) }
   }
 
   dispose(): void {

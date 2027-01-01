@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu'
+import { InstanceStage, type InstanceSink } from '../../core/instanceStage'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { borderCrossingsInRange, type BorderCrossingSpec } from '../borderCrossing'
 import { bridgeUnderLine } from '../crossings'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
@@ -76,6 +78,7 @@ export class BorderCrossingStructures {
   private readonly boxes: THREE.InstancedMesh
   private readonly tapers: THREE.InstancedMesh
   private readonly discs: THREE.InstancedMesh
+  private readonly staged: Record<'boxes' | 'tapers' | 'discs', InstanceStage>
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly metalMat: THREE.MeshStandardNodeMaterial
   private readonly boxGeom = new THREE.BoxGeometry(1, 1, 1)
@@ -107,10 +110,11 @@ export class BorderCrossingStructures {
     this.tapers = makePooledMesh(this.taperGeom, this.metalMat, MAX_TAPERS, 'BorderCrossingObelisks')
     this.discs = makePooledMesh(this.discGeom, this.metalMat, MAX_DISCS, 'BorderCrossingInsulators')
     this.group.add(this.boxes, this.tapers, this.discs)
+    this.staged = { boxes: new InstanceStage(this.boxes), tapers: new InstanceStage(this.tapers), discs: new InstanceStage(this.discs) }
   }
 
   private put(
-    mesh: THREE.InstancedMesh,
+    mesh: InstanceSink,
     index: number,
     max: number,
     x: number,
@@ -153,6 +157,11 @@ export class BorderCrossingStructures {
   }
 
   rebuild(minS: number, maxS: number, ctx: BorderStructureContext): void {
+    finishSteps(this.rebuildSteps(minS, maxS, ctx))()
+  }
+
+  *rebuildSteps(minS: number, maxS: number, ctx: BorderStructureContext): Steps<() => void> {
+    const { boxes, tapers, discs } = this.staged
     const lo = minS - BORDER_QUERY_PAD_M
     const hi = maxS + BORDER_QUERY_PAD_M
     const crossings = borderCrossingsInRange(lo, hi, this.rangeScratch)
@@ -171,6 +180,7 @@ export class BorderCrossingStructures {
           const worldBorderS = lap * GLOBAL_LOOP_LENGTH_M + spec.borderS
           if (worldBorderS < lo || worldBorderS > hi) continue
 
+          yield
           const borderSmp = ctx.sampleLocal(worldBorderS)
           const t2Lat = ctx.track2LateralM(worldBorderS)
           const oneTrack = t2Lat < SINGLE_TRACK_M || surveyedSecondTrackDrop(worldBorderS) > 0
@@ -189,17 +199,17 @@ export class BorderCrossingStructures {
               this.setWorldBase(wx, gy - 0.12, wz, obSmp, -spec.slashAngleRad)
 
               // Stepped granite base plinth + pedestal + bronze plaque bands
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.22, 0, 1.18, 0.44, 1.18, C_GRANITE_PLINTH)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.60, 0, 0.84, 0.34, 0.84, C_GRANITE_BODY)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.18, 0.26, 0.28, 0.20, 0.04, C_BRASS_PLAQUE)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.18, -0.26, 0.28, 0.20, 0.04, C_BRASS_PLAQUE)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 0.22, 0, 1.18, 0.44, 1.18, C_GRANITE_PLINTH)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 0.60, 0, 0.84, 0.34, 0.84, C_GRANITE_BODY)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 1.18, 0.26, 0.28, 0.20, 0.04, C_BRASS_PLAQUE)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 1.18, -0.26, 0.28, 0.20, 0.04, C_BRASS_PLAQUE)
               // Tapered granite die + dark cast-iron IBC obelisk shaft + cap pyramidion
-              nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 1.24, 0, 0.44, 0.96, 0.44, C_GRANITE_LIGHT)
-              nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 2.52, 0, 0.24, 1.68, 0.24, C_CAST_IRON)
-              nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 3.48, 0, 0.15, 0.26, 0.15, C_BRASS_PLAQUE)
+              nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 1.24, 0, 0.44, 0.96, 0.44, C_GRANITE_LIGHT)
+              nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 2.52, 0, 0.24, 1.68, 0.24, C_CAST_IRON)
+              nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 3.48, 0, 0.15, 0.26, 0.15, C_BRASS_PLAQUE)
               // Twin witness bollards flanking the obelisk along the trackside
-              nDisc = this.put(this.discs, nDisc, MAX_DISCS, 0, 0.36, -1.65, 0.12, 0.72, 0.12, C_GRANITE_BODY)
-              nDisc = this.put(this.discs, nDisc, MAX_DISCS, 0, 0.36, 1.65, 0.12, 0.72, 0.12, C_GRANITE_BODY)
+              nDisc = this.put(discs, nDisc, MAX_DISCS, 0, 0.36, -1.65, 0.12, 0.72, 0.12, C_GRANITE_BODY)
+              nDisc = this.put(discs, nDisc, MAX_DISCS, 0, 0.36, 1.65, 0.12, 0.72, 0.12, C_GRANITE_BODY)
             }
 
             // 2. Ridge Repeater IBC line monuments marching straight along The Slash
@@ -207,6 +217,7 @@ export class BorderCrossingStructures {
               const dist = REPEATER_LATS_M[ri]
               if (dist > spec.slashReachM - 16) continue
               for (const side of [-1, 1] as const) {
+                yield
                 const lat = side * dist
                 const mS = worldBorderS + lat * tanSlash
                 const mSmp = ctx.sampleLocal(mS)
@@ -215,9 +226,9 @@ export class BorderCrossingStructures {
                 const wz = mSmp.pos.z + mSmp.flatRight.z * lat
                 this.setWorldBase(wx, gy - 0.18, wz, mSmp, -spec.slashAngleRad)
 
-                nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.24, 0, 0.78, 0.48, 0.78, C_GRANITE_PLINTH)
-                nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 1.18, 0, 0.28, 1.48, 0.28, C_GRANITE_LIGHT)
-                nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 2.02, 0, 0.17, 0.24, 0.17, C_CAST_IRON)
+                nBox = this.put(boxes, nBox, MAX_BOXES, 0, 0.24, 0, 0.78, 0.48, 0.78, C_GRANITE_PLINTH)
+                nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 1.18, 0, 0.28, 1.48, 0.28, C_GRANITE_LIGHT)
+                nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 2.02, 0, 0.17, 0.24, 0.17, C_CAST_IRON)
               }
             }
           } else if (spec.style === 'open-rail') {
@@ -229,10 +240,10 @@ export class BorderCrossingStructures {
               const wz = borderSmp.pos.z + borderSmp.flatRight.z * lat
               this.setWorldBase(wx, gy - 0.1, wz, borderSmp)
 
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.18, 0, 0.92, 0.36, 0.92, C_GRANITE_PLINTH)
-              nTaper = this.put(this.tapers, nTaper, MAX_TAPERS, 0, 1.1, 0, 0.34, 1.48, 0.34, C_GRANITE_BODY)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.05, 0.2, 0.26, 0.18, 0.04, C_BRASS_PLAQUE)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.05, -0.2, 0.26, 0.18, 0.04, C_BRASS_PLAQUE)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 0.18, 0, 0.92, 0.36, 0.92, C_GRANITE_PLINTH)
+              nTaper = this.put(tapers, nTaper, MAX_TAPERS, 0, 1.1, 0, 0.34, 1.48, 0.34, C_GRANITE_BODY)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 1.05, 0.2, 0.26, 0.18, 0.04, C_BRASS_PLAQUE)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 1.05, -0.2, 0.26, 0.18, 0.04, C_BRASS_PLAQUE)
             }
           } else if (spec.style === 'river-bridge') {
             // Parapet boundary plaques flanking mid-bridge span
@@ -243,8 +254,8 @@ export class BorderCrossingStructures {
               const wz = borderSmp.pos.z + borderSmp.flatRight.z * lat
               this.setWorldBase(wx, borderSmp.pos.y + (mount?.upM ?? 0), wz, borderSmp)
 
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.88, 0, 0.18, 1.76, 0.92, C_GRANITE_BODY)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.28, 0.0, 0.22, 0.52, 0.64, C_BRASS_PLAQUE)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 0.88, 0, 0.18, 1.76, 0.92, C_GRANITE_BODY)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 1.28, 0.0, 0.22, 0.52, 0.64, C_BRASS_PLAQUE)
             }
           } else {
             // Subsea tunnel: bore-wall boundary stripe plaques (no sky obelisk / slash repeaters)
@@ -254,8 +265,8 @@ export class BorderCrossingStructures {
               const wz = borderSmp.pos.z + borderSmp.flatRight.z * lat
               this.setWorldBase(wx, borderSmp.pos.y, wz, borderSmp)
 
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 2.15, -0.32, 0.08, 1.85, 0.42, C_TUNNEL_STRIPE_A)
-              nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 2.15, 0.32, 0.08, 1.85, 0.42, C_TUNNEL_STRIPE_B)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 2.15, -0.32, 0.08, 1.85, 0.42, C_TUNNEL_STRIPE_A)
+              nBox = this.put(boxes, nBox, MAX_BOXES, 0, 2.15, 0.32, 0.08, 1.85, 0.42, C_TUNNEL_STRIPE_B)
             }
           }
 
@@ -281,15 +292,15 @@ export class BorderCrossingStructures {
 
                 // Galvanized parallel bridge bar + dual vertical drop hangers spanning contact & messenger wires
                 const ringCol = isMid ? C_INSULATOR_PORCELAIN : C_INSULATOR_RING
-                nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.06, 0, 0.14, 0.07, 1.72, C_INSULATOR_STEEL)
-                nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.42, -0.68, 0.04, 0.72, 0.04, C_INSULATOR_STEEL)
-                nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.42, 0.68, 0.04, 0.72, 0.04, C_INSULATOR_STEEL)
+                nBox = this.put(boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.06, 0, 0.14, 0.07, 1.72, C_INSULATOR_STEEL)
+                nBox = this.put(boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.42, -0.68, 0.04, 0.72, 0.04, C_INSULATOR_STEEL)
+                nBox = this.put(boxes, nBox, MAX_BOXES, 0, CONTACT_WIRE_Y + 0.42, 0.68, 0.04, 0.72, 0.04, C_INSULATOR_STEEL)
                 // Porcelain ribbed insulator discs along contact wire and messenger wire
                 for (let di = -2; di <= 2; di++) {
                   const dz = di * 0.26
                   const isEdge = Math.abs(di) === 2
                   nDisc = this.put(
-                    this.discs,
+                    discs,
                     nDisc,
                     MAX_DISCS,
                     0,
@@ -302,7 +313,7 @@ export class BorderCrossingStructures {
                     true
                   )
                   nDisc = this.put(
-                    this.discs,
+                    discs,
                     nDisc,
                     MAX_DISCS,
                     0,
@@ -322,17 +333,10 @@ export class BorderCrossingStructures {
       }
     }
 
-    for (const [mesh, count] of [
-      [this.boxes, nBox],
-      [this.tapers, nTaper],
-      [this.discs, nDisc]
-    ] as const) {
-      mesh.count = count
-      mesh.visible = count > 0
-      if (count > 0) {
-        mesh.instanceMatrix.needsUpdate = true
-        mesh.instanceColor!.needsUpdate = true
-      }
+    return () => {
+      boxes.show(nBox)
+      tapers.show(nTaper)
+      discs.show(nDisc)
     }
   }
 

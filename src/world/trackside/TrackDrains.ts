@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float, fract, fwidth, abs, mix, smoothstep, uv } from 'three/tsl'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { tslNoise2D } from '../../core/tslNoise'
 import { worldXZ } from '../../core/worldAnchor'
 import { countryAtS } from '../GlobalRailNetwork'
@@ -62,6 +63,10 @@ export class TrackDrains {
   }
 
   rebuild(centerS: number, ctx: RailwayContinuityContext): void {
+    finishSteps(this.rebuildSteps(centerS, ctx))()
+  }
+
+  *rebuildSteps(centerS: number, ctx: RailwayContinuityContext): Steps<() => void> {
     const s0 = Math.floor((centerS - REACH_M) / STEP_M) * STEP_M, s1 = centerS + REACH_M, ground = ctx.sampleGroundY
     let quads = 0
     const runs: Row[][] = []
@@ -69,6 +74,7 @@ export class TrackDrains {
       let run: Row[] = []
       const close = () => { if (run.length > MIN_STEPS) runs.push(run); run = [] }
       for (let s = s0; s <= s1; s += STEP_M) {
+        yield
         const smp = ctx.sampleLocal(s), lat = side < 0 ? -LAT_M : ctx.track2LateralM(s) + LAT_M
         const open = isAlpine(s) && smp.tunnelFactor < 0.05 && smp.viaductFactor < 0.05 && smp.stationFactor < 0.05 && !ctx.nearLevelCrossing?.(s) && !ctx.isTerminusReturn?.(s)
         const y = open ? ground(smp, lat) : 0
@@ -79,10 +85,12 @@ export class TrackDrains {
       close()
     }
     for (const run of runs) for (let i = 1; i < run.length; i++) for (let f = 0; f < FACES && quads < MAX_QUADS; f++) this.quad(quads++, run[i - 1], run[i], f, s0)
-    const g = this.mesh.geometry
-    g.setDrawRange(0, quads * 6)
-    this.mesh.visible = quads > 0
-    if (quads) for (const name of ['position', 'normal', 'color', 'uv']) g.getAttribute(name).needsUpdate = true
+    return () => {
+      const g = this.mesh.geometry
+      g.setDrawRange(0, quads * 6)
+      this.mesh.visible = quads > 0
+      if (quads) for (const name of ['position', 'normal', 'color', 'uv']) g.getAttribute(name).needsUpdate = true
+    }
   }
 
   private quad(q: number, p: Row, n: Row, f: number, s0: number): void {
