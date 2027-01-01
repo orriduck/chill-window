@@ -44,15 +44,14 @@ export const CROSSINGS = {
     [2.5, 5, 24250, 14, -0.2, 24265, 15.5, -0.2, 24274, 24.5, 0.5],
     [3, 6, 29372, -11.5, -5.1, 29398, -12, -4.9, 29421, -11.5, -4.7, 29455, -12, -1.8, 29485, -12, 0.1],
     [3, 6, 65010, -9, -1.2, 65045, -9, 0.8, 65085, -9, 0.2],
-    // B197 beside the rail at St. Anton stays level above the underpass loop (basemap.at orthophoto).
-    [1.5, 2.8, 94040, -12.5, -0.2, 94065, -12.5, -0.2, 94098, -12.5, -0.2],
+    // Flatten B197 abutment banks only (leaving s94052..s94092 open at -5 m under the bridge deck).
+    [4, 7, 94025, -13, 0.3, 94042, -13, 0.3],
+    [4, 7, 94098, -13, 0.3, 94128, -13, 0.3],
     // Lanes beside the Inn.
     [2, 4, 125290, 14.5, -1.8, 125325, 14.5, -1.9, 125355, 14.5, -1.8],
     [5, 14, 125508, -10, -1, 125528, -10, -1, 125560, -13.5, -1.2, 125573.5, -10, -1, 125626, -10.5, -1, 125671, -13, -1.2],
     // Canal crossing eastern bank.
     [5, 9, 131359, -12, -0.5, 131381, -12, -0.5],
-    // Inn valley lane descending to under:c6 (basemap.at orthophoto).
-    [3, 6, 141250, 14, -0.8, 141265, 14, -1.9, 141285, 16, -3.0, 141320, 18.5, -4.3],
     // Track on the dry bank under the Ötztaler Ache viaduct.
     [5, 12, 142829, 25, -12.7, 142832, 20, -12.9, 142833, 16, -13.2, 142835, 10, -13.6],
     // Inntalradweg below the L236 and on either bank of the canal.

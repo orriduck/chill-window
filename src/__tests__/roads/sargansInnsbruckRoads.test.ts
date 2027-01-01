@@ -1,11 +1,12 @@
 import { beforeAll, expect, it } from 'vitest'
 import { CROSSINGS } from '../../generated/lines/sargans-innsbruck/crossings'
+import { ROADS } from '../../generated/lines/sargans-innsbruck/roads'
 import { GLOBAL_LEGS, getStationStopS } from '../../world/GlobalRailNetwork'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
 import { decodeCrossings, resetCrossings } from '../../world/crossings'
 import { legLineAt, loadScapes } from '../../world/legScape'
-import { roadGround } from '../../world/stations/legRoads'
+import { decodeRoads, roadGround } from '../../world/stations/legRoads'
 
 let baseS = 0
 let toGame: (m: number) => number
@@ -60,10 +61,13 @@ it('keeps parallel streets level across narrow stream-culvert bridges', () => {
   }
 })
 
-it('keeps B197 beside the rail at St. Anton and parallel underpass shoulders smoothly graded', () => {
-  // B197 (Arlbergstraße) stays level above the underpass loop while the rail stays untouched.
-  for (const m of [94045, 94065, 94095]) {
-    expect(Math.abs(sampleRel(m, -12.5) - -0.2)).toBeLessThan(0.8)
+it('keeps B197 bridged over the open underpass loop at St. Anton and parallel shoulders smoothly graded', () => {
+  // B197 (Arlbergstraße) bridges over under:c5 while leaving the paved underpass open underneath.
+  const b197 = decodeRoads(ROADS).roads.find((r) => r.cls === 2 && Math.abs(r.from - 94041.5) < 1 && Math.abs(r.to - 94120.5) < 1)
+  expect(b197?.bridge).toBe(true)
+  expect(sampleRel(94075, -12.5)).toBeLessThan(-4.5)
+  for (const m of [94035, 94115]) {
+    expect(Math.abs(sampleRel(m, -13) - 0.3)).toBeLessThan(0.8)
   }
   // Parallel street shoulders at km 28.83, 29.37..29.48, 65.05, 125.30, and 165.45 grade without vertical drops.
   const ramps: readonly (readonly [number, number, number, number, number])[] = [
