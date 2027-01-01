@@ -58,7 +58,7 @@ it('leaves 14th, 13th, both directions of 7th and Pierce open under the Omaha ma
 it('keeps Omaha roads below the banks all the way to their junctions', () => {
   const stop = getStationStopS(getStationIndexById('omaha'))
   for (const [along, right, drop] of [[-476, -80, 7.6], [-528, 13.5, 7.3], [-384.5, -64, 6.9],
-    [224, -146, 10], [231, -147, 9.9], [642.5, -60, 10.5]]) {
+    [224, -146, 10], [231, -147, 9.9], [356.7, 30.6, 2.9], [642.5, -60, 10.5]]) {
     const road = applyCrossings(0, stop + along, right, 0)
     expect(road, 'cut at ' + along).toBeLessThanOrEqual(-drop)
     expect(road, 'road support at ' + along).toBeGreaterThan(-drop - 0.6)
@@ -112,3 +112,39 @@ it('carries both South 10th Street sidewalks over the Omaha tracks at road heigh
   expect(Math.min(...heights)).toBeGreaterThan(5.5)
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.5)
 }, 30_000)
+
+it('leaves a continuous walk beneath the Burlington landing beside the stairs', () => {
+  const { kit, placer, ex } = omaha()
+  const streets = newAcc()
+  Array.from(buildRoads(kit, placer, ex, streets, 1000, { roadGraph: loadStationRoadGraph('omaha'), omitCorridorRoads: true }))
+  const { fx, fz, lx, lz } = placer
+  const point = (along: number, left: number, y: number) => new Vector3(along * fx + left * lx, y, along * fz + left * lz)
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
+  const walk = new Ray(point(10, -69.8, 1.2), new Vector3(fx, 0, fz))
+  const overhead = new Ray(point(12.8, -69.8, 1.2), new Vector3(0, 1, 0))
+  let soffit = Infinity
+  for (let i = 0; i < streets.idx.length; i += 3) {
+    a.fromArray(streets.pos, 3 * streets.idx[i])
+    b.fromArray(streets.pos, 3 * streets.idx[i + 1])
+    c.fromArray(streets.pos, 3 * streets.idx[i + 2])
+    if (walk.intersectTriangle(a, b, c, false, hit)) expect(hit.distanceTo(walk.origin)).toBeGreaterThan(14)
+    if (overhead.intersectTriangle(a, b, c, true, hit)) soffit = Math.min(soffit, hit.y)
+  }
+  expect(soffit).toBeGreaterThan(4)
+  expect(soffit).toBeLessThan(4.8)
+}, 30_000)
+
+it('carries both UP tracks above the Missouri without filling the river with ballast', () => {
+  const { kit, placer, ex } = omaha()
+  const graph = {} as KitTrackGraph
+  Array.from(buildKitTrackGraph(kit.rails, placer, ex, 2000, graph, [], kit.railDecks))
+  const river = graph.runs.map(run => run.pts.filter(p => {
+    const along = p.x * placer.fx + p.z * placer.fz, left = p.x * placer.lx + p.z * placer.lz
+    return along > 920 && along < 990 && left > 150 && left < 190
+  })).filter(points => points.length > 0)
+  expect(river).toHaveLength(2)
+  for (const p of river.flat()) {
+    expect(p.y - placer.ground(p.x, p.z).high).toBeGreaterThan(7)
+    expect(p.toe).toBeGreaterThanOrEqual(-0.55)
+  }
+}, 20_000)

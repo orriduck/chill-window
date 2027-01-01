@@ -37,7 +37,7 @@ def passage(rows, rail, span, width, cls, sections, walks=(), divided=False):
                      dict(pts=pts, mid=mid, lo=0, hi=len(pts)-1, stairs=(False, False))))
 
 
-def write(name, rows, start, end, origin=0):
+def write(name, rows, start, end, origin=0, cross_streets=()):
     for c, r in rows:
         r["pts"][:, 0] += origin
         c["s"] += origin
@@ -63,6 +63,10 @@ def write(name, rows, start, end, origin=0):
         pts = r["pts"].copy()
         pts[:, 2] -= 0.25
         grades.append([flat, flat + 28, *pts.round(2).ravel().tolist()])
+    for rail, sections in cross_streets:
+        pts = np.array(sections, dtype=float)
+        pts[:, 2] -= rail + 0.25
+        grades.append([8, 23, *pts.round(2).ravel().tolist()])
     block = re.search(r"  roadGrades: \[\n(.*?)  \],\n", text, re.S)
     previous = block[1].splitlines() if block else []
     keep = [line for line in previous if not start < json.loads(line.strip().rstrip(","))[2] < end]
@@ -107,4 +111,13 @@ if __name__ == "__main__":
     passage(east, 314.0, [581, 622], 6, 6, [
         (642.5, -60, 303.5), (632, -44.5, 304.8), (616, -21, 306.7),
         (600, 0, 308.2), (592.5, 9.5, 308.9), (580, 24, 310.3)])
-    write("omaha-osceola", east, 200, 700)
+    # The street through the south junction climbs more slowly than
+    # the bank. Continue the measured cut to the flat shoulders on both
+    # sides so the terrain does not cover the east arm beyond the lights.
+    cross_street = (315.1, [
+        (253.3, 67.8, 314.8), (266.3, 62.5, 314), (282, 55.2, 312.7),
+        (301.5, 48.4, 311.5), (307, 46, 311.3), (312.5, 44.8, 311.5),
+        (329.3, 39.1, 311.7), (347.1, 33.7, 312), (356.7, 30.6, 312.2),
+        (365.6, 27.7, 312.6), (376.9, 24.7, 313.1), (385.4, 20.9, 313.6),
+        (393.9, 17.2, 314.2)])
+    write("omaha-osceola", east, 200, 700, cross_streets=[cross_street])

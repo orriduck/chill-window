@@ -1015,7 +1015,10 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (opts.homes && !glass && kind !== KIND_CHURCH && kind !== KIND_MUSEUM && kind !== KIND_TRAIN_STATION && !kit.apartmentFronts?.[i]) {
       acc = opts.homes({ ...ob, xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? ringAcc
     }
-    const untaggedPitch = roof === 0 && (na
+    // The bridge enters the 8 m Burlington annex at +5.3 m. A procedural
+    // residential gable would put the doorway above the eaves.
+    const burlingtonAnnex = kit.id === 'omaha' && row[5] === 26 && row[6] === -521
+    const untaggedPitch = !burlingtonAnnex && roof === 0 && (na
       ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
       : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
@@ -4852,6 +4855,35 @@ function* omahaAccess(placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: n
       [133.3, 13.6], [186, 9.7], [210.4, 9.2], [230.1, 6.6], [237.8, 6.6]
     ] }
   ], maxDistM, ROAD_STEP_NEAR_M, { skirts: true })
+  // Closed sections for the soffits seen from the lower roads and the
+  // inclined stringers. box() is open underneath.
+  const steel = rgb(0x39464c), concrete = rgb(0x87837b)
+  const member = (x: number, z: number, ux: number, uz: number, length: number, width: number,
+    y: number, depth: number, colour: typeof steel, rise = 0) => {
+    const centre = [x + ux * length / 2, y + (rise - depth) / 2, z + uz * length / 2]
+    const end = (t: number) => [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([side, down]) => [
+      x + ux * t * length - uz * side * width / 2, y + t * rise - down * depth, z + uz * t * length + ux * side * width / 2
+    ])
+    const a = end(0), b = end(1)
+    const face = (p: number[], q: number[], r: number[], s: number[]) => {
+      tri(acc, [p, q, r], colour, SURF_PLAIN, centre)
+      tri(acc, [r, s, p], colour, SURF_PLAIN, centre)
+    }
+    face(a[0], a[1], a[2], a[3])
+    face(b[0], b[1], b[2], b[3])
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      face(a[i], b[i], b[j], a[j])
+    }
+  }
+  const guard = (x: number, z: number, ux: number, uz: number, length: number, y: number, rise = 0) => {
+    const count = Math.ceil(length / 2.5)
+    for (let i = 0; i <= count; i++) {
+      const t = i / count, foot = y + rise * t
+      box(acc, x + ux * length * t, z + uz * length * t, ux, uz, 0.05, 0.05, foot - 0.1, foot + 1, steel, SURF_PLAIN)
+    }
+    for (const h of [0.54, 1.06]) member(x, z, ux, uz, length, 0.09, y + h, 0.09, steel, rise)
+  }
   // The two branches over 14th share the west abutment. Reach the
   // shoulders beyond the cut, with bearings outside the mapped sidewalks.
   const span = (a: number, l: number, b: number, m: number, width: number, approach: number) => {
@@ -4860,11 +4892,17 @@ function* omahaAccess(placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: n
     const cx = x + dx / 2, cz = z + dz / 2, length = Math.hypot(dx, dz)
     const y = (placer.line(placer.track(cx, cz)[0]).y ?? 0) - 0.26
     const ux = dx / length, uz = dz / length
-    box(acc, cx, cz, ux, uz, length / 2 + approach, width / 2, y - 0.65, y, gravel[0].colour, SURF_PLAIN)
+    const startX = x - ux * approach, startZ = z - uz * approach, full = length + 2 * approach
+    member(startX, startZ, ux, uz, full, width, y, 0.36, rgb(0x70695e))
     for (const side of [-1, 1]) {
+      const edge = side * (width / 2 - 0.18)
+      const sx = startX - uz * edge, sz = startZ + ux * edge
+      member(sx, sz, ux, uz, full, 0.28, y - 0.36, 0.58, steel)
+      guard(sx, sz, ux, uz, full, y)
       const bearing = side * (length / 2 + 4)
       const px = cx + ux * bearing, pz = cz + uz * bearing
-      box(acc, px, pz, ux, uz, 0.5, width / 2 - 0.3, placer.ground(px, pz).low - 0.5, y - 0.65, rgb(BRIDGE_CONCRETE_COLOUR), SURF_PLAIN)
+      box(acc, px, pz, ux, uz, 0.5, width / 2 - 0.3, placer.ground(px, pz).low - 0.5, y - 1.3, concrete, SURF_PLAIN)
+      box(acc, px, pz, ux, uz, 0.65, width / 2, y - 1.3, y - 0.94, concrete, SURF_PLAIN)
     }
   }
   span(-512.8, -58.3, -494.8, -44, 6, 39)
@@ -4877,17 +4915,40 @@ function* omahaAccess(placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: n
   const length = Math.hypot(4.9, 17.4)
   const ux = (-4.9 * placer.fx + 17.4 * placer.lx) / length
   const uz = (-4.9 * placer.fz + 17.4 * placer.lz) / length
-  const low = placer.ground(x, z).mid, top = low + 5.3, concrete = rgb(BRIDGE_CONCRETE_COLOUR)
-  const mx = x + ux * length / 2, mz = z + uz * length / 2
-  box(acc, mx, mz, ux, uz, length / 2 + 0.2, 1.25, top - 0.45, top, concrete, SURF_PLAIN)
+  const { fx, fz, lx, lz } = placer
+  const low = placer.ground(x, z).mid, top = low + 5.3
+  member(x, z, ux, uz, length + 0.25, 2.5, top, 0.45, concrete)
   for (const side of [-1, 1]) {
-    box(acc, mx - uz * side * 1.18, mz + ux * side * 1.18, ux, uz, length / 2, 0.07, top, top + 1, concrete, SURF_PLAIN)
+    guard(x - uz * side * 1.18, z + ux * side * 1.18, ux, uz, length, top)
   }
-  box(acc, x, z, ux, uz, 1.25, 1.3, low - 0.2, top, concrete, SURF_PLAIN)
+  // Door in the angled south wall of the annex, at the bridge threshold.
+  const dx = x + ux * length, dz = z + uz * length
+  const wall = Math.hypot(11.2, 0.7)
+  const wx = (11.2 * fx - 0.7 * lx) / wall, wz = (11.2 * fz - 0.7 * lz) / wall
+  box(acc, dx, dz, wx, wz, 1.1, 0.18, top, top + 2.35, rgb(0x202930), SURF_PLAIN)
+  box(acc, dx, dz, wx, wz, 0.04, 0.21, top, top + 2.35, concrete, SURF_PLAIN)
+  box(acc, dx, dz, wx, wz, 1.25, 0.35, top + 2.35, top + 2.5, concrete, SURF_PLAIN)
+  // Keep the sidewalk through the landing clear. The stairs descend
+  // alongside it on the drive side, outside the parking stalls.
+  member(x - fx * 1.4 + lx * 0.5, z - fz * 1.4 + lz * 0.5, fx, fz, 2.8, 3.7, top, 0.45, concrete)
+  guard(x - fx * 1.33 - lx * 1.27, z - fz * 1.33 - lz * 1.27, fx, fz, 2.66, top)
+  guard(x - fx * 1.33 - lx * 1.27, z - fz * 1.33 - lz * 1.27, lx, lz, 1.27, top)
+  guard(x + fx * 1.33 - lx * 1.27, z + fz * 1.33 - lz * 1.27, lx, lz, 1.9, top)
+  for (const side of [-1, 1]) {
+    const px = x + lx * side * 1.14, pz = z + lz * side * 1.14
+    box(acc, px, pz, fx, fz, 0.22, 0.18, low - 0.2, top - 0.45, concrete, SURF_PLAIN)
+  }
+  const sx = x + fx * 1.4 + lx * 1.45, sz = z + fz * 1.4 + lz * 1.45
+  const floor = low + 0.2, drop = top - floor, run = 9
+  member(sx - fx * 2.8 - lx * 0.65, sz - fz * 2.8 - lz * 0.65, fx, fz, run + 4.4, 3.45, floor, 0.35, concrete)
   for (let i = 0; i < 30; i++) {
-    const d = 1.45 + i * 0.3
-    box(acc, x + d * placer.fx, z + d * placer.fz, placer.fx, placer.fz, 0.15, 1,
-      low - 0.2, top - i * (top - low - FOOTWAY_LIFT_M) / 30, concrete, SURF_PLAIN)
+    const d = i * run / 30
+    member(sx + d * fx, sz + d * fz, fx, fz, run / 30, 1.75, top - i * drop / 30, 0.18, concrete)
+  }
+  for (const side of [-1, 1]) {
+    const px = sx + lx * side * 0.82, pz = sz + lz * side * 0.82
+    member(px, pz, fx, fz, run, 0.16, top, 0.35, steel, -drop)
+    guard(px, pz, fx, fz, run, top + 0.08, -drop)
   }
 }
 
@@ -5308,6 +5369,11 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const rawPts = edgePts[ei]
     if (rawPts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
     const dec = edgeDecs[ei]
+    // The leg draws both halves of South 7th up to the setbacks. Yield
+    // only those two edges, keeping the junctions and the cross streets.
+    if (kit.id === 'omaha' && dec.cls === 4 && dec.oneway &&
+        rawPts.every(([a]) => a >= 240 && a <= 305) &&
+        rawPts.some(([, l]) => l < -50) && rawPts.some(([, l]) => l > 100)) continue
     const isBridge = surfaces.edges.has(ei) ? surfaces.bridges.has(ei) : elev.edgeIsBridge[ei]
     let isRailBridge = elev.edgeIsRailBridge[ei]
     if (isBridge && kit.railGuide && !isRailBridge) {
