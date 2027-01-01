@@ -59,16 +59,22 @@ describe('CPU sweep batch 1 regressions', () => {
 
   it('smooths extreme DEM dropout spikes on overbridge and underpass approaches without moving endpoints or core span', () => {
     const cases = [
-      { name: 'ce-140768', data: ce, past: 140768, kind: 'over' as const, maxAfter: 0.181 },
-      { name: 'ce-9274', data: ce, past: 9274, kind: 'over' as const, maxAfter: 0.181 },
-      { name: 'ce-142431', data: ce, past: 142431, kind: 'under' as const, maxAfter: 0.181 },
-      { name: 'nhp-10509', data: nhp, past: 10509, kind: 'over' as const, maxAfter: 0.181 }
+      // ce-140768, ce-9274, and ce-142431 were smoothed directly in cleveland-erie/crossings.ts;
+      // keep asserting they stay clean and unchanged by the clamp guard.
+      { name: 'ce-140768', data: ce, past: 140768, kind: 'over' as const, maxAfter: 0.181, cleanData: true },
+      { name: 'ce-9274', data: ce, past: 9274, kind: 'over' as const, maxAfter: 0.181, cleanData: true },
+      { name: 'ce-142431', data: ce, past: 142431, kind: 'under' as const, maxAfter: 0.181, cleanData: true },
+      { name: 'nhp-10509', data: nhp, past: 10509, kind: 'over' as const, maxAfter: 0.181, cleanData: false }
     ]
     for (const tc of cases) {
       const c = decodeCrossings(tc.data).find((o) => o.kind === tc.kind && Math.abs(o.points[o.mid].past - tc.past) < 5)!
       const rawH = c.points.map((p) => p.h)
       const clampedH = clampCrossingApproachSpikes(c.points, c.kind, c.lo, c.hi, 0.18)
-      expect(maxOuterGrade(c, rawH), `${tc.name} before`).toBeGreaterThan(0.5)
+      if (tc.cleanData) {
+        expect(maxOuterGrade(c, rawH), `${tc.name} before`).toBeLessThanOrEqual(tc.maxAfter)
+      } else {
+        expect(maxOuterGrade(c, rawH), `${tc.name} before`).toBeGreaterThan(0.5)
+      }
       expect(maxOuterGrade(c, clampedH), `${tc.name} after`).toBeLessThanOrEqual(tc.maxAfter)
       // Endpoints and core span [lo..hi] stay exact.
       expect(clampedH[0], `${tc.name} start`).toBe(rawH[0])
