@@ -22,6 +22,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./albany-poughkeepsie/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'baie-comeau-port-cartier',
+    from: 'baie-comeau',
+    to: 'port-cartier',
+    openSide: 0,
+    leadM: 0,
+    legM: 146015,
+    loadProfile: () => import('./baie-comeau-port-cartier/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./baie-comeau-port-cartier/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 146015, fitM: [8000,138000], easeOutM: 8000 },
+    scapeToM: 145750,
+    loadScape: () => import('./baie-comeau-port-cartier/scape').then((m) => ({ ...m.SCAPE, lakes: [[250,145750,-35]] })),
+    loadCrossings: () => import('./baie-comeau-port-cartier/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./baie-comeau-port-cartier/rivers').then((m) => m.RIVERS),
+    towns: () => import('./baie-comeau-port-cartier/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./baie-comeau-port-cartier/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'boston-portland',
     from: 'boston-south',
     to: 'portland-me',

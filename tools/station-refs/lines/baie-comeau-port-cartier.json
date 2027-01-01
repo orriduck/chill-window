@@ -1,0 +1,55 @@
+{
+  "from": "baie-comeau",
+  "to": "port-cartier",
+  "legM": 146015,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, estimated relative relief",
+  "railCredit": "Proposed North Shore link to the Cartier main line, © OpenStreetMap contributors (ODbL)",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "baie-comeau", "source": "terrarium", "maxGrade": 18,
+    "valleyDecksM": [[94455,40],[97000,76],[100178,65]],
+    "via": [
+      [49.22,-68.15], [49.243,-68.151], [49.271,-68.149], [49.292,-68.106],
+      [49.307,-68.045], [49.354,-67.95], [49.412,-67.822], [49.51,-67.633],
+      [49.589,-67.475], [49.674,-67.346], [49.746,-67.217], [49.773,-67.183],
+      [49.807,-67.171], [49.854,-67.126], [49.903,-67.086], [49.962,-67.059],
+      [50.032,-67.022], [50.063,-67.006], [50.0744,-66.992],
+      [50.0741946,-66.9728797], [50.0332647,-66.8274365]
+    ]
+  },
+  "profile": {
+    "lazy": true, "secondDifferences": true,
+    "path": "Proposed Côte-Nord link via Franquelin, Godbout and Pentecôte valleys, then the Cartier main at Rivière aux Rochers",
+    "reachM": 146015, "kitCoverM": 0, "kitEndCoverM": 250,
+    "sharedM": 0, "partM": 0, "lowM": 0, "sigmaM": 100
+  },
+  "arrive": {"surveyM":146015,"fitM":[8000,138000],"easeOutM":8000},
+  "scape": {
+    "lazy":true, "fromM":250, "toM":145750, "box":[554000,5445000,663000,5557000], "stepM":100,
+    "lakes":[{"names":["Estuaire maritime du Saint-Laurent"], "levelM":0.01, "crossingM":0,
+      "overStopM":-35, "fromM":250, "toM":145750,
+      "coastBox":[-68.265,49.11,-66.69,50.15], "coastPoint":[-67.05,49.53]}]
+  },
+  "towns": {
+    "fromM":1500,"toM":144515,"farLeftM":850,"farRightM":850,"buildingTags":true,"looks":[[0,"new_england"]],
+    "riversFromM":1500,"riversToM":144515,
+    "rivers":{
+      "Rivière aux Anglais":55,"Rivière Mistassini":20,"Rivière Franquelin Branche Ouest":25,
+      "Rivière Franquelin":45,"Rivière Étienne":18,"Rivière Godbout":85,"Rivière de la Trinité":40,
+      "Petite rivière de la Trinité":18,"Rivière Pentecôte":100,"Rivière du Pont":18,"Rivière Riverin":28,
+      "Rivière des Îles de Mai":24,"Rivière Vachon":30,"Rivière aux Rochers":155,"Rivière Dominique":55
+    }
+  },
+  "crossings": {
+    "source":"terrarium","groundCredit":"AWS Terrain Tiles, relative relief only",
+    "over":[[1500,144515]],"under":[[1500,144515]],"overAt":[[6250,6310]],
+    "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "subways":[],"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
+  },
+  "roads": {
+    "fromM":1500,"toM":144515,"widths":"mapped","tracksM":2200,"skipDriveways":true,"skipDeadEndService":true,
+    "reachM":[[0,600],[26000,2200],[47000,2200],[60000,1000],[144515,600]]
+  }
+}

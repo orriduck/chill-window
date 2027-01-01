@@ -71,6 +71,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'jackman-me',
   'fort-morgan',
   'saint-georges-qc',
+  'port-cartier',
   'quebec-city',
   'la-malbaie',
   'tadoussac',
