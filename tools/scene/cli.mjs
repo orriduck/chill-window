@@ -29,6 +29,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 --half M         half the width of the square round the place (150)
 --junctions N    draw the surfaces of the N nearest junctions (2; needs uv)
 --map-only       guide without the game
+--sharp          a sharper aerial photo for your eye only, where the open one is coarse (the USA has 1 m)
 --from KM --to KM --step M   the stretch of a scan (250 m)
 --views LIST     ${Object.keys(VIEWS).join(', ')} (left,right,chase,ground,high)
 --hours LIST     local solar time (13)
@@ -42,7 +43,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 Example:  npm run scene -- all zurich-sargans --at 30.0`
 
 const argv = process.argv.slice(2), flag = (name) => argv.includes(`--${name}`), option = (name, or) => { const i = argv.indexOf(`--${name}`); return i < 0 ? or : argv[i + 1] }
-const BARE = ['map-only', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
+const BARE = ['map-only', 'sharp', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
 const [command, name] = words, number = (key, or) => { const v = Number(option(key, or)); if (!Number.isFinite(v)) throw new Error(`--${key} needs a number`); return v }, numbers = (key, or) => String(option(key, or)).split(',').map(Number)
 const SIZE = 1_000, CELL = [480, 270]
 
@@ -57,7 +58,7 @@ if (!relative(ROOT, dir).startsWith('..') && !/^\.(verify|cache)(\/|$)/.test(rel
 mkdirSync(dir, { recursive: true })
 const shown = (path) => { const r = relative(process.cwd(), path); return r.startsWith('..') ? path : r }, save = (file, value) => { writeFileSync(join(dir, file), typeof value === 'string' ? value : JSON.stringify(value, null, 1)); return file }
 let place = null, game = null, known = {}
-const at = async () => (place ??= await openPlace(scene, km, left, half)), play = async () => (game ??= await openGame({ url: option('url'), port: number('port', 4467) }))
+const at = async () => (place ??= await openPlace(scene, km, left, half)), play = async () => (game ??= await openGame({ url: option('url') }))
 try {
   await COMMANDS[command]()
   if (command !== 'where' && place) { sources.push({ kind: 'map', name: 'OpenStreetMap', licence: 'ODbL 1.0', credit: '© OpenStreetMap contributors', mayPublish: true, dated: place.osm.dated }); save('sources.json', sources) }
@@ -77,7 +78,7 @@ async function where() {
 async function refs() {
   const p = await at()
   await where()
-  const [air, land, photos] = await Promise.all([aerial(scene.country, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE), landHeights(p).catch((e) => { notes.push(`no heights: ${e.message}`); return null }), streetPhotos(p)])
+  const [air, land, photos] = await Promise.all([aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE, flag('sharp')), landHeights(p).catch((e) => { notes.push(`no heights: ${e.message}`); return null }), streetPhotos(p)])
   known = { ...known, air, photos: photos.list }
   sources.push(air.source, ...(land ? [land.source] : []))
   await sharp(air.image).composite([credit(air.source)]).jpeg({ quality: 90 }).toFile(join(dir, air.source.mayPublish ? 'aerial.jpg' : 'aerial-LOOK-ONLY.jpg'))
@@ -115,7 +116,7 @@ async function guide() {
     cells.push({ input: join(dir, file), text: '' })
   }
   await where()
-  known.air ??= await aerial(scene.country, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE)
+  known.air ??= await aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE, flag('sharp'))
   if (!sources.includes(known.air.source)) sources.push(known.air.source)
   const look = known.air.source.mayPublish ? '' : '-LOOK-ONLY'
   if (!flag('map-only')) {
@@ -123,12 +124,13 @@ async function guide() {
     await sharp(top).jpeg({ quality: 90 }).toFile(join(dir, 'game.jpg'))
     await over(top, 'game-guide.jpg', { game: false })
     await sharp(top).composite([{ input: await sharp(known.air.image).ensureAlpha(0.5).png().toBuffer() }, credit(known.air.source)]).jpeg({ quality: 90 }).toFile(join(dir, `game-over-aerial${look}.jpg`))
+    cells.push({ input: join(dir, `game-over-aerial${look}.jpg`), text: 'aerial photo over the game, half and half' })
     cells.unshift({ input: top, text: `game, km ${km}, ahead is up, ${2 * half} m wide` })
   }
   cells.push({ input: await sharp(known.air.image).composite([credit(known.air.source)]).png().toBuffer(), text: `aerial photo, ${known.air.source.name}` })
   await over(known.air.image, `aerial-guide${look}.jpg`, { game: true }, known.air.source)
   await over(await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#26302a' } }).png().toBuffer(), 'plan.jpg', { game: false, fill: true }, { credit: '© OpenStreetMap contributors', licence: 'ODbL 1.0' })
-  await sheet(cells, cells.length > 3 ? 3 : 3, 640, 640, join(dir, `guide${look}.jpg`))
+  await sheet(cells, 3, 640, 640, join(dir, `guide${look}.jpg`))
   console.log('guide lines: pink rail and clearance, cyan real building, orange dashes game, red real but not drawn; white kerbs by street width')
 }
 
@@ -154,7 +156,7 @@ async function scan() {
   const views = String(option('views', 'left,right,chase,ground,high')).split(','), hours = numbers('hours', '13'), step = number('step', 250) / 1_000, last = number('to', km), places = []
   for (const v of views) if (!VIEWS[v]) throw new Error(`No view ${v}. Known: ${Object.keys(VIEWS).join(', ')}`)
   for (let d = km; d <= last + 1e-9; d += step) for (const hour of hours) places.push({ km: Number(d.toFixed(3)), hour })
-  const jobs = Math.min(number('jobs', 2), places.length), first = await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => openGame({ url: first.page?.url() ?? option('url') ?? `http://127.0.0.1:${number('port', 4467)}/` }))))], share = Math.ceil(places.length / games.length), cells = []
+  const jobs = Math.min(number('jobs', 2), places.length), first = await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => openGame({ url: first.url }))))], share = Math.ceil(places.length / games.length), cells = []
   try {
     await Promise.all(games.map(async (g, j) => {
       for (let i = j * share; i < Math.min(places.length, (j + 1) * share); i++) {
@@ -183,7 +185,7 @@ async function shot() {
 async function fps() {
   const views = String(option('views', 'seat,chase')).split(','), rows = []
   for (const view of views) {
-    const g = await openGame({ url: option('url'), port: number('port', 4467), width: 1_440, height: 900, dpr: 1.5 })
+    const g = await openGame({ url: option('url'), width: 1_440, height: 900, dpr: 1.5 })
     try {
       await g.stand(spotAt(scene, km), { hour: numbers('hours', '13')[0], weather: option('weather', 'clear') })
       const r = await g.ride(view, number('seconds', 30)), kmOf = (s) => (scene.leg.fromStop(s) / 1_000).toFixed(2)

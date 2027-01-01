@@ -65,9 +65,10 @@ export async function startPreview(port, { muted = true } = {}) {
   const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
     stdio: ['ignore', 'pipe', 'pipe']
   })
-  const baseUrl = `http://127.0.0.1:${port}/`
+  const baseUrl = `http://127.0.0.1:${port}/`, gone = new Promise((_, fail) => server.once('exit', () => fail(new Error(`Preview stopped: port ${port} is taken, or dist is missing`))))
+  gone.catch(() => {})
   try {
-    await waitForServer(baseUrl)
+    await Promise.race([waitForServer(baseUrl), gone])
   } catch (err) {
     server.kill('SIGTERM')
     throw err

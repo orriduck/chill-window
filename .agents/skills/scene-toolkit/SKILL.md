@@ -50,7 +50,7 @@ The first command writes `guide.jpg`, `roads.json`, `buildings.json`, `photos.jp
 - **A junction is one surface,** not crossing ribbons. `--junctions N` gives the surface, kerbs, footways and islands of the N nearest junctions from `junction.py`. Write the JSON to your builder.
 - **Name an empty area before you fill it.** The ground list and the building list say what it is. An area that is in neither list is a gap in the map: look at the aerial photo and say so.
 - **Width "usual for its class" is a guess.** Measure it on the aerial photo before you build from it.
-- **Licence.** Put a picture in a PR only when its source says `mayPublish`. A file with `LOOK-ONLY` in its name stays on your machine. Never use Google pictures in the tools; look at them by eye only.
+- **Licence.** Put a picture in a PR only when its source says `mayPublish`. A file with `LOOK-ONLY` in its name stays on your machine. In the USA the open photo has 1 m a pixel: `--sharp` gives a better one, for your eye only. Never use Google pictures in the tools; look at them by eye only.
 - **Before and after** use the same command, place, view and hour.
 
 ## What to know
@@ -59,6 +59,7 @@ The first command writes `guide.jpg`, `roads.json`, `buildings.json`, `photos.jp
 - The aerial photo is bent to the line of the game. Straight houses can look slightly curved at the edge of a wide square. Use `--half 150` or less to measure.
 - The picture from above has perspective: a tall roof leans away from the middle. Compare the foot of a wall, not the roof.
 - Land heights are good to some metres. They find a missing hill or a wrong cutting, not a kerb.
+- The lists know the streets, crossings and houses of the town data and the station kits. Parts from a builder of their own (the walls, ramps and drives of the Boston cut) are not in them: look at `game.jpg` before you call a red line missing.
 - The map has a height for some buildings only. `height from: levels` is floors times 3.2 m.
 - The map servers are public and slow. Answers stay in `~/.cache/chill-window`, so the second run of a place is fast.
 - The pictures wait until the streets and houses stand. Pictures of a page that still loads were the cause of several wrong fault reports.

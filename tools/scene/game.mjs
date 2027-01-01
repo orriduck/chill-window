@@ -5,6 +5,7 @@
  * A pose is { position, lookAt, fov, train } with points [ahead, left, up] in metres from the rail at the place, in the
  * direction of the leg (`own` gives a kit with a world origin of its own). `up` counts from the rail, or from the land when the point has a fourth value 'land'.
  */
+import { createServer } from 'node:net'
 import { enterRide, launchWebGpuBrowser, startPreview, waitFrames, withMutedQuery } from '../../scripts/lib/browser.mjs'
 import { summariseFrames } from '../../scripts/lib/frameStability.mjs'
 
@@ -23,8 +24,11 @@ export const VIEWS = {
   opposite: { position: [0, -2.6, 3.4], lookAt: [60, -4.6, 0], fov: 50, train: true }
 }
 
-export async function openGame({ url, port = 4467, width = 960, height = 540, dpr = 1, headless = true } = {}) {
-  const preview = url ? null : await startPreview(port), base = withMutedQuery(url ?? preview.url)
+/** Two agents never share a preview: it could serve the build of the other one. */
+const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)) }) })
+
+export async function openGame({ url, port, width = 960, height = 540, dpr = 1, headless = true } = {}) {
+  const preview = url ? null : await startPreview(port ?? await freePort()), base = withMutedQuery(url ?? preview.url)
   const { browser, context } = await launchWebGpuBrowser({ width, height, dpr, headless })
   let page = null, at = null
   const errors = []
@@ -115,7 +119,7 @@ export async function openGame({ url, port = 4467, width = 960, height = 540, dp
   }
 
   return {
-    stand, shoot, above, ride, errors, get page() { return page },
+    stand, shoot, above, ride, errors, url: url ?? preview.url, get page() { return page },
     async close() { await browser.close(); preview?.stop() }
   }
 }
