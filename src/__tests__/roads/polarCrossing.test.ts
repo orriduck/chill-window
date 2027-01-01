@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { Box3, Mesh, Triangle, Vector3, type Object3D } from 'three/webgpu'
+import { Box3, Mesh, Raycaster, Triangle, Vector3, type Object3D } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { ASSET_MANIFEST, BOOT_MODEL_KEYS } from '../../core/Assets'
 import { ASSET_HASHES } from '../../generated/assetHashes'
+import { DOUBLE_TRACK_CENTER_LAT_M } from '../../world/GlobalRailNetwork'
 
 const parts = {
-  'polar-checkpoint': 'Plinth CustomsBooth WeatherCanopy BilingualSign GateDrive GateHinge DropArm TwinFlags ApproachLights',
+  'polar-checkpoint': 'BorderPlatforms InspectionHalls PlatformCanopies PassportControl LaneReaders ReturnReaders WaitingRoom ReturnLounge PlatformEdges ReturnEdges SeatingAndLights BorderNames CustomsGantry CanadaFlag GreenlandFlag PlatformReturns',
+  'polar-perimeter': 'OutboundMesh',
   'polar-viaduct': 'BoxGirder MarinePiers IceCollars FanStays WindParapets',
-  'polar-island': 'ArmoredSkirt IceDeflector DescendingRamp PortalVault ServiceApron Beacon Helipad',
+  'polar-island': 'ArmoredSkirt IceDeflector DescendingRamp PortalVault QuayPaving RampRails PatrolPath ServiceApron Beacon Helipad',
   'polar-lining': 'SegmentalLining RecessedLED SeaMosaic',
   'polar-lining-b': 'SegmentalLining RecessedLED SeaMosaic',
   'polar-border': 'SegmentalLining RecessedLED AuroraTransition NeutralSeam'
@@ -33,8 +35,9 @@ function bounds(obj: Object3D) {
 }
 
 // Test decoded triangles, including faces that span the whole opening without a vertex inside it.
-function clear(root: Object3D, envelopes: Box3[]) {
-  root.updateMatrixWorld(true)
+function intersections(root: Object3D, envelopes: Box3[]) {
+  const hits = new Set<string>()
+  root.updateWorldMatrix(true, true)
   root.traverse(obj => {
     if (!(obj instanceof Mesh)) return
     const { index, attributes } = obj.geometry
@@ -47,10 +50,25 @@ function clear(root: Object3D, envelopes: Box3[]) {
       extent.setFromPoints(corners)
       for (const box of envelopes) {
         if (box.intersectsBox(extent) && box.intersectsTriangle(tri)) {
-          throw new Error(obj.name + ' obstructs ' + JSON.stringify(box))
+          hits.add(obj.name)
         }
       }
     }
+  })
+  return Array.from(hits)
+}
+
+function clear(root: Object3D, envelopes: Box3[]) {
+  expect(intersections(root, envelopes)).toEqual([])
+}
+
+function tracks(x: number, rail: number, z: number, halfLength: number) {
+  return [-1, 1].map(sign => {
+    const centre = x + sign * DOUBLE_TRACK_CENTER_LAT_M
+    return new Box3(
+      new Vector3(centre - 1.62, rail + 0.12, z - halfLength),
+      new Vector3(centre + 1.62, rail + 5.6, z + halfLength)
+    )
   })
 }
 
@@ -71,44 +89,77 @@ describe('Polar crossing modules', () => {
     }
   })
 
-  it('opens the arm clear of the 4 m lane and fits under an 8 m interchange with 0.9 m to spare', () => {
-    const scene = kit['polar-checkpoint'].scene.clone()
-    const hinge = scene.getObjectByName('GateHinge')!
-    expect(bounds(hinge).max.x).toBeGreaterThan(4)
-    expect(bounds(scene).max.y).toBeLessThan(7.1)
-    hinge.rotation.z = Math.PI / 2
-    expect(bounds(hinge).max.x).toBeLessThan(0)
-    expect(bounds(scene).max.y).toBeLessThan(7.1)
-    clear(scene, [new Box3(new Vector3(0, 0, -6), new Vector3(4, 4.4, 6))])
+  it('fits both trains at the 204 m customs platforms beneath an 8 m interchange', () => {
+    const scene = kit['polar-checkpoint'].scene
+    const platforms = bounds(scene.getObjectByName('BorderPlatforms')!)
+    expect(platforms.min.z).toBeCloseTo(-102, 2)
+    expect(platforms.max.z).toBeCloseTo(102, 2)
+    expect(8 - bounds(scene).max.y).toBeGreaterThan(0.17)
+    expect(bounds(scene.getObjectByName('CustomsGantry')!).min.y).toBeGreaterThan(6.2)
+    const glass = kit['polar-checkpoint'].json.materials.find((m: { name: string }) => m.name === 'Curtain')
+    expect(glass.alphaMode).toBe('BLEND')
+    clear(scene, tracks(0, 0, 0, 102))
   })
 
-  it('connects the marine span to the ramp and keeps the curved portal open below sea level', () => {
+  it('shows the Canadian red side fields and the Greenland counterchanged disc towards the hoist', () => {
+    const scene = kit['polar-checkpoint'].scene
+    scene.updateMatrixWorld(true)
+    function red(name: string, x: number, y: number) {
+      const ray = new Raycaster(new Vector3(x, y, 69), new Vector3(0, 0, -1))
+      const hit = ray.intersectObject(scene.getObjectByName(name)!)[0]
+      const color = (hit.object as Mesh).geometry.attributes.color
+      return color.getX(hit.face!.a) > 0.65 && color.getY(hit.face!.a) < 0.1
+    }
+    expect([-9.5, -8.88, -8.2, -7.54, -6.8].map(x => red('CanadaFlag', x, 6.8)))
+      .toEqual([true, false, true, false, true])
+    expect([6.63, 6.05].map(y => [6.82, 7.58, 8.31].map(x => red('GreenlandFlag', x, y))))
+      .toEqual([[false, true, false], [true, false, true]])
+  })
+
+  it('encloses both sides from the platform returns to the bridge without gaps between wire panels', () => {
+    const fence = kit['polar-perimeter'].scene
+    clear(fence, tracks(0, 0, -6, 6))
+    for (const side of [-1, 1]) {
+      const x = 5.4 * side
+      const join = (part: Object3D, z: number, h: number) => {
+        const box = new Box3(new Vector3(x - .1, h, z - .1), new Vector3(x + .1, h + .12, z + .1))
+        expect(intersections(part, [box])).not.toHaveLength(0)
+      }
+      join(kit['polar-checkpoint'].scene.getObjectByName('PlatformReturns')!, -102, 2.07)
+      join(kit['polar-viaduct'].scene.getObjectByName('WindParapets')!, 80, 16.63 + 2.07)
+      for (let j = 0; j <= 12; j++) join(fence, -j, 1.32)
+    }
+  })
+
+  it('keeps both tracks clear from the bridge to the submerged portal outlet', () => {
     const bridge = kit['polar-viaduct'].scene
     const deck = bounds(bridge.getObjectByName('BoxGirder')!)
     expect(deck.max.z - deck.min.z).toBeCloseTo(160, 1)
     expect(deck.min.y).toBeGreaterThan(13)
     expect(deck.max.y).toBeCloseTo(16.05, 1)
-    clear(bridge, [new Box3(new Vector3(-4, 16.1, -80), new Vector3(4, 22, 80))])
+    clear(bridge, tracks(0, 16.63, 0, 80))
     const island = kit['polar-island'].scene
     const ramp = bounds(island.getObjectByName('DescendingRamp')!)
-    expect(ramp.min.z).toBeCloseTo(-130, 1)
-    expect(ramp.max.z).toBeCloseTo(130, 0)
-    expect(ramp.min.y).toBeLessThan(-4)
-    const passage = Array.from({ length: 130 }, (_, i) => {
-      const s = i * 2 - 129
-      const x = s < 38 ? -12 * Math.cos(Math.PI * (s + 130) / 168) : 12 + 14 * Math.sin(Math.PI * (s - 38) / 92) ** 2
-      const y = 16.05 - (s + 130) * .058 - Math.max(0, s - 38) * .05
-      return new Box3(new Vector3(x - 3, y + .14, -s - 1), new Vector3(x + 3, y + 5.8, -s + 1))
+    expect(ramp.min.z).toBeCloseTo(-390, 1)
+    expect(ramp.max.z).toBeCloseTo(390, 0)
+    const outlet = bounds(island.getObjectByName('PortalVault')!).min.y
+    expect(outlet).toBeCloseTo(-9.15, 2)
+    expect(outlet + bounds(kit['polar-lining'].scene).max.y).toBeLessThan(-1)
+    const passage = Array.from({ length: 195 }, (_, i) => {
+      const run = i * 4 + 2
+      const x = -12 * Math.cos(Math.PI * run / 780)
+      const fall = run < 60 ? run ** 2 / 120 : run > 720 ? 720 - (780 - run) ** 2 / 120 : run - 30
+      return tracks(x, 16.63 - 25.2 * fall / 720, 390 - run, 2)
     })
-    clear(island, passage)
+    clear(island, passage.flat())
   })
 
-  it.each(['polar-lining', 'polar-lining-b', 'polar-border'] as const)('%s leaves the same 6 × 6 m bore', key => {
+  it.each(['polar-lining', 'polar-lining-b', 'polar-border'] as const)('%s fits both tracks on the same rail datum', key => {
     const scene = kit[key].scene
     const half = key === 'polar-border' ? 12 : 3
     expect(bounds(scene).min.z).toBeCloseTo(-half, 2)
     expect(bounds(scene).max.z).toBeCloseTo(half, 2)
-    clear(scene, [new Box3(new Vector3(-3, .02, -half), new Vector3(3, 6, half))])
+    clear(scene, tracks(0, .58, 0, half))
   })
 
   it('moves from blue to pearl to amber across a centred luminous seam', () => {

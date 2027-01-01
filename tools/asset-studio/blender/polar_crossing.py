@@ -1,5 +1,6 @@
 """Issue 611. Metres, Z up, approach from -Y. See docs/landscape/polar-crossing-kit.md."""
 
+import sys
 from math import cos, pi, sin, sqrt, tau
 from pathlib import Path
 from random import Random
@@ -28,9 +29,14 @@ def material(name, roughness, metal, emit=0):
     color = tree.nodes.new("ShaderNodeVertexColor")
     color.layer_name = "Tint"
     tree.links.new(color.outputs[0], shader.inputs["Base Color"])
+    if name == "Curtain":
+        shader.inputs["Alpha"].default_value = 0.31
     if emit:
         # The two lamp families use constant emission (portable glTF emissiveFactor).
-        shader.inputs["Emission Color"].default_value = (*rgb(warm if name == "Amber" else ice), 1)
+        shader.inputs["Emission Color"].default_value = (
+            *rgb({"Go": "50ff95", "Stop": "ff3636", "Amber": warm}.get(name, ice)),
+            1,
+        )
         shader.inputs["Emission Strength"].default_value = emit
     return mat
 
@@ -99,10 +105,10 @@ def post(x, y, a, b, r, color, *args, **kwargs):
     rod((x, y, a), (x, y, b), r, color, *args, **kwargs)
 
 
-def text(label, x, y, z, width, height, color, side=False):
+def text(label, x, y, z, width, height, color, side=False, reverse=False):
     font = bpy.data.curves.new("Cut letters", "FONT")
     font.body, font.align_x, font.align_y = label, "CENTER", "CENTER"
-    font.resolution_u = 3
+    font.resolution_u = 6
     obj = bpy.data.objects.new("Stencil", font)
     bpy.context.collection.objects.link(obj)
     bpy.context.view_layer.update()
@@ -111,7 +117,7 @@ def text(label, x, y, z, width, height, color, side=False):
         points = []
         for i in poly.vertices:
             v = mesh.vertices[i].co
-            dx, dz = v.x * width / obj.dimensions.x, v.y * height / obj.dimensions.y
+            dx, dz = (-1 if reverse else 1) * v.x * width / obj.dimensions.x, v.y * height / obj.dimensions.y
             points.append((x, y + dx, z + dz) if side else (x + dx, y, z + dz))
         face(points, color)
     obj.to_mesh_clear()
@@ -119,96 +125,436 @@ def text(label, x, y, z, width, height, color, side=False):
     bpy.data.curves.remove(font)
 
 
+# Davis Strait pilot. The hoist is on the left on approach along +Y.
+flag_red, white = "ee0024", "ffffff"
+# Right half of an eleven-point leaf in a 32-unit white square, tip first.
+leaf_edge = [
+    (0, 1.5),
+    (2.65, 6.6),
+    (5.5, 5.15),
+    (4.1, 13.3),
+    (8.1, 9.3),
+    (8.8, 11.7),
+    (14, 10.7),
+    (12.6, 15.5),
+    (15.1, 16.6),
+    (8.0, 22.4),
+    (8.7, 24.9),
+    (0.58, 23.7),
+    (0.89, 30.6),
+]
+maple = leaf_edge + [(-x, y) for x, y in leaf_edge[:0:-1]]
+
+
+def inside_motif(motif, u, v):
+    inside = False
+    for i, (a, b) in enumerate(motif):
+        c, d = motif[i - 1]
+        if (b > v) != (d > v) and u < a + (c - a) * (v - b) / (d - b):
+            inside = not inside
+    return inside
+
+
+def ensign(y, canada):
+    from mathutils.geometry import delaunay_2d_cdt
+
+    x = -65.5
+    post(y, x, 0.96, 1.14, 0.16, night)
+    post(y, x, 1.14, 7.32, 0.064, zinc, 12, 0.035)
+    post(y, x, 7.32, 7.42, 0.065, gold)
+    width = 3.2 if canada else 2.4
+    height = width / (2 if canada else 1.5)
+
+    def cloth(u, v):
+        return (
+            y + u * width,
+            x + 0.105 * sin(9 * u) + 0.035 * sin(14 * u + 2 * v),
+            7.2 - v * height - 0.12 * u + 0.055 * sin(5 * u),
+        )
+
+    # Triangulate the cloth and its motif together so the reverse face cannot float.
+    points = []
+    edges = []
+
+    def line(a, b):
+        edges.append((len(points), len(points) + 1))
+        points.extend((Vector(a), Vector(b)))
+
+    for i in range(17):
+        line((i / 16, 0), (i / 16, 1))
+    for j in (0, 0.5, 1):
+        line((0, j), (1, j))
+    motif = (
+        [(0.5 + u / 64, v / 32) for u, v in maple]
+        if canada
+        else [((7 + 4 * cos(tau * i / 48)) / 18, 0.5 + sin(tau * i / 48) / 3) for i in range(48)]
+    )
+    for i, q in enumerate(motif):
+        line(motif[i - 1], q)
+    nodes, _, triangles, *_ = delaunay_2d_cdt(points, edges, [], 0, 0.0013)
+    for triangle in triangles:
+        u, v = sum((nodes[i] for i in triangle), Vector((0, 0))) / 3
+        inside = inside_motif(motif, u, v)
+        coloured = (u < 0.25 or u > 0.75 or inside) if canada else ((v > 0.5) != inside)
+        face([cloth(*nodes[i]) for i in triangle], flag_red if coloured else white)
+    flush("CanadaFlag" if canada else "GreenlandFlag")
+
+
+# The customs concourse serves both directions. Rail top is Z=0.
+navy, enamel, oak, graphite = "132944", "243846", "c99862", "303c46"
+
+
 def checkpoint():
-    # The raised island occupies only the shoulder. Arm is independently hinged.
-    slab(-3, 0, 0.12, 4.6, 12, 0.24, zinc, 0.85)
-    slab(-3, 0, 0.25, 4.42, 11.8, 0.04, shell, 0.8)
-    for y in (-4.75, 3.7, 4.5):
-        post(-1.12, y, 0.27, 1.15, 0.118, gold)
-        post(-1.12, y, 0.79, 0.92, 0.121, night)
-    flush("Plinth")
-    slab(-3, 0, 0.48, 3.52, 4.05, 0.42, night, 0.36)
-    slab(-3, 0, 1.86, 3.4, 4, 2.76, petrol, 0.35)
-    for i in range(23):
-        slab(-1.286, -1.63 + i * 0.147, 0.95, 0.05, 0.046, 0.75, jade)
-    for i in range(18):
-        slab(-4.25 + i * 0.147, -2.012, 0.95, 0.05, 0.046, 0.75, jade)
-    for z, h, c in [(1.36, 0.105, zinc), (1.47, 0.1, orange), (2.96, 0.16, night), (3.11, 0.09, snow)]:
-        slab(-3, 0, z, 3.56, 4.15, h, c, 0.38)
-    slab(-3, 0, 2.21, 3.48, 4.06, 1.36, glass, 0.36, "Glaze")
-    for s in (-1, 1):
-        for i in (-1.38, -0.46, 0.46, 1.38):
-            slab(-3 + s * 1.75, i, 2.22, 0.07, 0.07, 1.42, zinc)
-        for i in (-1.21, -0.42, 0.42, 1.21):
-            slab(-3 + i, s * 2.04, 2.22, 0.07, 0.07, 1.42, zinc)
-    slab(-1.105, 0, 1.42, 0.54, 1.8, 0.075, shell, 0.035)
-    slab(-1.22, -0.86, 1.73, 0.16, 0.18, 0.38, night)
-    slab(-1.13, -0.86, 1.74, 0.025, 0.125, 0.09, ice, finish="LED")
-    slab(-3, 2.04, 1.56, 1.03, 0.15, 2.58, zinc)
-    slab(-3, 2.13, 2.09, 0.85, 0.05, 1.15, glass)
-    flush("CustomsBooth")
-    for y in (-1.4, 1.4):
-        rod((-3, y, 3.18), (-1.2, y, 4.85), 0.17, steel)
-        rod((-3, y, 3.18), (-4.8, y, 4.85), 0.14, steel)
-        rod((-1.7, y, 4.35), (2.7, y, 4.89), 0.09, steel)
-    for z, w, d, h, c in [
-        (4.92, 10, 6.3, 0.16, night),
-        (5.08, 10.12, 6.42, 0.2, orange),
-        (5.27, 10.16, 6.46, 0.21, snow),
-        (5.41, 9.88, 6.18, 0.08, steel),
-    ]:
-        slab(-0.42, 0, z, w, d, h, c, 0.64)
-    for i in range(18):
-        slab(-4.68 + 0.5 * i, 0, 5.47, 0.04, 5.66, 0.05, zinc)
-    for y in (-2.52, 0, 2.52):
-        slab(1.5, y, 4.824, 5, 0.105, 0.04, warm, finish="Amber")
-    flush("WeatherCanopy")
-    slab(-3, -2.34, 3.82, 4.12, 0.18, 1.06, snow, 0.07)
-    slab(-3, -2.44, 3.82, 3.99, 0.04, 0.94, petrol)
-    text("CUSTOMS", -3, -2.468, 4.02, 2.84, 0.28, snow)
-    text("DOUANE", -3, -2.468, 3.61, 2.44, 0.245, snow)
-    for x in (-4.68, -1.32):
-        slab(x, -2.47, 3.82, 0.07, 0.04, 0.7, gold)
-        post(x, -2.34, 4.3, 4.88, 0.045, zinc)
-    flush("BilingualSign")
-    slab(-0.94, -3.72, 0.88, 0.44, 0.5, 1.25, orange, 0.09)
-    rod((-0.94, -4.05, 1.32), (-0.94, -3.45, 1.32), 0.185, night, 16)
-    post(-0.94, -3.72, 1.5, 1.63, 0.095, warm, finish="Amber")
-    flush("GateDrive")
-    slab(1.56, -4.1, 1.32, 5.25, 0.105, 0.156, snow)
-    for i in range(9):
-        slab(-0.56 + 0.55 * i, -4.1, 1.32, 0.265, 0.112, 0.162, red)
-    # Meshopt recentres each mesh. Keep the physical pivot on its own transform.
-    hinge = bpy.data.objects.new("GateHinge", None)
-    bpy.context.collection.objects.link(hinge)
-    hinge.location = (-0.94, -4.1, 1.32)
-    arm = flush("DropArm", hinge.location)
-    arm.parent = hinge
-    arm.location = (0, 0, 0)
-    for i, y in enumerate((-4.15, 4.15)):
-        x = -4.78
-        post(x, y, 0.27, 0.63, 0.18, steel)
-        post(x, y, 0.63, 6.94, 0.071, zinc, 12, 0.038)
-        post(x, y, 6.94, 7.06, 0.079, gold)
-        for j in range(16):
-            for k, c in enumerate(([red, snow, red], [petrol, snow, jade])[i]):
+    rng = Random(953)
+    for side in (-1, 1):
+        # 204 m platforms extend beyond the glazed inspection halls.
+        slab(side * 8.2, 0, 0.17, 8.4, 204, 1.46, "58626b")
+        slab(side * 8.2, 0, 0.91, 8.46, 204, 0.10, "999d9c")
+        slab(side * 4.1, 0, 0.968, 0.24, 204, 0.02, "f7f4e7")
+        slab(side * 4.72, 0, 0.971, 0.12, 204, 0.022, gold)
+        slab(side * 4.03, 0, 0.69, 0.18, 204, 0.13, graphite)
+        for y in range(-101, 102, 2):
+            slab(side * 4.43, y, 0.97, 0.33, 1.977, 0.018, rng.choice(["d9d6bd", "c3c3b4", "d2cab7"]))
+            slab(side * 4.07, y, 0.3, 0.12, 1.985, 0.61, rng.choice(["909697", "818885", "818886"]))
+            if y % 8 == 1:
+                slab(side * 3.99, y, 0.53, 0.053, 0.54, 0.12, warm, finish="Amber")
+        for y in range(-100, 100, 4):
+            slab(side * 8.6, y, 0.964, 7.44, 0.024, 0.012, "717984")
+            for n in range(4):
+                xx = side * (6.05 + 1.9 * n)
+                face(
+                    [
+                        (xx + dx, y + dy, 0.963)
+                        for dx, dy in [(-0.94, 0.019), (0.94, 0.019), (0.94, 3.974), (-0.94, 3.974)]
+                    ],
+                    rng.choice(["a1a19e", "999b9a", "9b9d9b", "939896"]),
+                )
+        for i in range(4):
+            slab(side * (5.1 + i * 1.9), 0, 0.964, 0.025, 204, 0.012, "74818a")
+    flush("BorderPlatforms")
 
-                def flag(u, v, x=x, y=y):
-                    return (
-                        x - u * 1.86,
-                        y + 0.18 * sin(8 * u),
-                        6.78 - v * 0.99 - 0.18 * u + 0.085 * sin(6 * u),
+    # Independent glazed waiting and inspection wings. The concourse is open at the lanes.
+    for side in (-1, 1):
+        slab(side * 17.7, 0, 0.16, 10.6, 64, 1.60, zinc)
+        slab(side * 22.78, 0, 3.65, 0.34, 64, 5.5, enamel)
+        slab(side * 17.5, 0, 6.62, 11.6, 64.5, 0.38, shell)
+        slab(side * 17.5, 0, 6.89, 11.55, 64, 0.17, graphite)
+        for y in range(-31, 32, 2):
+            slab(side * 22.55, y, 3.77, 0.16, 1.95, 4.44, oak if y % 8 == 1 else "766453")
+            if abs(y) > 14:
+                slab(side * 12.44, y, 2.95, 0.09, 1.96, 3.94, "8dc2d0", finish="Curtain")
+            slab(side * 12.44, y, 5.73, 0.09, 1.96, 1.37, "9dc2cc", finish="Curtain")
+        for y in range(-32, 33, 2):
+            if abs(y) >= 14:
+                slab(side * 12.41, y, 2.98, 0.135, 0.095, 4.04, enamel)
+            slab(side * 12.41, y, 5.78, 0.135, 0.095, 1.43, enamel)
+        for end in (-1, 1):
+            for i in range(5):
+                slab(side * (13.4 + 2 * i), 32 * end, 3.55, 1.96, 0.14, 5.16, "96b8c0", finish="Curtain")
+                slab(side * (12.4 + 2 * i), 32 * end, 3.6, 0.115, 0.2, 5.3, enamel)
+            for z in (1.12, 3.8, 6.12):
+                slab(side * 17.56, 32 * end, z, 10.6, 0.19, 0.13, enamel)
+        for z in (4.99, 6.38):
+            slab(side * 12.41, 0, z, 0.28, 64, 0.12, enamel)
+        for x in (14.4, 17.5, 20.6):
+            slab(side * x, 0, 6.38, 0.14, 62, 0.06, warm, finish="Amber")
+        for y in (-23, -9, 9, 23):
+            slab(side * 17.7, y, 7.26, 3, 4, 0.61, steel, 0.19)
+            for j in range(9):
+                slab(side * 17.7, y - 1.7 + 0.43 * j, 7.59, 2.8, 0.17, 0.07, enamel)
+    flush("InspectionHalls")
+
+    # Forked steel stanchions and daylight slots. Keep the centre span open over the wires.
+    for side in (-1, 1):
+        for y in range(-60, 61, 10):
+            x = side * 8.8
+            slab(x, y, 1.21, 0.72, 0.72, 0.5, zinc, 0.08)
+            slab(x, y, 1.489, 0.63, 0.66, 0.058, graphite, finish="Alloy")
+            for dx in (-0.263, 0.263):
+                for dy in (-0.214, 0.214):
+                    post(x + dx, y + dy, 1.51, 1.58, 0.038, zinc, 6, finish="Alloy")
+            slab(x, y, 3.05, 0.39, 0.38, 3.95, graphite)
+            for d in (-1, 1):
+                slab(x + d * 0.205, y, 3.06, 0.058, 0.58, 3.97, steel)
+                rod((x, y, 4.05), (x + d * 3.74, y, 6.83), 0.247, graphite, 6, 0.132)
+                rod((x, y, 4.88), (x + d * 1.62, y, 6.79), 0.095, zinc, 6)
+            slab(x, y, 6.77, 9.06, 0.31, 0.22, graphite)
+        for i in range(3):
+            x = side * (4.02 + i * 2.99)
+            profile = [(x, 6.9), (x + side * 2.45, 7.69), (x + side * 2.45, 7.56), (x, 6.77)]
+            loft(*[[(u, v, h) for u, h in profile] for v in (-61, 61)], shell)
+            face(
+                [
+                    (x + side * u, v, h)
+                    for u, v, h in [(2.45, -61, 7.69), (2.99, -61, 6.9), (2.99, 61, 6.9), (2.45, 61, 7.69)]
+                ],
+                "aed3db",
+                "Curtain",
+            )
+            for y in range(-60, 61, 3):
+                rod((x + side * 2.45, y, 7.68), (x + side * 2.99, y, 6.89), 0.047, enamel, 5)
+            slab(x, 0, 6.74, 0.14, 122, 0.26, steel)
+            slab(x, 0, 6.59, 0.09, 121, 0.052, warm, finish="Amber")
+        for end in (-61, 61):
+            slab(side * 8.52, end, 7.16, 9.12, 0.25, 0.63, zinc)
+            slab(side * 8.52, end, 6.816, 9.13, 0.26, 0.074, flag_red)
+        for y in range(-56, 57, 8):
+            for i in range(7):
+                slab(side * (5 + 0.42 * i), y, 6.62, 0.19, 7.92, 0.08, oak)
+    flush("PlatformCanopies")
+
+    for side in (-1, 1):
+        for bay in range(6):
+            y = -10 + 4 * bay
+            x = side * 13.45
+            # Six lanes per side. Glass partitions, desk, monitor and walk-through gates.
+            slab(x, y, 1.48, 2.35, 1.65, 1.04, enamel, 0.105)
+            slab(x, y, 2.025, 2.51, 1.78, 0.079, oak, 0.03)
+            slab(x, y, 3.54, 2.38, 1.76, 0.2, navy, 0.07)
+            for d in (-1, 1):
+                slab(x, y + d * 0.79, 2.75, 2.24, 0.035, 1.38, "96bbc6", finish="Curtain")
+                slab(x - side * 1.14, y + d * 0.79, 2.75, 0.086, 0.082, 1.45, shell)
+            slab(x - side * 1.14, y, 2.87, 0.048, 1.49, 1.15, "a7cbd8", finish="Curtain")
+            slab(x - side * 0.47, y, 2.42, 0.093, 0.62, 0.4, night)
+            slab(x - side * 0.46, y, 2.22, 0.13, 0.095, 0.39, steel)
+            slab(x - side * 1.21, y, 1.67, 0.08, 0.91, 0.36, steel)
+            slab(x - side * 1.207, y, 3.91, 0.094, 1.64, 0.58, navy)
+            text(f"{bay + 1:02}", x - side * 1.269, y, 3.91, 0.52, 0.31, snow, side=True, reverse=side > 0)
+            if bay < 5:
+                for d in (-0.62, 0.62):
+                    slab(side * 11.46, y + 2 + d, 1.5, 1.5, 0.25, 1.08, zinc, 0.1, finish="Alloy")
+                    slab(side * 11.46, y + 2 + d, 2.06, 1.46, 0.23, 0.078, night)
+                    slab(side * 11.03, y + 2 + d, 2.104, 0.29, 0.17, 0.015, "00ddae")
+                slab(side * 11.44, y + 2, 1.61, 0.063, 1.07, 1.14, "a3c8db", finish="Curtain")
+        for y in (-12, -8, -4, 0, 4, 8, 12):
+            for x in (9.7, 8.1, 6.5):
+                post(side * x, y, 0.96, 1.045, 0.16, steel, 8)
+                post(side * x, y, 1.045, 1.92, 0.037, zinc, 8)
+            slab(side * 8.1, y, 1.83, 3.2, 0.025, 0.075, "892434")
+    flush("PassportControl")
+    # Stainless reader housings, exchange trays, seals, intercoms and lane signals.
+    for side in (-1, 1):
+        for i in range(6):
+            y = -10 + 4 * i
+            x = 12.17 * side
+            for dy in (-0.76, 0.76):
+                slab(x, y + dy, 1.55, 0.055, 0.045, 0.94, steel, finish="Alloy")
+                slab(x, y + dy, 2.81, 0.071, 0.048, 1.45, night)
+            for z in (1.08, 2.25, 3.46):
+                slab(x, y, z, 0.065, 1.52, 0.064, zinc, finish="Alloy")
+            slab(side * 12.11, y, 2.07, 0.36, 0.93, 0.045, zinc, finish="Alloy")
+            slab(side * 12.06, y, 2.1, 0.2, 0.71, 0.02, graphite)
+            slab(side * 12.13, y - 0.52, 2.43, 0.075, 0.18, 0.37, graphite, 0.025)
+            for n in range(4):
+                slab(side * 12.09, y - 0.52, 2.46 + n * 0.034, 0.015, 0.12, 0.012, zinc)
+            slab(side * 12.079, y - 0.52, 2.34, 0.019, 0.048, 0.049, warm, finish="Amber")
+            # Split document drawer with a recessed grille and keyed lock.
+            for j in range(5):
+                slab(side * 12.18, y, 1.565 + j * 0.042, 0.023, 0.69, 0.019, night)
+            for dy in (-0.42, 0.42):
+                rod(
+                    (side * 12.185, y + dy, 1.73),
+                    (side * 12.16, y + dy, 1.73),
+                    0.029,
+                    zinc,
+                    8,
+                    finish="Alloy",
+                )
+            slab(side * 12.04, y, 3.51, 0.125, 1.29, 0.175, graphite, 0.043)
+            slab(side * 11.973, y, 3.51, 0.027, 1.13, 0.064, white, finish="Go" if i != 4 else "Stop")
+            if i == 5:
+                continue
+            # Twin sliding leaves, safety dots and lower kick plates on the gate.
+            for j in range(-4, 5):
+                slab(side * 11.40, y + 2 + j * 0.105, 1.83, 0.022, 0.051, 0.05, shell)
+            slab(side * 11.393, y + 2, 1.17, 0.038, 1.01, 0.064, steel, finish="Alloy")
+            slab(side * 11.399, y + 2, 1.61, 0.033, 0.024, 1.12, zinc, finish="Alloy")
+            for d in (-0.62, 0.62):
+                yc = y + 2 + d
+                slab(side * 11.46, yc, 1.055, 1.56, 0.263, 0.18, graphite, 0.05)
+                slab(side * 10.693, yc, 1.56, 0.051, 0.23, 0.81, steel, 0.019, finish="Alloy")
+                slab(side * 10.664, yc, 1.78, 0.021, 0.18, 0.265, night)
+                for sign in (-1, 1):
+                    rod(
+                        (side * 10.646, yc, 1.849),
+                        (side * 10.646, yc + 0.065 * sign, 1.766),
+                        0.015,
+                        white,
+                        6,
+                        finish="Go" if i != 4 else "Stop",
                     )
+                slab(side * 10.936, yc, 2.13, 0.35, 0.206, 0.08, graphite, 0.035)
+                slab(side * 10.931, yc, 2.177, 0.283, 0.155, 0.017, glass, finish="Glaze")
+                slab(side * 10.942, yc, 2.19, 0.143, 0.086, 0.009, ice, finish="LED")
+                for sign in (-1, 1):
+                    slab(side * 11.46, yc + sign * 0.128, 1.55, 0.77, 0.015, 0.72, steel, finish="Alloy")
+        flush("LaneReaders" if side < 0 else "ReturnReaders")
+        for y in (-35, 35):
+            # Two-sided analogue station clock suspended from the canopy.
+            post(6.43 * side, y, 5.65, 6.71, 0.038, steel)
+            x = 6.43 * side
+            rod((x, y - 0.15, 5.18), (x, y + 0.15, 5.18), 0.525, enamel, 36)
+            for d in (-1, 1):
+                rod((x, y + 0.15 * d, 5.18), (x, y + 0.18 * d, 5.18), 0.475, snow, 36)
+                for j in range(12):
+                    a = j * tau / 12
+                    rod(
+                        (x + 0.364 * cos(a), y + d * 0.19, 5.18 + 0.364 * sin(a)),
+                        (x + 0.444 * cos(a), y + d * 0.19, 5.18 + 0.444 * sin(a)),
+                        0.016,
+                        night,
+                        5,
+                    )
+                for a, length, r, c in [
+                    (2.48, 0.243, 0.029, night),
+                    (0.55, 0.358, 0.022, night),
+                    (-1.4, 0.415, 0.012, red),
+                ]:
+                    rod(
+                        (x, y + d * 0.208, 5.18),
+                        (x - d * length * cos(a), y + d * 0.208, 5.18 + length * sin(a)),
+                        r,
+                        c,
+                        6,
+                    )
+        for y in (-23, 23):
+            for j in range(4):
+                x = side * (15 + j * 1.42)
+                slab(x, y, 1.42, 0.64, 8, 0.14, "5a7b85", 0.065)
+                slab(x + side * 0.29, y, 1.76, 0.085, 8, 0.65, enamel)
+                for d in (-3, 0, 3):
+                    slab(x, y + d, 1.2, 0.45, 0.088, 0.49, zinc)
+            for j in range(5):
+                slab(side * 12.256, y - 4 + j * 2, 2.26, 0.045, 1.85, 0.089, shell)
+        flush("WaitingRoom" if side < 0 else "ReturnLounge")
+        for j in range(-25, 26):
+            y = 4 * j
+            for dx in (4.32, 4.43, 4.54):
+                slab(side * dx, y, 0.987, 0.048, 3.91, 0.02, "b6aa7a")
+            slab(side * 4.933, y, 0.978, 0.094, 3.976, 0.018, steel, finish="Alloy")
+        flush("PlatformEdges" if side < 0 else "ReturnEdges")
 
-                face([flag(u / 16, v / 3) for u, v in [(j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1)]], c)
-    flush("TwinFlags")
-    for y in (-5.07, 5.07):
-        post(-4.42, y, 0.27, 0.88, 0.18, night)
-        post(-4.42, y, 0.88, 4.18, 0.085, steel)
-        rod((-4.42, y, 4.16), (-3.43, y, 4.64), 0.066, steel)
-        slab(-3.25, y, 4.68, 0.82, 0.39, 0.16, night, 0.13)
-        slab(-3.25, y, 4.58, 0.72, 0.31, 0.06, warm, 0.1, "Amber")
-    flush("ApproachLights")
+    for side in (-1, 1):
+        for y in (-53, -43, -25, -19, 19, 25, 43, 53):
+            x = side * 9.84
+            slab(x, y, 1.26, 0.23, 4, 0.11, steel)
+            for dy in (-1.42, 1.42):
+                slab(x, y + dy, 1.1, 0.48, 0.14, 0.32, graphite)
+            for i in range(6):
+                v = y - 1.65 + 0.66 * i
+                slab(x, v, 1.413, 0.55, 0.61, 0.115, oak, 0.055)
+                slab(x + side * 0.26, v, 1.721, 0.086, 0.61, 0.52, oak, 0.033)
+                slab(x, v - 0.3, 1.55, 0.43, 0.045, 0.064, graphite)
+        for y in (-84, -73, 73, 84):
+            post(side * 11.52, y, 0.96, 5.59, 0.088, graphite)
+            slab(side * 11.52, y, 5.61, 2.36, 0.32, 0.13, steel)
+            slab(side * 11.52, y, 5.52, 2.22, 0.25, 0.062, warm, finish="Amber")
+    flush("SeatingAndLights")
+
+    for side in (-1, 1):
+        for y in (-50, -20, 20, 50):
+            slab(side * 5.64, y, 5.41, 1.17, 0.14, 1.13, navy)
+            post(side * 5.64, y, 5.93, 6.85, 0.045, steel)
+            text("1" if side < 0 else "2", side * 5.64, y - 0.08, 5.4, 0.25 if side < 0 else 0.43, 0.76, snow)
+            text(
+                "1" if side < 0 else "2",
+                side * 5.64,
+                y + 0.08,
+                5.4,
+                0.25 if side < 0 else 0.43,
+                0.76,
+                snow,
+                reverse=True,
+            )
+        slab(side * 12, 0, 4.84, 0.4, 28, 1.03, navy)
+        text(
+            "PASSPORT CONTROL   /   CONTRÔLE DES PASSEPORTS",
+            side * 11.77,
+            0,
+            4.83,
+            21,
+            0.53,
+            snow,
+            side=True,
+            reverse=side > 0,
+        )
+        for y, label in [(-23, "CANADA"), (23, "KALAALLIT NUNAAT")]:
+            slab(side * 12, y, 4.55, 0.43, 14.5, 1.19, navy)
+            text(label, side * 11.75, y, 4.55, 5.8 if y < 0 else 11, 0.65, snow, side=True, reverse=side > 0)
+        for end in (-1, 1):
+            slab(side * 17.53, end * 32.18, 4.96, 10.4, 0.27, 1.3, navy)
+            text(
+                "CUSTOMS" if side < 0 else "DOUANE",
+                side * 17.53,
+                end * 32.33,
+                4.96,
+                7.81,
+                0.74,
+                snow,
+                reverse=end > 0,
+            )
+    flush("BorderNames")
+
+    for end in (-1, 1):
+        y = end * 61
+        slab(0, y, 7.01, 13.8, 0.59, 1.52, navy, 0.08)
+        slab(0, y, 7.77, 13.97, 0.62, 0.11, zinc)
+        slab(0, y, 6.28, 13.94, 0.62, 0.085, flag_red)
+        for d in (-1, 1):
+            text("CUSTOMS   /   DOUANE", 0, y + d * 0.31, 7, 11.6, 0.75, white, reverse=d > 0)
+            for x in (-6.33, 6.33):
+                slab(x, y + d * 0.32, 7, 0.15, 0.047, 0.93, warm, finish="Amber")
+    flush("CustomsGantry")
+    ensign(-9.8, True)
+    ensign(6.65, False)
+    for side in (-1, 1):
+        for i in range(34, 103, 4):
+            for end in (-1, 1):
+                post(side * 12.18, end * i, 0.96, 2.14, 0.048, steel, 6)
+        for z in (1.49, 2.12):
+            for end in (-1, 1):
+                rod((side * 12.18, end * 32, z), (side * 12.18, end * 102, z), 0.044, steel, 6)
+            rod((side * 12.18, 102, z), (side * 5.4, 102, z), 0.044, steel, 6)
+    flush("PlatformReturns")
+
+
+def perimeter():
+    # One 12 m two-sided repeat. Start posts belong to this repeat, end posts to the next.
+    for s in (-1, 1):
+        x = s * 5.4
+        for j in range(0, 12, 3):
+            post(x, j, -0.58, 2.41, 0.058, steel, 8)
+            post(x, j, -0.58, -0.30, 0.133, zinc, 8)
+            rod((x, j, 2.4), (x + s * 0.26, j, 2.79), 0.048, steel, 8)
+        rod((x, 0, 0.05), (x, 2.98, 2.34), 0.036, steel, 6)
+        for h in (-0.52, 2.38):
+            rod((x, 0, h), (x, 12, h), 0.036, steel, 6)
+        for j in range(1, 4):
+            u = j / 3
+            rod(
+                (x + s * 0.26 * u, 0, 2.4 + 0.39 * u), (x + s * 0.26 * u, 12, 2.4 + 0.39 * u), 0.014, night, 5
+            )
+        # Two woven runs of narrow double-sided steel ribbons. Clip to the frame.
+        for direction in (-1, 1):
+            for j in range(-11, 48):
+                low = max(0, -0.25 * j)
+                high = min(2.92, 12 - 0.25 * j)
+                if high <= low:
+                    continue
+                face(
+                    [
+                        (
+                            x + 0.007 * direction,
+                            0.25 * j + t + edge,
+                            -0.53 + (t if direction > 0 else 2.92 - t),
+                        )
+                        for t, edge in [(low, -0.009), (low, 0.009), (high, 0.009), (high, -0.009)]
+                    ],
+                    night,
+                )
+        for j in (1.5, 7.5):
+            slab(x, j, 2.05, 0.14, 0.19, 0.16, warm, finish="Amber")
+    flush("OutboundMesh")
 
 
 def viaduct():
@@ -226,7 +572,6 @@ def viaduct():
     loft(*[[(x, y, z) for x, z in profile] for y in (-80, 80)], shell)
     slab(0, 0, 16.025, 11, 160, 0.05, asphalt)
     for s in (-1, 1):
-        slab(s * 4.64, 0, 16.057, 0.15, 160, 0.012, snow)
         slab(s * 6.8, 0, 15.41, 0.32, 160, 0.25, petrol)
     flush("BoxGirder")
     for s in (-1, 1):
@@ -237,12 +582,31 @@ def viaduct():
         for i in range(4):
             slab(x, 0, 16.84 + 0.23 * i, 0.095, 160, 0.09, shell)
         slab(x, 0, 17.63, 0.16, 160, 0.1, orange)
+        # The final fence post stands at the bridge joint, above the parapet.
+        post(x, -80, 16.05, 19.03, 0.065, steel, 8)
+        rod((x, -80, 19.03), (x + s * 0.26, -80, 19.42), 0.048, steel, 8)
     flush("WindParapets")
     for s in (-1, 1):
         x = s * 4.52
         post(x, 0, -4, 1.1, 2.77, steel, 12)
-        post(x, 0, 1.1, 12.46, 2.05, zinc, 12, 1.45)
+        post(x, 0, 1.1, 12.46, 2.05, zinc, 24, 1.45)
         rod((x, 0, 8.6), (s * 6.47, 0, 15.88), 1.37, shell, 8, 1)
+        # Cast lifts, a ladder on the seaward face and the inspection landing.
+        for level in range(4, 12, 2):
+            radius = 2.05 - (level - 1.1) * 0.6 / 11.36 + 0.012
+            post(x, 0, level, level + 0.054, radius, "7e9097", 24)
+        for dx in (-0.31, 0.31):
+            rod((x + dx, -2.21, 3.1), (x + dx, -1.81, 11.85), 0.05, orange, 8)
+        for j in range(26):
+            h = 3.27 + j * 0.33
+            offset = -2.21 + (h - 3.1) * 0.4 / 8.75
+            rod((x - 0.31, offset, h), (x + 0.31, offset, h), 0.035, shell, 6)
+        slab(x, -1.79, 10.48, 2.9, 2.3, 0.22, steel, 0.17)
+        for dx in (-1.29, 1.29):
+            post(x + dx, -2.82, 10.57, 11.59, 0.06, graphite, 6)
+            for h in (11, 11.53):
+                rod((x + dx, -2.82, h), (x + dx, -0.73, h), 0.048, orange, 6)
+                rod((x + dx, -2.82, h), (x + dx * 0.34, -2.82, h), 0.048, orange, 6)
     slab(0, 0, 12.54, 13.9, 4.6, 1.68, shell, 0.52)
     flush("MarinePiers")
     for s in (-1, 1):
@@ -252,7 +616,7 @@ def viaduct():
             (1, 2.75, 3.7, 2.24, zinc),
             (2.75, 3.14, 2.24, 2.24, shell),
         ]:
-            post(s * 4.52, 0, z, top, r, c, 16, r2)
+            post(s * 4.52, 0, z, top, r, c, 32, r2)
     flush("IceCollars")
     for s in (-1, 1):
         rod((s * 6.5, 0, 15), (s * 3.4, 0, 52), 1.3, shell, 8, 0.74)
@@ -268,11 +632,22 @@ def viaduct():
     flush("FanStays")
 
 
+# Long civil sections use a 3 m longitudinal grid unit. Keep this scale on the
+# node so quantization does not collapse thin detail over a 780 m descent.
+LONGITUDINAL = 3
+
+
 def ramp(y):
-    t = min(1, max(0, (y + 130) / 168))
-    # Keep the sea horizon out of the portal sightline, with parallel end sockets.
-    bend = 14 * sin(pi * (y - 38) / 92) ** 2 if y > 38 else 0
-    return -12 * cos(pi * t) + bend, 16.05 - (y + 130) * 0.058 - max(0, y - 38) * 0.05
+    t = (y + 130) / 260
+    # Tangent to the bridge and to the continuation. Ease the grade for 60 m at each end.
+    run = (y + 130) * LONGITUDINAL
+    end = 260 * LONGITUDINAL
+    fall = run - 30
+    if run < 60:
+        fall = run * run / 120
+    elif run > end - 60:
+        fall = end - 60 - (end - run) ** 2 / 120
+    return -12 * cos(pi * t), 16.05 - 25.2 * fall / (end - 60)
 
 
 def bank(y, s):
@@ -297,17 +672,17 @@ def island():
 
             loft(rim(y), rim(y + 4), zinc)
             rod((bank(y, s), y, 7.47), (bank(y + 4, s), y + 4, 7.47), 0.32, shell, 6)
-            for j in range(8):
+            for j in range(14):
                 v = y + rng.uniform(0, 4)
                 a = rng.uniform(1.2, 7)
-                r = rng.uniform(0.98, 2.26)
+                r = rng.uniform(1.1, 2.41)
                 u = bank(v, s) + s * a
                 z = 7.35 - a * 1.16
                 angle = rng.random() * tau
                 loop = [
                     (
                         u + r * cos(angle + k * tau / 5),
-                        v + r * sin(angle + k * tau / 5),
+                        v + 0.55 * r * sin(angle + k * tau / 5),
                         z + rng.uniform(-0.4, 0.4),
                     )
                     for k in range(5)
@@ -320,7 +695,32 @@ def island():
     slab(-12, -129.7, 6.5, 12, 0.6, 17.8, steel)
     for s in (-1, 1):
         slab(-12 + s * 5, -129.9, 6, 1.8, 1, 18, shell)
-    flush("ArmoredSkirt")
+    flush("ArmoredSkirt").scale.y = LONGITUDINAL
+    # Saw-cut joints, catch drains and access covers across the exposed concrete.
+    for s in (-1, 1):
+        for y in range(-126, 126, 2):
+
+            def paver(v, u, s=s):
+                inside = ramp(v)[0] + s * 6.06
+                outside = bank(v, s) - s * 5.05
+                return (inside + u * (outside - inside), v, 7.412)
+
+            for j in range(6):
+                a, b = (j + 0.005) / 6, (j + 0.995) / 6
+                points = [paver(y, a), paver(y, b), paver(y + 1.986, b), paver(y + 1.986, a)]
+                face(points, rng.choice(["a0acb0", "a6b1b4", "9fadb1", "a5afb3", "98a6ab"]))
+            for i in (0, 1):
+                a, b = paver(y, i), paver(y + 2, i)
+                face(
+                    [(x + dx, v, 7.429) for (x, v, _), dx in [(a, -0.07), (a, 0.07), (b, 0.07), (b, -0.07)]],
+                    steel,
+                )
+            if y % 8 == 0:
+                x = ramp(y)[0] + s * 7.5
+                slab(x, y, 7.45, 1.8, 0.68, 0.055, steel)
+                for j in range(7):
+                    slab(x, y + 0.078 * (j - 3), 7.49, 1.65, 0.039, 0.03, graphite)
+    flush("QuayPaving").scale.y = LONGITUDINAL
     # Split prow protects the two shoulders without sealing the tube behind it.
     for s in (-1, 1):
         for low, high, tip, c in [(-2.5, 1.1, 6, night), (1.1, 2, 6.5, orange), (2, 7.4, 8, shell)]:
@@ -333,7 +733,7 @@ def island():
     slab(12, 134, 6.78, 12, 8, 1.24, zinc)
     for z, h, c in [(7.52, 0.24, shell), (7.74, 0.2, orange), (7.98, 0.28, shell)]:
         slab(12, 137.62, z, 12, 0.59, h, c)
-    flush("IceDeflector")
+    flush("IceDeflector").location.y = 130 * (LONGITUDINAL - 1)
     for y in range(-130, 130, 4):
 
         def section(v):
@@ -355,7 +755,6 @@ def island():
                 return (x + s * d, v, z + h)
 
             for d, h, r, c in [
-                (4.67, 0.012, 0.065, snow),
                 (5.4, 0.83, 0.09, orange),
                 (5.38, 0.52, 0.09, steel),
             ]:
@@ -365,7 +764,7 @@ def island():
                 post(x, v, z + 1, z + 5, 0.075, steel)
                 rod((x, v, z + 5), (x - s * 0.83, v, z + 5.36), 0.08, steel, 6)
                 slab(x - s * 0.85, v, z + 5.33, 0.64, 0.24, 0.08, warm, finish="Amber")
-    flush("DescendingRamp")
+    flush("DescendingRamp").scale.y = LONGITUDINAL
     # Vault leaves the approach exposed. Its rear socket continues below the waterline on site.
     for y in range(38, 130, 4):
         for i in range(24):
@@ -373,38 +772,75 @@ def island():
             def arch(v, i=i):
                 x, z = ramp(v)
                 return [
-                    (x + r * cos(t * pi / 24), v, z + 2.3 + r * sin(t * pi / 24))
+                    (x + r * cos(t * pi / 24), v, z + 3.12 + r * sin(t * pi / 24))
                     for r, t in [(5.4, i), (6.2, i), (6.2, i + 1), (5.4, i + 1)]
                 ]
 
             loft(arch(y), arch(y + 4), shell if i % 4 else zinc)
+            if y == 38:
+                a, b = arch(y)[1:3]
+                crown = ramp(y)[1] + 9.6
+                face([a, b, (b[0], y, crown), (a[0], y, crown)], zinc)
         for s in (-1, 1):
 
             def wall(v, s=s):
                 x, z = ramp(v)
-                return [(x + s * d, v, z + h) for d, h in [(5.4, 0), (5.4, 2.3), (6.2, 2.3), (6.2, 0)]]
+                return [(x + s * d, v, z + h) for d, h in [(5.4, 0), (5.4, 3.12), (6.2, 3.12), (6.2, 0)]]
 
             loft(wall(y), wall(y + 4), shell)
+
+        # Backfill over the descending crown. Leave a maintenance walk on top.
+        def cap(v):
+            x, z = ramp(v)
+            top = max(7.55, z + 9.83)
+            return [(x + d, v, top + h) for d, h in [(-6.23, 0), (6.23, 0), (6.23, -0.34), (-6.23, -0.34)]]
+
+        loft(cap(y), cap(y + 4), "8e9c9e" if y % 8 == 2 else "97a4a4")
+        for edge in (0, 1):
+            a, b = cap(y)[edge], cap(y + 4)[edge]
+            face([a, b, (b[0], b[1], 7.4), (a[0], a[1], 7.4)], steel)
+        for d in (-5.95, 5.95):
+            a, b = cap(y)[0], cap(y + 4)[0]
+            rod((a[0] + 6.23 + d, y, a[2]), (b[0] + 6.23 + d, y + 4, b[2]), 0.12, shell, 6)
     for s in (-1, 1):
-        for v in (38, 41, 45):
+        for v in (38, 39, 40):
 
             def lip(t, s=s, v=v):
                 a = pi * t / 24
-                return (ramp(v)[0] + s * 5.74 * cos(a), v, ramp(v)[1] + 2.3 + 5.74 * sin(a))
+                return (ramp(v)[0] + s * 5.74 * cos(a), v, ramp(v)[1] + 3.12 + 5.74 * sin(a))
 
             for i in range(12):
                 rod(lip(i), lip(i + 1), 0.51, orange if v == 38 else petrol, 8)
-            post(ramp(v)[0] + s * 5.74, v, ramp(v)[1], ramp(v)[1] + 2.3, 0.51, orange if v == 38 else petrol)
+            post(ramp(v)[0] + s * 5.74, v, ramp(v)[1], ramp(v)[1] + 3.12, 0.51, orange if v == 38 else petrol)
         for v in range(38, 130, 4):
             rod(
-                (ramp(v)[0] + s * 4.7, v, ramp(v)[1] + 4.73),
-                (ramp(v + 4)[0] + s * 4.7, v + 4, ramp(v + 4)[1] + 4.73),
+                (ramp(v)[0] + s * 4.7, v, ramp(v)[1] + 5.55),
+                (ramp(v + 4)[0] + s * 4.7, v + 4, ramp(v + 4)[1] + 5.55),
                 0.068,
                 ice,
                 6,
                 finish="LED",
             )
-    flush("PortalVault")
+    flush("PortalVault").scale.y = LONGITUDINAL
+    # Stanchions, toe boards and handrails alongside the open cut.
+    for s in (-1, 1):
+        for y in range(-130, 38, 2):
+
+            def rail_edge(v, h, s=s):
+                x, z = ramp(v)
+                return x + s * 5.88, v, max(7.52, z + 1.16) + h
+
+            rod(rail_edge(y, 0), rail_edge(y, 1.14), 0.059, graphite, 6)
+            for h in (0.5, 1.08):
+                rod(rail_edge(y, h), rail_edge(y + 2, h), 0.046, steel, 6)
+            if y % 4 == 2:
+
+                def seam(v, h, s=s):
+                    x, z = ramp(v)
+                    return x + s * 5.405, v, max(7.52, z + 1.16) if h else z + 0.08
+
+                rod(seam(y, 0), seam(y, 1), 0.028, steel, 6)
+    flush("RampRails").scale.y = LONGITUDINAL
     # A maintenance lane follows the revetment. A sheltered service block faces the pad.
     for s in (-1, 1):
         for y in range(-122, 122, 4):
@@ -419,13 +855,16 @@ def island():
                 x = bank(y, s) - s * 0.7
                 post(x, y, 7.4, 8.32, 0.12, petrol)
                 post(x, y, 8.32, 8.61, 0.12, warm, finish="Amber")
+    flush("PatrolPath").scale.y = LONGITUDINAL
     for x, y, w, d in [(-22, 7, 15, 19), (22, -44, 23, 56), (-29, -46, 10, 43), (-12, 72, 12, 27)]:
+        y *= LONGITUDINAL
         slab(x, y, 7.46, w, d, 0.12, shell, 1.1)
         for side in (-1, 1):
             slab(x + side * (w / 2 - 0.62), y, 7.54, 0.12, d - 1, 0.025, gold)
         for j in range(1, int(d / 4)):
             slab(x, y - d / 2 + 4 * j, 7.53, w - 0.3, 0.04, 0.02, zinc)
-    for x, y, w, d in [(-21, 7, 11, 14), (22, -34, 12, 24)]:
+    for x, y, w, d in [(-21, 7, 11, 14), (22, -44, 12, 24)]:
+        y *= LONGITUDINAL
         slab(x, y, 8.9, w, d, 2.8, petrol, 0.58)
         slab(x, y, 10.42, w + 0.4, d + 0.4, 0.25, orange, 0.66)
         slab(x, y, 10.68, w + 0.53, d + 0.53, 0.28, snow, 0.68)
@@ -434,17 +873,20 @@ def island():
         for side in (-1, 1):
             for j in range(5):
                 slab(x + side * w / 2, y, 8.2 + 0.35 * j, 0.2, d - 2, 0.17, zinc)
-    for x, y, s in [(-18, 37, -1), (-21, 7, -1), (22, -34, 1), (-12, 72, -1)]:
+    for x, y, s in [(-18, 37, -1), (-21, 7, -1), (22, -44, 1), (-12, 72, -1), (-4, 100, -1)]:
         end = bank(y, s) - s * 4
-        slab((x + end) / 2, y, 7.46, abs(end - x), 3.8, 0.06, steel)
-    for x, y in [(-29, -46), (-12, 72), (22, -59)]:
+        slab((x + end) / 2, y * LONGITUDINAL, 7.51, abs(end - x), 3.8, 0.06, steel)
+        for d in (-1, 1):
+            slab((x + end) / 2, y * LONGITUDINAL + d * 1.68, 7.55, abs(end - x), 0.09, 0.018, snow)
+    for x, y in [(-29, -46), (-12, 72), (22, -50)]:
+        y *= LONGITUDINAL
         for j in range(3):
             post(x, y - 5 + j * 5, 7.52, 9.26, 1.94, steel, 16)
             post(x, y - 5 + j * 5, 9.26, 9.59, 2.14, shell, 16)
             for i in range(7):
                 slab(x, y - 5 + j * 5 + (i - 3) * 0.43, 9.62, 2.95, 0.17, 0.12, night)
     flush("ServiceApron")
-    x, y = -18, 37
+    x, y = -18, 37 * LONGITUDINAL
     post(x, y, 7.4, 7.85, 13.6, night, 48)
     post(x, y, 7.85, 7.96, 13.28, petrol, 48)
     for i in range(48):
@@ -459,7 +901,17 @@ def island():
         slab(x + dx, y, 7.99, 1.2, 8, 0.05, gold)
     slab(x, y, 7.99, 3.3, 1.18, 0.05, gold)
     flush("Helipad")
-    x, y = -4, 100
+    x, y = -4, 100 * LONGITUDINAL
+    for j in range(5):
+        slab(x, y - 6.9 + 0.39 * j, 7.59 + 0.184 * j, 2.06, 0.44, 0.21, zinc)
+    for d in (-1, 1):
+        rod((x + d, y - 7.12, 8.64), (x + d, y - 4.98, 9.55), 0.066, graphite, 8)
+        for dy in (-7.06, -5.08):
+            h = 7.52 + 0.425 * (dy + 7.06)
+            post(x + d, y + dy, h, h + 1.13, 0.055, graphite, 8)
+    slab(x, y - 3.33, 9.55, 1.31, 0.16, 2.12, night)
+    slab(x, y - 3.425, 9.57, 1.07, 0.083, 1.97, petrol)
+    slab(x + 0.4, y - 3.49, 9.52, 0.075, 0.08, 0.38, gold)
     for a, b, r, t, c in [
         (7.4, 8.5, 5, 5, steel),
         (8.5, 14, 3.4, 2.9, snow),
@@ -525,7 +977,7 @@ def tunnel(border, country_b=False):
             for i in range(3):
                 rod((s * 4.93, j, 0.56 + 0.12 * i), (s * 4.93, j + 2, 0.56 + 0.12 * i), 0.056, steel, 8)
     slab(0, 0, -0.16, 9.7, length, 0.32, asphalt)
-    flush("SegmentalLining")
+    flush("SegmentalLining").scale.x = 1.25
     for s in (-1, 1):
         for i in range(4):
             a = 1.13 + 0.17 * i
@@ -538,7 +990,7 @@ def tunnel(border, country_b=False):
                 panel(s * (a + da - 0.007), s * (a + da + 0.007), start, length, 5.21, 0.18, steel)
             for j in range(int(start), int(-start), 2):
                 panel(s * (a - 0.012), s * (a + 0.012), j + 0.1, 1.8, 5.27, 0.045, ice, "LED")
-    flush("RecessedLED")
+    flush("RecessedLED").scale.x = 1.25
     rng = Random(170)
     # Wave, breaking foam, and a second luminous aurora ribbon. Linear-light interpolation
     # brings both shores to the same pearl-white seam at the neutral section.
@@ -566,31 +1018,55 @@ def tunnel(border, country_b=False):
             blend = max(0, 1 - abs(v) / 4) ** 2 if border else 0
             tone = rng.uniform(0.78, 1)
             color = [tone * ((1 - blend) * a + blend * b) for a, b in zip(rgb(coast[band]), rgb(pearl[band]))]
-            for s in (-1, 1):
-                a = 1.13 + (k + 0.5) * 0.68 / 28
-                face(
-                    [
-                        pt(s * (a + da), v + dy, 5.277)
-                        for da, dy in [
-                            (-0.01145, -0.059),
-                            (0.01145, -0.059),
-                            (0.01145, 0.059),
-                            (-0.01145, 0.059),
-                        ]
-                    ],
-                    color,
-                    "Ceramic",
-                )
-    flush("AuroraTransition" if border else "SeaMosaic")
+            # Half-pitch tesserae preserve fine leaf points and the stem at the centre of the panel.
+            u, w = (abs(v) - 4.5) * 8, h - 13.5
+            detail = border and u * u + w * w < 12.1**2
+            n = 2 if detail else 1
+            for row in range(n):
+                for col in range(n):
+                    dx = (col + 0.5) / n - 0.5
+                    dz = (row + 0.5) / n - 0.5
+                    a = 1.13 + (k + 0.5 - dz) * 0.68 / 28
+                    glaze = color
+                    if detail:
+                        x = u + (dx if v > 0 else -dx)
+                        y = w + dz
+                        r = sqrt(x * x + y * y)
+                        if r <= 11.7:
+                            crimson = (
+                                inside_motif(maple, x * 1.55, 16 - y * 1.55)
+                                if v < 0
+                                else ((y < 0) != (r <= 7.6))
+                            )
+                            pigment = "e33238" if crimson else "fffaf1"
+                            if r > 10.65:
+                                pigment = "a6bbc2" if r < 11.2 else night
+                            glaze = [tone * c for c in rgb(pigment)]
+                    for s in (-1, 1):
+                        face(
+                            [
+                                pt(s * (a + da / n), v + dx / 8 + dy / n, 5.277)
+                                for da, dy in [
+                                    (-0.01145, -0.059),
+                                    (0.01145, -0.059),
+                                    (0.01145, 0.059),
+                                    (-0.01145, 0.059),
+                                ]
+                            ],
+                            glaze,
+                            "Ceramic",
+                        )
+    flush("AuroraTransition" if border else "SeaMosaic").scale.x = 1.25
     if border:
         for i in range(-24, 24):
             panel(i * 0.085, (i + 1) * 0.085, -0.15, 0.3, 5.14, 0.09, snow)
             panel(i * 0.085, (i + 1) * 0.085, -0.033, 0.066, 5.126, 0.018, ice, "LED")
-        flush("NeutralSeam")
+        flush("NeutralSeam").scale.x = 1.25
 
 
 modules = {
     "checkpoint": checkpoint,
+    "perimeter": perimeter,
     "island": island,
     "viaduct": viaduct,
     "lining": lambda: tunnel(False),
@@ -602,6 +1078,10 @@ modules = {
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     material("Paint", 0.54, 0.13)
+    material("Curtain", 0.15, 0.32)
+    material("Alloy", 0.32, 0.76)
+    material("Go", 0.3, 0, 2)
+    material("Stop", 0.3, 0, 2)
     material("Glaze", 0.13, 0.56)
     material("Ceramic", 0.24, 0.18)
     material("Amber", 0.22, 0, 5)
@@ -609,7 +1089,7 @@ def reset():
 
 
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parents[3] / "public/models/world"
+    out = Path(sys.argv[sys.argv.index("--") + 1])
     for key, build in modules.items():
         reset()
         build()

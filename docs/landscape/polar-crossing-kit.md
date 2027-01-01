@@ -1,29 +1,34 @@
-# Polar crossing kit
+# Polar rail crossing kit
 
-[Issue #611](https://github.com/orriduck/chill-window/issues/611) uses the same fictional parts for Hudson Strait, Davis Strait, Denmark Strait, Iceland–Faroe and Faroe–Shetland–Orkney. The silhouettes borrow the bridge–island–tunnel sequence from the Hong Kong–Zhuhai–Macao Bridge and Shenzhen–Zhongshan Link. Dimensions are visual design choices. No station, route, region, power event, UI or boot request is attached.
+[Issue #611](https://github.com/orriduck/chill-window/issues/611) uses one fictional double-track crossing family. The Davis Strait study pairs Canada with Greenland. The two ensigns, country names, English/French customs lettering and maple leaf and sun ceramics belong to this study. Localize those parts before using the checkpoint or border ring on Denmark Strait, Iceland–Faroe or Faroe–Shetland. Hudson Strait and the domestic Shetland–Orkney section can use the civil works and ordinary lining alone. See [visual references](../../REFERENCES.md).
 
-## Assembly in metres
+## Modules
 
-The GLBs use +X right, +Y up and travel towards −Z. The table lists the suffix after `public/models/world/polar-`. All named parts share the module origin except the hinged arm. Preserve the node transforms when extracting quantized meshes.
+All lengths are in metres. GLB coordinates are +X right, +Y up and −Z forward. Keep node transforms when decoding quantized geometry. Each file lives under `public/models/world/polar-`. Sizes and triangle counts cover one copy of each module.
 
-| Module | Named parts | Fit |
-| --- | --- | --- |
-| `checkpoint.glb` | Plinth, CustomsBooth, WeatherCanopy, BilingualSign, TwinFlags, ApproachLights, GateDrive, GateHinge → DropArm | 11.30 × 12 m footprint including flags. Plinth base Y=0. Top 7.06 m leaves 0.94 m below an 8 m interchange. Rotate GateHinge +90° about Z to clear X=0…4 m to height 4.4 m. |
-| `viaduct.glb` | BoxGirder, WindParapets, MarinePiers, IceCollars, FanStays | 160 m repeat, 14 m deck, surface Y=16.05 m, girder bottom Y=13.38 m away from the piers. Sea Y=0. |
-| `island.glb` | ArmoredSkirt, IceDeflector, DescendingRamp, PortalVault, ServiceApron, Beacon, Helipad | Approx. 117.5 × 269 m including armor. Bridge centre (−12, 0, 210) puts its deck end at (−12, 16.05, 130). Portal floor (12, 6.31, −38), exit floor (12, −3.63, −130). |
-| `lining.glb`, `lining-b.glb` | SegmentalLining, RecessedLED, SeaMosaic | 6 m repeats on either side. Inner radius 5.4 m before finishes. Both leave 6 × 6 m clear above floor Y=0. |
-| `border.glb` | SegmentalLining, RecessedLED, AuroraTransition, NeutralSeam | 24 m replaces four repeats. With centre at Z=0, place the nearest A and B centres at +15 and −15 m. The silver seam is the future lighting and power cue. |
+| Suffix | Bytes / triangles | Named parts | Fit |
+| --- | ---: | --- | --- |
+| `checkpoint.glb` | 897,256 / 87,396 | BorderPlatforms, PlatformCanopies, PlatformEdges, ReturnEdges, PlatformReturns, InspectionHalls, WaitingRoom, ReturnLounge, SeatingAndLights, PassportControl, LaneReaders, ReturnReaders, BorderNames, CustomsGantry, CanadaFlag, GreenlandFlag | Two 204 × 8.4 platforms, 122 m of canopy and two 64 m halls, each with six counters and five passenger gates. Rail top Y=0. Top Y=7.825 leaves 0.175 below an 8 m overpass. Gantry underside Y=6.237. |
+| `perimeter.glb` | 19,648 / 1,408 | OutboundMesh | Both sides, X=±5.4, from Z=0 to −12. Three-metre post pitch, 2.92 m diamond mesh and three canted top wires. |
+| `viaduct.glb` | 89,936 / 6,608 | BoxGirder, WindParapets, MarinePiers, IceCollars, FanStays | 160 m repeat, 14 m deck. Sea Y=0, deck Y=16.05, girder underside Y=13.38 between piers. |
+| `island.glb` | 1,251,036 / 91,276 | ArmoredSkirt, IceDeflector, DescendingRamp, PortalVault, QuayPaving, RampRails, PatrolPath, ServiceApron, Beacon, Helipad | Approximately 118 × 790 overall. A 780 m curved descent meets the portal at Z=−114. |
+| `lining.glb`, `lining-b.glb` | 119,804 and 120,720 / 8,196 each | SegmentalLining, RecessedLED, SeaMosaic | 6 m repeats with cool or warm glazes. Semi-axes 6.75 × 5.4 before finishes. |
+| `border.glb` | 569,304 / 44,076 | SegmentalLining, RecessedLED, AuroraTransition, NeutralSeam | 24 m replaces four repeats. With the silver seam at Z=0, place the nearest A and B centres at +15 and −15. |
 
-The checkpoint uses a removable English/French board and fictional signal flags. The approach is a scenic service roadway. Its compressed curves and grade are unsuitable for routing trains. A future site supplies the water cutout and a graded transition from the island socket to the level lining. The interior has no rail geometry. Reverse the entire assembly for the opposite shore.
+## Assembly
 
-## Rebuild only this kit
+- Supply both tracks with the project track tool. Centres are X=±2.1 from the alignment. Rail heads sit 0.58 above the civil deck and lining floor. The mesh tests reserve ±1.62 laterally at 0.12–5.6 above each rail head. These are visual fit checks for a fictional scene.
+- At the platform exit Z=−102 the end railings return to the two fences. For a straight 60 m approach, place perimeter origins at Z=−102, −114, −126, −138 and −150. The viaduct centre at (0, −16.63, −242) puts its two terminal posts at −162. For another positive gap D, use N=ceil(D/12) panels at pitch D/N and scale each panel locally along Z by D/(12N). Rotate the assembly as a unit for the opposite shore.
+- In island space put the last bridge centre at (−12, 0, 470). The deck runs from (−12, 16.05, 390) to (12, −9.15, −390). For run s=390−Z, X=−12 cos(πs/780). Deck Y=16.05−25.2 f/720 where f=s²/120 for s<60, s−30 up to 720, then 720−(780−s)²/120. The steepest grade is 3.5%. Place the first lining centre at (12, −9.15, −393) with its crown 1.05 m below sea level. Site integration must mask water across the trench and determine the onward profile and seabed cover.
+- All seven keys are unbound regional assets. No station, route, UI or power event is attached. Studio water, shoreline, track-tool geometry and light sources only appear in offline previews.
 
-From the repository root with Blender 5.3 and npm dependencies installed, run
+## Rebuild
+
+With Blender 5.3 and npm dependencies installed, run these from the repository root.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P tools/asset-studio/blender/polar_crossing.py
-node tools/asset-studio/optimize-assets.mjs public/models/world/polar-*.glb
+node tools/asset-studio/build-polar-crossing.mjs
 npx vitest run src/__tests__/roads/polarCrossing.test.ts --maxWorkers=1
 ```
 
-The targeted optimizer also updates the version hashes. PBR finishes use vertex tints, ceramic roughness and emissive strips with no image dependencies. Metre UVs stay in Blender. The exported meshes omit unused UVs. The preview sea, checkpoint roadway, overhead slab and studio lighting are staging only.
+Set `BLENDER_BIN` if Blender is outside PATH. The dedicated exporter applies Meshopt with 16-bit positions and refreshes asset hashes. Vertex colours, transparent glazing, ceramic roughness and emissive strips are embedded. No image files are required.

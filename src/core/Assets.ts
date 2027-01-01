@@ -420,6 +420,7 @@ export type ModelKey =
   | 'tunnel-portal'
   | 'level-crossing'
   | 'northeast-kit'
+  | 'polar-perimeter'
   | 'polar-checkpoint'
   | 'polar-island'
   | 'polar-viaduct'
@@ -537,6 +538,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'tunnel-portal': { url: withAssetVersion('/models/world/tunnel-portal.glb'), wave: 2, category: 'world' },
   'northeast-kit': { url: withAssetVersion('/models/world/northeast.glb'), wave: 'region', region: 'us-northeast', category: 'world' },
   // Issue 611 previews have no region binding, so no ride requests these models.
+  'polar-perimeter': { url: withAssetVersion('/models/world/polar-perimeter.glb'), wave: 'region', category: 'world' },
   'polar-checkpoint': { url: withAssetVersion('/models/world/polar-checkpoint.glb'), wave: 'region', category: 'world' },
   'polar-island': { url: withAssetVersion('/models/world/polar-island.glb'), wave: 'region', category: 'world' },
   'polar-viaduct': { url: withAssetVersion('/models/world/polar-viaduct.glb'), wave: 'region', category: 'world' },
