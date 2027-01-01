@@ -128,7 +128,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
   west: {
     from: 'boston-south',
     towns: () => import('./towns/west').then(m => m.TOWNS),
-    roads: () => import('./towns/westRoads').then(m => m.ROADS),
+    roads: () => Promise.all([import('./towns/westRoads'), import('./towns/westDecks')]).then(([m, k]) => ({ ...m.ROADS, decks: k.DECKS })),
     filterRoads(town, world) {
       const kept: typeof town.roads = []
       // Only the Pike runs on the floor of the cut.
@@ -212,21 +212,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
   north: {
     from: 'boston-south',
     towns: () => import('./towns/north').then(m => m.TOWNS),
-    roads: () => import('./towns/northRoads').then(m => m.ROADS),
+    roads: () => Promise.all([import('./towns/northRoads'), import('./towns/northDecks')]).then(([m, k]) => ({ ...m.ROADS, decks: k.DECKS })),
     registeredCrossings: () => portlandCrossingsOf('north'),
-    fitBridges(bridges) {
-      // Memorial Drive crosses both arms of the BU rotary. Bare earth has
-      // no deck there. Preserve the two measured tie-ins and estimate the
-      // vertical curve between them from a 5.5 m lift over the rotary.
-      for (const [road, { dists, totalLen, ys }] of bridges) {
-        if (road.cls !== 1 || !road.bridge || Math.abs(road.from - toGame(-4892)) > 2 || Math.abs(road.points[0][1] + 250) > 2) continue
-        for (let i = 1; i < ys.length - 1; i++) {
-          const approach = Math.min(dists[i], totalLen - dists[i])
-          const y = ys[i]
-          if (y !== null) ys[i] = y + 5.5 * Math.sin(Math.min(1, approach / 81) * Math.PI / 2)
-        }
-      }
-    },
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,

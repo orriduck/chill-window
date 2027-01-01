@@ -107,7 +107,7 @@ export async function openWorld() {
     const file = `public/stations/${id}.terrain.json`
     if (existsSync(file)) m.kits.setStationKitTerrain(id, m.kits.decodeStationKitTerrain(JSON.parse(readFileSync(file, 'utf8'))))
   }
-  return { m, legs: openLegs(m), close: () => server.close() }
+  return { m, legs: openLegs(m), load: (path) => server.ssrLoadModule(path), close: () => server.close() }
 }
 
 /** `s` is a route distance of the game and `fromStop` the metres from the first stop. The legs past Boston lie on a route of their own. */
