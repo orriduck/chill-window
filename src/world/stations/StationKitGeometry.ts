@@ -76,6 +76,8 @@ export interface StationKitData {
   parking?: number[][]
   /** Ring A `highway=footway` polylines (<= 500 m): [x0, y0, x1, y1, ...] decimetres. */
   footways?: number[][]
+  /** Pedestrian spans between landings, same units as footways. */
+  footbridges?: number[][]
   /** Built share of a block up to which its open ground is gardens; small towns are greener than cities. */
   gardenCover?: number
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
@@ -5688,6 +5690,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         half: dec.halfWidthM + (avenue ? 5 : 3.5), colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
       })
     }
+    // The Broadway and Maumee Avenue sidewalks share the road soffit.
+    if (kit.id === 'toledo' && isBridge) {
+      const broadway = dec.cls === 2 && pts.every(([a]) => a > -430 && a < -290)
+      const maumee = dec.cls === 4 && pts.every(([a]) => a > -690 && a < -645)
+      if (broadway || maumee) bands.unshift({
+        half: broadway ? 10.5 : 7.3, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
+      })
+    }
     // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
     // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
     if (kit.id === 'omaha' && isBridge) {
@@ -5744,6 +5754,35 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     })
   }
 
+  if (kit.id === 'toledo') {
+    // OSM 1250578284, Emerald Sidepath passes beneath both ramps.
+    paths.push({
+      pts: [[-275.5, 58.8], [-279.7, 56.8], [-303.2, 50.5], [-333.1, 43.4], [-359.4, 28.5]],
+      bands: [{ half: 1.6, colour: rgb(SERVICE_CURB_TOP_COLOUR), lift: FOOTWAY_LIFT_M }]
+    })
+  }
+  for (const row of kit.footbridges ?? []) {
+    const pts = outlineFromFlat(row, 0, 0.1)
+    const height = (placer.line(pts[0][0]).y ?? 0) + 7
+    const colour = rgb(BRIDGE_CONCRETE_COLOUR)
+    paths.push({
+      pts, bands: [{ half: 1.4, colour, lift: FOOTWAY_LIFT_M }],
+      noBallastCut: true, isBridge: true, isRailBridge: true, dyAt: () => 7, heightAt: () => height
+    })
+    // Land the walks outside the yard with a flight of 30 cm treads.
+    for (const end of [0, pts.length - 1]) {
+      const [a, l] = pts[end], [b, m] = pts[end ? end - 1 : 1]
+      const len = Math.hypot(a - b, l - m)
+      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+      const ux = (placer.fx * (a - b) + placer.lx * (l - m)) / len
+      const uz = (placer.fz * (a - b) + placer.lz * (l - m)) / len
+      const base = placer.ground(x + 12 * ux, z + 12 * uz).high
+      for (let i = 0; i < 40; i++) {
+        const run = (i + 0.5) * 0.3, top = height + FOOTWAY_LIFT_M + (base - height) * i / 40
+        box(acc, x + ux * run, z + uz * run, ux, uz, 0.15, 1.4, top - 0.45, top, colour, SURF_PLAIN)
+      }
+    }
+  }
   const mapped = mappedDecks(kit, placer, [...paths, ...farBridges])
   if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, layOnDecks(mapped, farBridges, placer), maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
 
@@ -7314,7 +7353,10 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
-    const level = placer.waterLevel?.(w)
+    // Maumee River at the swing span. The wide water triangles sample
+    // both banks and otherwise interpolate across the opening at rail height.
+    const maumee = kit.id === 'toledo' && ringContains(w.rings[0], 1010, -241)
+    const level = maumee ? -6.3 : placer.waterLevel?.(w)
     // Keep the Cuyahoga continuous over the deep bed cut. The mapped
     // river is a quay mesh, lowered another 1.1 m in the renderer.
     const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)

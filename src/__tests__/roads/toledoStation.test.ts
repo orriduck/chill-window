@@ -1,0 +1,106 @@
+import { readFileSync } from 'node:fs'
+import { Ray, Vector3 } from 'three/webgpu'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { REAL_TRACK_LINE_DELTAS } from '../../generated/realTrackLines'
+import { GLOBAL_LEGS, getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { applyCrossings } from '../../world/crossings'
+import { loadScapes } from '../../world/legScape'
+import { setRealTrackLine } from '../../world/realTrack'
+import { bridgesWithoutOpening } from '../../world/regions/LegStructures'
+import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
+import { buildKitTrackGraph, type KitTrackGraph } from '../../world/stations/kitTrackGraph'
+import { decodeStationKitTerrain, setStationKitTerrain } from '../../world/stations/stationKits'
+import { buildWater, buildRoads, newAcc } from '../../world/stations/StationKitGeometry'
+import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
+// @ts-expect-error Offline ESM bake step
+import { loadStationRoadGraph } from '../../../tools/station-packs/bakeGlb.mjs'
+
+beforeAll(async () => {
+  await loadScapes()
+  const undelta = (text: string) => {
+    let n = 0
+    return text.split(',').map(d => n += Number(d))
+  }
+  const line = REAL_TRACK_LINE_DELTAS.toledo
+  setRealTrackLine('toledo', { terminus: line.terminus, inbound: undelta(line.inbound), outbound: undelta(line.outbound) })
+  setStationKitTerrain('toledo', decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/toledo.terrain.json', 'utf8'))))
+})
+
+afterAll(() => {
+  setRealTrackLine('toledo', null)
+  setStationKitTerrain('toledo', null)
+})
+
+function toledo() {
+  const kit = JSON.parse(readFileSync('public/stations/toledo.json', 'utf8'))
+  const rig = createAuditRig()
+  const s = getStationStopS(getStationIndexById('toledo'))
+  settleAuditRig(rig, s)
+  const placer = makePlacer(rig.spline, rig.surface, s, rig.spline.sampleLocal(s).worldPos.clone())
+  return { kit, placer, ex: stationExclusion('toledo', s, rig.spline) }
+}
+
+it('keeps the Maumee channel open beneath both tracks from abutment to abutment', () => {
+  const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'toledo')!
+  expect(bridgesWithoutOpening(leg).filter(([a]) => a < 1200)).toEqual([])
+  for (const past of [958, 1010, 1070, 1178]) {
+    for (const right of [-6, 0, 6]) expect(applyCrossings(0, leg.startS + past, right, 0)).toBeLessThan(-6)
+  }
+})
+
+function rayHeights(placer: ReturnType<typeof makePlacer>, mesh: ReturnType<typeof newAcc>) {
+  const { fx, fz, lx, lz } = placer
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
+  return (along: number, left: number) => {
+    const ray = new Ray(new Vector3(along * fx + left * lx, 40, along * fz + left * lz), new Vector3(0, -1, 0))
+    const heights = []
+    for (let i = 0; i < mesh.idx.length; i += 3) {
+      a.fromArray(mesh.pos, 3 * mesh.idx[i])
+      b.fromArray(mesh.pos, 3 * mesh.idx[i + 1])
+      c.fromArray(mesh.pos, 3 * mesh.idx[i + 2])
+      if (ray.intersectTriangle(a, b, c, false, hit)) heights.push(hit.y)
+    }
+    return heights.sort((x, y) => x - y)
+  }
+}
+
+it('keeps the Maumee water below the bridge and above the channel with no siding ballast wall', () => {
+  const { kit, placer, ex } = toledo()
+  const water = newAcc()
+  Array.from(buildWater(kit, placer, water, kit.rM))
+  const hits = rayHeights(placer, water)
+  for (const [a, l] of [[941, -253], [991, -245], [1040, -237], [1089, -230]]) {
+    const y = hits(a, l)[0]
+    expect(y).toBeLessThan(-6)
+    expect(y).toBeGreaterThan(placer.ground(a * placer.fx + l * placer.lx, a * placer.fz + l * placer.lz).high)
+  }
+  const graph = {} as KitTrackGraph
+  Array.from(buildKitTrackGraph(kit.rails, placer, ex, 1200, graph))
+  for (const run of graph.runs) for (const p of run.pts) {
+    if (p.ga > 960 && p.ga < 1180 && Math.abs(p.gl) < 12) expect(p.toe).toBeGreaterThan(-0.6)
+  }
+}, 20_000)
+
+let streetHeights: ReturnType<typeof rayHeights>
+beforeAll(() => {
+  const { kit, placer, ex } = toledo()
+  const streets = newAcc()
+  Array.from(buildRoads(kit, placer, ex, streets, 1300, { roadGraph: loadStationRoadGraph('toledo'), omitCorridorRoads: true }))
+  streetHeights = rayHeights(placer, streets)
+}, 30_000)
+
+it('keeps road and pedestrian soffits clear of the Chicago Line west of Toledo', () => {
+  for (const [a, l] of [[-1165, -284], [-1140, -277], [-1012, -242], [-675, -144], [-392, 0], [-238.5, 0], [-229.7, 0]]) {
+    const ys = streetHeights(a, l)
+    expect(ys.length, 'deck and soffit at ' + a).toBeGreaterThanOrEqual(2)
+    expect(ys[0]).toBeGreaterThan(5.5)
+  }
+})
+
+it('carries I-75 over the Broadway approach and both Emerald Sidepath crossings', () => {
+  for (const [a, l] of [[-336, 68], [-348, 35], [-322, 46]]) {
+    const ys = streetHeights(a, l)
+    expect(ys[0]).toBeLessThan(5)
+    expect(ys[1] - ys[0]).toBeGreaterThan(5)
+  }
+})
