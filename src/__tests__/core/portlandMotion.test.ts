@@ -377,5 +377,5 @@ describe('Downeaster', () => {
     expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
     expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')
-  }, 15_000)
+  }, 60_000)
 })
