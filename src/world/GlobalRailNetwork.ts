@@ -208,6 +208,7 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   if (COMPACT_STATIONS[safe - 1].id === 'schefferville') return -1
   // Both closed Baffin stops use left platforms in the northbound frame.
   if (['pangnirtung', 'qikiqtarjuaq'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
+  if (COMPACT_STATIONS[safe - 1].id === 'kuujjuaq') return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -258,6 +259,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'nunavik'
   | 'baffin-island'
   | 'north-atlantic'
   | 'scotland-uk'
@@ -969,6 +971,31 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   // Estimated colder Baffin coast, using the treeless ground treatment from #974.
+  'nunavik': {
+    region: 'north-atlantic',
+    operator: 'Nunavik (proposed)',
+    trunkName: 'Schefferville – Kuujjuaq',
+    climateZone: 'Subarctic',
+    regionName: 'Nunavik',
+    corridorSubtitle: 'Labrador Trough · Koksoak estuary',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.49, marsh: 0.04, riverForest: 0, steppe: 0.09, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -23, julMeanC: 12, normalsElevM: 39,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   'baffin-island': {
     region: 'north-atlantic',
     operator: 'Baffin Island Rail (proposed)',
@@ -1506,13 +1533,20 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     inKind: 'wilderness-overland'
   },
   {
-    id: 'schefferville', name: 'Schefferville', country: 'Canada', reversal: 'through-reverse',
+    id: 'schefferville', name: 'Schefferville', country: 'Canada',
     lat: 54.8152016, lon: -66.8352623, elevM: 521,
     tz: -5, iana: 'America/Toronto', profile: 'maritime-atlantic', region: 'maritimes',
     tier: 'regional', operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
     inKind: 'real-osm'
   },
-  // Closed #611 stops between the provisional links to Schefferville and Nuuk.
+  {
+    id: 'kuujjuaq', name: 'Kuujjuaq', country: 'Canada',
+    lat: 58.1163, lon: -68.3696, elevM: 39,
+    tz: -5, iana: 'America/Toronto', profile: 'nunavik',
+    tier: 'regional', operator: 'Nunavik (proposed)', trunk: 'Schefferville – Kuujjuaq',
+    inKind: 'wilderness-overland'
+  },
+  // Closed #611 stops between Kuujjuaq and Nuuk.
   {
     id: 'pangnirtung', name: 'Pangnirtung', localName: 'ᐸᖕᓂᖅᑑᖅ', country: 'Canada',
     lat: 66.1573, lon: -65.6635, elevM: 25,
