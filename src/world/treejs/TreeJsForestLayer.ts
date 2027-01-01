@@ -9,7 +9,7 @@ import {
   type ForestPlacement,
   type PlantShaderHook
 } from '@casmo/tree.js'
-import { float } from 'three/tsl'
+import { float, smoothstep } from 'three/tsl'
 import realistic from '@casmo/tree.js/styles/realistic'
 import { birch, elm, maple, pine, spruce } from '@casmo/tree.js/species'
 import { sceneSnow, snowCoverHooks } from '@casmo/tree.js/weather'
@@ -119,16 +119,28 @@ const SNOW_AMOUNT_SCALE = 0.75
 
 /** Crown lit as one volume, back-light capped well below tree.js's realistic default so back-lit conifers keep their colour. */
 const MATERIAL_FEATURES = {
-  crownNormals: 0.82,
-  translucency: { strength: 0.34, edge: 0.56, ambient: 0.38 },
-  occlusion: { strength: 0.76 }
+  crownNormals: 0.74,
+  translucency: { strength: 0.34, edge: 0.48, ambient: 0.76 },
+  occlusion: { strength: 0.63 }
 }
 
 /** Open-line photos put crown colour at about twice tree.js's realistic leaf albedo under our light. */
 const LEAF_ALBEDO_GAIN = 1.4
 
-/** Leaves are fully rough (no specular glare on the cards) and lifted to the photo crown brightness. */
-const matteLeaves: PlantShaderHook = ({ color }) => ({ color: color.mul(LEAF_ALBEDO_GAIN), roughness: float(1) })
+/**
+ * tree.js uses front irradiance for both sides of a translucent leaf. Below
+ * the crown that samples the dim ground twice. Wrap some sky light around
+ * those lobes only, preserving the seasonal pigment and sun-facing tips.
+ * The hook is leaf-masked even on a combined bark/leaf impostor.
+ */
+function matteLeaves(sunDir: THREE.Node<'vec3'>): PlantShaderHook {
+  return ({ color, normal }) => {
+    const underside = smoothstep(-0.72, 0.24, normal.y).oneMinus()
+    const shade = smoothstep(-0.32, 0.08, normal.dot(sunDir)).oneMinus()
+    const wrap = underside.mul(shade).mul(1.55).add(1)
+    return { color: color.mul(LEAF_ALBEDO_GAIN).mul(wrap), roughness: float(1) }
+  }
+}
 
 const tex = (name: string) => withAssetVersion(`/textures/foliage/${name}.ktx2`)
 
@@ -204,6 +216,13 @@ async function neutralLeafUrl(src: string): Promise<string> {
   return toUrl(canvas)
 }
 
+/** Leave windows between shoots large enough to survive minification. */
+export function needleFanWidth(f: number, side: number): number {
+  const taper = Math.sin(Math.PI * f) * (1.18 - 0.56 * f)
+  const notch = Math.max(0, Math.cos(f * 23 + side * 1.8))
+  return taper * (1 - 0.56 * notch * notch)
+}
+
 /**
  * A needle spray card (stem at the bottom centre, needles thinning to the tip, open gaps between them), drawn at
  * boot with the light range of our CC0 conifer albedo. Our conifer map is a round clump, which tree.js cards
@@ -227,8 +246,8 @@ async function needleCardUrl(src: string): Promise<string> {
   const shade = (l: number) => `rgb(${Math.min(255, l * 190) | 0},${Math.min(255, l * 210) | 0},${Math.min(255, l * 176) | 0})`
   const twigs = [
     { x0: 128, y0: 252, x1: 128, y1: 6, w: 3 },
-    { x0: 128, y0: 150, x1: 62, y1: 40, w: 1.6 },
-    { x0: 128, y0: 128, x1: 196, y1: 30, w: 1.6 }
+    { x0: 128, y0: 179, x1: 48, y1: 76, w: 1.6 },
+    { x0: 128, y0: 143, x1: 195, y1: 43, w: 1.6 }
   ]
   for (const t of twigs) {
     const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0)
@@ -239,8 +258,9 @@ async function needleCardUrl(src: string): Promise<string> {
       const f = k / count
       const x = t.x0 + dx * len * f
       const y = t.y0 + dy * len * f
-      const reach = (t.w > 2 ? 40 : 26) * Math.sin(Math.PI * Math.min(1, f * 1.15)) * (0.75 + rnd() * 0.4)
+      const width = (t.w > 2 ? 40 : 26) * (0.75 + rnd() * 0.4)
       for (const side of [-1, 1]) {
+        const reach = width * needleFanWidth(f, side)
         const a = Math.atan2(dy, dx) + side * (0.95 + rnd() * 0.3)
         ctx.strokeStyle = shade(tone(0.2 + rnd() * 0.7))
         ctx.lineWidth = 1.1 + rnd() * 0.6
@@ -398,7 +418,8 @@ export class TreeJsForestLayer {
 
   constructor(
     private readonly speciesList: readonly TreeJsSpeciesSpec[],
-    private readonly currentOrigin: () => THREE.Vector3
+    private readonly currentOrigin: () => THREE.Vector3,
+    private readonly sunDir: THREE.Node<'vec3'>
   ) {
     this.group.name = 'TreeJsForestLayer'
     this.baseOrigin.copy(currentOrigin())
@@ -426,7 +447,7 @@ export class TreeJsForestLayer {
           variants: grp.src.variants ?? VARIANTS,
           seed: grp.src.seed,
           textures: { urls },
-          shaderHooks: { leaves: matteLeaves },
+          shaderHooks: { leaves: matteLeaves(this.sunDir) },
           lod: {
             light: TREEJS_LOD_CONFIG.lightM,
             impostor: TREEJS_LOD_CONFIG.impostorM,

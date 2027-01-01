@@ -1,3 +1,4 @@
+import { groundShadeBySurface } from './ForestGroundShade'
 import { framesWhileHidden } from '../core/hiddenFrames'
 import * as THREE from 'three/webgpu'
 import { finishSteps, type Steps } from '../core/slicedWork'
@@ -752,7 +753,7 @@ export class ForestLodSystem {
   public async enableTreeJs(): Promise<void> {
     if (this.treeJs) return
     const { TreeJsForestLayer } = await import('./treejs/TreeJsForestLayer')
-    const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset)
+    const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset, this.uSunDir)
     await framesWhileHidden(() => layer.build())
     this.attachTreeJsLayer(layer)
   }
@@ -795,11 +796,15 @@ export class ForestLodSystem {
   }
 
   private storeSlice(sl: number, slice: CachedTreeSlice): void {
+    const shade = groundShadeBySurface.get(this.surface)
+    if (shade) shade.dirty = true
     this.sliceCache.set(sl, slice)
     this.treeJs?.setSlice(sl, slice.buckets.slice(0, DETAIL_BUCKETS))
   }
 
   private dropSlice(sl: number): void {
+    const shade = groundShadeBySurface.get(this.surface)
+    if (shade) shade.dirty = true
     this.sliceCache.delete(sl)
     this.treeJs?.dropSlice(sl)
   }
@@ -1063,7 +1068,11 @@ export class ForestLodSystem {
         .mul(float(spec.translucencyWeight))
       // A distant card represents an entire crown, not one translucent leaf.
       const scatter = tier === 'far' ? baseCol : color(spec.translucencyHex).rgb.mul(0.68)
-      mat.emissiveNode = scatter.mul(this.uSunColor.rgb).mul(sssGlow)
+      const transmitted = scatter.mul(this.uSunColor.rgb).mul(sssGlow)
+      // Native near/mid cards also lose the sky on downward normals. Leave
+      // the atmospheric far impostor and its single fog pass unchanged.
+      const bounce = topLitFac.oneMinus().mul(sunlitFac.oneMinus()).mul(this.uDaylight).mul(0.24)
+      mat.emissiveNode = tier === 'far' ? transmitted : transmitted.add(baseCol.mul(bounce))
 
       if (tier === 'near') {
         mat.positionNode = windSwayed
@@ -1494,6 +1503,20 @@ export class ForestLodSystem {
     } else if (this.needsShadowRepack) {
       this.needsShadowRepack = false
       this.packShadowProxiesOnly()
+    }
+    // Use the same cached placements for both renderers, including trees just outside the frustum.
+    const shade = groundShadeBySurface.get(this.surface)
+    const eye = camera ? this.tmpCamWorldPos : focusPos
+    const origin = this.spline.originOffset
+    if (shade?.begin(eye.x, eye.z, origin.x, origin.z, this.group.visible)) {
+      for (const slice of this.sliceCache.values()) {
+        for (let b = 0; b < DETAIL_BUCKETS; b++) {
+          const { count, worldXYZ, speciesIdx, basis9 } = slice.buckets[b]
+          for (let i = 0; i < count; i++) {
+            shade.stamp(worldXYZ[3 * i], worldXYZ[3 * i + 2], SPECIES_LIST[speciesIdx[i]].radiusM * basis9[9 * i + 4])
+          }
+        }
+      }
     }
     if (this.treeJs) {
       if (this.treeJs.syncOrigin()) {
