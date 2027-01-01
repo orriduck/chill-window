@@ -5671,6 +5671,15 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const west3 = dec.cls === 4 && pts.every(([a, l]) => Math.abs(a + 357) < 1 && l >= 75 && l <= 92)
       if (east9 || west3) bands.unshift({ half: east9 ? 13.5 : 8, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true })
     }
+    // West 22nd and the Park Avenue viaduct carry paths 230856906
+    // and 305594144 outside the traffic lanes. Wewatta has walks on both arms.
+    if (kit.id === 'denver-union' && isBridge) {
+      const avenue = dec.cls === 2 && pts.every(([a, l]) => a >= 735 && a <= 1200 && l >= -245 && l <= 475)
+      const wewatta = dec.cls === 4 && pts.every(([a, l]) => a >= 545 && a <= 1110 && l >= -8 && l <= 22)
+      if (avenue || wewatta) bands.unshift({
+        half: dec.halfWidthM + (avenue ? 5 : 3.5), colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true
+      })
+    }
     // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
     // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
     if (kit.id === 'omaha' && isBridge) {
@@ -6060,7 +6069,23 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   yield* ribbons(placer, ex, acc, flatConnectors, maxDistM, ROAD_STEP_NEAR_M, { inYard })
   emitFlatPortalCrossings(flatConnectors, kit, placer, ex, acc)
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
-  if (kit.id === 'denver-union') emitDenver20thUnderpassStructure(placer, acc)
+  if (kit.id === 'denver-union') {
+    emitDenver20thUnderpassStructure(placer, acc)
+    // Ground walks beyond Ring A, in station metres. The viaducts
+    // overhead must not clip the path or lift it to the traffic lanes.
+    const walks: [number, number][][] = [
+      // 326054647 under West 22nd and Park Avenue.
+      [[709, -191.3], [722.4, -191.2], [778.9, -189.9], [1040.8, -193.3], [1176.7, -186.3], [1295.8, -190], [1308.2, -187.8], [1333.5, -191.3]],
+      // South Platte bank by the ramps. 385389311, 1582122212, 325495521 and 325604280.
+      [[1254.9, 621.1], [1280.4, 594.7]],
+      [[1277, 645.7], [1274.1, 636.1], [1275.6, 631.5], [1285.5, 622.1], [1295.4, 615.3], [1296, 614.3],
+        [1421.1, 730.7], [1421.3, 735.8], [1428.2, 736.4], [1514.9, 818.2], [1527.8, 840.6], [1521, 877.5]],
+      [[1453.8, 702.5], [1456.9, 710.8], [1467.5, 721.7], [1541.7, 805.1], [1568.2, 831], [1570.9, 839.7],
+        [1568.8, 855.5], [1573.9, 860.1], [1603.2, 870.4], [1624.4, 882.8], [1638.4, 886.3]]
+    ]
+    const bands = [{ half: 1.1, lift: FOOTWAY_LIFT_M, colour: rgb(SERVICE_CURB_TOP_COLOUR) }]
+    yield* ribbons(placer, ex, acc, walks.map(pts => ({ pts, bands })), maxDistM, 6, { skirts: true })
+  }
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (rg.paths) {
@@ -7293,7 +7318,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     const channel = kit.id !== 'new-haven-union' ? undefined
       : ringContains(w.rings[0], -1522, 329) ? placer.line(-1568.5)
       : ringContains(w.rings[0], 2289, -305) ? placer.line(2510.5) : undefined
-    const maxE = channel ? 24 : genesee ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
+    const platte = kit.id === 'denver-union' && ringContains(w.rings[0], 1390, 415)
+    const maxE = channel ? 24 : genesee || platte ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
     const maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
