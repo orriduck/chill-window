@@ -14,6 +14,7 @@ export interface ProfiledCrossing extends Crossing {
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
 export interface CrossingPlace {
+  northeast?: import('./northeastKit').NortheastKit
   world: (past: number, lateralM: number) => { x: number; z: number }
   railY: (past: number) => number
   /** Metres from the travelled track to the second one on its right. */
@@ -909,7 +910,7 @@ export function crossingRoadFaces(c: Crossing, at: CrossingPlace): [number, numb
 
 function paintedLevel(c: Crossing, at: CrossingPlace): boolean {
   // Match the road material's major-street paint classes (0 through 4).
-  return c.kind === 'level' && Boolean(at.steelBridges) && c.cls <= 4 && !c.stationJoin
+  return !at.northeast && c.kind === 'level' && Boolean(at.steelBridges) && c.cls <= 4 && !c.stationJoin
 }
 
 function levelRoadEdges(
@@ -1682,7 +1683,8 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   const t2 = at.track2(c.points[c.mid].past), { anchor } = at, us = Boolean(at.steelBridges)
   const cuts = [-PANEL_SIDE_M, -GAUGE_HALF_M - 0.08, -GAUGE_HALF_M + 0.1, GAUGE_HALF_M - 0.1, GAUGE_HALF_M + 0.08, ...(t2 > 1 ? [t2 - GAUGE_HALF_M - 0.08, t2 - GAUGE_HALF_M + 0.1, t2 + GAUGE_HALF_M - 0.1, t2 + GAUGE_HALF_M + 0.08, t2 + PANEL_SIDE_M] : [PANEL_SIDE_M])]
   const half = (c.halfM + 0.35) * crossingSkew(c)
-  for (let i = 0; i + 1 < cuts.length; i += 2) for (let k = 0; k < 4; k++) {
+  if (at.northeast) at.northeast.deck(acc, c, at, cuts, half)
+  else for (let i = 0; i + 1 < cuts.length; i += 2) for (let k = 0; k < 4; k++) {
     const ring = ([[cuts[i], k], [cuts[i + 1], k], [cuts[i + 1], k + 1], [cuts[i], k + 1]] as const).map(([lat, u]): Vec3 => {
       const past = crossingAt(c, lat).past - half + (half * 2 * u) / 4, w = at.world(past, lat)
       return [w.x - anchor.x, at.railY(past) - anchor.y - PANEL_LOW_M, w.z - anchor.z]
@@ -1711,13 +1713,28 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     // so embankments never bury them (B43) and raised asphalt never swallows the boom arm (B42).
     const postGround = at.ground(post.x + anchor.x, post.z + anchor.z)
     let roadMaxY = -Infinity
+    let marker: { x: number; y: number; z: number; distance: number } | undefined
     for (const r of laidRows) {
       if (!r || Math.abs(r.s.run - s.run) > STEP_M + 0.5) continue
       const { left, right } = levelRoadEdges(c, r, at, lift)
       roadMaxY = Math.max(roadMaxY, left, right)
+      // Seat the flexible marker just inside the actual approach edge, even on a raised road.
+      if (at.northeast && c.cls < PATH_CLS) {
+        const distance = Math.abs(r.s.run - (s.run - comes * 1.1))
+        if (!marker || distance < marker.distance) {
+          const offset = side * (c.halfM - .28)
+          marker = { x: r.s.x + r.s.uz * offset, z: r.s.z - r.s.ux * offset,
+            y: (left + right) / 2 + (left - right) * offset / (2 * c.halfM), distance }
+        }
+      }
     }
     const boomBaseY = Number.isFinite(roadMaxY) ? roadMaxY + 0.72 - 0.98 : -Infinity
     const y = Math.max(s.rail + Math.min(0.1, s.h) - 0.2, Number.isFinite(postGround) ? postGround - anchor.y : -Infinity, boomBaseY)
+    if (at.northeast) {
+      if (marker) at.northeast.add('Marker', marker.x, marker.y, marker.z, 0)
+      at.northeast.roadside(c, at, near, t2, post.x, y, post.z, s.ux * comes, s.uz * comes, long)
+      continue
+    }
     const hasGate = !us || c.cls < PATH_CLS
     if (hasGate) {
       boxOn(acc, post, 0.26, 0.22, 0, y - 0.6, y + 1.2, POST, SURF_PLAIN)
