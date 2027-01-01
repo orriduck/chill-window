@@ -240,7 +240,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadProfile: () => import('./jackman-me-saint-georges-qc/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./jackman-me-saint-georges-qc/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 71123, fitM: [8000,63000], easeOutM: 8000 },
-    preferLine: [[63200,68260,-550,550,260]],
+    preferLine: [[61500,68750,-1200,1200,450]],
     scapeToM: 69950,
     loadScape: () => import('./jackman-me-saint-georges-qc/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     loadCrossings: () => import('./jackman-me-saint-georges-qc/crossings').then((m) => m.CROSSINGS),
