@@ -2739,15 +2739,25 @@ export function smoothLockedVerticalProfile(
         const start = i - 1
         end = start
         hillside = true
+        // A flat summit or a second bank can hide a long climb in the
+        // endpoint average. Measure the extra fill the grade clamp itself
+        // would introduce, relative to the already eased road. Only release
+        // that clamp when the eased profile is drivable throughout the span.
+        let fill = 0, steepest = 0
         do {
           end++
           const run = along[end] - along[end - 1]
+          fill = Math.max(fill, (fwd[end] + bwd[end]) * 0.5 - y[end])
+          steepest = Math.max(steepest, Math.abs(y[end] - y[end - 1]) / run)
           if (Math.abs(floorY[end] - floorY[end - 1]) > 0.7 * run) hillside = false
         } while (end < n - 1 && !locked[end])
         const rise = Math.abs(floorY[end] - floorY[start])
         const length = along[end] - along[start]
         const excess = rise - maxGrade * length
-        hillside &&= length > 2 * notch.reachM && Number.isFinite(excess) && excess * 0.5 > notch.raiseM
+        // Allow one notch of rise over an approach in addition to the
+        // ordinary grade. Leave short trenches and cliff faces alone.
+        const localClimb = fill > notch.raiseM / 2 && steepest <= maxGrade + notch.raiseM / notch.reachM
+        hillside &&= length > 2 * notch.reachM && Number.isFinite(excess) && (excess * 0.5 > notch.raiseM || localClimb)
       }
       let next = (fwd[i] + bwd[i]) * 0.5
       if (floorY && Number.isFinite(floorY[i])) {
