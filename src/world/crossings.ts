@@ -51,6 +51,8 @@ export interface CrossingData {
   columnBents?: readonly (readonly number[])[]
   /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
   yards?: readonly (readonly number[])[]
+  /** Survey metre and left extent of a rail deck shared with station sidings. */
+  yardDecks?: readonly (readonly [number, number])[]
   /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
   mouths?: readonly (readonly number[])[]
   /** Crossing, intersection centre (past, right), relative grade, flat and outer radii, optional parapet opening (past, right, radius). */
@@ -102,6 +104,7 @@ export interface Crossing {
   approachGrades?: { flat: number; radius: number; points: { past: number; lat: number; h: number }[] }[]
   /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
   yard?: readonly number[]
+  yardDeckLeftM?: number
   aprons?: { past: number; lat: number; h: number; flat: number; radius: number; mouth?: [number, number, number] }[]
   entrance?: { end: number; depth: number }
 }
@@ -146,6 +149,11 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       crossesRail: degeneratePath ? false : undefined,
       reachM: reach + (kind === 'under' ? CUT_FADE_M : 0)
     })
+  }
+  for (const [m, left] of d.yardDecks ?? []) {
+    const c = out.find(o => (o.kind === 'under' || o.kind === 'water') && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
+    if (!c) throw new Error(`Missing yard crossing at ${m}`)
+    c.yardDeckLeftM = left
   }
   for (const [m, half, a, b] of d.stationJoins ?? []) {
     const c = out.find(o => o.kind === 'level' && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
@@ -286,6 +294,8 @@ const BEHIND_FRONT_M = 4
 const CELL_M = 64
 // Two terrain rows beyond the graded road. Include them in the spatial index.
 const CUT_FADE_M = 12
+// Three terrain rows from the outer deck to the undisturbed water polygon.
+const YARD_BANK_FADE_M = 18
 const REACH_M = 34
 const DEEP_REACH_M = 75
 
@@ -427,6 +437,20 @@ export function openingOf(c: Crossing): [number, number] {
   return c.span ? [Math.min(-half, c.span[0]), Math.max(half, c.span[1])] : [-half, half]
 }
 
+/** The track graph samples every 8 m. Carry a full shoulder past the
+ * abutment and across the cut behind it, even on a skew approach. */
+export function sidingDeckAt(s: number, left: number): CrossingKind | undefined {
+  const at = near(s)
+  if (!at) return
+  for (const c of at.list) {
+    if (!c.yardDeckLeftM || left < -BED_RIGHT_M || left > c.yardDeckLeftM) continue
+    const [a, b] = openingOf(c)
+    const d = at.past - crossingAt(c, -left).past
+    const shoulder = BEHIND_FRONT_M + 8 + Math.max(0, -c.points[c.mid].h) / BANK_GRADE
+    if (d >= a - shoulder && d <= b + shoulder) return c.kind
+  }
+}
+
 /** Height of the land with the streets that cross the line cut in or banked up. */
 export function applyCrossings(y: number, s: number, lat: number, railY: number): number {
   const at = near(s)
@@ -443,6 +467,20 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     if (past < c.from - c.reachM || past > c.to + c.reachM) continue
     if (c.low && (inBed || Math.sign(lat) !== c.low)) continue
     const cut = c.kind === 'under' || c.kind === 'water', deep = c.kind === 'water' ? WATER_DEPTH_M : 0
+    // At High Falls the surveyed channel ends inside the outer siding.
+    // Keep the full opening clear across the deck, then blend back to the
+    // station riverbanks without projecting the falls across the yard.
+    if (deep && c.yardDeckLeftM) {
+      const beyond = Math.max(-lat - c.yardDeckLeftM, lat - BED_RIGHT_M, 0)
+      if (beyond >= YARD_BANK_FADE_M) continue
+      const [a, b] = openingOf(c), channel = crossingAt(c, lat)
+      const d = past - channel.past
+      if (d > a - BEHIND_FRONT_M && d < b + BEHIND_FRONT_M) {
+        const bed = railY + channel.h - deep
+        high = Math.min(high, bed + (y - bed) * ease(beyond / YARD_BANK_FADE_M))
+      }
+      continue
+    }
     if (inBed) {
       if (!cut || c.crossesRail === false) continue
       const o = openingOf(c), street = crossingAt(c, lat)

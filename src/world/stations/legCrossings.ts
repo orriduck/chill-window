@@ -1548,7 +1548,7 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
   const here = c.points[c.mid].past, [rawA, rawB] = openingOf(c)
   const segments = subtractBridgeIntervals(here + rawA, here + rawB, at.skipLineBridgeRanges)
   if (segments.length === 0) return
-  const left = -DECK_SIDE_M, right = at.track2(here) + DECK_SIDE_M, { anchor } = at
+  const left = -(c.yardDeckLeftM ?? DECK_SIDE_M), right = at.track2(here) + DECK_SIDE_M, { anchor } = at
   const place = (lat: number, off: number) => { const past = crossingAt(c, lat).past + off, w = at.world(past, lat); return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(past) - anchor.y, past } }
   const low = Math.min(...[left, right].map((lat) => crossingAt(c, lat).h)), depth = Math.min(1.65, Math.max(0.9, -low - HEADROOM_M))
   const steelSpan = Boolean(at.steelBridges)
@@ -1557,7 +1557,7 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
   const capCol = steelSpan ? STEEL : CAP
   const abutCol = steelSpan ? GRANITE : CONCRETE
   const abutCode = steelSpan ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
-  const leftIn = -WALKWAY_INNER_M, rightIn = at.track2(here) + WALKWAY_INNER_M
+  const leftIn = c.yardDeckLeftM ? left + 0.5 : -WALKWAY_INNER_M, rightIn = at.track2(here) + WALKWAY_INNER_M
   const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => {
     const half = (o.halfM + 1) * crossingSkew(o)
     if (!c.skewPierClearance || o === c) return { at: o.points[o.mid].past - here, half }

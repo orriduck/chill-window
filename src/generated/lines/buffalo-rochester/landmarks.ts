@@ -29,7 +29,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
   },
   {
     id: 'genesee-river-high-falls-bridge',
-    pastM: 97400,
+    pastM: 97412.5, // Centre the 186 m deck over both channels.
     lateralM: 0,
     yawDeg: 0,
     anchor: 'rail',

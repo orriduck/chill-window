@@ -90,6 +90,7 @@ import { type YardTrainBinder, type YardTrainCar, placeYardTrains } from './yard
 import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTrackGraph'
 import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
+import { sidingDeckAt } from '../crossings'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import {
@@ -323,11 +324,21 @@ export function stationExclusion(stationId: string, stopS: number, spline?: Line
   const throat = Math.max(yardAlong[0], Math.min(...yardGraph.sidings.map((sd) => sd.z0), ...yard.extraPlatforms.map((p) => p.centerZ - p.length / 2), PLATFORM_ALONG_M) - THROAT_CLEAR_M)
   const farThroat = Math.max(...yardGraph.sidings.map((sd) => sd.z1), ...yard.extraPlatforms.map((p) => p.centerZ + p.length / 2), PLATFORM_END_ALONG_M) + THROAT_CLEAR_M
   const yardLeft = { left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
+  // Rochester's south wing ends at +86 m. East of it the CSX sidings
+  // fan north, away from the warehouses beside the second main track.
+  const boxes = stationId === 'rochester' ? [
+    { along0: yardAlong[0], along1: 90, left0, left1 },
+    { along0: -30, along1: 30, left0: -44, left1 },
+    { along0: 90, along1: yardAlong[1], left0: -18, left1 },
+    // Keep the usual main-line setback outside the surveyed industrial strip.
+    { along0: -Infinity, along1: yardAlong[0], left0: TRACK_MIN_LEFT, left1: TRACK_MAX_LEFT },
+    { along0: 1200, along1: end, left0: TRACK_MIN_LEFT, left1: TRACK_MAX_LEFT }
+  ] : [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }]
   return {
-    trackMinLeft: TRACK_MIN_LEFT,
+    trackMinLeft: stationId === 'rochester' ? -9.5 : TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
     trackEndAlong: end,
-    boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
+    boxes,
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
       ...yardGraph.sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
@@ -668,6 +679,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const w = path(x, z)
       return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
+  }
+  if (stationId === 'rochester') placer.sidingDeck = (along, left) => {
+    const over = sidingDeckAt(stopS + along, left)
+    return over === 'water' ? 'separate' : over === 'under' ? 'shared' : undefined
   }
   if (side?.viaduct) placer.deckY = viaductDeck(side, placer)
   return placer
