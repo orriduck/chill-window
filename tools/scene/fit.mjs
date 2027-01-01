@@ -8,13 +8,13 @@
 const SAMPLE_M = 8
 const CELL_M = 4
 const FAR_M = 20
-const SHIFT_M = 700
+const SHIFT_M = 1_500
 const SHIFT_STEP_M = 4
 const ASIDE_M = 32
 /** A track goes on over a joint of two ways when it turns less than this. */
 const STRAIGHT = Math.cos((20 * Math.PI) / 180)
 const ALONG = Math.cos((40 * Math.PI) / 180)
-const SEED_M = 260
+const SEED_M = 450
 const TRACKS = 14
 /** A street of the game this near to one of the map is the same street. */
 const SAME_M = 3
