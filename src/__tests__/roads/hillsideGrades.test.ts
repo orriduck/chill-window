@@ -86,3 +86,25 @@ it('seats the sloping Québec km 9.676 skew apron below both train envelopes', (
   expect(clearanceSweep({ main, second })(acc)).toEqual([])
   expect(clearanceSweep({ main: main.reverse(), second: second.reverse() })(acc)).toEqual([])
 })
+
+it('keeps a climb with a flat summit attached to the lower Hudson junction in either direction', () => {
+  // Knickerbocker Road near km 16.46 gains 44 m in 581 m. The mean
+  // grade conceals the 17% climb just above River Road.
+  const ground = (x: number) => 4.2 + 0.17 * Math.min(x, 160) + 0.08 * Math.min(Math.max(x - 160, 0), 210)
+  for (const points of [[[0, 0], [0, 581]], [[0, 581], [0, 0]]] as TownRoad['points'][]) {
+    const road: TownRoad = { points, cls: 6, halfM: 3, oneway: false, from: 0, to: 0 }
+    const layout = prepareRoadTileLayout([road], world, ground)
+    buildTownRoad(newAcc(), road, world, ground, anchor, -Infinity, undefined, layout)
+    const rows = layout.laid.get(road)!.samples.filter(r => r !== null)
+    expect(rows.length).toBeGreaterThan(70)
+    for (const [i, r] of rows.entries()) {
+      const y = (r.left + r.right) / 2 + r.crown
+      expect(y).toBeGreaterThanOrEqual(ground(r.x) - 0.001)
+      expect(y - ground(r.x)).toBeLessThanOrEqual(2.1)
+      if (!i) continue
+      const p = rows[i - 1]
+      const rise = Math.abs(y - (p.left + p.right) / 2 - p.crown)
+      expect(rise / (r.along - p.along)).toBeLessThan(0.26)
+    }
+  }
+})
