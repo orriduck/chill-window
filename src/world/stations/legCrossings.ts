@@ -992,7 +992,6 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     const { s } = r
     const t2 = at.track2(s.past)
     const edgeLat = s.lat < t2 * 0.5 ? -PANEL_SIDE_M + 0.15 : t2 + PANEL_SIDE_M - 0.15
-    const apronY = s.rail - PANEL_LOW_M - 0.01
     const px = s.uz * c.halfM, pz = -s.ux * c.halfM
     let extended = false
     for (const k of [0, 1] as const) {
@@ -1007,6 +1006,12 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       if (isEntering ? delta <= 0.01 : delta >= -0.01) continue
       const ex = s.x + sign * px + s.ux * delta
       const ez = s.z + sign * pz + s.uz * delta
+      // The corner of a wide, skew road can reach many metres along a sloping
+      // railway. Project it onto the track tangent before seating it on the panel.
+      const rail = at.world(s.past, 0), ahead = at.world(s.past + 1, 0)
+      const dx = ahead.x - rail.x, dz = ahead.z - rail.z
+      const along = ((ex + at.anchor.x - rail.x) * dx + (ez + at.anchor.z - rail.z) * dz) / (dx * dx + dz * dz || 1)
+      const apronY = at.railY(s.past + along) - at.anchor.y - PANEL_LOW_M - 0.01
       const erun = s.run + delta
       const tint: Vec3 = [c.halfM / 16, c.oneway ? 1 : 0, 0]
       const extIdx = pushVert(acc, ex, apronY, ez, 0, 1, 0, tint, code, sign * c.halfM, erun)
