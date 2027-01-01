@@ -104,7 +104,7 @@ export interface StationKitData {
   railUse?: number[]
   /** Ends of `rails` rows [row, 0 first or 1 last point] where the track goes into a tunnel. */
   railMouths?: [number, number][]
-  /** `rails` rows on a long railway bridge: [row, metres to the nearest abutment from its first and last point, then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
+  /** `rails` rows on a long railway bridge: [row, metres to the ramp foot from each end (negative beyond the foot), then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
   railDecks?: number[][]
   /** Outlines of wide road bridges [x0, y0, ...] decimetres; each is drawn as one deck. */
   decks?: number[][]
@@ -1700,7 +1700,7 @@ export interface SerializedRoadGraph {
   crossings: number[][]
   /** [edgeIdx, obstacleCode, clearanceDm, deckStartDm, deckEndDm, rampStartDm, rampEndDm]. */
   bridges: number[][]
-  /** [xDm, yDm, angleDeg, halfWidthDm, clsCode] tunnel portal cutoff markers. */
+  /** [along dm, left dm, direction degrees, half width dm, class, optional tunnel layer]. */
   portals: number[][]
   /** [edgeAIdx, edgeBIdx, separationDm] paired opposite-direction dual-carriageway edges. */
   duals: number[][]
@@ -3718,7 +3718,7 @@ const PORTAL_JAMB_W_M = 0.55
 
 /** Pairs opposite-facing flat-grade tunnel portals across a rail corridor so chopped approaches continue as level asphalt instead of dead-end stubs. */
 function flatPortalConnectorPaths(roadGraph: SerializedRoadGraph, placer: KitPlacer, maxDistM: number): RibbonPath[] {
-  const portals = roadGraph.portals.filter((r) => (r[4] ?? 5) <= PORTAL_ROAD_CLASS_MAX)
+  const portals = roadGraph.portals.filter((r) => (r[4] ?? 5) <= PORTAL_ROAD_CLASS_MAX && (r[5] ?? 0) >= 0)
   const used = new Set<number>()
   const out: RibbonPath[] = []
   const asphalt = rgb(ASPHALT)

@@ -101,6 +101,16 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
     }
   }
   const graph = serializeRoadGraph(network, survey)
+  if (id === 'zurich-hb') {
+    // Langstrasse runs under the entire yard. Preserve its negative layer
+    // at both mouths so flat terrain cannot turn it into a level crossing.
+    const tunnel = streets.ways.find(([way]) => way === 4592588)
+    if (tunnel && (tunnel[6] & 2) && tunnel[7] < 0) {
+      for (const portal of graph.portals) {
+        if ([8, tunnel.length - 2].some((i) => portal[0] === tunnel[i] && portal[1] === tunnel[i + 1])) portal[5] = tunnel[7]
+      }
+    }
+  }
   if (id === 'providence') removeProvidenceRepeatBars(graph)
   if (NEC_FIX_STATIONS.has(id)) return applyNecRoadGraphFixes(id, graph)
   return graph
