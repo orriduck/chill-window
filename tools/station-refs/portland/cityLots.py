@@ -32,6 +32,7 @@ GREENS = {
     'landuse': {'grass', 'flowerbed', 'meadow', 'village_green', 'orchard', 'allotments', 'cemetery', 'forest', 'recreation_ground'},
     'leisure': {'park', 'garden', 'playground', 'golf_course', 'dog_park', 'common'},
     'natural': {'grassland', 'grass', 'wood', 'scrub', 'heath', 'shrubbery', 'wetland'}, 'amenity': {'grave_yard'}}
+PATHS = {'footway': 2, 'path': 2, 'steps': 2, 'cycleway': 3, 'pedestrian': 4}
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -63,12 +64,17 @@ for s in d['streets']:
     if not s['bridge'] and s['cls'] in WALK_M: sides.append(line.buffer(s['half'] + WALK_M[s['cls']], cap_style='flat', join_style='round'))
 road = unary_union(streets)
 
-areas = {k: [] for k in range(8)}
+areas, paths = {k: [] for k in range(8)}, []
 water, green, trees = [Polygon(r).buffer(0) for r in d['water']], [], []
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
     p, g = f['properties'], shape(f['geometry'])
     if p.get('natural') == 'tree' and g.geom_type == 'Point': trees.append(local(g.x, g.y)); continue
+    if p.get('highway') in PATHS and g.geom_type == 'LineString':
+        if p.get('footway') in ('crossing', 'sidewalk') or p.get('tunnel', 'no') != 'no' or p.get('bridge', 'no') != 'no' or p.get('indoor') or p.get('covered', 'no') != 'no': continue
+        g = flat(g)
+        if g.intersects(reach): paths.append(g.buffer(PATHS[p['highway']] / 2, cap_style='flat', join_style='round'))
+        continue
     if 'highway' in p and g.geom_type == 'LineString':
         if p['highway'] == 'service' and p.get('tunnel', 'no') == 'no' and p.get('bridge', 'no') == 'no' and p.get('indoor') is None and int(p.get('layer', 0) or 0) == 0 and p.get('covered', 'no') == 'no':
             g = flat(g)
@@ -132,7 +138,7 @@ free = reach.difference(unary_union([bed, solid, *water]))
 taken = road
 out, count = [], {}
 for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE, GRIT):
-    g = unary_union(sides if kind == WALK else areas[kind]).intersection(free).difference(taken)
+    g = unary_union([*sides, *paths] if kind == WALK else areas[kind]).intersection(free).difference(taken)
     if kind == DRIVE: g = g.buffer(-.4).buffer(.4)
     if kind == GRIT: g = g.difference(lawns).buffer(-.5).buffer(.5)
     # A gap or a tongue narrower than this is a fault of the data, not a thing of the street.

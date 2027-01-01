@@ -7,7 +7,10 @@
  * in 0.1 m, at even steps. Roads that it does not know keep the rules of `legRoads.ts`. The bridges over the line itself keep their
  * points in `<leg>Crossings.ts`; their heights there are set to the measured ones.
  *
- * usage: node tools/station-refs/portland/roadDecks.mjs west|north --from KM --to KM [--dry-run]
+ * The road goes on from a bridge over a bank. Where that bank is higher than the land of the game (DIR, a folder of `npm run scene layers`),
+ * the road gets its measured height too.
+ *
+ * usage: node tools/station-refs/portland/roadDecks.mjs west|north --from KM --to KM --drawn DIR [--dry-run]
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,6 +18,7 @@ import { pointCloud } from '../../scene/ground.mjs'
 import { waysOf } from '../../scene/layers.mjs'
 import { openPlace, openScene } from '../../scene/place.mjs'
 import { ROOT } from '../lib/paths.mjs'
+import { openSquares, toSurvey } from './drawn.mjs'
 import { Bed, heightsAt, hypot, mean, nearest, sampled, thread } from './deckHeights.mjs'
 
 const LEGS = { west: 'boston-south-allston', north: 'boston-south-portland-me' }
@@ -25,14 +29,16 @@ const JOINT_M = 1, ROUNDS = 4, SAME_JOINT_M = 4
 const MAP_NEAR_M = 6
 /** Share of a bridge that the cloud must show as a deck. The ramps of a bridge over the line lie on banks. */
 const MIN_SEEN = 0.5, MIN_SEEN_OVER = 0.1
+/** An approach: how little each kind of height fits, its least rise over the land of the game, and the longest way from its bridge. */
+const ON_BANK = { land: 0, deck: 0.2, low: 0.3 }, RISE_M = 1.2, APPROACH_M = 260
 
 const [leg, ...rest] = process.argv.slice(2), option = (n) => Number(rest[rest.indexOf(n) + 1])
-if (!LEGS[leg] || !rest.includes('--from') || !rest.includes('--to')) { console.error('usage: node roadDecks.mjs west|north --from KM --to KM [--dry-run]'); process.exit(1) }
+if (!LEGS[leg] || !['--from', '--to', '--drawn'].every((n) => rest.includes(n))) { console.error('usage: node roadDecks.mjs west|north --from KM --to KM --drawn DIR [--dry-run]'); process.exit(1) }
 
 const scene = await openScene(LEGS[leg])
 const { ROADS } = await scene.world.load(`/src/world/boston/portland/towns/${leg}Roads.ts`), { decodeRoads, deckKey } = await scene.world.load('/src/world/stations/legRoads.ts')
 const towns = (name) => join(ROOT, `src/world/boston/portland/towns/${leg}${name}.ts`)
-const bridges = decodeRoads(ROADS).roads.filter((r) => r.bridge).map((road) => ({ road, points: road.points, samples: sampled(road.points) }))
+const all = decodeRoads(ROADS).roads.map((road) => ({ road, points: road.points, samples: sampled(road.points) })), bridges = all.filter((b) => b.road.bridge), streets = all.filter((b) => !b.road.bridge)
 if (existsSync(towns('Crossings'))) {
   const { CROSSINGS } = await scene.world.load(`/src/world/boston/portland/towns/${leg}Crossings.ts`), { decodeCrossings } = await scene.world.load('/src/world/crossings.ts')
   decodeCrossings(CROSSINGS).forEach((crossing, index) => { if (crossing.kind === 'over') { const points = crossing.points.map((p) => [p.past, p.lat]); bridges.push({ crossing, index, points, samples: sampled(points) }) } })
@@ -47,11 +53,12 @@ for (const km of squares) {
   const read = (q) => cloud.read(place.toLatLon(q))
   bed.add(here - HALF_M, here + HALF_M, (past, l) => read(at(past, l)))
   const ways = waysOf(place).filter((w) => !w.rail && !w.tunnel).map((w) => ({ ...w, points: w.points.map((p) => place.plan.fromPicture(p)) }))
-  for (const b of bridges) for (const s of b.samples) {
+  for (const b of [...bridges, ...streets]) for (const s of b.samples) {
     const q = at(...s.at), far = Math.hypot(...q)
     if (Math.abs(q[0]) > HALF_M * 1.1 || Math.abs(q[1]) > HALF_M * REACH * 0.95 || far > (s.far ?? Infinity)) continue
     s.far = far
     s.heights = heightsAt((a, l) => read([q[0] + a, q[1] + l]))
+    if (b.road && !b.road.bridge) { s.cost = ON_BANK; const g = place.toLatLon(q); s.survey = toSurvey([g.lon, g.lat]); continue }
     const next = at(...s.ahead), turn = Math.atan2(next[1] - q[1], next[0] - q[0]), near = ways.flatMap((w) => { const m = nearest(w.points, q); return m && m.d < MAP_NEAR_M ? [{ w, ...m, along: Math.abs(Math.cos(m.turn - turn)) }] : [] })
     const own = near.filter((n) => n.along > 0.9).sort((a, c) => a.d - c.d)[0]
     // A second way of another level that crosses here tells which of the two decks is this one.
@@ -68,6 +75,21 @@ for (let round = 0; round < ROUNDS; round++) for (const b of known) {
   const want = [0, 1].map((end) => { const o = (end ? b.last : b.first).all.filter((j) => j.b !== b && j.b.ys); return o.length ? mean(o.map(heightOf)) : null })
   b.ys = thread(b.samples, round ? want : undefined)
 }
+const drawn = await openSquares(leg, rest[rest.indexOf('--drawn') + 1]), GROUND = new Set(['land', 'green', 'paved', 'road'])
+/** The ground of the game under a place at this height. */
+const groundOf = (s, y) => { const h = s.survey ? drawn.flatMap((sq) => (sq.stack(s.survey) ?? []).filter(([h, k]) => GROUND.has(k) && h < y + RISE_M).map(([h]) => h)) : []; return h.length ? Math.max(...h) : null }
+const ends = known.flatMap((b) => [[b.points[0], b.ys[0]], [b.points.at(-1), b.ys.at(-1)]].map(([at, y]) => ({ at, y, run: 0 }))), approaches = []
+for (let i = 0; i < ends.length; i++) for (const b of streets) {
+  if (b.ys || ends[i].run > APPROACH_M) continue
+  const side = [b.points[0], b.points.at(-1)].findIndex((p) => hypot(p, ends[i].at) < SAME_JOINT_M)
+  if (side < 0 || b.samples.filter((s) => s.heights?.length).length < 2) continue
+  const ys = thread(b.samples, side ? [null, ends[i].y] : [ends[i].y, null]), rise = b.samples.map((s, k) => { const y = ys[k] - bed.height(s.at[0]), land = groundOf(s, y); return land === null ? 0 : y - land })
+  if (!ys.every(Number.isFinite) || Math.abs((side ? ys.at(-1) : ys[0]) - ends[i].y) > JOINT_M * 2 || (side ? rise.at(-1) : rise[0]) < RISE_M) continue
+  b.ys = ys; approaches.push(b)
+  ends.push({ at: side ? b.points[0] : b.points.at(-1), y: side ? ys[0] : ys.at(-1), run: ends[i].run + b.samples.at(-1).run })
+}
+known.push(...approaches)
+console.log(`${approaches.length} approaches go on from them over a bank, ${Math.round(approaches.reduce((n, b) => n + b.samples.at(-1).run, 0))} m`)
 const rows = [], over = []
 for (const b of known) {
   const soft = b.ys.map((_, i) => { const r = Math.min(2, i, b.ys.length - 1 - i); return mean(b.ys.slice(i - r, i + r + 1)) })
@@ -95,7 +117,7 @@ if (!rest.includes('--dry-run') && over.length) {
 }
 if (!rest.includes('--dry-run')) writeFileSync(towns('Decks'), `// Made by tools/station-refs/portland/roadDecks.mjs from the USGS 3DEP point cloud (public domain): the ends of a bridge, then its height over the rail in 0.1 m at even steps.
 export const DECKS: Readonly<Record<string, readonly number[]>> = {
-${rows.map(([k, v]) => `  '${k}': [${v.join()}]`).join(',\n')}
+${[...new Map(rows)].map(([k, v]) => `  '${k}': [${v.join()}]`).join(',\n')}
 }
 `)
 await scene.close()

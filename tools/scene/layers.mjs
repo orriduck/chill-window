@@ -26,6 +26,8 @@ const BARE_MIN_M2 = 60
 const RAIL_HALF_M = 2.2
 /** The map's `width` is often the whole street from house to house: only the lanes are surely road. */
 const LANE_M = 3.3, LANES = { motorway: 3, trunk: 2, primary: 2, secondary: 2, tertiary: 2, residential: 2, unclassified: 2 }
+/** Half a railing and a walk: a deck is wider than its lanes. */
+const EDGE_M = 2
 const sureWidth = (r) => Math.min(r.widthM, (r.lanes ?? (r.ramp || r.oneway ? 1 : LANES[r.cls] ?? 1)) * LANE_M)
 const RAILS = /^(rail|light_rail|tram|subway|narrow_gauge)$/
 
@@ -72,21 +74,25 @@ export function realLevels(place, half, cloud) {
     const cells = []
     if (cloud) for (let a = -2; a <= 2; a++) for (let l = -2; l <= 2; l++) { const v = cloud.read(latLon([c.at[0] + a, c.at[1] + l])); if (v) cells.push(v) }
     const of = (key) => { const v = cells.map((q) => q[key]).filter(Number.isFinite); return v.length >= 3 ? median(v) : null }, here = of('land'), low = of('low'), deck = of('deck') ?? here, land = here !== null && deck - here >= DECK_M ? here : landBeside(c, cloud, latLon) ?? here
-    const others = all.filter((o) => o !== c && hypot(o.at, c.at) < 9), tiers = new Set([c, ...others].flatMap((o) => [o.upper.level, o.lower.level])), buried = c.lower.tunnel && !(low ?? null)
+    // Every way that runs over or under this place, also one that only passes beside the crossing on a wide deck.
+    const tiers = new Set([c.upper.level, c.lower.level, ...ways.filter((w) => !w.tunnel && w !== c.upper && w !== c.lower && off(c.at, w.points) < w.widthM / 2 + EDGE_M).map((w) => w.level)]), buried = c.lower.tunnel && !(low ?? null)
     if (buried) return { ...c, sure: true, buried: true, gapM: null }
     if (!cloud) return { ...c, sure: true, gapM: null, why: 'no point cloud here' }
     const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
     // The cloud sees the top deck, one thing under it and the land. With more levels than that only the map tells the order.
-    if (rank.length > heights.length && c.lower.bridge) return { ...c, sure: true, gapM: null, stacked: true, why: 'more levels than the point cloud shows' }
+    if (rank.length > heights.length && (c.lower.level > rank.at(-1) || c.upper.level < rank[0])) return { ...c, sure: c.upper.bridge, gapM: null, stacked: true, why: 'more levels than the point cloud shows' }
+    // More decks than levels on the map: each pair of them can be this crossing.
+    const pairs = heights.length > rank.length ? heights.flatMap((h, i) => heights.slice(i + 1).map((l) => h - l)).filter((v) => v >= DECK_M) : []
     let gapM = deck === null ? null : at(c.upper) - at(c.lower)
     if (!(gapM >= DECK_M)) gapM = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75) - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
     const near = (y) => (Number.isFinite(y - railM) ? y - railM : null)
-    if (gapM >= DECK_M) return { ...c, sure: true, gapM, overRail: deck === null ? [null, null] : [near(at(c.upper)), near(at(c.lower))] }
+    if (gapM >= DECK_M) return { ...c, sure: true, gapM, pairs, overRail: deck === null ? [null, null] : [near(at(c.upper)), near(at(c.lower))] }
     // A long cover hides the railway or the highway under it, and the map has no joint there.
     if (c.lower.rail || /^(motorway|trunk)/.test(c.lower.cls)) return { ...c, sure: true, gapM: null, why: 'covered: only the map tells the order' }
     return { ...c, sure: false, gapM: null, why: Number.isFinite(gapM) ? `the map has a bridge, the point cloud only ${gapM.toFixed(1)} m between them` : 'the map has a bridge, the point cloud no height' }
   }) }
 }
+const off = (p, points) => points.reduce((b, q, i) => { if (!i) return b; const a = points[i - 1], dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.min(b, Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)) }, Infinity)
 /** Heights of the land or the deck along a way on both sides of a place on it. */
 const roundabout = (way, at, farM, cloud, latLon) => trail(way.points, at, farM).flatMap((p) => { const v = cloud.read(latLon(p)), y = v && (Number.isFinite(v.deck) ? v.deck : v.land); return Number.isFinite(y) ? [y] : [] })
 const quantile = (v, q) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))] : NaN)
@@ -201,10 +207,10 @@ export function compareLevels({ ways, rows }, game, km) {
     if (c.buried) return { ...where, state: 'hidden' }
     const missing = [[up, 'upper'], [down, 'lower']].filter(([w]) => w.y === null).map(([w, n]) => ({ n, all: w.drawn < 0.25 }))
     if (missing.length) return { ...where, state: 'wrong', fault: missing.some((w) => w.all) ? 'not drawn' : 'broken', why: missing.map(({ n, all }) => `the ${n} way ${all ? 'is not drawn' : 'stops at the crossing'}`).join(', ') }
-    const gap = where.gameM
+    const gap = where.gameM, near = c.pairs?.length ? c.pairs.reduce((b, v) => (Math.abs(v - gap) < Math.abs(b - gap) ? v : b)) : c.gapM
     if (gap < -ON_IT_M) return { ...where, state: 'wrong', fault: 'order', why: `the lower way is ${(-gap).toFixed(1)} m over the upper one` }
     if (gap < ON_IT_M && (c.stacked || c.gapM >= ON_IT_M)) return { ...where, state: 'wrong', fault: 'flat', why: `they lie ${gap.toFixed(1)} m apart, in truth ${c.stacked ? 'one runs over the other' : `${c.gapM.toFixed(1)} m`}` }
-    if (c.gapM !== null && Math.abs(gap - c.gapM) > Math.max(OFF_M, c.gapM * OFF)) return { ...where, state: 'wrong', fault: 'height', why: `${gap.toFixed(1)} m between them, in truth ${c.gapM.toFixed(1)} m` }
+    if (near !== null && Math.abs(gap - near) > Math.max(OFF_M, near * OFF)) return { ...where, state: 'wrong', fault: 'height', why: `${gap.toFixed(1)} m between them, in truth ${near.toFixed(1)} m` }
     return { ...where, state: 'right' }
   })
 }

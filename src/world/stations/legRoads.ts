@@ -58,6 +58,8 @@ export interface TownRoad {
   deckM?: readonly [start: number | null, end: number | null]
   /** The measured deck of the whole bridge, also where this street is a part of it. */
   measured?: { points: TownRoad['points']; overRailM: readonly number[] }
+  /** A measured approach to a bridge: a bank with walls, not a deck. */
+  fill?: boolean
   wallColour?: number
   halfM: number
   /** Metres along the line and metres right of it. */
@@ -83,7 +85,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
   const signed = (v: number, bits: number) => (v << (32 - bits)) >> (32 - bits)
   const place = (past: number, right: number): [number, number] => { const p = registerSceneryPoint(d.registration, past, right); return [toGame(p.past), p.right] }
   const add = (head: number, own: number, data: TownRoad['points']) => {
-    const points = data.map(([past, right]) => place(past, right)), deck = head & 128 ? d.decks?.[deckKey(data)] : undefined
+    const points = data.map(([past, right]) => place(past, right)), deck = d.decks?.[deckKey(data)]
     const cls = head & 15, oneway = Boolean(head & 16), junction = Boolean(head & 32), bridge = Boolean(head & 128)
     const pasts = points.map(p => p[0]), from = Math.min(...pasts), to = Math.max(...pasts)
     const continuousGrade = d.continuousGradesM?.some(([a, b]) => to >= toGame(a) && from <= toGame(b))
@@ -91,6 +93,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     if (d.matchBridgeApproachesM && junction && !oneway && !bridge && own) road.bridgeApproachM = d.matchBridgeApproachesM
     const wallColour = d.wallColours?.find(([a, b]) => points.every(([past]) => past >= toGame(a) && past <= toGame(b)))?.[2]
     if (wallColour !== undefined) road.wallColour = wallColour
+    if (deck && !bridge) road.fill = true
     if (deck) road.measured = { points, overRailM: deck.map((v) => v / 10) }
     roads.push(road)
   }
@@ -485,7 +488,7 @@ function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists:
 
 interface SolvedRoad { road: TownRoad; pts: { x: number; z: number }[]; dists: number[]; totalLen: number; startCl: number; endCl: number; minX: number; maxX: number; minZ: number; maxZ: number }
 /** A deck this little over the land ends there. From the asphalt of a street to that of the viaduct over it, and the steepest way up to that height and down from it. */
-const ON_LAND_M = 1.5, SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
+const ON_LAND_M = 1.5, FILL_M = 15, SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
 
 /** Bridges that go on from a built deck (`deckM`) start at its height and keep clear of each street under them. Gives the heights of one bridge. */
 function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: { pinned: Uint8Array; overConn: Uint8Array; nodeY: Float64Array }, railY: (past: number) => number, ground: (x: number, z: number) => number): ((info: SolvedRoad, dists: readonly number[], ys: number[]) => void) | undefined {
@@ -715,7 +718,7 @@ export function prepareRoadTileLayout(
 
   // 1. Solve connected bridge elevation graph for explicit OSM bridge=yes roads & waterfront highway causeways.
   const bridges = new Map<TownRoad, RoadBridgeProfile>()
-  const isBridgeRoad = (r: TownRoad) => Boolean(r.bridge || waterBridgeRoads.has(r))
+  const isBridgeRoad = (r: TownRoad) => Boolean(r.bridge || r.fill || waterBridgeRoads.has(r))
   if (hasExplicitBridge) {
     const isBridgeCl = new Uint8Array(clusters.length)
     const pinned = new Uint8Array(clusters.length)
@@ -904,7 +907,7 @@ export function prepareRoadTileLayout(
 
       const startBridgeConn = clusters[info.startCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.startCl] === 1 || openWaterEnd[info.startCl] === 1
       const endBridgeConn = clusters[info.endCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.endCl] === 1 || openWaterEnd[info.endCl] === 1
-      bridges.set(info.road, { dists, ys, pts, totalLen, startBridgeConn, endBridgeConn })
+      bridges.set(info.road, { dists, ys, pts, totalLen, startBridgeConn, endBridgeConn, ...(info.road.fill ? { fillM: FILL_M } : {}) })
     }
   } else if (crossingSegs.length > 0) {
     // Fallback for un-rebaked lines without OSM bit-7 bridge tags: span motorways/ramps cleanly over deep carved crossing trenches.

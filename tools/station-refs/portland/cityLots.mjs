@@ -2,7 +2,7 @@
  *
  *   node tools/station-refs/portland/cityLots.mjs <areas.geojsonl> <buildings.geojsonl> --drawn DIR
  *
- * areas: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service n/natural=tree`
+ * areas: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service,footway,path,steps,cycleway,pedestrian n/natural=tree`
  * buildings: `osmium tags-filter massachusetts.osm.pbf a/building a/building:part`, both in the box of cityGround.py and exported with `osmium export -a type,id`.
  * DIR: `npm run scene layers` of both legs before this data. A building that the game does not draw there gets its real outline.
  * This part gives the streets and decks as the game draws them. cityHouses.py cuts the buildings, and then cityLots.py the ground between them.
