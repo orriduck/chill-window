@@ -20,6 +20,8 @@ The shot pack, rings and pass tables (V1–V5, P1–P4) are in
 node tools/station-refs/suspects.mjs --line <first station of the leg>
 ```
 
+Each new or repaired place also needs its output of [`scene-toolkit`](../scene-toolkit/SKILL.md): streets and buildings that are real and not drawn have a verdict, and the level of each crossing is the real one.
+
 An area with a `thing-in-train` or `land-over-rail` row, or with a new row that has no verdict, is not ready to score. Fix that first ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line").
 
 ```sh
@@ -164,12 +166,12 @@ One headless ride along the track looks for four faults at once. Round 4 of [`ar
 
 | Fault | Limit | Today |
 | --- | --- | --- |
-| Clipping: something in the box of the train, or the camera in a mesh | 0 on the open line, 0 new in the bake | The bake for the kit (clearance box). The inspector for land, streets, bridges and houses of the open line (`thing-in-train`, `land-over-rail`). `scripts/ride-sweep.mjs` by eye for landmark models, masts and signals |
+| Clipping: something in the box of the train, or the camera in a mesh | 0 on the open line, 0 new in the bake | The bake for the kit (clearance box). The inspector for land, streets, bridges and houses of the open line (`thing-in-train`, `land-over-rail`). `npm run scene -- scan` by eye for landmark models, masts and signals |
 | Missing facade: a wall that is open, flat or without a texture toward the line | 0 within 150 m; textured share as in section 2 | `npm run score:landscape`, left and right pictures of the sweep |
 | Crushed shadow: pixels with no detail left | Under 5 % of the land below the horizon at low sun, estimated. Tunnels and night do not count | By eye. `scripts/score-train.mjs` measures it for the train only |
 | Long Animation Frame (LoAF) over 50 ms | 0 on a moving ride after the first 6 s | `npm run verify:route-stability` counts late frames, not their cause |
 
-- **Low sun is a first-class light.** Each audit runs twice: noon, and the last hour before sunset. An area that passes at noon only is not accepted. Take the sunset of the place and the date; do not write one hour for all. `scripts/ride-sweep.mjs --hour` sets the local *solar* time (17.8 is the low sun of `npm run probe:shadows`).
+- **Low sun is a first-class light.** Each audit runs twice: noon, and the last hour before sunset. An area that passes at noon only is not accepted. Take the sunset of the place and the date; do not write one hour for all. `npm run scene -- scan <leg> --from KM --to KM --hours 13,17.8` sets the local *solar* time (17.8 is the low sun of `npm run probe:shadows`).
 - At low sun look for black sides of houses, shadows that end in a line, light under the ballast, and leaks at tunnel mouths.
 - **LoAF needs a moving ride.** The sweep jumps from place to place, and each jump makes long frames of its own. Take pictures from the sweep and LoAF from a ride at speed.
 - **LoAF sees the main thread, not the GPU.** A frame can be late with no LoAF entry. Keep the frame-time check beside it. The entry names the script, so it finds the cause; only Chromium has it.

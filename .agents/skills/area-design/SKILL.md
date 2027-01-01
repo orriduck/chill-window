@@ -123,9 +123,9 @@ It bakes the leg if you give it the data, runs `verifyPass1.mjs`, the rail heigh
 
 ## Round 3: refine it
 
-**Input:** a built package, photos, and a fresh `runLeg.mjs` / inspector list. **Tools:** `runLeg.mjs`, `suspects.mjs --line`, `ride-sweep.mjs`, `probe-track-joins.mjs`, `probe-station-hero.mjs` ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
+**Input:** a built package, photos, and a fresh `runLeg.mjs` / inspector list. **Tools:** [`scene-toolkit`](../scene-toolkit/SKILL.md) for each place you touch, `runLeg.mjs`, `suspects.mjs --line`, `probe-track-joins.mjs`, `probe-station-hero.mjs` ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
 
-1. **Ref first, then list:** Verify satellite/aerial + photo refs **before** editing any road, highway, bridgehead, ramp, or interchange. Gather geometry faults from `runLeg.mjs` / inspector; use `ride-sweep.mjs` for city ends (50 m to 11 km), tunnel mouths (5 m), open line (5 km), and viaduct street views, plus paused/muted cab-video stills.
+1. **Ref first, then list:** Run `npm run scene -- all <leg> --at KM` **before** editing any road, highway, bridgehead, ramp, or interchange. Gather geometry faults from `runLeg.mjs` / inspector; use `npm run scene -- scan` for city ends (50 m to 11 km), tunnel mouths (5 m), open line (5 km), and viaduct street views, plus paused/muted cab-video stills.
 2. **Sort by cause & fix root:** Train/rail blockers first, then largest visual share (height/openness → ground/tracks → edges → buildings → furniture). Fix shared builders across two other places; never hard-code one station or delete real objects.
 3. **Corridor detail & assets:** Refine the five detail bars in [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) §12 (bridge materials, road markings, outer-curb signals, interchange levels, building facades). Classify assets as **Shared** or **Leg** within [`ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md), preserving dwell/throat preload buffer.
 4. **Prove:** Recapture before/after with identical date, hour, and weather. For repeated types, test three samples beside photos before scaling.
