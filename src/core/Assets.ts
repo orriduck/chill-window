@@ -420,6 +420,12 @@ export type ModelKey =
   | 'tunnel-portal'
   | 'level-crossing'
   | 'northeast-kit'
+  | 'polar-checkpoint'
+  | 'polar-island'
+  | 'polar-viaduct'
+  | 'polar-lining'
+  | 'polar-lining-b'
+  | 'polar-border'
   | 'boulder-crag-a'
   | 'boulder-crag-b'
   | 'nordic-car'
@@ -530,6 +536,13 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   observatory: { url: withAssetVersion('/models/world/observatory.glb'), wave: 2, category: 'world' },
   'tunnel-portal': { url: withAssetVersion('/models/world/tunnel-portal.glb'), wave: 2, category: 'world' },
   'northeast-kit': { url: withAssetVersion('/models/world/northeast.glb'), wave: 'region', region: 'us-northeast', category: 'world' },
+  // Issue 611 previews have no region binding, so no ride requests these models.
+  'polar-checkpoint': { url: withAssetVersion('/models/world/polar-checkpoint.glb'), wave: 'region', category: 'world' },
+  'polar-island': { url: withAssetVersion('/models/world/polar-island.glb'), wave: 'region', category: 'world' },
+  'polar-viaduct': { url: withAssetVersion('/models/world/polar-viaduct.glb'), wave: 'region', category: 'world' },
+  'polar-lining': { url: withAssetVersion('/models/world/polar-lining.glb'), wave: 'region', category: 'world' },
+  'polar-lining-b': { url: withAssetVersion('/models/world/polar-lining-b.glb'), wave: 'region', category: 'world' },
+  'polar-border': { url: withAssetVersion('/models/world/polar-border.glb'), wave: 'region', category: 'world' },
   'level-crossing': { url: withAssetVersion('/models/world/level-crossing.glb'), wave: 2, category: 'world' },
   'boulder-crag-a': { url: withAssetVersion('/models/world/boulder-crag-a.glb'), wave: 2, category: 'world' },
   'boulder-crag-b': { url: withAssetVersion('/models/world/boulder-crag-b.glb'), wave: 2, category: 'world' },
