@@ -129,8 +129,9 @@ function longer(ways) {
 }
 
 /** What each surface of the game is, by the names of its mesh and its material. The first rule that fits counts; `land` is for the picture to tell. */
+export const RAIL_SURFACE = /(Line|South|Yard|Station|Beside)\w*(Track|Sleeper|Ballast|Rail)|TrackBed|TrackRail/
 const KINDS = [
-  ['rail', /(Line|South|Yard|Station)\w*(Track|Sleeper|Ballast|Rail)|TrackBed|TrackRail/],
+  ['rail', RAIL_SURFACE],
   ['road', /BostonSouth\/(South_decks|Connector)/],
   ['water', /river|creek|stream|water|canal|lake|harbou?r|quay/i],
   ['land', /Terrain|Arm_\w+_land/],

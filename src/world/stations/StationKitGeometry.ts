@@ -4045,20 +4045,28 @@ function emitRailWalls(acc: Acc, graph: KitTrackGraph, placer: KitPlacer): void 
 
 /** Concrete deck and piers under the tracks of a railway bridge. */
 function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
-  const onDeck = (p: { rise?: number; span?: boolean }) => p.span || (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M
-  const runs = graph.runs.filter((r) => r.pts.some(onDeck))
+  railDecks(acc, graph.runs, (x, z) => placer.ground(x, z).low, (x, z) => {
+    const [ga, gl] = placer.track(x, z)
+    if (gameTracksAt(ex, ga).some((t) => Math.abs(t - gl) < RAIL_PIER_CLEAR_M)) return true
+    const own = placer.surveyed?.(x, z)
+    return Boolean(own && own.left < RAIL_PIER_CLEAR_M && own.left > -RAIL_PIER_CLEAR_M - TERMINUS_TRACK_SPACING_M)
+  })
+}
+
+export interface RailDeckPoint { x: number; y: number; z: number; along: number; /** Metres over the land. */ rise?: number; span?: boolean }
+/** The same for any tracks. `onLine` tells where the running line lies: no pier stands there. */
+export function railDecks(acc: Acc, all: readonly { pts: readonly RailDeckPoint[] }[], foot: (x: number, z: number) => number, onLine: (x: number, z: number) => boolean): void {
+  const onDeck = (p: RailDeckPoint) => p.span || (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M
+  const runs = all.filter((r) => r.pts.some(onDeck))
   if (!runs.length) return
   const cell = (v: number) => Math.floor(v / KIT_TRACK_STEP_M), low = new Map<string, [number, number][]>()
-  for (const r of graph.runs) for (const p of r.pts) {
+  for (const r of all) for (const p of r.pts) {
     if (onDeck(p)) continue
     const k = `${cell(p.x)},${cell(p.z)}`
     low.set(k, [...(low.get(k) ?? []), [p.x, p.z]])
   }
   const free = (x: number, z: number) => {
-    const [ga, gl] = placer.track(x, z)
-    if (gameTracksAt(ex, ga).some((t) => Math.abs(t - gl) < RAIL_PIER_CLEAR_M)) return false
-    const own = placer.surveyed?.(x, z)
-    if (own && own.left < RAIL_PIER_CLEAR_M && own.left > -RAIL_PIER_CLEAR_M - TERMINUS_TRACK_SPACING_M) return false
+    if (onLine(x, z)) return false
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz] of low.get(`${cell(x) + i},${cell(z) + j}`) ?? []) if (Math.hypot(px - x, pz - z) < RAIL_PIER_CLEAR_M + 1) return false
     return true
   }
@@ -4079,21 +4087,21 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
         orientTri(acc, v[0], v[2], v[3], n)
       }
       // Beside other tracks a parapet would stand in their ballast.
-      const h = RAIL_DECK_HALF_M, top = a.span || b.span ? 0 : 0.45, foot = -RAIL_DECK_DEPTH_M
+      const h = RAIL_DECK_HALF_M, top = a.span || b.span ? 0 : 0.45, under = -RAIL_DECK_DEPTH_M
       for (const f of [-1, 1]) {
-        quad(f * h, foot, f * h, top, [f * pa[0], 0, f * pa[1]], rgb(CAST_WALL_COLOUR), true)
+        quad(f * h, under, f * h, top, [f * pa[0], 0, f * pa[1]], rgb(CAST_WALL_COLOUR), true)
         quad(f * (h - 0.25), 0, f * (h - 0.25), top, [-f * pa[0], 0, -f * pa[1]], colour)
         quad(f * h, top, f * (h - 0.25), top, [0, 1, 0], colour)
       }
       quad(-h, 0, h, 0, [0, 1, 0], colour)
-      quad(-h, foot, h, foot, [0, -1, 0], soffit)
+      quad(-h, under, h, under, [0, -1, 0], soffit)
       while (next <= b.along) {
         const t = Math.max(0, (next - a.along) / (b.along - a.along || 1)), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t
         if (!free(x, z)) {
           next += 4
           continue
         }
-        emitBridgePier(acc, x, z, pa[1], -pa[0], RAIL_PIER_HALF_M, placer.ground(x, z).low - 0.5, y + foot, colour)
+        emitBridgePier(acc, x, z, pa[1], -pa[0], RAIL_PIER_HALF_M, foot(x, z) - 0.5, y + under, colour)
         next += RAIL_PIER_PITCH_M
       }
       if (next < b.along) next = b.along

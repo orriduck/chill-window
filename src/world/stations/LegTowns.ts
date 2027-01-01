@@ -25,6 +25,7 @@ import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import { layCityHouses } from './cityHouses'
+import { laySideRails } from './sideRails'
 import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
@@ -33,6 +34,8 @@ import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
+/** Points of the line under the tracks beside it. */
+const LINE_STEP_M = 6
 const TILE_M = 3_000
 const SHOW_M = 5_000
 export const TOWN_REACH_M = 6_500
@@ -1371,6 +1374,12 @@ export class LegTowns {
       yield* layCityLots(streets, areas, offBed, anchor, tileDryM)
       const cars = this.cars?.()
       if (cars) for (const mesh of parkedCars(areas, ground, anchor, cars.geos, cars.material)) tile.group.add(mesh)
+    }
+    const beside = this.city?.rails.filter(({ past }) => past >= from && past < from + TILE_M) ?? []
+    if (beside.length) {
+      const line = Array.from({ length: TILE_M / LINE_STEP_M + 1 }, (_, i): [number, number, number] => { const p = world(from + i * LINE_STEP_M, 0); return [p.x - anchor.x, railY(from + i * LINE_STEP_M) - anchor.y, p.z - anchor.z] })
+      const tracks = yield* laySideRails(`LegBeside_${k}_`, streets, beside, line, { ground, anchor, line: (x, z) => { const { nearestS, lateralM } = this.surface.evaluateWorldSurface(x, z); return { y: railY(nearestS - baseS), asideM: Math.abs(lateralM) } } })
+      for (const mesh of tracks ? [tracks.ballast, tracks.bed, tracks.rail, tracks.sleepers] : []) if (mesh) tile.group.add(mesh)
     }
     if (streets.idx.length === 0) return
     yield

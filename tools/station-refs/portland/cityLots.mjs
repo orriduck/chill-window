@@ -5,6 +5,7 @@
  * areas: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service n/natural=tree`
  * buildings: `osmium tags-filter massachusetts.osm.pbf a/building a/building:part`, both in the box of cityGround.py and exported with `osmium export -a type,id`.
  * This part gives the streets and decks as the game draws them. cityHouses.py cuts the buildings, and then cityLots.py the ground between them.
+ * sideRails.mjs runs before it: the land between its tracks is stones.
  * Run towns.mjs after it: it leaves out the boxes of these buildings.
  */
 import { execFileSync } from 'node:child_process'
@@ -14,7 +15,7 @@ import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 
 const ROOT = 'src/world/boston/portland', LEAD_M = 8_000, AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
 /** Metres from Boston South on each line, between which the land gets its areas, and where the line lies under the city. */
-const LEGS = { west: [1_800, 5_615], north: [300, 5_615] }, COVER = [1_875, 2_846], CUT = [2_842, 5_200]
+const LEGS = { west: [1_800, 5_615], north: [-1_500, 5_615] }, COVER = [1_875, 2_846], CUT = [2_842, 5_200]
 const json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
 const { server, modules: [{ portlandGeometry: rail }, { onCutFloor }, { portlandTowns }, { decodeRoads }, { pikeRampWorldQuads }] } = await loadSourceModules([
   'geometry', 'westLand', 'towns'].map(f => `/${ROOT}/${f}.ts`).concat('/src/world/stations/legRoads.ts', `/${ROOT}/pikeRamps.ts`))

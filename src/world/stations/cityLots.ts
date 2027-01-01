@@ -1,21 +1,24 @@
 import * as THREE from 'three/webgpu'
 import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pick, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { CityHouse } from './cityHouses'
+import type { SideRail } from './sideRails'
 import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
 
-const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5, YARD = 6
+const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5, YARD = 6, GRIT = 7
 /** Street trees stand on these. */
-export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD])
+export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD, GRIT])
 /** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
 export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
 /** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the trees as x, z in the world and the radius of the crown. */
-export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[] }
+export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[]; rails: SideRail[] }
 export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
 
 /** Street class of a drive: plain asphalt without marks. */
 const DRIVE_CLS = 9
 const KERB_M = 0.11, SKIRT_M = 0.4
 const LIFT_M: Record<number, number> = { [WALK]: roadLiftM(6) + KERB_M, [DRIVE]: 0.21, [LOT]: 0.18, [COURT]: 0.21, [YARD]: 0.23 }
+/** Railway land: stones between the tracks. */
+const STONES = [0x5c5852, 0x5a5650, 0x5e5a53]
 const LIFT_ELSE_M = 0.11
 const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
 /** Longer edges are split, so that an area follows the ground. */
@@ -53,7 +56,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
     const key = (p: THREE.Vector2) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
     const y = (p: THREE.Vector2) => { const k = key(p); let h = heights.get(k); if (h === undefined) heights.set(k, h = ground(p.x, p.y)); return h }
     const drive = kind === DRIVE || kind === COURT || kind === YARD
-    const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : PAVING, n * 23 + 5))
+    const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : kind === GRIT ? STONES : PAVING, n * 23 + 5))
     const surf = drive ? ROAD_MARK_CODE + DRIVE_CLS : SURF_PLAIN, [fx, fz, turn] = frame ?? [0, 0, 0], c = Math.cos(turn), s = Math.sin(turn)
     const vert = (p: THREE.Vector2) => {
       const k = key(p)
