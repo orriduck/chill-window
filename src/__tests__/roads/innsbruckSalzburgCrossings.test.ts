@@ -52,3 +52,26 @@ it('extends the km 11.790 and km 108.756 footbridges past parallel streets with 
   expect(footWest!.points[footWest!.lo].lat).toBeLessThanOrEqual(-18)
   expect(line.crossings!.yards?.some(([m, side]) => Math.abs(m - 108_747) < 3 && side === -1)).toBe(true)
 })
+
+it('clears the km 29.892 underpass ramp cut, smooths the km 44.084/44.516 cliff steps, and keeps Rattenberg riverside flat', async () => {
+  const { s: s29, spline: sp29, ground: gr29 } = await sampleIbkLeg(29_892)
+  const { worldPos: wp29, flatLeft: fl29 } = sp29.sampleLocal(s29)
+  const rampPt = wp29.clone().addScaledVector(fl29, 10.5)
+  expect(gr29(rampPt.x, rampPt.z) - wp29.y).toBeLessThanOrEqual(-5.5)
+
+  const { spline: sp44, ground: gr44 } = await sampleIbkLeg(44_516)
+  const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'innsbruck-hbf')!
+  const baseS = getStationStopS(leg.fromStationIndex + 1)
+  const heightAt = (pastM: number, rightM: number) => {
+    const { worldPos, flatLeft } = sp44.sampleLocal(baseS + pastM)
+    const p = worldPos.clone().addScaledVector(flatLeft, -rightM)
+    return gr44(p.x, p.z) - worldPos.y
+  }
+
+  // Innsbrucker Strasse (km 44.084, 91 m right) and B171 portal (km 44.516, 48 m right) no longer jump > 12 m in 6 m.
+  expect(Math.abs(heightAt(44_084, 91) - heightAt(44_078, 91))).toBeLessThan(12)
+  expect(Math.abs(heightAt(44_516, 48) - heightAt(44_510, 48))).toBeLessThan(12)
+
+  // Flat riverside Rattenberg east portal (km 44.897, 83 m left) stays near real valley floor instead of the tunnel dome.
+  expect(heightAt(44_897, -83)).toBeLessThan(-5)
+})
