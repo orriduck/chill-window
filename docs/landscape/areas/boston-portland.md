@@ -197,7 +197,7 @@ Still wrong, 57 crossings:
 - Boston University Bridge and Memorial Drive at km 5.1–6.3 (6): the paths on the bank, and the overpass at Reid Rotary.
 - Green Line and the Community Path at km 9.5–10.1 (4): one of the two bridges is missing.
 - McGrath Highway at km 9.6–9.7 (8): the second carriageway lies on the ground.
-- I-93 and the Leverett Circle Connector at km 10.9–11.5 (11): service roads, steps and paths below the decks are missing, or stand at the wrong height.
+- I-93 and the Leverett Circle Connector at km 10.9–11.5 (11): service roads, steps and paths below the decks are missing, or stand at the wrong height. At five of them (km 11.13, 11.36 and 11.37) the deck of the game matches the point cloud: there the check misreads the stack.
 - Rutherford Avenue at km 11.3–11.45 (5): its cutting, 270 m away, is missing.
 
 The Muddy River is also missing between the lanes of Charlesgate at km 3.3.
