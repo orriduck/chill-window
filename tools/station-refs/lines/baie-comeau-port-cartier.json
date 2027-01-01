@@ -31,7 +31,7 @@
   "arrive": {"surveyM":145903,"fitM":[8000,137903],"easeOutM":8000},
   "scape": {
     "deckGroundM":[[1650,5750]],
-    "preferLine":[[850,11600,-1800,1800,520]],
+    "preferLine":[[1800,11600,-1800,1800,520]],
     "lazy":true, "fromM":250, "toM":145650, "box":[554000,5445000,663000,5557000], "stepM":100,
     "lakes":[{"names":["Estuaire maritime du Saint-Laurent"], "levelM":0.01, "crossingM":0,
       "overStopM":-21.4, "fromM":250, "toM":145650,

@@ -31,7 +31,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadProfile: () => import('./baie-comeau-port-cartier/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./baie-comeau-port-cartier/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 145903, fitM: [8000,137903], easeOutM: 8000 },
-    preferLine: [[850,11600,-1800,1800,520]],
+    preferLine: [[1800,11600,-1800,1800,520]],
     scapeToM: 145650,
     loadScape: () => import('./baie-comeau-port-cartier/scape').then((m) => ({ ...m.SCAPE, lakes: [[250,145650,-21.4]] })),
     loadCrossings: () => import('./baie-comeau-port-cartier/crossings').then((m) => m.CROSSINGS),

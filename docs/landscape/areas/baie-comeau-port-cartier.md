@@ -16,6 +16,8 @@ Checked 2027-01-01 using the [Québec extract](https://download.geofabrik.de/nor
 
 The 145,903 m survey occupies 145,867 m between game stops. The 18‰ limit and the plateau relief lead to 16 proposed tunnels covering 76.47 km. The longest runs from km 74.39 to 92.00. The survey also includes 23 bridge runs covering 19.36 km. The largest difference in the 2 km ground check is over tidal water, where the deck rises towards the eastern bluff. The proposed line includes no passenger service claim.
 
+The departure stays on the station terrain through the SOPOR yard. Start the 520 m blend to the coastal survey at km 1.80. An earlier blend at km 0.85 displaced the bed of the parallel freight sidings on the curve toward the bay.
+
 ## Passenger stop
 
 The passenger hall, island platform and bilingual signs are original proposals on the freight alignment. The red-trimmed zinc hall faces [service way 1523586528](https://www.openstreetmap.org/way/1523586528) near [Boulevard du Portage-des-Mousses](https://www.openstreetmap.org/way/32969072). The entry walk meets the service road at the near edge. Stairs from the hall apron lead over the second track on an enclosed bridge with its underside at 6.35 m. Separate shelters flank the platform stairs.
