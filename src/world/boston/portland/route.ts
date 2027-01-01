@@ -126,6 +126,8 @@ export class PortlandRoute {
   private get alignment(): Leg { return this.atPortlandFork ? 'north' : this.leg }
   public leg: Leg = 'west'
   public distance = 0
+  /** The arm that owns the line before the switch. It is north on both sides of the point where the fork changes. */
+  get sharedLeg(): Leg { return this.atPortlandFork ? 'north' : 'west' }
   get forkS() { return SOUTH_S - (this.atPortlandFork ? rail.junction : rail.toe) }
 
   nearFork(): boolean { return Math.abs(SOUTH_S - this.distance - this.forkS) < FORK_REACH_M }

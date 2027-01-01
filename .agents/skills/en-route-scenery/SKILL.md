@@ -77,6 +77,7 @@ npm run verify:route-stability
 5. **Kazakh Steppe sawtooth horizon spikes (`UnifiedWorldSurface.ts`):** `RING2_GRID_STEP_M = 52 m` aliased the ~430 m crease octave into sawtooth spikes on flat steppe; use `softRidge` (`softSteppeRidgeWeight`) on flat steppe regions.
 6. **Boot-set exclusion for regional art (`check-regions.mjs`):** All region-specific GLBs/textures (e.g. `jiangnan`, `hokkaido`) must load lazily via `RegionAssetStreamer.ts` — zero bytes added to initial JS (`<= 550 KB` gzip) or boot download.
 7. **Temporal stability on `BladeGrassField` & `ForestLodSystem`:** Snap grass field centers to `CENTER_SNAP_M = 48 m` world grid (`snapToWorldGrid`) and use screen-space IGN (`tslScreenIgn`) for LOD fades so camera pans produce zero shimmer.
+8. **A key must not follow the active switch:** The Portland branch has one switch at Allston and one at Portland. `PortlandRoute.forkS` jumps from one to the other 24 km before Portland, in the middle of the ride. Key and filter the scenery of the shared line by `PortlandRoute.sharedLeg`, never by a fixed `'west'`: a changed key drops all the woods in one frame, and a wrong leg plants none. Past a switch, drop a slice of the other arm only when it is out of tree range (`sliceReachesFocus`), never the whole arm at a fixed distance.
 
 ---
 

@@ -234,3 +234,27 @@ describe('scene tree extraction and guide overlay', () => {
     expect(greensOnly).not.toContain('data-layer="wood"')
   })
 })
+
+it('marks live tree crowns on the game photo while keeping the street overlay off', () => {
+  const place = makePlace([{
+    type: 'way', id: 24, tags: { leisure: 'park' },
+    geometry: [{ a: 0, l: 0 }, { a: 30, l: 0 }, { a: 30, l: 40 }, { a: 0, l: 40 }, { a: 0, l: 0 }]
+  }], [[10, 20, 3.6, 'street-linden']])
+  const px = ([a, l]: P): P => [500 - l * 2, 500 - a * 2]
+  const lists = { streets: { rows: [] }, buildings: { rows: [] }, greens: greensOf(place), trees: treesOf(place) }
+  const photo = guides(place, lists, px, 2, 1000, { game: false, gameTrees: true })
+  expect(photo).toContain('data-layer="green"')
+  expect(photo).toContain('data-layer="game_tree" cx="460.0" cy="480.0" r="7.2"')
+  const hidden = guides(place, { ...lists, trees: null }, px, 2, 1000, { game: false, gameTrees: true })
+  expect(hidden).not.toContain('game_tree')
+  expect(hidden).toContain('data-layer="green"')
+})
+
+it('keeps the intact wood on a guide when a neighbouring relation member was clipped', () => {
+  const ring = [{ a: 0, l: 0 }, { a: 8, l: 0 }, { a: 8, l: 10 }, { a: 0, l: 0 }]
+  const place = makePlace([{ type: 'relation', id: 23, tags: { natural: 'wood' }, members: [
+    { role: 'outer', geometry: [ring[0], null, ring[2], ring[3]] },
+    { role: 'outer', geometry: ring }
+  ] }])
+  expect(treesOf(place).woods).toMatchObject([{ id: 'relation/23', areaM2: 40 }])
+})
