@@ -435,6 +435,8 @@ export interface RoadTileLayout {
   isSharedBridgeEdge(road: TownRoad, x: number, z: number, ox: number, oz: number, y: number): boolean
   /** True when a grounded retaining-wall edge faces across the mouth of a joining level/under crossing road. */
   isCrossingMouth?(x: number, z: number, ox: number, oz: number): boolean
+  /** Lays the streets that `crossingFloor` and `wallOpenings` read for this wall, a few rows at a time. */
+  prepareWall?(road: TownRoad | null, x0: number, z0: number, x1: number, z1: number, lay: (r: TownRoad) => Steps<LaidStreet>): Steps
   /** Highest crossing pavement intersected by this wall, or -Infinity. */
   crossingFloor?(x0: number, z0: number, x1: number, z1: number, footY: number, topY: number): number
   /** Actual intervals occupied by other road surfaces, including tracks and access paths. */
@@ -598,7 +600,12 @@ function measuredAt({ points, overRailM }: NonNullable<TownRoad['measured']>, [p
  * Solves connected road bridge deck elevations (from OSM `bridge=yes` tags + carved crossing headroom)
  * and asymmetric split-carriageway width tapers for a tile and its 600 m boundary neighborhood.
  */
-export function prepareRoadTileLayout(
+export function prepareRoadTileLayout(...args: Parameters<typeof prepareRoadTileLayoutSteps>): RoadTileLayout {
+  return finishSteps(prepareRoadTileLayoutSteps(...args))
+}
+
+/** The same layout, a few streets at a time. */
+export function* prepareRoadTileLayoutSteps(
   roads: readonly TownRoad[],
   world: (past: number, lateralM: number) => { x: number; z: number },
   ground: (x: number, z: number) => number,
@@ -611,7 +618,7 @@ export function prepareRoadTileLayout(
   crossingRows?: (c: Crossing) => readonly ({ x: number; z: number; y: number } | null)[] | undefined,
   onTrack: (x: number, z: number) => boolean = () => false,
   crossingFaces?: (c: Crossing) => readonly RoadSurfaceTriangle[]
-): RoadTileLayout {
+): Steps<RoadTileLayout> {
   const atPoint = new Map<string, { road: TownRoad; i: number }[]>(), jointYs = new Map<string, number | null>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) road.points.forEach((p, i) => {
     const key = pointKey(p), list = atPoint.get(key)
@@ -743,6 +750,7 @@ export function prepareRoadTileLayout(
       const nCheck = Math.max(2, Math.ceil(info.totalLen / 16))
       let hasWet = false
       for (let k = 0; k <= nCheck; k++) {
+        if (k % ROWS_PER_STEP === 0) yield
         const sp = sampleAlongPolyline(info.pts, (info.totalLen * k) / nCheck)
         const gy = ground(sp.x, sp.z)
         if (Number.isFinite(gy) && gy < dryM + 0.15) { hasWet = true; break }
@@ -801,6 +809,7 @@ export function prepareRoadTileLayout(
     }
     for (let ci = 0; ci < clusters.length; ci++) {
       if (!isBridgeCl[ci]) continue
+      yield
       const cl = clusters[ci]
       const bridgeArms = cl.arms.filter((a) => isBridgeRoad(a.info.road)).length
       const hasLandArm = cl.arms.some((a) => !isBridgeRoad(a.info.road))
@@ -882,6 +891,7 @@ export function prepareRoadTileLayout(
     // Build per-road bridge profiles with dense crest sampling, crossing headroom & smooth vertical-curve guards.
     for (const info of infos) {
       if (!isBridgeRoad(info.road)) continue
+      yield
       const y0 = nodeY[info.startCl], y1 = nodeY[info.endCl]
       if (!Number.isFinite(y0) || !Number.isFinite(y1)) continue
       const { totalLen } = info
@@ -938,6 +948,7 @@ export function prepareRoadTileLayout(
       // Never dip below natural interior centerline terrain crests on any bridge span.
       // (Avoid lifting the whole span to an uphill cliff shoulder, which tents hillside ramps into sharp inverted-V peaks.)
       for (let k = 1; k + 1 < ys.length; k++) {
+        if (k % ROWS_PER_STEP === 0) yield
         const g = ground(pts[k].x, pts[k].z)
         if (Number.isFinite(g) && g > ys[k]) ys[k] = g
       }
@@ -960,6 +971,7 @@ export function prepareRoadTileLayout(
       if (info.road.cls > 1 && !(info.road.cls === 5 && info.road.oneway)) continue
       const { pts, dists, totalLen } = info
       if (totalLen < 24) continue
+      yield
       const spans: { d0: number; d1: number; y0: number; y1: number }[] = []
       for (let i = 0; i + 1 < pts.length; i++) {
         const a = pts[i], b = pts[i + 1]
@@ -1001,7 +1013,7 @@ export function prepareRoadTileLayout(
 
   if (grade) {
     const ends = (crossings ?? []).filter((c) => c.kind !== 'water').flatMap((c) => [c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
-    gradeHighways(infos, clusters.length, { ground, dryM, ends, unders: crossingSegs.filter((c) => !c.water), ...grade }, bridges)
+    yield* gradeHighways(infos, clusters.length, { ground, dryM, ends, unders: crossingSegs.filter((c) => !c.water), ...grade }, bridges)
   }
 
   // An extract can clip both levels at the same point over water. They
@@ -1245,10 +1257,11 @@ export function prepareRoadTileLayout(
   type WallBlockSeg = { ax: number; az: number; bx: number; bz: number; yA: number; yB: number; halfM: number }
   type WallBlockCrossing = { minX: number; maxX: number; minZ: number; maxZ: number; segs: WallBlockSeg[] }
   let wallBlockCrossings: WallBlockCrossing[] | null = null
-  const getWallBlockCrossings = (): WallBlockCrossing[] => {
-    if (wallBlockCrossings) return wallBlockCrossings
-    wallBlockCrossings = []
+  const getWallBlockCrossings = (): WallBlockCrossing[] => wallBlockCrossings ?? finishSteps(wallBlockCrossingSteps())
+  const wallBlockCrossingSteps = function* (): Steps<WallBlockCrossing[]> {
+    const found: WallBlockCrossing[] = []
     for (const { c, line } of laidByCrossing) {
+      yield
       if ((c.kind !== 'level' && c.kind !== 'under') || line.length < 2) continue
       const rows = crossingRows?.(c)
       const pts: { x: number; z: number; y: number }[] = []
@@ -1272,9 +1285,15 @@ export function prepareRoadTileLayout(
         maxZ = Math.max(maxZ, a.z, b.z)
         segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, yA: a.y, yB: b.y, halfM: c.halfM })
       }
-      wallBlockCrossings.push({ minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad, segs })
+      found.push({ minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad, segs })
     }
-    return wallBlockCrossings
+    return (wallBlockCrossings ??= found)
+  }
+
+  /** True when the box of a street touches the wall from (x0, z0) to (x1, z1). */
+  const besideWall = (inf: RoadInfo, x0: number, z0: number, x1: number, z1: number): boolean => {
+    const wp = widths.get(inf.road), pad = (wp ? Math.max(wp.leftMid, wp.rightMid, inf.road.halfM) : inf.road.halfM) + 0.5
+    return Math.max(x0, x1) >= inf.minX - pad && Math.min(x0, x1) <= inf.maxX + pad && Math.max(z0, z1) >= inf.minZ - pad && Math.min(z0, z1) <= inf.maxZ + pad
   }
 
   const solvedJoints = new Map<string, number>()
@@ -1310,6 +1329,10 @@ export function prepareRoadTileLayout(
         }
       }
       return false
+    },
+    *prepareWall(road, x0, z0, x1, z1, lay) {
+      if (!wallBlockCrossings) yield* wallBlockCrossingSteps()
+      for (const inf of wallRoads) if (inf.road !== road && !layout.laid.has(inf.road) && besideWall(inf, x0, z0, x1, z1)) yield* lay(inf.road)
     },
     crossingFloor(x0, z0, x1, z1, footY, topY) {
       let floor = -Infinity
@@ -1350,11 +1373,7 @@ export function prepareRoadTileLayout(
       const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
       const cuts: WallOpening[] = []
       for (const inf of wallRoads) {
-        if (inf.road === road) continue
-        const wp = widths.get(inf.road)
-        const maxH = wp ? Math.max(wp.leftMid, wp.rightMid, inf.road.halfM) : inf.road.halfM
-        const pad = maxH + 0.5
-        if (wMaxX < inf.minX - pad || wMinX > inf.maxX + pad || wMaxZ < inf.minZ - pad || wMinZ > inf.maxZ + pad) continue
+        if (inf.road === road || !besideWall(inf, x0, z0, x1, z1)) continue
         const otherLaid = lay(inf.road)
         const liftOther = roadLiftM(inf.road.cls)
         const samples = otherLaid.samples
@@ -1922,6 +1941,8 @@ interface Sample {
 }
 
 const ROWS_PER_STEP = 8
+/** A row of a built street reads the land only where it has a wall. */
+const WALL_ROWS_PER_STEP = 16
 
 interface LaidStreet {
   /** Sample index of each surveyed vertex. */
@@ -2278,12 +2299,18 @@ function pavementRows(road: TownRoad, laid: LaidStreet, layout?: RoadTileLayout)
     s => { s.lx = s.uz; s.lz = -s.ux })
 }
 
+/** The whole street at once. */
+export function buildTownRoad(...args: Parameters<typeof buildTownRoadSteps>): void {
+  finishSteps(buildTownRoadSteps(...args))
+}
+
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
+export function* buildTownRoadSteps(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): Steps {
   if (furniture && layout?.isDeadEndService(road)) return
   const laid = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
   const { bored, totalLen } = laid, samples = pavementRows(road, laid, layout)
   const lay = (r: TownRoad) => layStreet(r, world, ground, dryM, river, layout, onBed)
+  const laySteps = (r: TownRoad) => layStreetSteps(r, world, ground, dryM, river, layout, onBed)
   const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls
   // Only span a gap between two openings if the entire gap stays high.
   // Keep the pending edges as indices into the existing asphalt batch.
@@ -2297,6 +2324,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     hwRun = []
   }
   for (let i = 0; i < samples.length; i++) {
+    if (i % WALL_ROWS_PER_STEP === 0) yield
     const s = samples[i]
     if (!s) { before = null; spanning = false; pending.length = 0; if (wantHw) flushHw(); continue }
     const ly = s.left + s.crown + lift - anchor.y
@@ -2328,6 +2356,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         const ex = (x0 + x1) * 0.5, ez = (z0 + z1) * 0.5
         const footMin = Math.min(prev.feet[k], s.feet[k]) - STREET_WALL_FOOT_M
         const topMax = Math.max(y0 + prev.crown, y1 + s.crown) + lift
+        if (layout?.prepareWall) yield* layout.prepareWall(road, x0, z0, x1, z1, laySteps)
         const floor = layout?.crossingFloor?.(x0, z0, x1, z1, footMin, topMax) ?? -Infinity
         const cuts = layout?.wallOpenings?.(road, x0, z0, x1, z1, footMin, topMax, lay) ?? []
         const highest = cuts.reduce((y, c) => Math.max(y, c.y), floor)
@@ -2527,7 +2556,7 @@ function convexHullXZ<P extends { x: number; z: number }>(points: readonly P[]):
   return [...lower, ...upper]
 }
 
-function emitApronPolygon(
+function* emitApronPolygon(
   acc: Acc,
   /** `y`: height of the street that ends there, where it is not the land. */
   hull: readonly { x: number; z: number; y?: number | null }[],
@@ -2543,8 +2572,9 @@ function emitApronPolygon(
   fillM = BRIDGE_DRY_ELEV_MIN_M,
   wallColour = STREET_WALL_COLOUR,
   layout?: RoadTileLayout,
-  lay?: (road: TownRoad) => LaidStreet
-): void {
+  lay?: (road: TownRoad) => LaidStreet,
+  laySteps?: (road: TownRoad) => Steps<LaidStreet>
+): Steps {
   if (hull.length < 3) return
   let cx = 0, cz = 0
   for (const p of hull) { cx += p.x; cz += p.z }
@@ -2603,6 +2633,7 @@ function emitApronPolygon(
         const pB = [b.x - anchor.x, ys[j] + lift - anchor.y, b.z - anchor.z] as const
         const foot = Math.min(gA, gB) - STREET_WALL_FOOT_M, top = Math.max(ys[i], ys[j]) + lift
         if (!Number.isFinite(layout?.crossingFloor?.(a.x, a.z, b.x, b.z, foot, top))) {
+          if (laySteps && layout?.prepareWall) yield* layout.prepareWall(null, a.x, a.z, b.x, b.z, laySteps)
           const cuts = lay && layout?.wallOpenings?.(null, a.x, a.z, b.x, b.z, foot, top, lay)
           retainingWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz, cuts ?? [], cls, wallColour)
         }
@@ -2672,11 +2703,16 @@ function emitStripBetween(
   }
 }
 
+/** Every junction at once. */
+export function buildTownRoadJunctions(...args: Parameters<typeof buildTownRoadJunctionsSteps>): void {
+  finishSteps(buildTownRoadJunctionsSteps(...args))
+}
+
 /**
  * Seals open-line road junctions, motorway/ramp split gores, width-step transitions, T-junction stubs, and
  * short collinear motorway gaps (from OSM `< MIN_M` splits) so terrain grass triangles never poke through seams.
  */
-export function buildTownRoadJunctions(
+export function* buildTownRoadJunctionsSteps(
   acc: Acc,
   roads: readonly TownRoad[],
   fromM: number,
@@ -2687,7 +2723,7 @@ export function buildTownRoadJunctions(
   dryM: number,
   river?: (x: number, z: number) => { out: number; y: number } | null,
   layout?: RoadTileLayout
-): void {
+): Steps {
   const paved: { road: TownRoad; pts: { x: number; z: number }[]; len: number; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
   const arms: RoadArm[] = []
   for (const road of roads) {
@@ -2750,6 +2786,7 @@ export function buildTownRoadJunctions(
   }
 
   const owned = (past: number) => past >= fromM && past < toM
+  const laySteps = (r: TownRoad) => layStreetSteps(r, world, ground, dryM, river, layout)
   const armY = (a: RoadArm, d: number, side: 1 | -1) => (layout ? laidY(layStreet(a.road, world, ground, dryM, river, layout), a.atEnd ? a.len - d : d, a.atEnd ? -side : side) : null)
   const openMotorwayEnds: { clusterIdx: number; arm: RoadArm }[] = []
 
@@ -2821,6 +2858,7 @@ export function buildTownRoadJunctions(
     if (mArms.length === 1) openMotorwayEnds.push({ clusterIdx: ci, arm: mArms[0] })
     if (c.arms.length === 1) continue
     if (!owned(c.past)) continue
+    yield
     if (c.arms.length === 2 && c.arms.every(a => layout?.miteredEnds?.get(a.road)?.has(a.atEnd))) continue
 
     let minCls = 9, maxHalf = 0
@@ -2915,6 +2953,7 @@ export function buildTownRoadJunctions(
       const fork = stem && c.arms.every(a => a === stem || (a.road.oneway && a.road.cls === stem.road.cls)) &&
         chainArm(stem, stem.road.bridgeApproachM!).segs.some(s => s.road.bridge && s.road.halfM === maxHalf)
       for (const a of c.arms) {
+        if (layout) yield* laySteps(a.road)
         const p0 = a.pts[0]
         const [hL, hR] = armEndHalves(a)
         cornerPts.push({ x: p0.x + a.dz * hL, z: p0.z - a.dx * hL, y: armY(a, 0, 1) }, { x: p0.x - a.dz * hR, z: p0.z + a.dx * hR, y: armY(a, 0, -1) })
@@ -2936,7 +2975,7 @@ export function buildTownRoadJunctions(
       })
       const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge) && !onRetainedSlope
       const armEntries = c.arms.map((a) => ({ x: a.pts[0].x, z: a.pts[0].z, dx: a.dx, dz: a.dz }))
-      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms), c.arms.find((a) => a.road.wallColour !== undefined)?.road.wallColour, layout, r => layStreet(r, world, ground, dryM, river, layout))
+      yield* emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms), c.arms.find((a) => a.road.wallColour !== undefined)?.road.wallColour, layout, r => layStreet(r, world, ground, dryM, river, layout), laySteps)
     }
   }
 
@@ -2991,6 +3030,7 @@ export function buildTownRoadJunctions(
   for (const idx of bridged) bridgedArms.add(openMotorwayEnds[idx].arm)
   for (const c of clusters) {
     if (c.arms.length !== 1 || !owned(c.past)) continue
+    yield
     const arm = c.arms[0]
     if (bridgedArms.has(arm)) continue
     const p = arm.pts[0]
