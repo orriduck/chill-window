@@ -1,0 +1,168 @@
+{
+ "id": "la-malbaie",
+ "generated": "2027-01-01",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#acb4b0",
+   "share": 0.211
+  },
+  {
+   "hex": "#cad0ce",
+   "share": 0.199
+  },
+  {
+   "hex": "#667782",
+   "share": 0.199
+  },
+  {
+   "hex": "#8d9695",
+   "share": 0.17
+  },
+  {
+   "hex": "#7cc2cd",
+   "share": 0.129
+  },
+  {
+   "hex": "#e7f0ee",
+   "share": 0.091
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#eb9433",
+   "share": 0.152
+  },
+  {
+   "hex": "#cd7e2f",
+   "share": 0.129
+  },
+  {
+   "hex": "#acb4b0",
+   "share": 0.094
+  },
+  {
+   "hex": "#cad0ce",
+   "share": 0.089
+  },
+  {
+   "hex": "#667782",
+   "share": 0.089
+  },
+  {
+   "hex": "#8d9695",
+   "share": 0.076
+  },
+  {
+   "hex": "#4a5868",
+   "share": 0.076
+  },
+  {
+   "hex": "#b16828",
+   "share": 0.071
+  },
+  {
+   "hex": "#7cc2cd",
+   "share": 0.058
+  },
+  {
+   "hex": "#3a3d3e",
+   "share": 0.048
+  },
+  {
+   "hex": "#d79d4f",
+   "share": 0.042
+  },
+  {
+   "hex": "#e7f0ee",
+   "share": 0.041
+  },
+  {
+   "hex": "#853b1c",
+   "share": 0.019
+  },
+  {
+   "hex": "#e5c284",
+   "share": 0.018
+  }
+ ],
+ "sources": [
+  {
+   "title": "The largest hotel in Charlevoix - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_largest_hotel_in_Charlevoix_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Jiaqian AirplaneFan"
+  },
+  {
+   "title": "The largest hotel in Charlevoix - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_largest_hotel_in_Charlevoix_-_panoramio_(1).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Jiaqian AirplaneFan"
+  },
+  {
+   "title": "Salted St. Lawrence River - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salted_St._Lawrence_River_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Jiaqian AirplaneFan"
+  },
+  {
+   "title": "Manoir Richelieu01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Manoir_Richelieu01.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Bernard Gagnon"
+  },
+  {
+   "title": "Fairmont Le Manoir Richelieu -1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fairmont_Le_Manoir_Richelieu_-1.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Bernard Gagnon"
+  },
+  {
+   "title": "Fairmont Le Manoir Richelieu -3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fairmont_Le_Manoir_Richelieu_-3.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Bernard Gagnon"
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - vue d'ensemble vers le chœur 11-d.na.rel-71-1987.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vue_d%27ensemble_vers_le_ch%C5%93ur_11-d.na.rel-71-1987.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Porter, John R."
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - voûtes de la nef 11-d.na.rel-71-1983.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBtes_de_la_nef_11-d.na.rel-71-1983.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Porter, John R."
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - chœur, côté gauche 11-d.na.rel-71-1990.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_ch%C5%93ur,_c%C3%B4t%C3%A9_gauche_11-d.na.rel-71-1990.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Porter, John R."
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - voûte de la nef centrale, détail de boiserie de la 4e travée 11-d.na.rel-71-1999.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBte_de_la_nef_centrale,_d%C3%A9tail_de_boiserie_de_la_4e_trav%C3%A9e_11-d.na.rel-71-1999.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Porter, John R."
+  },
+  {
+   "title": "Église de Saint-Irénée - 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e_-_1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Cantons-de-l'Est"
+  }
+ ]
+}

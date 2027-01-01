@@ -415,6 +415,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":45347,"halfSpanM":120,"depthM":12.2,"sideM":110}]
   },
   {
+    id: 'quebec-city-la-malbaie',
+    from: 'quebec-city',
+    to: 'la-malbaie',
+    openSide: 1,
+    leadM: 32,
+    legM: 137129,
+    loadProfile: () => import('./quebec-city-la-malbaie/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./quebec-city-la-malbaie/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 137129, fitM: [8000,129000], easeOutM: 8000 },
+    preferLine: [[1650,3400,-1000,-180,250]],
+    scapeToM: 136832,
+    loadScape: () => import('./quebec-city-la-malbaie/scape').then((m) => ({ ...m.SCAPE, lakes: [[1500,136850,-4.1]] })),
+    loadCrossings: () => import('./quebec-city-la-malbaie/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./quebec-city-la-malbaie/rivers').then((m) => m.RIVERS),
+    towns: () => import('./quebec-city-la-malbaie/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./quebec-city-la-malbaie/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'rochester-syracuse',
     from: 'rochester',
     to: 'syracuse',

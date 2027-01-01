@@ -525,6 +525,12 @@ def main(name, profile, roads, windows=None):
             keep &= np.abs(side) < cfg["tracksM"]
         elif w["cls"] == SERVICE:
             keep &= np.abs(side) < SERVICE_WITHIN_M
+        # Keep the full width of a mapped boulevard beside restored double
+        # track. The real single track leaves more room at its inner kerb.
+        for street, start, end in cfg.get("rightSetbacks", []):
+            if w["name"] == street:
+                near = (along >= start) & (along <= end) & (side > 0)
+                side[near] = np.maximum(side[near], CLEAR_RIGHT_M + half + UNIT_M)
         side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else 0)
         past = at[k] + lead
         free = np.zeros(len(p), bool)
@@ -545,7 +551,11 @@ def main(name, profile, roads, windows=None):
             keep &= ~hidden
             portals += [(round(along[m]), round(side[m])) for i0, i1 in runs(hidden) for m, o in ((i0, i0 - 1), (i1 - 1, i1)) if 0 <= o < len(p) and keep[o]]
         # The map calls a short passage under the line a tunnel. Every other tunnel is out of sight.
-        if w["tunnel"] and (not under or run[-1] > 2 * UNDER_M):
+        # A mapped short tunnel under a separate highway deck is open
+        # beneath that deck in the game. Preserve its surveyed endpoints.
+        under_deck = any(w["name"] == street and lo <= along.min() and along.max() <= hi
+                         for street, lo, hi in cfg.get("underDecks", []))
+        if w["tunnel"] and not under_deck and (not under or run[-1] > 2 * UNDER_M):
             continue
         w["bed"] = bed = (side < CLEAR_RIGHT_M + half) & (side > -CLEAR_LEFT_M - half) & ~free
         done = covered(along, side, streets, w["bridge"], w["cls"])

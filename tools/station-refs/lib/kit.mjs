@@ -808,6 +808,11 @@ export function writeKit(id, osmDir, outDir) {
   const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
   const cPath = join(osmDir, `${id}.corridor.json.gz`)
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
+  // At Pointe-au-Pic the coastline and the estuary relation cover the same tidal flat.
+  if (id === 'la-malbaie' && corridor?.water.some(w => w.id === 'relation/2427871')) {
+    corridor.water = corridor.water.filter(w => !w.id.startsWith('coastline/'))
+    osm.water = osm.water.filter(w => !w.id.startsWith('coastline/'))
+  }
   if (id === 'jackman-me') {
     const pond = corridor?.water.find(w => w.id === 'relation/5646786')
     if (pond) pond.local = pond.local.map(ring => ring.map(jackmanShore))

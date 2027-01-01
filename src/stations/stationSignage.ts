@@ -416,6 +416,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'VIA gold on the clock entrance. Platform and bilingual wayfinding text adapted for the game.'
   },
+  'la-malbaie': {
+    id: 'la-malbaie',
+    style: 'via-rail-canada',
+    primary: 'La Malbaie, QC',
+    secondary: 'POINTE-AU-PIC · TRAIN DE CHARLEVOIX',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'QUAI / WHARF →',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2195_and_2198_(54057020474).jpg',
+    verified: 'photo',
+    note: 'Pointe-au-Pic timber platform shelter. The bilingual sign uses the game’s Canadian palette.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',

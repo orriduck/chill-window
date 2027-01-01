@@ -1,0 +1,58 @@
+{
+  "from": "quebec-city",
+  "to": "la-malbaie",
+  "legM": 137129,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), including restored approach to Chute-Montmorency",
+  "openSide": 1,
+  "leadM": 32,
+  "trace": {
+    "stop": "quebec-city", "source": "terrarium", "maxGrade": 18,
+    "via": [[46.8851517,-71.1473256],[47.6245188,-70.1414497]],
+    "segments": [
+      {"startM":0,"endM":1199,"status":"Gare du Palais and CN approach"},
+      {"startM":1199,"endM":10073,"status":"restoration of mapped disused track"},
+      {"startM":10073,"endM":137129,"status":"Subdivision Charlevoix to Pointe-au-Pic"}
+    ]
+  },
+  "profile": {
+    "lazy": true, "secondDifferences": true,
+    "path": "Gare du Palais via Chute-Montmorency, Sainte-Anne-de-Beaupré, Le Massif, Baie-Saint-Paul and Saint-Irénée to Pointe-au-Pic",
+    "reachM": 137129, "kitCoverM": 250, "kitEndCoverM": 0,
+    "sharedM": 0, "partM": 0, "lowM": 0, "sigmaM": 100
+  },
+  "arrive": {"surveyM":137129,"fitM":[8000,129000],"easeOutM":8000},
+  "scape": {"lazy":true,"preferLine":[[1650,3400,-1000,-180,250]],"fromM":1500,"toM":136850,"box":[323000,5180000,422000,5283000],"stepM":100,
+    "lakes": [{
+      "names":["Estuaire fluvial du Saint-Laurent","Estuaire moyen du Fleuve Saint-Laurent"],
+      "levelM":0.01,"crossingM":10317,"overStopM":-4.1,"fromM":1500,"toM":136850
+    }]
+  },
+  "towns": {
+    "fromM":1500,"toM":135629,"farLeftM":850,"farRightM":850,"buildingTags":true,"looks":[[0,"new_england"]],
+    "riversFromM":1500,"riversToM":135629,
+    "rivers":{"Rivière Montmorency":80,"Rivière Sainte-Anne":110,"Rivière du Gouffre":75,"Rivière Jean-Noël":22,"Rivière du Sault à la Puce":25,"Rivière aux Chiens":25}
+  },
+  "crossings": {
+    "source":"terrarium","groundCredit":"AWS Terrain Tiles, relative relief only",
+    "over":[[1500,135629]],"under":[[1500,135629]],
+    "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "riverBankPaths":[96119], "waterLevels":[[96082.5,-6.2]], "gradedCuts":[[96055,96145]],
+    "deckLimits":[[35860,35960,-60,24]],
+    "vergeGrades":[
+      [12,55,23589,22,0,23648,21,0,23707,20,0,23765,20,0,23815,24,0,23873,27,0,23948,30,0,24020,33,0],
+      [12,24,75055,-33,2,75115,-23,1,75150,-13.5,0.3,75190,-10,0],
+      [12,25,75360,-10,0,75472,-10,0,75508,-11,0.1,75568,-15,0.5,75557,-24,0.8],
+      [15,46,97145,-88,15.0,97190,-66,14.21,97236,-56,14.5,97289,-43,16,97346,-38,15,97370,-35,14,97426,-26,14,97483,-30,15,97509,-42,16,97600,-52,18,97701,-38,17,97743,-41,16,97789,-59,17,97845,-84,21,97899,-107,25,97955,-126,29,98023,-166,32.69,98120,-169,30.0],
+      [14,44,97995,-65,25.62,98040,-49,22.52,98088,-39,19.21,98110,-41,17.69,98121,-120,21,98074,-133,27.17],
+      [12,26,99304,-45,6,99419,-27,3,99453,-21,2,99479,-20,1.6,99584,-29,1.6,99619,-14,0.6,99672,-8.5,0],
+      [13,26,108903,-23,3,108960,-16,2,109018,-16,2,109077,-20,3,109136,-23,4,109192,-22,2,109247,-21,0.6,109292,-20,1.5,109348,-21,3,109407,-31,4,109453,-33,5,109507,-35,6,109551,-49,8,109581,-65,11,109631,-94,15,109672,-129,19],
+      [12,26,109690,-36,4,109747,-29,3,109787,-25,2.5,109826,-26,3,109866,-47,6],
+      [14,38,122924,-9,0,122938,-34,1.6,122984,-44,4,122993,-50,5,123000,-70,7,123026,-79,9,123039,-95,10,123090,-111,17,123100,-109,18,123118,-75,18,123152,-86,20,123220,-125,26,123270,-170,30],
+      [13,33,127780,-25,3,127824,-22,3,127882,-22,3,127941,-20,2,128000,-19,2,128059,-18,2,128117,-19,3,128160,-23,4]
+    ],
+    "gradedLevelRanges":[[1500,10073,0.05],[109190,109270,0.05]],"inferredLevelRanges":[[1500,10073]],"subways":[],"gradeSeparatedRoadsOnly":true,"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
+  },
+  "roads":{"rightSetbacks":[["Boulevard Sainte-Anne",8950,9390]],"underDecks":[["Avenue Royale",35900,36050]],"continuousGradesM":[[1500,10500],[35000,37000],[96000,96300]],"fromM":1500,"toM":135629,"widths":"mapped","skipDriveways":true,"skipDeadEndService":true,"reachM":[[0,500],[135629,500]]}
+}

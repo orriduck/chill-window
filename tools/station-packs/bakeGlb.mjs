@@ -540,6 +540,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // Pointe-au-Pic. Keep the tide level at the quay. The 150 m bluff samples
+  // also lift the Malbaie through the Clermont railway bridge at (6044, 7149).
+  if (id === 'la-malbaie') placer.waterLevel = w => {
+    if (geomMod.ringContains(w.rings[0], 6044, 7149)) return -3.5
+    if (w.a1 - w.a0 > 10_000) return -0.38
+    return undefined
+  }
   const ex = surrMod.stationExclusion(id, stopS, spline)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
