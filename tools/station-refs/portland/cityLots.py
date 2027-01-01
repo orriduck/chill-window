@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy==2.5.5", "shapely"]
+# dependencies = ["numpy==2.5.5", "scipy", "shapely"]
 # ///
 """The areas of the city land beside the lines out of Boston. cityLots.mjs calls it and says what comes in."""
 import json
@@ -11,19 +11,21 @@ from pathlib import Path
 
 import numpy as np
 import shapely as sh
+from scipy import ndimage
+from scipy.spatial import cKDTree
 from shapely import STRtree, unary_union
 from shapely.geometry import LineString, Point, Polygon, box, shape
 
 LAT0, LON0, AZ = 42.3502374973, -71.0559364384, math.radians(20.321733)
 METRE = math.radians(6371008.8)
-WALK, DRIVE, LOT, SQUARE, TURF, COURT = range(6)
-NAMES = ['footway', 'drive', 'car park', 'square', 'pitch', 'court']
+WALK, DRIVE, LOT, SQUARE, TURF, COURT, YARD = range(7)
+NAMES = ['footway', 'drive', 'car park', 'square', 'pitch', 'court', 'yard']
 # Streets with a footway on each side, by class: primary to residential. Boston asks for 2.1 m at least and has 2.4 to 3.7 m.
 WALK_M = {2: 3.2, 3: 3.0, 4: 2.7, 5: 2.4, 6: 2.4}
 RAIL_M, REACH_M, DRIVE_M, FINE_M = 7.5, 330, 2.9, .12
 # Two rows of stalls back to back with half an aisle on each side, as the lot material paints them; cars stand this near to a line.
 BAY_M, PITCH_M, CARS_M, FULL = 2.75, 16.5, 150, .58
-TOP_M, TOP_REACH_M, TREES_M = 2_985, 190, 170
+PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 190, 12, 2_985, 170, 6.5, 2
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -54,7 +56,7 @@ for s in d['streets']:
     if not s['bridge'] and s['cls'] in WALK_M: sides.append(line.buffer(s['half'] + WALK_M[s['cls']], cap_style='flat', join_style='round'))
 road = unary_union(streets)
 
-areas = {k: [] for k in range(6)}
+areas = {k: [] for k in range(7)}
 water, green, trees = [], [], []
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
@@ -115,14 +117,36 @@ for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE):
         if p.area < (4 if kind in (WALK, DRIVE) else 25): continue
         out.append((kind, p, *(stalls(p) if kind == LOT else (None, []))))
     count[NAMES[kind]] = round(g.area)
-# Between the buildings over the cover of the Turnpike all that is no street, lawn or footway is paved.
-top = LineString([q[1:] for q in d['legs']['west']['line'] if q[0] <= TOP_M]).buffer(TOP_REACH_M, cap_style='flat').intersection(free)
-for p in polygons(top.difference(unary_union([taken, grass])).buffer(-.3).buffer(.3).simplify(FINE_M)):
-    if p.area > 6: out.append((SQUARE, p, None, []))
-# Street trees at their own places. A tree stands this far from a kerb and from the wall of a cutting.
-on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), bed, solid.buffer(1.5)])
+# The photo says what the map leaves open: lawn or paving (cityGround.py).
+seen = np.load('.cache/boston-green/greenery.npz')
+CELL_M, gx, gz = int(seen['cell']), float(seen['x0']), float(seen['z0'])
+lawn = ndimage.binary_opening(seen['green'], iterations=LAWN_CELLS)
+x0, z0, x1, z1 = (round(v) for v in reach.bounds)
+cells = []
+for r in range(int((z0 - gz) // CELL_M), int((z1 - gz) // CELL_M) + 1):
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], lawn[r].astype(np.int8), [0]])))
+    cells += [box(gx + a * CELL_M, gz + r * CELL_M, gx + b * CELL_M, gz + (r + 1) * CELL_M) for a, b in zip(edge[::2], edge[1::2])]
+lawns = unary_union([grass, unary_union(cells).buffer(1.5).buffer(-1.5).simplify(1.5)])
+plaza = LineString([q[1:] for q in d['legs']['west']['line'] if q[0] <= PLAZA_M]).buffer(PAVE_M, cap_style='flat')
+open_land = unary_union([l.buffer(PAVE_M, cap_style='flat') for l in lines.values()]).intersection(free).difference(unary_union([l.buffer(RAILSIDE_M) for l in lines.values()]))
+for p in polygons(open_land.difference(unary_union([taken, lawns])).buffer(-.5).buffer(.5).simplify(.3)):
+    # Over the cover of the Turnpike the land is plazas. Elsewhere it is yards, lanes and loading bays.
+    if p.area > 12: out.append((SQUARE if p.intersects(plaza) else YARD, p, None, []))
+# Trees: those on the map, then the crowns on the photo. A trunk stands this far from a kerb and from the wall of a cutting.
+on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), *(l.buffer(RAILSIDE_M) for l in lines.values()), solid.buffer(1.5), *water])
 sh.prepare(on), sh.prepare(blocked)
-trees = sorted({(round(x * 10), round(z * 10)) for x, z in trees if on.contains(Point(x, z)) and not blocked.contains(Point(x, z))})
+wide = ndimage.distance_transform_edt(seen['crown']) * CELL_M
+peak = ndimage.gaussian_filter(wide, 1)
+rr, cc = np.nonzero(seen['crown'])
+spots = [(gx + (c + .5) * CELL_M, gz + (r + .5) * CELL_M, 2.2 + wide[r, c] * .6, peak[r, c]) for r, c in zip(rr, cc) if x0 < gx + c * CELL_M < x1 and z0 < gz + r * CELL_M < z1]
+inside = sh.contains_xy(on, [q[0] for q in spots], [q[1] for q in spots]) & ~sh.intersects_xy(blocked, [q[0] for q in spots], [q[1] for q in spots])
+spots = [(x, z, 3.2, 99) for x, z in trees if on.contains(Point(x, z)) and not blocked.contains(Point(x, z))] + sorted((q for q, ok in zip(spots, inside) if ok), key=lambda q: -q[3])
+index, dead, trees = cKDTree([q[:2] for q in spots]), np.zeros(len(spots), bool), []
+for i, (x, z, size, _) in enumerate(spots):
+    if dead[i]: continue
+    dead[index.query_ball_point((x, z), TREE_STEP_M)] = True
+    trees.append((round(x * 10), round(z * 10), min(60, round(size * 10))))
+trees.sort()
 # Long footways are cut at a grid, so that each piece goes with its part of the line.
 CELL = 120
 pieces = []
@@ -148,13 +172,13 @@ for kind, p, frame, cars in pieces:
     rows[leg].append([kind, round(at), rings, *([[round(frame[0], 2), round(frame[1], 2), round(frame[2], 4)], [v for x, z, a in cars for v in (round(x, 1), round(z, 1), round(a, 2))]] if frame else [])])
 for v in rows.values(): v.sort(key=lambda r: r[1])
 wood = {leg: [] for leg in lines}
-for x, z in trees: wood[min(lines, key=lambda k: lines[k].distance(Point(x / 10, z / 10)))].append((x, z))
-rows['trees'] = {leg: [v for i, (x, z) in enumerate(t) for v in ((x, z) if not i else (x - t[i - 1][0], z - t[i - 1][1]))] for leg, t in wood.items()}
+for x, z, size in trees: wood[min(lines, key=lambda k: lines[k].distance(Point(x / 10, z / 10)))].append((x, z, size))
+rows['trees'] = {leg: [v for i, (x, z, size) in enumerate(t) for v in ((x, z, size) if not i else (x - t[i - 1][0], z - t[i - 1][1], size))] for leg, t in wood.items()}
 path = Path('src/world/boston/portland/cityLots.json')
 path.write_text(json.dumps(rows, separators=(',', ':')) + '\n')
 print(parked, 'cars', len(trees), 'trees', {k: len(v) for k, v in rows.items()}, count, path.stat().st_size // 1024, 'KB', len(zlib.compress(path.read_bytes())) // 1024, 'KB gzip')
 if len(sys.argv) > 2:
-    tint = ['#ccc', '#667', '#445', '#db9', '#4a4', '#48c']
+    tint = ['#ccc', '#667', '#445', '#db9', '#4a4', '#48c', '#778']
     x0, z0, x1, z1 = reach.bounds
     svg = ''.join(f'<path d="{"".join("M" + "L".join(f"{-x:.1f},{-z:.1f}" for x, z in r.coords) + "Z" for r in [p.exterior, *p.interiors])}" fill="{tint[k]}" fill-rule="evenodd"/>' for k, p, *_ in pieces)
     Path(sys.argv[2]).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-x1} {-z1} {x1 - x0} {z1 - z0}">{svg}</svg>')

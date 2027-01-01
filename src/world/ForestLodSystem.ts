@@ -1962,7 +1962,7 @@ export class ForestLodSystem {
       bBasis9[bIdx].push(cy * spScale, 0, -syaw * spScale, 0, spScale, 0, syaw * spScale, 0, cy * spScale)
     }
     const kitTrees = stationKitTrees()
-    for (const t of usesKit && kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+    for (const t of kitTrees && (usesKit || nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south') ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       yield
       const wx = kitTrees![t], wz = kitTrees![t + 1]
       if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue

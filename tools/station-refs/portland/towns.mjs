@@ -45,7 +45,7 @@ if (process.argv.includes('--fetch')) {
       renameSync(`${pbf}.part`, pbf)
     }
     buildings.push(join(raw, `${state}-buildings.osm.pbf`))
-    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'w/building', 'w/highway')
+    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'wr/building', 'w/highway')
   }
   const all = join(raw, 'buildings.osm.pbf'), config = join(raw, 'pieces.json')
   osmium('merge', '-O', '-o', all, ...buildings)
@@ -53,14 +53,15 @@ if (process.argv.includes('--fetch')) {
     const lats = piece.points.map(p => p.lat), lons = piece.points.map(p => p.lon), dy = (REACH_M + 50) / EARTH_M, dx = dy / Math.cos(lats[0] * Math.PI / 180)
     return { output: `${piece.leg}-${piece.i}.osm.pbf`, bbox: [Math.min(...lons) - dx, Math.min(...lats) - dy, Math.max(...lons) + dx, Math.max(...lats) + dy] }
   }) }))
-  osmium('extract', '-O', '-s', 'complete_ways', '-c', config, all)
+  osmium('extract', '-O', '-s', 'smart', '-c', config, all)
   for (const piece of pieces) {
     const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon,linestring', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
-    const ways = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way')
-    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
+    const shapes = lines.map(line => JSON.parse(line))
+    const roads = shapes.filter(f => f.properties['@type'] === 'way' && f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
     writeFileSync(file(piece).replace('.json', '.roads.json'), JSON.stringify(roads))
-    const elements = ways.filter(f => f.properties.building && f.geometry.type !== 'LineString').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
-      ({ id, tags, geometry: (type === 'MultiPolygon' ? coordinates[0][0] : coordinates[0]).map(([lon, lat]) => ({ lat, lon })) }))
+    // A house with a yard inside is a relation on the map: half of the row houses of Boston. Its id is negative here.
+    const elements = shapes.filter(f => f.properties.building && f.geometry.type !== 'LineString').flatMap(({ properties: { '@id': id, '@type': kind, ...tags }, geometry: { type, coordinates } }) =>
+      (type === 'MultiPolygon' ? coordinates : [coordinates]).map(([ring], part) => ({ id: kind === 'way' ? id : part ? `${-id}.${part}` : -id, tags, geometry: ring.map(([lon, lat]) => ({ lat, lon })) })))
     writeFileSync(file(piece), JSON.stringify({ elements }))
     console.log(piece.leg, piece.i, elements.length, 'buildings', roads.length, 'roads')
   }

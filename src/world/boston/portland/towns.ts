@@ -18,6 +18,8 @@ const toGame = (m: number) => m + LEAD_M
 const MOUTH_M = 2_842
 const VIADUCT_M = 5_200
 const STUB_M = 25
+/** The brick city ends at Sullivan Square. */
+const CITY_END_M = 9_000
 const MOUNTFORT_M = [4_880, 4_965]
 interface BostonBridgeData extends CrossingData {
   /** Centre marks of paired carriageways with baked approach profiles. */
@@ -167,7 +169,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
     paved: (from, to) => pikeRampWorldQuads().filter(({ d }) => LEAD_M - d > from - 200 && LEAD_M - d < to + 200).map(({ poly }) => poly),
     land: land('west'),
-    look, dryM, roadPaint, brickShare: 1
+    looks: [[0, 'boston_city']], look, dryM, roadPaint, brickShare: 1
   },
   north: {
     from: 'boston-south',
@@ -191,7 +193,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,
     land: land('north'),
-    look, dryM, roadPaint, brickShare: 1
+    looks: [[0, 'boston_city'], [CITY_END_M, 'new_england']], look, dryM, roadPaint, brickShare: 1
   }
 }
 export function portlandTownFiles(): Promise<unknown>[] {

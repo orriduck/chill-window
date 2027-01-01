@@ -3,12 +3,12 @@ import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri,
 import type { CityHouse } from './cityHouses'
 import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
 
-const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5
+const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5, YARD = 6
 /** Street trees stand on these. */
-export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE])
+export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD])
 /** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
 export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
-/** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the street trees as x, z in the world. */
+/** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the trees as x, z in the world and the radius of the crown. */
 export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[] }
 export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
 
@@ -25,9 +25,10 @@ export const STALL_SPAN_M = 2_013
 const LOTS_PER_CLOCK_CHECK = 24
 const CAR_CELL_M = 300
 
+/** Steps of x and z and the radius of the crown in decimetres -> x, z and radius in metres. */
 export function decodeTrees(steps: readonly number[]): number[] {
   const at = [0, 0]
-  return steps.map((v, i) => (at[i & 1] += v) / 10)
+  return steps.map((v, i) => (i % 3 === 2 ? v : (at[i % 3] += v)) / 10)
 }
 
 export function decodeCityLots(rows: readonly CityLotRow[], pastOf: (d: number) => number): CityLot[] {
@@ -49,7 +50,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
     const lift = LIFT_M[kind] ?? LIFT_ELSE_M, seen = new Map<string, number>(), heights = new Map<string, number>()
     const key = (p: THREE.Vector2) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
     const y = (p: THREE.Vector2) => { const k = key(p); let h = heights.get(k); if (h === undefined) heights.set(k, h = ground(p.x, p.y)); return h }
-    const drive = kind === DRIVE || kind === COURT
+    const drive = kind === DRIVE || kind === COURT || kind === YARD
     const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : PAVING, n * 23 + 5))
     const surf = drive ? ROAD_MARK_CODE + DRIVE_CLS : SURF_PLAIN, [fx, fz, turn] = frame ?? [0, 0, 0], c = Math.cos(turn), s = Math.sin(turn)
     const vert = (p: THREE.Vector2) => {

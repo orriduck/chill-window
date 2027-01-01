@@ -46,6 +46,8 @@ const BED_CLEAR_M = 13
 /** Where the line of the game bends otherwise than the map, a far house can come down beside another stretch of the line. It is left out this near to it. */
 const STRAY_WITHIN_M = 600
 const STRAY_M = 50
+/** Radius of the crown of a city tree at scale 1. */
+const CROWN_M = 5
 /** A house does not stand on ground that falls more than this share of its length. */
 const MAX_FALL = 0.45
 /** Maximum total terrain drop across a house footprint before skipping the site (preserves the previous 3 m foot + 9 m floors cap). */
@@ -918,11 +920,8 @@ export class LegTowns {
 
   /** The street trees of a city for the forest: x, z, distance and size of each. */
   private cityTrees(at: readonly number[]): Float64Array {
-    const out = new Float64Array(at.length * 2)
-    for (let i = 0; i < at.length; i += 2) {
-      const size = Math.abs(Math.sin(at[i] * 12.9898 + at[i + 1] * 78.233) * 43758.5453) % 1
-      out.set([at[i], at[i + 1], this.surface.evaluateWorldSurface(at[i], at[i + 1]).nearestS, 0.55 + 0.35 * size], i * 2)
-    }
+    const out = new Float64Array(at.length / 3 * 4)
+    for (let i = 0, k = 0; i < at.length; i += 3, k += 4) out.set([at[i], at[i + 1], this.surface.evaluateWorldSurface(at[i], at[i + 1]).nearestS, at[i + 2] / CROWN_M], k)
     return out
   }
 
