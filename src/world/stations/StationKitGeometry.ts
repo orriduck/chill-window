@@ -5479,6 +5479,8 @@ function stateStreetWalk(placer: KitPlacer, acc: Acc, maxDistM: number): RibbonP
   }
 }
 
+const OREWAY_LANE_LEFT_M = -17.5
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   if (kit.id === 'denver-union') {
     const origGround = placer.ground
@@ -6275,7 +6277,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
   if (kit.id === 'oreway') {
     // Unpaved approach skirting the camp, then the yard lane to the service shed.
     const pts: [number, number][] = [[-143, -310], [-144, -175], [-135, -121], [-112, -95],
-      [-112, -39], [-100, -21], [-73, -17.5], [-10, -17.5], [20, -17.5], [35, -25]]
+      [-112, -39], [-100, -21], [-73, OREWAY_LANE_LEFT_M], [-10, OREWAY_LANE_LEFT_M], [20, OREWAY_LANE_LEFT_M], [35, -25]]
     const bands = [
       { half: 3, colour: rgb(0x746959), lift: FOOTWAY_LIFT_M },
       { half: 2.25, colour: rgb(0xa49a85), lift: FOOTWAY_LIFT_M + 0.025 }
@@ -6348,6 +6350,15 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   const clear = (x: number, z: number, w: number) => {
     const [ga, gl] = placer.track(x, z)
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
+  }
+  const bollard = (a: number, l: number, lift: number) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
+  }
+  if (kit.id === 'oreway') {
+    // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
+    // shoulder. This yard lane has no OSM street edges to seed furniture.
+    for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
   }
   const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
   // Tree synthesis follows this pass in the bake. Keep its exact junctions
@@ -6559,8 +6570,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
           const a = pts[e][0] + (da / len) * setback - (dl / len) * k * 1.4
           const l = pts[e][1] + (dl / len) * setback + (da / len) * k * 1.4
           if (nearJunction(a, l, r) || inOtherRoad(a, l, r, 0.25)) continue
-          const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-          if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
+          bollard(a, l, lift)
         }
       }
     }

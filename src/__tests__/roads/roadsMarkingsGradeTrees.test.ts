@@ -144,6 +144,21 @@ describe('terrain road vertical sawtooth smoothing with locked endpoints', () =>
   })
 })
 
+it('guards both ends of the Oreway shed step without blocking the door or the gravel lane', () => {
+  const kit: StationKitData = JSON.parse(readFileSync('public/stations/oreway.json', 'utf8'))
+  const props: StreetProps = { lamps: [], cars: [], signals: [], bollards: [] }
+  for (const _ of buildStreetProps(kit, makePlacer(), emptyEx, props)) { /* drain */ }
+  // In this frame x is along the track and z is left. The step spans 7–8.7 m.
+  const shoulder: number[] = []
+  for (let i = 0; i < props.bollards.length; i += 4) {
+    const left = props.bollards[i + 2]
+    if (left > -20.5 && left < -19.75) shoulder.push(props.bollards[i])
+  }
+  expect(shoulder.some(a => a >= 6 && a < 7)).toBe(true)
+  expect(shoulder.some(a => a > 8.7 && a <= 10)).toBe(true)
+  expect(shoulder.some(a => a >= 7 && a <= 8.7)).toBe(false)
+})
+
 it('points both kerbside lamp arms into the street so their benches sit behind the kerb', () => {
   const kit = { roads: [[2, 0, 60, 0, 800, 1000, 800]] } as unknown as StationKitData
   const props: StreetProps = { lamps: [], cars: [], signals: [], signalMasts: [], bollards: [] }
