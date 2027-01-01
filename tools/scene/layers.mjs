@@ -78,9 +78,10 @@ export function realLevels(place, half, cloud) {
     const of = (key) => { const v = cells.map((q) => q[key]).filter(Number.isFinite); return v.length >= 3 ? median(v) : null }, here = of('land'), low = of('low'), deck = of('deck') ?? here, land = here !== null && deck - here >= DECK_M ? here : landBeside(c, cloud, latLon) ?? here
     // Every way that runs over or under this place, also one that only passes beside the crossing on a wide deck.
     const tiers = new Set([c.upper.level, c.lower.level, ...ways.filter((w) => !w.tunnel && w !== c.upper && w !== c.lower && off(c.at, w.points) < w.widthM / 2 + EDGE_M).map((w) => w.level)]), buried = c.lower.tunnel && !(low ?? null)
+    const rank = [...tiers].sort((a, b) => b - a)
     if (buried) return { ...c, sure: true, buried: true, gapM: null }
-    if (!cloud) return { ...c, sure: true, gapM: null, why: 'no point cloud here' }
-    const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
+    if (!cloud) return { ...c, sure: true, gapM: null, stacked: true, ends: [rank[0], rank.at(-1)], noCloud: true, why: 'no point cloud here' }
+    const heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
     // The cloud sees the top deck, one thing under it and the land. With more levels than that only the map tells the order.
     if (rank.length > heights.length && (c.lower.level > rank.at(-1) || c.upper.level < rank[0])) return { ...c, sure: c.upper.bridge, gapM: null, stacked: true, ends: [rank[0], rank.at(-1)], why: 'more levels than the point cloud shows' }
     // More decks than levels on the map: each pair of them can be this crossing.
@@ -231,7 +232,7 @@ export function compareLevels({ ways, rows }, game, km) {
     if (missing.length) return { ...where, state: 'wrong', fault: missing.some((w) => w.all) ? 'not drawn' : 'broken', why: missing.map(({ n, all }) => `the ${n} way ${all ? 'is not drawn' : 'stops at the crossing'}`).join(', ') }
     const gap = where.gameM, near = c.pairs?.length ? c.pairs.reduce((b, v) => (Math.abs(v - gap) < Math.abs(b - gap) ? v : b)) : c.gapM
     if (gap < -ON_IT_M) return { ...where, state: 'wrong', fault: 'order', why: `the lower way is ${(-gap).toFixed(1)} m over the upper one` }
-    if (gap < ON_IT_M && (c.stacked || c.gapM >= ON_IT_M)) return { ...where, state: 'wrong', fault: 'flat', why: `they lie ${gap.toFixed(1)} m apart, in truth ${c.stacked ? 'one runs over the other' : `${c.gapM.toFixed(1)} m`}` }
+    if (gap < ON_IT_M && (c.stacked || c.gapM >= ON_IT_M)) return { ...where, state: 'wrong', fault: 'flat', why: `they lie ${gap.toFixed(1)} m apart, in truth ${c.stacked ? 'one runs over the other' : `${c.gapM.toFixed(1)} m`}${c.noCloud ? ' (no point cloud here)' : ''}` }
     if (near !== null && Math.abs(gap - near) > Math.max(OFF_M, near * OFF)) return { ...where, state: 'wrong', fault: 'height', why: `${gap.toFixed(1)} m between them, in truth ${near.toFixed(1)} m` }
     return { ...where, state: 'right' }
   })
