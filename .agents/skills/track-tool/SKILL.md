@@ -20,6 +20,7 @@ Status: the tool lays every track of the game: the running lines, the station ki
 | `src/stations/trackSwitches.ts`, `turnoutHardware.ts` | Where a switch lies; blades, frog, check rails, drive |
 | `src/world/railJoints.ts` | Joints and welds of the rails |
 | `src/world/lineTracks.ts` | The running lines around the train, in tiles of 60 m |
+| `src/world/guardRails.ts` | Which bridges have guard rails, and the shape of their ends |
 | `src/world/secondTrack.ts` | Where the running line has a second track, and how far it lies from the first |
 | `src/world/lineJoins.ts` | Places where a track joins a running line |
 | `src/world/stations/sideRails.ts` | Railways beside the line out of Boston (main lines, yards, metro), from `sideRails.json` |
@@ -85,6 +86,22 @@ A measured centre line always wins over a table value.
 **Joints.** `railJoints.ts` places bolted, insulated and welded joints from `NetTrack.joints`. Coarse rails take none.
 
 **Switch gear.** `switchGear` tells how a switch is worked and heated. A part that no wheel touches must not use the steel code of the kit (`DULL` in `kitTrackLay.ts`), or its top shines like a rail.
+
+**Guard rails.** Two old rails between the running rails on a bridge, on both tracks. `judgeBridges` in `guardRails.ts` picks the bridges from the data of the line, so a new line gets them without extra work. Never place them by hand.
+
+| | North America | Europe |
+| --- | --- | --- |
+| Bridges | A steel model of 38 m or more; 30 m or more in length and 12.2 m high; 60 m or more over water, a motorway or a trunk road | Only a bridge that a photo shows with them (`add` in `EXCEPTIONS`) |
+| Free width to the running rail | 12 in on the bridge, 18 in outside it | 180 mm |
+| Outside the bridge | 50 ft (15.24 m), closed to a point over the last 16 ft | 15 m, closed to a point over the last 5 m |
+| Source | [UP drawing 4002D](https://www.up.com/emp/engineering/mapcontent/standards/track%20standard%20drawings/4002.pdf). The 60 m limit is our own | [Fangschiene](https://de.wikipedia.org/wiki/Fangschiene) for the gap; photos for the ends. The 15 m is an estimate |
+
+- Look at a photo of the deck before you add a bridge in Europe. The Trisanna bridge has none; the Rhine truss at Buchs has them. Put a stone or concrete arch in North America in `skip`.
+- They stop before a platform, a level street, a switch and the end of the track. A piece under 40 m is left out. Two bridges less than three end lengths apart share one pair.
+- The head lies 12 mm under the running rail. The steel code is `STEEL_GUARD`: without it the head shines and grows with the distance like a running rail.
+- Far away they sink into the stones (`guardRailSink`), by pixel size only, so a zoom brings them back.
+- The bridge models of a leg arrive after its first tiles. `guardRailsVersion` rises then, and the tiles are laid again.
+- Limit: only the running lines have them. A yard or side track on the same deck has none, because a kit lays its tracks in a worker that does not know the bridges of the line.
 
 **Ends.** Slab, tunnel, bridge and platform edge each have a square end piece. A dead end has a buffer stop. An edge that leaves the data must be out of view or covered.
 
