@@ -22,7 +22,7 @@ export const ZEPHYR_CLEAR_STATIONS = new Set([
 ])
 
 export const NEC_CLEAR_STATIONS = new Set(['new-york-penn', 'new-haven-union', 'poughkeepsie', 'albany-rensselaer', 'boston-south'])
-export const MEQC_CLEAR_STATIONS = new Set(['waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city'])
+export const MEQC_CLEAR_STATIONS = new Set(['waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie'])
 export const ALPINE_CLEAR_STATIONS = new Set(['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'])
 export const LAKE_SHORE_CLEAR_STATIONS = new Set(['syracuse', 'cleveland', 'toledo', 'south-bend'])
 export const streetClearanceStations = new Set(['providence', ...ZEPHYR_CLEAR_STATIONS, ...NEC_CLEAR_STATIONS, ...MEQC_CLEAR_STATIONS, ...ALPINE_CLEAR_STATIONS, ...LAKE_SHORE_CLEAR_STATIONS])
@@ -91,8 +91,9 @@ export function streetClearance(scene, roadCode, id) {
       node.setExtras({ ...node.getExtras(), triangles: unique.length / 3 })
     }
   }
-  function blocked(x, z, y, margin = MARGIN) {
+  function blocked(x, z, y, margin = MARGIN, pavementOnly = false) {
     for (const { tri, water } of cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) ?? []) {
+      if (pavementOnly && (water || tri.every(p => p[2] < y - 0.45))) continue
       // Keep furniture on a bridge above the river and below an unrelated higher deck.
       if (water && y !== undefined && tri.every(p => p[2] + 1 < y)) continue
       if (!water && y !== undefined && tri.every(p => p[2] > y + 1)) continue
@@ -127,6 +128,20 @@ export function clearProvidenceStreets(scene, kit, placer, props, roadCode) {
 export function clearStationStreets(scene, kit, placer, props, roadCode, { propMargin = 0, lampMargin = propMargin, id = '' } = {}) {
   const blocked = streetClearance(scene, roadCode, id)
   const excludedTreeIndices = blockedTrees(kit.trees, placer, blocked)
+  // Parked vehicles follow the source centreline. A narrow approach can
+  // lose its last strip when the game cuts the street around the tracks.
+  // Check the tyre contact points on the final quantized asphalt.
+  if (id === 'la-malbaie' || id === 'quebec-city') {
+    const kept = []
+    for (let i = 0; i < props.cars.length; i += 4) {
+      const [x, y, z, yaw] = props.cars.slice(i, i + 4)
+      const dx = Math.sin(yaw), dz = Math.cos(yaw)
+      if ([-2, 2].every(along => [-0.82, 0.82].every(across =>
+        blocked(x + along * dx + across * dz, z + along * dz - across * dx, y, 0, true)
+      ))) kept.push(x, y, z, yaw)
+    }
+    props.cars = kept
+  }
   for (const kind of ['lamps', 'signals', 'signalMasts']) {
     const all = props[kind], clear = []
     const margin = kind === 'lamps' ? lampMargin : propMargin

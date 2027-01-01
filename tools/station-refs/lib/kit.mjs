@@ -771,6 +771,34 @@ function jackmanRimTrees(osm, kit) {
   return trees
 }
 
+// The two tracks and the longer boarding platform need more room than
+// the mapped single-track stop. Keep Rue du Quai outside its ballast to
+// the south crossing and join the ends of the mapped walks at the porch.
+// Compact street rows store [along, left] pairs in decimetres.
+function pointeAuPic(kit) {
+  for (const row of kit.roads) {
+    if (row[3] === -1367 && row[4] === 51) {
+      if (row[5] === -1403) {
+        // Crossing panels and the two ramps belong to the platform model.
+        row.splice(3, 8, -1403,-173, -1360,-205, -1280,-224)
+      } else {
+        row.splice(3, 8, -1403,145, -1270,144, -410,144, -272,160, -183,199)
+      }
+    } else if (row.at(-2) === -1367 && row.at(-1) === 51) {
+      row.splice(-4,4,-1660,180,-1520,151,-1403,145)
+    }
+    if (row[3] === 1351 && row[4] === -223) row.splice(3,0,1503,-325)
+  }
+  // The cape lawn carries one continuous footpath to the wharf, including
+  // the walk between the parking aisle, the pavilion apron and the shore.
+  const walk = kit.footways.find(row => row[0] === 204 && row[1] === -275)
+  if (walk) walk.splice(0,4,204,-338,343,-336)
+  // Keep the waterfront access spur, but leave the platform centreline
+  // to the running track so it cannot draw a second bed through the ties.
+  const main = kit.rails.find(row => row[0] === 537 && row[2] === -1403)
+  if (main) main.splice(0,2)
+}
+
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   if (id === 'quebec-city') {
@@ -808,6 +836,11 @@ export function writeKit(id, osmDir, outDir) {
   const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
   const cPath = join(osmDir, `${id}.corridor.json.gz`)
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
+  // At Pointe-au-Pic the coastline and the estuary relation cover the same tidal flat.
+  if (id === 'la-malbaie' && corridor?.water.some(w => w.id === 'relation/2427871')) {
+    corridor.water = corridor.water.filter(w => !w.id.startsWith('coastline/'))
+    osm.water = osm.water.filter(w => !w.id.startsWith('coastline/'))
+  }
   if (id === 'jackman-me') {
     const pond = corridor?.water.find(w => w.id === 'relation/5646786')
     if (pond) pond.local = pond.local.map(ring => ring.map(jackmanShore))
@@ -815,6 +848,7 @@ export function writeKit(id, osmDir, outDir) {
     if (channel) channel.local = channel.local.map(jackmanBank)
   }
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
+  if (id === 'la-malbaie') pointeAuPic(kit)
   if (id === 'jackman-me') kit.rimTrees = jackmanRimTrees(osm, kit)
   if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)
   const mouths = railMouthsOf(osm)
@@ -825,6 +859,13 @@ export function writeKit(id, osmDir, outDir) {
   if (osm.railsLineM) kit.railM = osm.railsLineM
   if (id === 'quebec-city') {
     const source = JSON.parse(readFileSync(join(osmDir, '..', 'rail-network', id + '.json'), 'utf8'))
+    // The two sets of service drives (OSM 1588848434–38 and 1588848440)
+    // terminate in a paved yard. Estimate the aprons from their end nodes
+    // and the two garage walls, keeping the track side free of parked cars.
+    kit.parking.push(
+      [-7795,-2090, -7730,-2280, -7620,-2240, -7638,-2180, -7678,-2104, -7610,-2074, -7600,-2008],
+      [-7600,-2190, -7570,-2295, -7370,-2225, -7285,-2100, -7290,-1860, -7500,-1938, -7570,-2026, -7485,-2045, -7450,-2132],
+    )
     kit.railMain = osm.rails.filter(isKitRail).flatMap((r, i) => source.mainWays.includes(Number(r.id.slice(4))) ? [i] : [])
     const mainNodes = new Set(source.mainNodes)
     kit.railJoins = osm.rails.filter(isKitRail).flatMap((r,i) => kit.railMain.includes(i) ? [] : [0,1].flatMap(end => mainNodes.has(r.nodes[end ? r.nodes.length-1 : 0]) ? [[i,end]] : []))

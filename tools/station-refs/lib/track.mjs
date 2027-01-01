@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cachePath, readCache, writeCache } from './http.mjs'
@@ -19,7 +20,14 @@ const MAX_KAPPA_RATE = 7.5e-5
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
   // The curve north of the Saint-Charles begins just beyond the crossover.
-  'quebec-city': { outboundRampM: 100 },
+  // These five yard ways are the continuous link from the Bridge crossover
+  // to the disused Charlevoix approach. Keep the inbound VIA path independent.
+  'quebec-city': {
+    includeDisused: true, yardLink: [1183294000, 1183293215, 103874580, 1019277414, 1445316613],
+    outbound: [46.8851517, -71.1473256], outboundRampM: 100
+  },
+  // The passenger stop precedes the disused continuation towards Clermont.
+  'la-malbaie': { includeDisused: true, straightM: [120, 60], maxRate: 5e-5, rampM: 48, maxTurnDeg: 28, outbound: [47.6975362, -70.2227939] },
   // The straight portions of the two covered platforms end before both
   // curves. Keep the eight-car loading area straight between these points.
   providence: { straightM: [188, 28], rampM: 48 },
@@ -97,8 +105,10 @@ const LINE_VIA = {
 async function rawTrack(st, lat, lon, refresh) {
   const path = cachePath('osm-track', st.id)
   let raw = refresh ? null : readCache(path)
-  if (!raw || raw.center?.lat !== lat || raw.center?.lon !== lon) {
-    const q = `[out:json][timeout:180];(way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});way["railway"="construction"]["construction"~"^(rail|railway)$"](around:${FETCH_RADIUS_M},${lat},${lon}););out tags geom;`
+  if (!raw || raw.center?.lat !== lat || raw.center?.lon !== lon ||
+      (LINE_VIA[st.id]?.includeDisused && !raw.elements.some((e) => e.tags?.railway === 'disused'))) {
+    const rail = LINE_VIA[st.id]?.includeDisused ? '~"^(rail|disused)$"' : '="rail"'
+    const q = `[out:json][timeout:180];(way["railway"${rail}](around:${FETCH_RADIUS_M},${lat},${lon});way["railway"="construction"]["construction"~"^(rail|railway)$"](around:${FETCH_RADIUS_M},${lat},${lon}););out tags geom;`
     const res = await overpass(q, st.country)
     raw = { center: { lat, lon }, endpoint: res.endpoint, osmBase: res.json.osm3s?.timestamp_osm_base, elements: res.json.elements }
     writeCache(path, raw)
@@ -106,7 +116,7 @@ async function rawTrack(st, lat, lon, refresh) {
   return raw
 }
 
-function buildGraph(raw, frame) {
+function buildGraph(raw, frame, yardLink = []) {
   const nodes = new Map()
   const node = (a, l) => {
     const k = `${a.toFixed(2)},${l.toFixed(2)}`
@@ -117,7 +127,7 @@ function buildGraph(raw, frame) {
   for (const el of raw.elements) {
     if (el.type !== 'way' || !el.geometry) continue
     const t = el.tags ?? {}
-    if (SKIP_SERVICE.has(t.service)) continue
+    if (SKIP_SERVICE.has(t.service) && !yardLink.includes(el.id)) continue
     if (t.railway === 'construction' && t.construction !== 'rail' && t.construction !== 'railway') continue
     const f = t.railway === 'construction' ? 3.5 : t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
     let prev = null
@@ -319,7 +329,7 @@ const smootherstep = (e0, e1, x) => {
  * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
  * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
  */
-function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M, rampM = START_RAMP_M) {
+function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M, rampM = START_RAMP_M, maxRate = MAX_KAPPA_RATE) {
   const leadEnd = lead?.endM ?? straightM
   let leadK = 0
   const P = resample(line, 2)
@@ -349,7 +359,7 @@ function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_
     else k = leadK + (k - leadK) * smootherstep(leadEnd, leadEnd + rampM, d)
     if (d >= leadEnd && kappa.length) {
       const prev = kappa[kappa.length - 1]
-      k = Math.max(prev - MAX_KAPPA_RATE * PURSUIT_STEP_M, Math.min(prev + MAX_KAPPA_RATE * PURSUIT_STEP_M, k))
+      k = Math.max(prev - maxRate * PURSUIT_STEP_M, Math.min(prev + maxRate * PURSUIT_STEP_M, k))
     }
     kappa.push(k)
     const thMid = th + k * PURSUIT_STEP_M * 0.5
@@ -408,7 +418,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     : tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
   if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const fold = terminus ? 32 : 0
-  const outbound = tracePath(nodes, {
+  const outbound = tracePath(via.yardLink ? buildGraph(raw, frame, via.yardLink) : nodes, {
     start: [fold, stopL],
     startSign: terminus ? -1 : 1,
     goal: terminus ? null : [1, 0],
@@ -417,8 +427,8 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     maxTurnDeg: via.maxTurnDeg
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
-  const legIn = pursue(inbound.pts, [0, 0], Math.PI, via.straightM?.[0] ?? -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null, undefined, via.rampM)
-  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, via.straightM?.[1] ?? PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM, via.outboundRampM ?? via.rampM)
+  const legIn = pursue(inbound.pts, [0, 0], Math.PI, via.straightM?.[0] ?? -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null, undefined, via.rampM, via.maxRate)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, via.straightM?.[1] ?? PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM, via.outboundRampM ?? via.rampM, via.maxRate)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
     id: st.id,
@@ -433,6 +443,15 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     outbound: { line: round(resample(outbound.pts, 25)), maxErrM: +legOut.maxErrM.toFixed(1), p90ErrM: +legOut.p90ErrM.toFixed(1), kappa: legOut.kappa.map((k) => Math.round(k * 1e6)) }
   }
   if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE)
+  if (st.id === 'quebec-city' && terminus && settle) {
+    // Fit the tight opposing curves as a pair. Preserve the 490 m shared stub
+    // and the inbound VIA table, and check the rounded fit on the actual spline.
+    const fit = JSON.parse(execFileSync('uv', ['run', join(ROOT, 'tools/station-refs/charlevoixFit.py')], {
+      input: JSON.stringify(out.outbound), encoding: 'utf8'
+    }))
+    out.outbound.kappa.splice(Math.ceil((TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M) / REAL_STEP_M), fit.length, ...fit)
+    out.settled.outbound.afterM = settle(structuredClone(out), { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE).outbound.beforeM
+  }
   writeFileSync(join(OSM_DIR, `${st.id}.line.json`), JSON.stringify(out) + '\n')
   return out
 }

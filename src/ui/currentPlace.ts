@@ -40,7 +40,8 @@ export const STATION_ADMIN_BY_ID: Readonly<Record<string, { locality: string; su
   'waterville-me': { locality: 'Kennebec County', subdivision: 'Maine' },
   'jackman-me': { locality: 'Somerset County', subdivision: 'Maine' },
   'saint-georges-qc': { locality: 'Beauce-Sartigan', subdivision: 'Quebec' },
-  'quebec-city': { locality: 'Québec City', subdivision: 'Quebec' }
+  'quebec-city': { locality: 'Québec City', subdivision: 'Quebec' },
+  'la-malbaie': { locality: 'Charlevoix-Est', subdivision: 'Quebec' }
 }
 
 /** Towns on the way from Boston to Portland, in the order of the ride. A string is a stop of `sites.json`. */

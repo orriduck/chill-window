@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "la-malbaie",
+  "name": "La Malbaie",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 171,
+  "travelBearingDeg": 14.1,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 1,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM":-112,"alongMaxM":108,"leftMinM":-29,"leftMaxM":5.2},
+  "platforms": [
+    {"name":"platform0","role":"player","alongMin":-106,"alongMax":108,"leftMin":1.68,"leftMax":5.2}
+  ],
+  "excludeBoxes": [
+    {"name":"pointe_au_pic","alongMin":-18,"alongMax":18,"leftMin":-29,"leftMax":-8},
+    {"name":"platform0","alongMin":-112,"alongMax":108,"leftMin":1.65,"leftMax":5.25}
+  ],
+  "headhouse": {
+    "osmId":"way/300631156",
+    "style":"Pointe-au-Pic waterfront pavilion with pale board-and-batten walls, cross gables, vent cupola and timber-braced veranda. Roof heights estimated from the platform photographs.",
+    "plinthDepthM":-2.4,
+    "eaveM":4.24,
+    "roofTopM":9.46
+  },
+  "signageAndFurniture": {
+    "operator":"Train de Charlevoix",
+    "signPhotoRef":"https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2195_and_2198_(54057020474).jpg",
+    "signStyle":"via-rail-canada",
+    "trackLabels":["Voie 1 / Track 1"],
+    "verified":"photo"
+  }
+}

@@ -494,6 +494,9 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const side = terrain?.trackside, surveyedM = side ? side.startM + (side.rows - 1) * side.stepM : 0
   const nearestPath = kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM), sourceYard ? 'inbound' : 'both')
+  // Source rail offsets and switch nodes stay in the inbound survey frame.
+  // Steel and sleepers must also be visible from the departing train.
+  const sightLine = sourceYard ? kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM)) : null
   let pathX=NaN,pathZ=NaN,pathValue:ReturnType<typeof nearestPath>
   const path=(x:number,z:number)=>{
     if(x!==pathX||z!==pathZ) {pathX=x;pathZ=z;pathValue=nearestPath(x,z)}
@@ -638,7 +641,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     },
     routeS: (x: number, z: number) => path(x, z).s,
-    lineSideM: (x: number, z: number) => Math.abs(path(x, z).left),
+    lineSideM: (x: number, z: number) => sightLine ? sightLine(x, z).distance : Math.abs(path(x, z).left),
     committed: spline.bostonDeparture === true,
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []

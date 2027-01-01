@@ -2963,6 +2963,21 @@
    "committedBytes": 762866,
    "bytes": 584451,
    "png": 41462
+  },
+  "la-malbaie": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "name-match",
+   "offsetFromTableM": 7,
+   "buildings": 357,
+   "rings": {
+    "A": 63,
+    "B": 294,
+    "C": 1509
+   },
+   "committedBytes": 94369,
+   "bytes": 76138,
+   "png": 11016
   }
  },
  "visual": {
@@ -3462,6 +3477,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "la-malbaie": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"

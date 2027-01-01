@@ -1341,7 +1341,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     ]
   },
   {
-    id: 'quebec-city',
+    id: 'quebec-city', terminus: true, reversal: 'terminus',
     name: 'Québec City',
     localName: 'Gare du Palais',
     country: 'Canada',
@@ -1354,13 +1354,42 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     tier: 'hub',
     operator: 'VIA Rail Canada',
     trunk: 'Chaudière · Québec',
-    terminus: true,
     inSegments: [
       { kind: 'rail', share: 3516 / 116159 }, // Proposed connector to the Québec Central right of way
       { kind: 'rail', share: 36483 / 116159 }, // Proposed restoration to Vallée-Jonction
       { kind: 'rail', share: 54528 / 116159 },
       { kind: 'bridge', share: 988 / 116159 }, // Pont de Québec
       { kind: 'rail', share: 20644 / 116159 }
+    ]
+  },
+  {
+    id: 'la-malbaie',
+    name: 'La Malbaie',
+    localName: 'Pointe-au-Pic',
+    country: 'Canada',
+    lat: 47.6245188,
+    lon: -70.1414497,
+    tz: -5,
+    iana: 'America/Toronto',
+    elevM: 7.3,
+    profile: 'maritime-atlantic',
+    tier: 'halt',
+    operator: 'Train de Charlevoix',
+    trunk: 'Charlevoix',
+    hasPier: true,
+    // Major spans and cuts. The measured profile carries every mapped opening.
+    inSegments: [
+      { kind: 'rail', share: 249 / 137129 },
+      { kind: 'bridge', share: 147 / 137129 }, // Saint-Charles
+      { kind: 'rail', share: 9876 / 137129 },
+      { kind: 'bridge', share: 91 / 137129 }, // Montmorency
+      { kind: 'rail', share: 25516 / 137129 },
+      { kind: 'tunnel', share: 44 / 137129 },
+      { kind: 'rail', share: 19326 / 137129 },
+      { kind: 'tunnel', share: 133 / 137129 },
+      { kind: 'rail', share: 57720 / 137129 },
+      { kind: 'tunnel', share: 73 / 137129 },
+      { kind: 'rail', share: 23954 / 137129 }
     ]
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },

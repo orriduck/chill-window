@@ -142,3 +142,7 @@ Visual references only, no photo pixels or geometry distributed. [Paul Maguire's
 ### Station tree cover and window views (2026-12-31)
 
 [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), © Esri and imagery providers, visual reference only. North-up views showed crowns behind houses in Osceola (519.8 m), clustered woods around yards in Jackman (427.63 m) and extensive open pavement at Boston South (3,163.54 m). The Jackman crop is centred at 45.62748418, −70.25619507 relative to the surveyed kit origin at 45.62507, −70.246487. These observations informed placement and clearances. No imagery is shipped.
+
+## Train de Charlevoix and Pointe-au-Pic
+
+The [route notes](docs/landscape/areas/quebec-city-la-malbaie.md) distinguish the restored approach from the [operator’s service](https://traindecharlevoix.com/en/schedule/). Phil Richards’s photographs of [the station veranda](https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2195_and_2198_(54057020474).jpg) and [the track side](https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2198_and_2195_(54057020659).jpg) informed the Blender model. The loading illustration adapts the first photograph under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The source and adaptation are credited in the [portrait register](public/station-photos/index.html#la-malbaie).

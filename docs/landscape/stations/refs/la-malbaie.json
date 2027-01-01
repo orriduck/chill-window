@@ -1,0 +1,406 @@
+{
+ "id": "la-malbaie",
+ "name": "La Malbaie",
+ "generated": "2027-01-01",
+ "point": {
+  "lat": 47.6245352,
+  "lon": -70.1414436
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 13,
+   "candidates": 109,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 3
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "The largest hotel in Charlevoix - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_largest_hotel_in_Charlevoix_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/The_largest_hotel_in_Charlevoix_-_panoramio.jpg/960px-The_largest_hotel_in_Charlevoix_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Jiaqian AirplaneFan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Manoir Richelieu in La Malbaie , Quebec. In 2026, it is the largest hotel in Charlevoix.",
+   "via": "geosearch",
+   "distM": 455
+  },
+  {
+   "title": "The largest hotel in Charlevoix - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_largest_hotel_in_Charlevoix_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/The_largest_hotel_in_Charlevoix_-_panoramio_%281%29.jpg/960px-The_largest_hotel_in_Charlevoix_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Jiaqian AirplaneFan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "The largest hotel in Charlevoix",
+   "via": "geosearch",
+   "distM": 497
+  },
+  {
+   "title": "Salted St. Lawrence River - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salted_St._Lawrence_River_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Salted_St._Lawrence_River_-_panoramio.jpg/960px-Salted_St._Lawrence_River_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Jiaqian AirplaneFan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Salted St. Lawrence River",
+   "via": "geosearch",
+   "distM": 533
+  },
+  {
+   "title": "Manoir Richelieu01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Manoir_Richelieu01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Manoir_Richelieu01.jpg/960px-Manoir_Richelieu01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2286,
+   "height": 1665,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bernard Gagnon",
+   "captured": "2006-06-04",
+   "shows": "landmark",
+   "description": "Hotel Fairmont Le Manoir Richelieu, La Malbaie, province of Quebec, Canada",
+   "via": "geosearch",
+   "distM": 539
+  },
+  {
+   "title": "Fairmont Le Manoir Richelieu -1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fairmont_Le_Manoir_Richelieu_-1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Fairmont_Le_Manoir_Richelieu_-1.jpg/960px-Fairmont_Le_Manoir_Richelieu_-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2283,
+   "height": 1409,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bernard Gagnon",
+   "captured": "2006-06-04",
+   "shows": "landmark",
+   "description": "Hole #1, the Fairmont Le Manoir Richelieu Golf Club, la Malbaie, province of Quebec, Canada",
+   "via": "geosearch",
+   "distM": 925
+  },
+  {
+   "title": "Fairmont Le Manoir Richelieu -3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fairmont_Le_Manoir_Richelieu_-3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Fairmont_Le_Manoir_Richelieu_-3.jpg/960px-Fairmont_Le_Manoir_Richelieu_-3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2286,
+   "height": 1449,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bernard Gagnon",
+   "captured": "2006-06-04",
+   "shows": "landmark",
+   "description": "Hole #3, the Fairmont Le Manoir Richelieu Golf Club, with a view on Cap-a-l'Aigle, La Malbaie, province of Quebec, Canada",
+   "via": "geosearch",
+   "distM": 925
+  },
+  {
+   "title": "25.08.24 La Malbaie 2198 and 2195 (54057020659).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2198_and_2195_(54057020659).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/25.08.24_La_Malbaie_2198_and_2195_%2854057020659%29.jpg/960px-25.08.24_La_Malbaie_2198_and_2195_%2854057020659%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5938,
+   "height": 3948,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2024-08-25",
+   "shows": "rolling-stock",
+   "description": "Former DB class 628 set 628219 now numbered as 2198 and 2195 at La Malbaie on 25 August 2024 on the 13:00 La Malbaie to Chute Montmorency. Photographed from the",
+   "via": "geosearch"
+  },
+  {
+   "title": "25.08.24 La Malbaie 2195 and 2198 (54057020474).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:25.08.24_La_Malbaie_2195_and_2198_(54057020474).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/25.08.24_La_Malbaie_2195_and_2198_%2854057020474%29.jpg/960px-25.08.24_La_Malbaie_2195_and_2198_%2854057020474%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5848,
+   "height": 3518,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2024-08-25",
+   "shows": "rolling-stock",
+   "description": "Former DB railcar 628219 now in the hands of Train de Charlevoix with 2198 (closest to the camera) and 2195, 13:00 La Malbaie to Chute Montmorency on 25 August ",
+   "via": "geosearch"
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - vue d'ensemble vers le chœur 11-d.na.rel-71-1987.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vue_d%27ensemble_vers_le_ch%C5%93ur_11-d.na.rel-71-1987.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vue_d%27ensemble_vers_le_ch%C5%93ur_11-d.na.rel-71-1987.jpg/960px-%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vue_d%27ensemble_vers_le_ch%C5%93ur_11-d.na.rel-71-1987.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7198,
+   "height": 4798,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Porter, John R.",
+   "captured": "Vers 1971",
+   "shows": "landmark",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - voûtes de la nef 11-d.na.rel-71-1983.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBtes_de_la_nef_11-d.na.rel-71-1983.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBtes_de_la_nef_11-d.na.rel-71-1983.jpg/960px-%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBtes_de_la_nef_11-d.na.rel-71-1983.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7199,
+   "height": 4799,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Porter, John R.",
+   "captured": "Vers 1971",
+   "shows": "landmark",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - chœur, côté gauche 11-d.na.rel-71-1990.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_ch%C5%93ur,_c%C3%B4t%C3%A9_gauche_11-d.na.rel-71-1990.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_ch%C5%93ur%2C_c%C3%B4t%C3%A9_gauche_11-d.na.rel-71-1990.jpg/960px-%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_ch%C5%93ur%2C_c%C3%B4t%C3%A9_gauche_11-d.na.rel-71-1990.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4799,
+   "height": 7198,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Porter, John R.",
+   "captured": "Vers 1971",
+   "shows": "landmark",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Église de Saint-Irénée, Saint-Irénée - intérieur - voûte de la nef centrale, détail de boiserie de la 4e travée 11-d.na.rel-71-1999.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e,_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBte_de_la_nef_centrale,_d%C3%A9tail_de_boiserie_de_la_4e_trav%C3%A9e_11-d.na.rel-71-1999.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBte_de_la_nef_centrale%2C_d%C3%A9tail_de_boiserie_de_la_4e_trav%C3%A9e_11-d.na.rel-71-1999.jpg/960px-%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e%2C_Saint-Ir%C3%A9n%C3%A9e_-_int%C3%A9rieur_-_vo%C3%BBte_de_la_nef_centrale%2C_d%C3%A9tail_de_boiserie_de_la_4e_trav%C3%A9e_11-d.na.rel-71-1999.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7198,
+   "height": 4799,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Porter, John R.",
+   "captured": "Vers 1971",
+   "shows": "landmark",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Église de Saint-Irénée - 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e_-_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e_-_1.jpg/960px-%C3%89glise_de_Saint-Ir%C3%A9n%C3%A9e_-_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 4608,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cantons-de-l'Est",
+   "captured": "2018-07-13",
+   "shows": "landmark",
+   "description": "Face avant de l'église de Saint-Irénée, Québec",
+   "via": "geosearch-10km"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "No Ordinary Taxi! If Carls(berg) Did Boat Tours...Getting Out On The Water in Nuuk, Greenland",
+   "url": "https://www.youtube.com/watch?v=1Gd-52uk9Uo",
+   "channel": "SteveMarsh",
+   "length": "32:37",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=1Gd-52uk9Uo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Visiting Nuuk Greenland on Princess Cruise. Port shuttle drive & City +Old Town Walking Tour 格陵蘭努克之旅",
+   "url": "https://www.youtube.com/watch?v=eac9YCfOBEo",
+   "channel": "TPosition Travelogue",
+   "length": "25:20",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=eac9YCfOBEo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Parc du quai casgrain, La Malbaie, Quebec, Canada (Mavic Mini drone).",
+   "url": "https://www.youtube.com/watch?v=SlZovsDkxGg",
+   "channel": "Pat vidéo Drone & plus",
+   "length": "1:42",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=SlZovsDkxGg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "⚜️La Malbaie, Québec 🌄✨ 4K Drone",
+   "url": "https://www.youtube.com/watch?v=qHLCrfqjpe0",
+   "channel": "OurRetiredLife",
+   "length": "5:46",
+   "published": "9mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: vidéo drone Malbaie Quebec",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=qHLCrfqjpe0&t=0s"
+    },
+    {
+     "t": "0:10",
+     "shows": "chapter: Drone video of Malbaie Quebec",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=qHLCrfqjpe0&t=10s"
+    },
+    {
+     "t": "0:30",
+     "shows": "chapter: Drone video of Malbaie Quebec",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=qHLCrfqjpe0&t=30s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "NRCan Automatically Extracted Buildings (Canada)",
+    "url": "https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6",
+    "licence": "Open Government Licence - Canada",
+    "use": "footprints may be used with attribution",
+    "lod": "footprints (some with heights)"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "release": "2026-12-16.0",
+    "schemaVersion": "2.1.0",
+    "s3": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*",
+    "vintage": "2026-12-16 release (OSM edits through 2026-11-28, Microsoft ML Buildings 2026-12-04, Esri Community Maps, USGS 3DEP)",
+    "licence": "ODbL 1.0",
+    "attribution": "Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)",
+    "use": "may be used offline with ODbL attribution via --buildings-supplement overture; fills gaps where OSM has few buildings and backfills heights onto OSM ways",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Trace D’impact D’un Astéroïde",
+    "url": "https://sketchfab.com/3d-models/none-a428bf7604704353ab2285f03cdf4fb3",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "MathieuMorasse",
+    "published": "2025-07-23",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Le Bateau | Melissa Deschênes",
+    "url": "https://sketchfab.com/3d-models/none-1a5a2276ec7942b38d3e81490dd135ed",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "MathieuMorasse",
+    "published": "2025-07-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Shatter Cones",
+    "url": "https://sketchfab.com/3d-models/none-fb8259422ad741e6b3a93e5af4b9ebd2",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "unipg",
+    "published": "2026-01-22",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.6245352/-70.1414436",
+  "overture": "https://explore.overturemaps.org/#16.5/47.6245352/-70.1414436",
+  "googleEarth3d": "https://earth.google.com/web/@47.6245352,-70.1414436,6a,1500d,35y,14h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.6245352/-70.1414436",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.6245352&lng=-70.1414436&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.6245352/-70.1414436",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=La%20Malbaie%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=La%20Malbaie%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=La%20Malbaie%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=La%20Malbaie&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

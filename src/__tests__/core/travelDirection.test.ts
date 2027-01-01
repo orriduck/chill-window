@@ -25,6 +25,8 @@ describe('station departure direction', () => {
   it('offers the real adjacent open stops and only the inward direction at each boundary', () => {
     expect(stationDirections(index('sargans')).map(w => [w.heading, w.station.id]))
       .toEqual([[-1, 'zurich-hb'], [1, 'innsbruck-hbf']])
+    expect(stationDirections(index('quebec-city')).map(w => [w.heading, w.station.id]))
+      .toEqual([[-1, 'saint-georges-qc'], [1, 'la-malbaie']])
     for (const section of OPEN_SECTIONS) for (const id of [section[0], section.at(-1)!]) {
       const ways = stationDirections(index(id))
       expect(ways).toHaveLength(1)
@@ -73,7 +75,7 @@ describe('station departure direction', () => {
     }
   })
 
-  it.each(['boston-south', 'portland-me', 'freeport', 'brunswick'].flatMap(id =>
+  it.each(['boston-south', 'portland-me', 'freeport', 'brunswick', 'quebec-city'].flatMap(id =>
     ([-1, 1] as const).map(heading => [id, heading] as const)))('boards %s toward direction %s and keeps the same next stop after reload and background travel', (id, heading) => {
     const at = index(id)
     let motion = new PortlandMotion(getStationStopS(at + 1), 192)

@@ -18,13 +18,16 @@ it('keeps the neighbouring return track at the travelled rail height through the
   const layer = new LineLayer({ spline, outside: () => false, secondElsewhere: () => false })
   const tile = layer.tiles(stop - 414 - 2460, stop - 414 + 960, stop - 414, false).find((t) => t.fold)!
   const { net, origin } = layer.network(tile), fold = tile.fold!
-  const through = net.tracks.filter((t) => 's0' in t && 'second' in t && !t.second && Number(t.s0) > fold.foldS)
+  // The eastbound yard lead splits again after the crossover. Only one
+  // continuous piece should carry the train through the throat itself.
+  const through = net.tracks.filter((t) => {
+    if (!('s0' in t) || !('second' in t) || t.second || Number(t.s0) <= fold.foldS) return false
+    return t.nodes.some(n => Math.abs(Number(t.s0) + n.along - fold.throatS) < 1)
+  })
   expect(through).toHaveLength(1)
   const track = through[0] as typeof through[number] & { s0: number }
-  // The unmodified source spline is continuous and about half a metre above
-  // the travelled branch. Only the laid neighbouring track shares its ground.
-  expect(spline.sampleLocal(fold.throatS).worldPos.y - besideBranch(spline, fold, fold.throatS,
-    spline.sampleLocal(fold.throatS).worldPos.x, spline.sampleLocal(fold.throatS).worldPos.z).y).toBeGreaterThan(0.4)
+  const throat = spline.sampleLocal(fold.throatS).worldPos
+  expect(Math.abs(throat.y - besideBranch(spline, fold, fold.throatS, throat.x, throat.z).y)).toBeLessThan(0.01)
   for (const _ of net.lay({ sink: () => null })) void _
   const nodes = track.nodes.filter((n) => Math.abs(track.s0 + n.along - fold.throatS) < 40)
   expect(nodes.length).toBeGreaterThan(5)

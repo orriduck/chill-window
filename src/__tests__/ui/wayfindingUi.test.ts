@@ -32,7 +32,7 @@ describe('24-hour civil time', () => {
 })
 
 describe('wayfinding station directory', () => {
-  it('names the open departure from Providence and the return from Québec City', () => {
+  it('names the open departure from Providence and the return from La Malbaie', () => {
     const providence = GLOBAL_STATIONS.findIndex(st => st.id === 'providence')
     const html = renderToStaticMarkup(React.createElement(AtlasTimetable, {
       highlightedIndex: providence, selectedIndex: providence, stationPhase: 'dwelling', visitedSet: new Set<string>()
@@ -42,7 +42,8 @@ describe('wayfinding station directory', () => {
     expect(row('providence')).not.toContain('End of route')
     expect(row('brunswick')).toContain('To Waterville')
     expect(row('saint-georges-qc')).toContain('To Québec City')
-    expect(row('quebec-city')).toContain('Back to Saint-Georges')
+    expect(row('quebec-city')).toContain('To La Malbaie')
+    expect(row('la-malbaie')).toContain('Back to Québec City')
   })
 
   it('finds countries and local names, ignoring accents and case without changing route order', () => {

@@ -171,8 +171,9 @@ export class TrainConsist {
 
   /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips. */
   public carArcS(trainS: number, index: number, reversed = this.flipped): number {
-    if (this.tailFirst) return trainS - (CAR_COUNT - 3) * CARRIAGE_PITCH_M - this.carArcOffsets[index]
-    return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
+    // Mirror the occupied platform slot at a fold, including when the section started tail-first.
+    const slot = this.tailFirst ? -(CAR_COUNT - 3) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : this.carArcOffsets[index]
+    return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - slot : trainS + slot
   }
 
   /** How far the front of the train is ahead of `trainS` in the travel direction. */
@@ -577,7 +578,7 @@ export class TrainConsist {
     if (tailLeads !== this.reversed) this.wheelAngle *= -1
     this.flipped = reversed
     this.reversed = tailLeads
-    const bogieSign = this.tailFirst || (this.flipped && !this.decreasingS) ? -1 : 1
+    const bogieSign = this.tailFirst !== (this.flipped && !this.decreasingS) ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
       const carS = this.carArcS(trainS, i)
       const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z * bogieSign)
