@@ -1,14 +1,14 @@
 /** The paint that the game plans for the streets of a place (src/world/stations/roadMarks.ts), in the plan of the place. */
-const COLOUR = { stop: '#ffffff', yield: '#ffffff', crossing: '#ffe14d', arrow: '#7dff7d', hatch: '#ffb04d', dash: '#ff7de0', island: '#7db8ff' }
+const COLOUR = { line: '#ff3df2', stop: '#ffffff', yield: '#ffffff', crossing: '#ffe14d', arrow: '#7dff7d', hatch: '#ffb04d', dash: '#ff7de0', island: '#7db8ff' }
 const MARGIN_M = 600
 
 export function marksOf(scene, place) {
   const { m } = scene.world, { towns, baseS } = scene.laid, past = place.s - baseS, lo = past - place.reach - MARGIN_M, hi = past + place.reach + MARGIN_M
   const roads = m.roads.roadsBetween(towns.roads, lo, hi), crossings = towns.crossings.filter((c) => c.to > lo && c.from < hi), world = towns.world(baseS), country = place.countries[0], paint = m.rules.roadMarkingColours(country)
-  const plan = m.marks.planRoadMarks(roads, crossings, towns.roads.markNodes, world, m.rules.roadMarkRule(country)), of = (p) => place.plan.ofWorld(p.x, p.z)
+  const plan = m.marks.planRoadMarks(roads, crossings, towns.roads.markNodes, world, m.rules.roadMarkRule(country), towns.roads.photo), of = (p) => place.plan.ofWorld(p.x, p.z)
   const streets = [...roads, ...crossings.filter((c) => c.kind !== 'water')].filter((r) => r.cls <= 5).map((r) => ({ r, pts: r.points.map((q) => world(q.past ?? q[0], q.lat ?? q[1])) })).filter(({ pts }) => place.near(pts.map(of)))
   const lines = streets.flatMap(({ r, pts }) => {
-    if (r.cls > 4) return []
+    if (r.cls > 4 || r.photo) return []
     const { lanes, laneW, paved, hasCentre, centreAt } = m.rules.computeRoadMarkingLayout({ cls: r.cls, halfW: r.halfM, oneway: r.oneway, doubleCentreRule: paint.doubleCentre, known: r.lanes }), off = plan.paint.get(r) ?? []
     const rows = [[-(r.halfM - 0.45), 'edge'], [r.halfM - 0.45, 'edge'], ...Array.from({ length: Math.max(0, lanes - 1) }, (_, i) => [(i + 1) * laneW - paved, 'lane']).filter(([at]) => !hasCentre || Math.abs(at - centreAt) > 0.3), ...(hasCentre ? [[centreAt, 'centre']] : [])]
     return rows.flatMap(([at, kind]) => pieces(pts, at, off.filter((p) => p.tint === 1 || (kind === 'edge' && p.tint === (at > 0 ? m.rules.EDGE_OFF.left : m.rules.EDGE_OFF.right))), plan.tapers.get(r)).map((p) => ({ kind, points: p.map(of) })))
