@@ -1960,11 +1960,11 @@ function emitOctagonalShaft(acc: Acc, cx: number, cz: number, ux: number, uz: nu
 }
 
 /** Emits a solid 4-sided rectangular concrete collar/cap with optional top and underside faces. */
-function emitPierBox(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number], topCap: boolean, botCap: boolean): void {
+function emitPierBox(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number], topCap: boolean, botCap: boolean, halfDepth = half): void {
   if (y1 - y0 < 0.08) return
   const vx = -uz, vz = ux
-  const xs = [cx - ux * half - vx * half, cx + ux * half - vx * half, cx + ux * half + vx * half, cx - ux * half + vx * half]
-  const zs = [cz - uz * half - vz * half, cz + uz * half - vz * half, cz + uz * half + vz * half, cz - uz * half + vz * half]
+  const xs = [cx - ux * half - vx * halfDepth, cx + ux * half - vx * halfDepth, cx + ux * half + vx * halfDepth, cx - ux * half + vx * halfDepth]
+  const zs = [cz - uz * half - vz * halfDepth, cz + uz * half - vz * halfDepth, cz + uz * half + vz * halfDepth, cz - uz * half + vz * halfDepth]
   const ccw = signedArea(xs, zs) > 0
   const s = ccw ? 1 : -1
   for (let i = 0; i < 4; i++) {
@@ -5905,7 +5905,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   const parapets: RoadParapet[] | undefined = rg.surfaceSurvey ? [] : undefined
   const supports: RoadSupportPlan[] | undefined = rg.surfaceSurvey ? [] : undefined
-  const endSections: Map<number,(RoadBoundary & {x:number;z:number})[]> | undefined = rg.surfaceSurvey ? new Map() : undefined
+  const endSections: Map<number,(RoadBoundary & {x:number;z:number})[]> | undefined = rg.surfaceSurvey || motorway ? new Map() : undefined
   const endFrames=new Map<string,readonly [number,number]>()
   const endWidths=new Map<number,[number|undefined,number|undefined]>()
   const endLifts=new Map<number,[number|undefined,number|undefined]>()
@@ -6211,7 +6211,22 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     if(Math.hypot(closest.x-x,closest.z-z)>.2) continue
     const arms=junctionBoundaries.get(ji)??[];arms.push(closest);junctionBoundaries.set(ji,arms)
   }
-  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, surfaces.junctions, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings, retainedJunctions)
+  // The fork over the yard meets three independently graded decks.
+  // Match the actual ribbon corners instead of levelling the intersection
+  // to the highest rail, and seat the ends on concrete diaphragms.
+  const junctionHeights = motorway ? new Map(surfaces.junctions) : surfaces.junctions
+  if (motorway) for (const [j, arms] of junctionBoundaries) {
+    if (rg.junctions[j][0] !== 0 || elev.junctionDy[j] < 7) continue
+    junctionHeights.set(j, elev.junctionDy[j])
+    for (const { left: a, right: b } of arms) {
+      const dx = b[0] - a[0], dz = b[2] - a[2], width = Math.hypot(dx, dz)
+      if (width < 1) continue
+      const y = Math.min(a[1], b[1])
+      emitPierBox(acc, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, dx / width, dz / width,
+        width / 2, y - 1.05, y - 0.12, rgb(BRIDGE_CONCRETE_COLOUR), true, true, 0.65)
+    }
+  }
+  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, junctionHeights, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings, retainedJunctions)
   yield
 
   openRoadParapets(acc, parapets ?? [], ROAD_MARK_CODE)

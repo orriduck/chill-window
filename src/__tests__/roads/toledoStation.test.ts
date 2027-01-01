@@ -137,3 +137,13 @@ it('keeps the two I-75 carriageways continuous from the rail spans to the south 
     expect(y).toBeLessThan(2)
   }
 })
+
+it('seats the I-75 fork on the adjoining decks without a step over the yard', () => {
+  for (const side of [-3, 0, 3]) {
+    const a = -302.5 + 0.7 * side, l = 26.1 + 0.7 * side
+    const left = Math.max(...streetHeights(a - 0.3, l + 0.3))
+    const right = Math.max(...streetHeights(a + 0.3, l - 0.3))
+    expect(Math.abs(left - right)).toBeLessThan(0.15)
+    expect(streetHeights(a, l).some(y => y > 12 && y < 13.1)).toBe(true)
+  }
+})
