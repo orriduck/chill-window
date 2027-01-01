@@ -552,6 +552,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./syracuse-albany/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'tadoussac-baie-comeau',
+    from: 'tadoussac',
+    to: 'baie-comeau',
+    openSide: 1,
+    leadM: 0,
+    legM: 183252,
+    loadProfile: () => import('./tadoussac-baie-comeau/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./tadoussac-baie-comeau/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 183252, fitM: [8000,175252], easeOutM: 8000 },
+    scapeToM: 182950,
+    loadScape: () => import('./tadoussac-baie-comeau/scape').then((m) => ({ ...m.SCAPE, lakes: [[250,183000,-23.1]] })),
+    loadCrossings: () => import('./tadoussac-baie-comeau/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./tadoussac-baie-comeau/rivers').then((m) => m.RIVERS),
+    towns: () => import('./tadoussac-baie-comeau/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./tadoussac-baie-comeau/roads').then((m) => m.ROADS),
+    steepForest: true
+  },
+  {
     id: 'toledo-cleveland',
     from: 'toledo',
     to: 'cleveland',

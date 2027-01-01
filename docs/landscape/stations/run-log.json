@@ -2993,6 +2993,21 @@
    "committedBytes": 129573,
    "bytes": 115236,
    "png": 12461
+  },
+  "baie-comeau": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 316,
+   "rings": {
+    "A": 10,
+    "B": 306,
+    "C": 167
+   },
+   "committedBytes": 107071,
+   "bytes": 85369,
+   "png": 14640
   }
  },
  "visual": {

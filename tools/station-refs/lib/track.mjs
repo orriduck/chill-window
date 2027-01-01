@@ -19,6 +19,11 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
+  // Both ends of this short freight branch lie inside the 10 km search.
+  'baie-comeau': {
+    inbound: [49.2131364, -68.222296], outbound: [49.2327957, -68.1353521],
+    maxTurnDeg: 32, straightM: [202, 40], rampM: 48, easeEndM: 80
+  },
   // The curve north of the Saint-Charles begins just beyond the crossover.
   // These five yard ways are the continuous link from the Bridge crossover
   // to the disused Charlevoix approach. Keep the inbound VIA path independent.
@@ -451,6 +456,14 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     }))
     out.outbound.kappa.splice(Math.ceil((TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M) / REAL_STEP_M), fit.length, ...fit)
     out.settled.outbound.afterM = settle(structuredClone(out), { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE).outbound.beforeM
+  }
+  // Short branches finish before the 10 km blend. The sampler holds the
+  // final bin, so leave the port on a tangent instead of repeating a bend.
+  if (via.easeEndM) for (const { kappa } of [out.inbound, out.outbound]) {
+    const last = kappa.length - 1
+    for (let i = last; i >= 0 && (last - i) * REAL_STEP_M < via.easeEndM; i--) {
+      kappa[i] = Math.round(kappa[i] * smootherstep(0, via.easeEndM, (last - i) * REAL_STEP_M))
+    }
   }
   writeFileSync(join(OSM_DIR, `${st.id}.line.json`), JSON.stringify(out) + '\n')
   return out

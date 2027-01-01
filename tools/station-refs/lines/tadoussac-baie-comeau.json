@@ -1,0 +1,38 @@
+{
+  "from": "tadoussac", "to": "baie-comeau", "legM": 183252, "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, estimated grade relative to Tadoussac",
+  "railCredit": "Proposed Route 138 corridor and mapped SOPOR port branch, © OpenStreetMap contributors (ODbL)",
+  "openSide": 1, "leadM": 0, "steepForest": true,
+  "trace": {
+    "stop": "tadoussac", "source": "terrarium", "maxGrade": 18,
+    "via": [[48.142757,-69.71142],[49.2131364,-68.222296],[49.2249801,-68.1492016]],
+    "segments": [
+      {"startM":0,"endM":177559,"status":"proposed North Shore line along the Route 138 corridor"},
+      {"startM":177559,"endM":183252,"status":"mapped SOPOR freight branch, ways 320431825 and 612299865"}
+    ]
+  },
+  "profile": {
+    "lazy":true, "secondDifferences":true,
+    "path":"Tadoussac via Route 138, Les Escoumins, Forestville and the SOPOR approach to Baie-Comeau",
+    "reachM":183252, "kitCoverM":0, "kitEndCoverM":0,
+    "sharedM":0, "partM":0, "lowM":0, "sigmaM":100
+  },
+  "arrive":{"surveyM":183252,"fitM":[8000,175252],"easeOutM":8000},
+  "scape":{
+    "lazy":true,"fromM":250,"toM":183000,"box":[438000,5324000,570000,5461000],"stepM":100,
+    "lakes":[{"names":["Estuaire maritime du Saint-Laurent"],"levelM":0.01,"crossingM":0,"overStopM":-23.1,"fromM":250,"toM":183000}]
+  },
+  "towns":{
+    "fromM":1500,"toM":181752,"farLeftM":850,"farRightM":850,"buildingTags":true,"looks":[[0,"new_england"]],
+    "riversFromM":1500,"riversToM":181752,
+    "rivers":{"Rivière des Escoumins":38,"Rivière du Sault au Mouton":35,"Rivière Portneuf":92,"Rivière du Sault aux Cochons":65,"Rivière Betsiamites":485,"Rivière aux Outardes":410,"Rivière Manicouagan":680,"Rivière Laval":58}
+  },
+  "crossings":{
+    "source":"terrarium","groundCredit":"AWS Terrain Tiles, estimated relative relief",
+    "over":[[1500,181752]],"under":[[1500,181752]],
+    "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "gradedLevelRanges":[[1500,177559,0.05]],"inferredLevelRanges":[[1500,177559]],
+    "subways":[],"gradeSeparatedRoadsOnly":true,"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
+  },
+  "roads":{"fromM":1500,"toM":181752,"widths":"mapped","skipDriveways":true,"skipDeadEndService":true,"reachM":[[0,500],[181752,500]]}
+}

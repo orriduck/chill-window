@@ -352,6 +352,14 @@ export function snapToTrack(st, resolved0, raw) {
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
   const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id, allowTunnel) }
+  // The wider fit includes the port bend beyond the east end. Keep the
+  // boarding tangent on the branch beside the mill access road.
+  if (st.id === 'baie-comeau') {
+    const tangent = featsN.find(f => f.id === 'way/612299865')
+    const bearing = tangent && principalAxisDeg(tangent.lines)
+    if (!Number.isFinite(bearing)) throw new Error('Missing SOPOR boarding tangent')
+    out.axis = { ...axis, bearingDeg: round((bearing + 180) % 180, 1), source: 'SOPOR track 612299865' }
+  }
   if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: st.id === 'providence' ? 'NEC trace endpoint at the covered Amtrak platform' : `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }

@@ -200,6 +200,8 @@ export interface GlobalLegSpec {
  */
 export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
+  // The port service road runs along the south (right) rail shoulder.
+  if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -1400,6 +1402,12 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     profile: 'maritime-atlantic', tier: 'regional', trunk: 'Charlevoix · Côte-Nord',
     inKind: 'subsea-tunnel', specialLink: 'Saguenay Fjord Tunnel',
     arrivalBore: { exitBeforeStopM: 164, subseaBoreKm: 10, bathymetryDepthM: 240 }
+  },
+  {
+    id: 'baie-comeau', name: 'Baie-Comeau', country: 'Canada',
+    lat: 49.2249801, lon: -68.1492016, elevM: 21.4, tz: -5, iana: 'America/Toronto',
+    profile: 'maritime-atlantic', tier: 'regional', trunk: 'Côte-Nord',
+    operator: 'Côte-Nord (proposed)', hasPier: true
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
