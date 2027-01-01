@@ -274,6 +274,16 @@ function skyToward(up: Node): Node {
   return mix(clear, e.uSkyHorizon.mul(0.92), e.uOvercast.mul(0.45))
 }
 
+/** Only mapped sheets can have a cut instead of a bed. A real shoal must get shallower toward land. */
+export function shoreDepth(measured: Node, inward: Node, laid: Node): Node {
+  return measured.max(inward.mul(2.6).mul(laid)).max(0)
+}
+
+/** Boost the reflected/transmitted ratio on still water without clipping adjacent ripple angles to one colour. */
+export function waterReflectance(base: Node, gain: Node): Node {
+  return base.mul(gain).div(base.mul(gain.sub(1).max(0)).add(1))
+}
+
 function ggx(ndoth: Node, a2: Node): Node {
   const d = ndoth.mul(ndoth).mul(a2.sub(1)).add(1)
   return a2.div(d.mul(d).mul(Math.PI).max(1e-5))
@@ -390,8 +400,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const bedRaw = shoreNear(xz)
     const measuredRaw = here.y.sub(bedRaw.bed).toVar()
     const inward = shoreNear(xz, float(2.6)).cover.sub(0.5).mul(2).clamp(0, 1).toVar()
-    const sheet = float(1).sub(smoothstep(0.1, 0.5, measuredRaw)).max(u.uLaid).toVar()
-    const nearDepthRaw = measuredRaw.max(inward.mul(2.6).mul(sheet)).max(0).toVar()
+    const nearDepthRaw = shoreDepth(measuredRaw, inward, u.uLaid).toVar()
     const depthRaw = mix(float(3), nearDepthRaw, isNear.mul(float(1).sub(u.uQuay))).toVar()
     const swellShoreMask = mix(float(1), smoothstep(0.35, 2.4, depthRaw), isNear).toVar()
 
@@ -431,7 +440,8 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
 
     // Combine slopes & micro-roughness (keeping lakes sleek/mirror-clean, seas sculpted, rivers flow-aligned)
     const rms = u.uRipple.mul(e.uWind.mul(1.45).add(0.45)).mul(gust).add(speed.mul(0.012)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
-    const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell.mul(0.5)]
+    // The longer wave survives minification beyond the capillary ripples on a lake.
+    const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell.mul(0.5).max(u.uCapillary.mul(0.42))]
     const baseSlope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).mul(mix(float(1), float(0.62), riverFlowGain)).toVar()
     const slope = baseSlope.add(swellSlope).add(capSlope).add(riverSlope).toVar()
     const lostBase = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
@@ -444,13 +454,12 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const nv = n.dot(view).clamp(0.001, 1).toVar()
     // Mean Fresnel of a rough sea (Bruneton, Neyret and Holzschuch 2010), boosted cleanly for mirror-calm lakes.
     const fresnelBase = float(0.02).add(pow(float(1).sub(nv), exp(sigma.mul(-2.69)).mul(5)).mul(0.98).div(pow(sigma, 1.5).mul(22.7).add(1))).toVar()
-    const lakeMirrorBoost = pow(float(1).sub(nv), 3.0).mul(0.34).add(0.065).mul(u.uCapillary).mul(float(1).sub(e.uOvercast.mul(0.25))).toVar()
-    const fresnel = fresnelBase.mul(u.uReflectivity).add(lakeMirrorBoost).clamp(0.02, 0.96).toVar()
+    const fresnel = waterReflectance(fresnelBase, u.uReflectivity).toVar()
 
     // Refracted depth for bed visibility & beer-lambert absorption
     const bedHere = shoreNear(xz.add(slope.mul(0.55)))
     const measured = here.y.sub(bedHere.bed).toVar()
-    const nearDepth = measured.max(inward.mul(2.6).mul(sheet)).max(0).toVar()
+    const nearDepth = shoreDepth(measured, inward, u.uLaid).toVar()
     const depth = mix(float(3), nearDepth, isNear.mul(float(1).sub(u.uQuay))).toVar()
     const grain = tslFbm3(p.mul(300 / 450)).sub(0.5).toVar()
     const edge = mix(float(1), smoothstep(0.015, 0.11, depth.add(grain.mul(0.09))), isNear).mul(float(1).sub(yardGroundShare().mul(u.uQuay).mul(float(1).sub(isNear)))).toVar()
@@ -505,7 +514,11 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const arc = exp(r.y.sub(sin(r.x.mul(3.6).add(r.z.mul(2.4)).add(e.uClock.mul(0.28))).mul(0.08).add(0.16)).abs().mul(-7.5)).toVar()
     const curtain = arc.mul(sin(r.x.mul(16).add(r.z.mul(12)).add(e.uClock.mul(0.45))).mul(0.3).add(0.7)).toVar()
     sky.assign(sky.add(mix(color('#2ef5a8'), color('#9c5cf6'), smoothstep(0.12, 0.38, r.y)).mul(curtain).mul(e.uAurora)))
-    const mirror = mix(sky, bank as Node, hidden.mul(0.94)).toVar()
+    // The first reflection probe is 7 m away and can miss a low bank entirely. The same
+    // 24 m footprint used by surf estimates how much sky is screened near the waterline.
+    const cover = shoreNear(xz, float(4)).cover.toVar()
+    const shelter = float(1).sub(smoothstep(0.35, 0.98, cover)).mul(isNear).mul(float(1).sub(u.uQuay.max(u.uChop))).toVar()
+    const mirror = mix(sky, bank as Node, hidden.mul(0.94).max(shelter.mul(0.72))).toVar()
 
     // Sun and moon specular glints: sharper sun path on mirror lakes, wider faceted sparkle on ocean swells.
     const minRough = mix(float(0.0012), float(0.0005), u.uCapillary).toVar()
@@ -524,7 +537,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
       return smoothstep(wide, 0, abs(depth.sub(at))).mul(smoothstep(0, 0.16, phase)).mul(smoothstep(1, 0.62, phase))
     }
     const lap = smoothstep(0.24, 0.03, depth).mul(sin(e.uClock.mul(0.75).add(along.mul(9))).mul(0.22).add(0.64)).toVar()
-    const surfMask = smoothstep(0.995, 0.92, shoreNear(xz, float(4)).cover).toVar()
+    const surfMask = smoothstep(0.995, 0.92, cover).toVar()
     const surf = runs(1.25, 0.06, 0.18, beat).max(runs(1.25, 0.06, 0.13, fract(beat.add(0.5))).mul(0.75)).mul(smoothstep(0.3, 0.58, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.45))).mul(surfMask).toVar()
 
     // Subtle wind-streaked ocean whitecap wisps (strongly anisotropic wind lanes + irregular wave chop, zero polka-dot blobs).
