@@ -62,9 +62,11 @@ node tools/station-refs/runLeg.mjs boston-portland --levels /tmp/levels/north   
 - A crossing is `right`, `wrong` (`order`, `flat`, `height`, `broken`, `not drawn`), `hidden` in a tunnel, or `not sure` where the sources do not agree. Do not guess a place that is not sure.
 - Measured point clouds are listed in `CLOUDS` of `tools/scene/ground.mjs`. Without one only the map tells the order.
 - Under a wide viaduct the cloud does not see the lower way. Then the check judges the order, not the height.
+- In a stack of decks the check can follow the wrong surface. It reads each way again over or under the other one before it says `flat`. A path under a bridge counts on open ground too: the ground check looks at its paving.
 - Before you believe a wrong place, look at what the game draws there. A wrong name or colour rule of the check looks the same as a fault of the game.
 - Compare before and after with the same check: run `--again` on both folders after each change of `layers.mjs`.
 - `layers` reads the built game (`dist`) and the sources through Vite. Do not change the shape of a data file while it starts, or it waits for ever.
+- New ground or decks can reach past the land of their own leg, where the height is not finite. Draw nothing there: one such vertex breaks the whole mesh.
 - A second worktree needs `public/packs`, which git ignores: copy the folder, or the kits are missing.
 
 ## Rules

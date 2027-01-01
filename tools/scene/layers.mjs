@@ -21,6 +21,8 @@ const TRACE_M = 45, TRACE_STEP_M = 1.5, CLIMB_M = 0.35, GAP_COST = 0.9, MANY = 6
 const OFF_M = 1.5, OFF = 0.35
 /** Less than this between two ways: one lies on the other or goes through it. */
 const ON_IT_M = 3.2
+/** So much of a way must have a surface before that counts as its own. */
+const OWN = 0.7
 const SAME_PLACE_M = 18
 const BARE_MIN_M2 = 60
 const RAIL_HALF_M = 2.2
@@ -103,8 +105,8 @@ const roundabout = (way, at, farM, cloud, latLon) => trail(way.points, at, farM)
 const quantile = (v, q) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))] : NaN)
 /** Under a wide deck the cloud sees no land, and it takes some decks for land: the land stands beside them, along the lower way. */
 function landBeside({ at, lower }, cloud, latLon) {
-  const near = trail(lower.points, at, 40).flatMap((p) => { const v = cloud?.read(latLon(p)); return v && Number.isFinite(v.land) && !Number.isFinite(v.deck) ? [[hypot(p, at), v.land]] : [] }).sort((a, b) => a[0] - b[0]).slice(0, 8)
-  return near.length >= 3 ? median(near.map((n) => n[1])) : null
+  const near = trail(lower.points, at, 40).flatMap((p) => { const v = cloud?.read(latLon(p)); return v && Number.isFinite(v.land) && !Number.isFinite(v.deck) ? [[hypot(p, at), v.land]] : [] }).sort((a, b) => a[0] - b[0]).slice(0, 16)
+  return near.length >= 3 ? quantile(near.map((n) => n[1]), 0.25) : null
 }
 /** Points along a line on both sides of a place on it. */
 function trail(points, at, far, step = TRACE_STEP_M) {
@@ -181,10 +183,10 @@ export async function gameLayers({ side, surfaces, hits, railY }, bare) {
 
 const TOP = 'top', BOTTOM = 'bottom'
 /** Height of a way of the game along its real line: the smoothest thread through what is drawn there, in a stack the one nearest to its real height (`wish`). Null where nothing is. */
-function heightsAlong(path, game, wanted, wish) {
+function heightsAlong(path, game, wanted, wish, mid, [low, high] = [-Infinity, Infinity]) {
   const rows = path.map((p, i) => {
     const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], n = hypot(a, b) || 1, u = [-(b[1] - a[1]) / n, (b[0] - a[0]) / n], ys = []
-    for (let t = -ASIDE_M; t <= ASIDE_M; t += STEP_M) for (const [y, kind] of game.at([p[0] + u[0] * t, p[1] + u[1] * t]) ?? []) if (wanted.has(kind)) { const same = ys.find((o) => Math.abs(o.y - y) < 0.5); if (same) same.cost = Math.min(same.cost, Math.abs(t) * 0.08); else ys.push({ y, cost: Math.abs(t) * 0.08 }) }
+    for (let t = -ASIDE_M; t <= ASIDE_M; t += STEP_M) for (const [y, kind] of game.at([p[0] + u[0] * t, p[1] + u[1] * t]) ?? []) if (wanted.has(kind) && (Math.abs(i - mid) >= WISH_NEAR || (y > low && y < high))) { const same = ys.find((o) => Math.abs(o.y - y) < 0.5); if (same) same.cost = Math.min(same.cost, Math.abs(t) * 0.08); else ys.push({ y, cost: Math.abs(t) * 0.08 }) }
     // Without a measured height the map's order tells which one of a stack it is.
     if (wish === TOP || wish === BOTTOM) { const order = [...ys].sort((p, q) => (wish === TOP ? q.y - p.y : p.y - q.y)); order.forEach((o, k) => { o.cost += Math.min(1, k * 0.5) }) }
     else if (wish !== null && Math.abs(i - path.length / 2) < WISH_NEAR) for (const o of ys) o.cost += Math.min(1, Math.abs(o.y - wish) * 0.1)
@@ -205,12 +207,23 @@ function heightsAlong(path, game, wanted, wish) {
   return out
 }
 
-const ROADS = new Set(['road', 'paved']), BED = new Set(['rail'])
+// A path under a bridge runs on the open ground, drawn or not: the ground check looks at its paving.
+const ROADS = new Set(['road', 'paved']), BED = new Set(['rail']), WALKS = new Set(['road', 'paved', 'green', 'bare'])
 /** What the game does at each real crossing: `right`, `wrong` with the fault, `hidden` (a tunnel that nobody sees), or `not sure`. */
 export function compareLevels({ ways, rows }, game, km) {
   const long = longer(ways)
   return rows.map((c) => {
-    const [up, down] = [c.upper, c.lower].map((w, side) => { const path = trail(long(w), c.at, TRACE_M), ys = heightsAlong(path, game, w.rail ? BED : ROADS, c.overRail?.[side] ?? (c.stacked && w.level === c.ends[side] ? [TOP, BOTTOM][side] : null)), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0); return { ys, mid, drawn: ys.filter((y) => y !== null).length / ys.length, y: nearY(ys, mid, 3) } })
+    const read = (side, bounds) => {
+      const w = [c.upper, c.lower][side], path = trail(long(w), c.at, TRACE_M), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0)
+      const ys = heightsAlong(path, game, w.rail ? BED : side && w.foot && !w.bridge ? WALKS : ROADS, c.overRail?.[side] ?? (c.stacked && w.level === c.ends[side] ? [TOP, BOTTOM][side] : null), mid, bounds), share = (v) => v.filter((y) => y !== null).length / (v.length || 1)
+      return { drawn: share(ys), near: share(ys.slice(Math.max(0, mid - WISH_NEAR), mid + WISH_NEAR + 1)), y: nearY(ys, mid, 3) }
+    }
+    let up = read(0), down = read(1)
+    // In a stack the smoothest thread of one way can follow the other one: each way may have a surface of its own over or under it.
+    if (up.y !== null && down.y !== null && up.y - down.y < ON_IT_M) {
+      const own = (w) => w.y !== null && w.drawn > OWN && w.near > OWN, under = read(1, [-Infinity, up.y - ON_IT_M]), over = own(under) ? null : read(0, [down.y + ON_IT_M, Infinity])
+      if (own(under)) down = under; else if (own(over)) up = over
+    }
     const where = { km: km + c.at[0] / 1_000, left: c.at[1], at: c.at, upper: label(c.upper), lower: label(c.lower), realM: c.gapM, gameM: up.y !== null && down.y !== null ? up.y - down.y : null }
     if (!c.sure) return { ...where, state: 'not sure', why: c.why }
     if (c.buried) return { ...where, state: 'hidden' }
