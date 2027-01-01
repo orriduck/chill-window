@@ -1,7 +1,7 @@
 {
   "name": "chill-window",
   "private": true,
-  "version": "2.4.34.54",
+  "version": "2.4.34.55",
   "type": "module",
   "engines": {
     "node": ">=26"
