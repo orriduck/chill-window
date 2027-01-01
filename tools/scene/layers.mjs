@@ -15,7 +15,7 @@ export const STEP_M = 1.5
 const DECK_M = 2.5
 /** A way in the game lies this near to the real one. */
 const ASIDE_M = 5
-const WISH_NEAR = 8, NEAR_DECK_M = 10, NEAR_LAND_M = 20
+const WISH_NEAR = 8, NEAR_DECK_M = 10, NEAR_LAND_M = 20, SEEN_LEAST = 8
 const TRACE_M = 45, TRACE_STEP_M = 1.5, CLIMB_M = 0.35, GAP_COST = 0.9, MANY = 60
 /** The gap in the game may be off by this much, or by this share of it. */
 const OFF_M = 1.5, OFF = 0.35
@@ -83,10 +83,15 @@ export function realLevels(place, half, cloud) {
     if (rank.length > heights.length && (c.lower.level > rank.at(-1) || c.upper.level < rank[0])) return { ...c, sure: c.upper.bridge, gapM: null, stacked: true, why: 'more levels than the point cloud shows' }
     // More decks than levels on the map: each pair of them can be this crossing.
     const pairs = heights.length > rank.length ? heights.flatMap((h, i) => heights.slice(i + 1).map((l) => h - l)).filter((v) => v >= DECK_M) : []
-    let gapM = deck === null ? null : at(c.upper) - at(c.lower)
-    if (!(gapM >= DECK_M)) gapM = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75) - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
+    let gapM = at(c.upper) === null || at(c.lower) === null ? null : at(c.upper) - at(c.lower)
+    if (!(gapM >= DECK_M)) {
+      const over = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75), under = roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon).filter((y) => y < over - DECK_M)
+      // Under a wide deck the cloud does not see the lower way: then only the order is sure.
+      if (land === null && under.length < SEEN_LEAST && c.upper.bridge) return { ...c, sure: true, gapM: null, stacked: true }
+      gapM = over - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
+    }
     const near = (y) => (Number.isFinite(y - railM) ? y - railM : null)
-    if (gapM >= DECK_M) return { ...c, sure: true, gapM, pairs, overRail: deck === null ? [null, null] : [near(at(c.upper)), near(at(c.lower))] }
+    if (gapM >= DECK_M) return { ...c, sure: true, gapM, pairs, overRail: at(c.upper) === null || at(c.lower) === null ? [null, null] : [near(at(c.upper)), near(at(c.lower))] }
     // A long cover hides the railway or the highway under it, and the map has no joint there.
     if (c.lower.rail || /^(motorway|trunk)/.test(c.lower.cls)) return { ...c, sure: true, gapM: null, why: 'covered: only the map tells the order' }
     return { ...c, sure: false, gapM: null, why: Number.isFinite(gapM) ? `the map has a bridge, the point cloud only ${gapM.toFixed(1)} m between them` : 'the map has a bridge, the point cloud no height' }

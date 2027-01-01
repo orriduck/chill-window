@@ -3,6 +3,7 @@ import { applyPortlandCrossings, portlandCrossingBreaksFence } from '../../cross
 import { bostonBank, bostonGeo, bostonTunnel, SOUTH_RAIL_Y, SOUTH_S } from '../BostonDeparture'
 import { split, west, type Leg } from './track'
 import { coastLand, northLand, portlandGeometry as rail } from './geometry'
+import { sideCutTop } from './sideCuts'
 import common from './common.json'
 import coastFeatures from './coastFeatures.json'
 import northFeatures from './northFeatures.json'
@@ -336,7 +337,8 @@ export class PortlandRoute {
       shaped = ground - drop * level * (1 - crossing) * (1 - bridge) * this.ditchShare(s, lateralM < 0 ? -1 : 1)
     }
     if (this.onCoast(d) || (this.alignment === 'north' && d < rail.toe)) {
-      return applyPortlandCrossings(shaped, this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M, lateralM, trackElev)
+      const banked = applyPortlandCrossings(shaped, this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M, lateralM, trackElev)
+      return this.onCoast(d) ? banked : Math.min(banked, trackElev + sideCutTop(d, lateralM))
     }
     return shaped
   }

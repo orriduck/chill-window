@@ -29,6 +29,8 @@ const JOINT_M = 1, ROUNDS = 4, SAME_JOINT_M = 4
 const MAP_NEAR_M = 6
 /** Share of a bridge that the cloud must show as a deck. The ramps of a bridge over the line lie on banks. */
 const MIN_SEEN = 0.5, MIN_SEEN_OVER = 0.1
+/** The cloud takes some wide bridges for land. Such land stands this high over the lowest land within this way of its middle. */
+const RAISED_M = 2, BESIDE_M = 40
 /** An approach: how little each kind of height fits, its least rise over the land of the game, and the longest way from its bridge. */
 const ON_BANK = { land: 0, deck: 0.2, low: 0.3 }, RISE_M = 1.2, APPROACH_M = 260
 
@@ -59,7 +61,10 @@ for (const km of squares) {
     s.far = far
     s.heights = heightsAt((a, l) => read([q[0] + a, q[1] + l]))
     if (b.road && !b.road.bridge) { s.cost = ON_BANK; const g = place.toLatLon(q); s.survey = toSurvey([g.lon, g.lat]); continue }
-    const next = at(...s.ahead), turn = Math.atan2(next[1] - q[1], next[0] - q[0]), near = ways.flatMap((w) => { const m = nearest(w.points, q); return m && m.d < MAP_NEAR_M ? [{ w, ...m, along: Math.abs(Math.cos(m.turn - turn)) }] : [] })
+    const next = at(...s.ahead), turn = Math.atan2(next[1] - q[1], next[0] - q[0]), land = s.heights.find(([k]) => k === 'land')?.[1]
+    const beside = [-1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1].map((u) => read([q[0] - Math.sin(turn) * BESIDE_M * u, q[1] + Math.cos(turn) * BESIDE_M * u])?.land).filter(Number.isFinite)
+    s.raised = land !== undefined && land - Math.min(...beside) > RAISED_M
+    const near = ways.flatMap((w) => { const m = nearest(w.points, q); return m && m.d < MAP_NEAR_M ? [{ w, ...m, along: Math.abs(Math.cos(m.turn - turn)) }] : [] })
     const own = near.filter((n) => n.along > 0.9).sort((a, c) => a.d - c.d)[0]
     // A second way of another level that crosses here tells which of the two decks is this one.
     s.under = own ? near.some((n) => n.along < 0.8 && n.w.level > own.w.level && n.w.bridge) : false
@@ -67,7 +72,7 @@ for (const km of squares) {
 }
 console.log(`${bridges.length} bridges in the data, the bed of the line is known at ${bed.size} places`)
 
-const known = bridges.filter(({ samples, crossing }) => { const inCloud = samples.filter((s) => s.heights); return inCloud.length > 1 && inCloud.filter((s) => s.heights.some(([k]) => k !== 'land')).length >= (crossing ? MIN_SEEN_OVER : MIN_SEEN) * inCloud.length })
+const known = bridges.filter(({ samples, crossing }) => { const inCloud = samples.filter((s) => s.heights); return inCloud.length > 1 && inCloud.filter((s) => s.raised || s.heights.some(([k]) => k !== 'land')).length >= (crossing ? MIN_SEEN_OVER : MIN_SEEN) * inCloud.length })
 const joints = known.flatMap((b) => [0, 1].map((end) => ({ b, end, at: end ? b.points.at(-1) : b.points[0], all: [] })))
 for (const j of joints) { j.all = joints.filter((o) => hypot(o.at, j.at) < SAME_JOINT_M); j.b[j.end ? 'last' : 'first'] = j }
 const heightOf = ({ b, end }) => (end ? b.ys.at(-1) : b.ys[0])

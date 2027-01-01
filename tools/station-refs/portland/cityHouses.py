@@ -23,6 +23,8 @@ METRE = math.radians(6371008.8)
 ALONG, REACH_M, AREA_M2 = (1_840, 2_985), 200, 900
 # The same for the buildings that are missing elsewhere, and their distance from the line and from walls, ramps and bridges.
 FAR_M, LEAST_M2, LINE_M = 330, 120, 7
+# A house beside the track ends here. One that stands over the track, as in Cambridge, leaves this room for the train.
+TRACK_M, TRAIN_M = 4.6, 7.2
 SKIP = {'roof', 'bridge', 'construction', 'ruins', 'train_station', 'no'}
 WALL, GLASS, PLAIN = 0, 2, 3
 STOREY_M, FINE_M, CELL = 3.3, .3, 1 / 10
@@ -63,7 +65,7 @@ d = json.load(sys.stdin)
 missing = set(d['missing'])
 lines = {leg: (v['line'][0][0], LineString([q[1:] for q in v['line']])) for leg, v in d['legs'].items()}
 solid = unary_union([Polygon(q) for q in d['solid']])
-houses, parts = [], []
+houses, parts, bridges = [], [], {}
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
     p, g = f['properties'], sh.transform(shape(f['geometry']), local)
@@ -76,8 +78,13 @@ for text in Path(sys.argv[1]).open():
     if cover:
         if far > REACH_M: continue
     elif not part:
-        if (p['@id'] if p['@type'] == 'way' else -p['@id']) not in missing or p['building'] in SKIP or far < LINE_M: continue
+        if (p['@id'] if p['@type'] == 'way' else -p['@id']) not in missing or p['building'] in SKIP or (leg == 'west' and far < LINE_M): continue
         if g.area < LEAST_M2 or g.intersection(solid).area > .1 * g.area: continue
+    if leg == 'north' and far < TRACK_M:
+        track = rail.buffer(TRACK_M)
+        over = g.intersection(track) if g.intersects(rail) else None
+        g = g.difference(track)
+        if over and not part: bridges[p['@id']] = over
     (parts if part else houses).append((g, p, (leg, at), cover))
 
 rows, used, taken = {leg: [] for leg in lines}, [], []
@@ -128,6 +135,7 @@ for g, p, at, cover in houses:
     if rest.area > 60 and not (own and rest.area < .12 * g.area):
         tone, surf = tone_of(p, name, seed, high)
         lay(rest.buffer(-.1).buffer(.1), low, min(high, 16) if own else high, tone, surf, at)
+    if p['@id'] in bridges: lay(bridges[p['@id']], TRAIN_M, high, *tone_of(p, name, seed, high), at)
     for q, t in own:
         part = t.get('name') or name
         l, h = height_of(t, part, min(high, 12))

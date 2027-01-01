@@ -58,11 +58,13 @@ export function nearest(points, q) {
   return best
 }
 /** The smoothest way through the heights that the cloud has along a way. `cost` of a sample says how little each kind fits there. */
-export function thread(samples, [first, last] = [null, null]) {
+export function thread(samples, [first, last] = [null, null], grade = GRADE, firm = false) {
   const all = samples.map((s, i) => {
     const list = (s.heights ?? []).map(([kind, y]) => ({ y, cost: s.cost ? s.cost[kind] : kind === 'land' ? AS_LAND : s.under === (kind === 'low') || !s.heights.some(([k]) => k === 'low') ? 0 : WRONG_TIER }))
     for (const [want, here] of [[first, i === 0], [last, i === samples.length - 1]]) if (here && want !== null && want !== undefined) for (const c of list) c.cost += Math.abs(c.y - want) * 2
-    return [...list, { y: null, cost: NO_POINT }]
+    // `firm`: where the cloud has no height at an end, the way that meets it there has one.
+    const met = !firm ? null : i === 0 ? first : i === samples.length - 1 ? last : null
+    return [...list, { y: Number.isFinite(met) ? met : null, cost: NO_POINT }]
   })
   // `y` null keeps the height of the sample before.
   let states = all[0].map((c) => ({ y: c.y, cost: c.cost, path: [c.y] }))
@@ -71,7 +73,7 @@ export function thread(samples, [first, last] = [null, null]) {
     states = all[i].map((c) => {
       let best = null
       for (const s of states) {
-        const y = c.y ?? s.y, cost = s.cost + c.cost + (s.y === null || c.y === null ? 0 : Math.max(0, Math.abs(c.y - s.y) - GRADE * step - 0.15) * OFF_GRADE)
+        const y = c.y ?? s.y, cost = s.cost + c.cost + (s.y === null || c.y === null ? 0 : Math.max(0, Math.abs(c.y - s.y) - grade * step - 0.15) * OFF_GRADE)
         if (!best || cost < best.cost) best = { y, cost, from: s, own: c.y }
       }
       return { y: best.y, cost: best.cost, path: [...best.from.path, best.own] }
