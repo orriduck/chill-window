@@ -71,6 +71,15 @@ it('carries the freight tracks across the South Platte and leaves the bank trail
   }
 })
 
+it('keeps the Platte River Trail above the bank on leaving the bridge', () => {
+  for (const [along, right, grade] of [[1558.17, 60, -4.41], [1581.59, 84, -3.43]]) {
+    const p = placer.line(along)
+    const bank = placer.ground(p.x - right * p.lx, p.z - right * p.lz)
+    expect(bank.high - p.y!).toBeLessThan(grade + 0.1)
+    expect(bank.low - p.y!).toBeGreaterThan(grade - 0.1)
+  }
+})
+
 it('keeps RTD trains above the service drives and the Platte River Trail', () => {
   for (const [a, l] of [[905, 230], [944, 314], [986, 402], [1398, 380]]) {
     const x = a * placer.fx + l * placer.lx, z = a * placer.fz + l * placer.lz

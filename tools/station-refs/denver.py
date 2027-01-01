@@ -54,7 +54,11 @@ text = merge_windows(before, patch, "910:930,1450:1570")
 text = re.sub(r"  wideSpans: .*", re.search(r"  wideSpans: .*", before)[0], text)
 # Continue the open bed across the two banks of the mapped water polygon.
 # Relative to the rail, ramp back to the existing banks outside the sidings.
-bench = "  vergeGrades: [[16,35,1485,-70,-0.4,1516,-28,-4.6,1540,0,-4.6,1566,24,-4.6,1612,64,-0.4]],"
+# Grade the trail shoulders on the east bank too. Without the extra width,
+# terrain triangles across the slope bury the path as it leaves the span.
+bank = ",".join(f"{a:g},{lat:g},{h:g}" for a, lat, h in trail[13:18])
+bench = ("  vergeGrades: [[16,35,1485,-70,-0.4,1516,-28,-4.6,1540,0,-4.6,1566,24,-4.6,1612,64,-0.4],"
+         f"[10,17,{bank}]],")
 if bench not in text:
     if "  vergeGrades:" in text or "  roadGrades:" not in text:
         raise ValueError("Check the Denver bank against the regenerated grades")
