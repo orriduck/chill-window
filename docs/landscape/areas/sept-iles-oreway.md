@@ -23,12 +23,12 @@ Sources checked 2027-01-01: [OSM main-line node](https://www.openstreetmap.org/n
 | Rail profile | Estimated | 10 m DEM sampling; tunnel/bridge interpolation, median/mean smoothing, 18‰ grade cap, level 400 m platform aprons; 100 m runtime samples |
 | Tunnels and bridges | Mapped | 2 tunnels (666 + 407 m); 10 bridges, approximately 813 m total |
 | Ground / land cover | Have | Lazy 100 m corridor grid, OSM water/forest/rock polygons, AWS relief; 150 m station terrain disk |
-| Roads / crossings | Have | 9 crossings, mapped roads and streams; sparse-distance encoding preserves >32.767 km gaps |
+| Roads / crossings | Have | 14 crossings including ten bridge openings; sparse-distance encoding preserves >32.767 km gaps |
 | Towns / rivers | Have | 26 open-line houses plus 5 wings; mapped Moisie / Nipissis / Nipisso river lines |
 | Station / yard | Have | Exact main-line frame, OSM camp buildings, water and yard tracks; no surveyed rail heights or mapped station hall |
 | Hero | Estimated | Blender 5.3 platform and modest weather refuge; 894 triangles, 9 materials/draws, 19 sockets, 0 embedded images |
-| Photos / aerial / rider views | Missing | Sequential verifier must collect and compare; museum history is not proof of current shelter or sign design |
-| Corridor refinement / performance | Pending | Full 20 km × 5 km passes, tri-light views and moving INTERIOR/WINDOW remain unperformed |
+| Photos / aerial / rider views | Partial | Regional portrait and aerial checks at bridge, bend, road and station sites. The shelter and sign design remain illustrative |
+| Corridor refinement / performance | Pending | Full 20 km × 5 km passes and visual acceptance remain outstanding |
 
 The hero's accessible platform, shelter, signs and furniture are game adaptations beside the main-line handoff. They do not claim an existing passenger hall at that exact node. OSM camp buildings remain. The hero uses existing bound PBR material keys and no new textures. The following Oreway→Nuuk map line remains an unopened provisional great-circle placeholder until subsequent Polar segments replace it.
 
@@ -60,4 +60,10 @@ Use Geofabrik Québec (cached 2026-12-26) and Newfoundland/Labrador (downloaded 
 
 ## Sequential WebGPU handoff
 
-CPU results are reported in the PR/chat; no generated verification media or scorecards are committed. `runLeg.mjs` and `scene where` were attempted, but both require an open leg and reject this deliberately closed draft. No inspector comparison or visual score is claimed. The verifier must run the full-leg strict/base comparison, scene reference/guide/scan workflow, both-direction saved rides, tri-light full-frame gate, moving INTERIOR/WINDOW, and the requested performance/landscape checks on the integrated build before opening Oreway. No GPU lock was acquired by this worker.
+The draft keeps Oreway closed. For inspection only, append Oreway to the open section ending at Sept-Îles in an isolated preview. The earlier main line ends at Sept-Îles, so its last comparable leg is Port-Cartier → Sept-Îles. Compare the extension with its initial draft using the same preview change on both builds.
+
+The rendered rail at Sept-Îles is 19 m in world coordinates, 7 m above the geographic datum. At Oreway the procedural base is 11.4 m. Adding 530.6 m puts the platform at 542 m, preserving the 523 m climb. The station profile carries the grade beyond the platform. The provisional north side blends back over 65 km pending the next survey.
+
+[Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) was inspected on 2027-01-01 for comparison only. The Moisie water polygon crosses about 61 m of rail within the longer span. A longer bank slope meets the high ground. On the hairpin at km 29–34 the two arms share the hillside from 500 m out. The service road near km 230 turns beside the track. At km 60.895, 61.443, 82.995, 163.689 and 212.052 the imagery supports water openings, but no continuous waterway centreline was available in the extract. These five short cross-sections approximate clearance only. Their banks and upstream connections still need visual refinement.
+
+The [loading painting](../../../public/station-photos/index.html#oreway) uses QuincyMorgan's CC0 photograph at Emeril, farther north in Labrador, as a regional reference. It does not document the Oreway shelter. See the PR evidence branch for verification and remaining visual limitations.

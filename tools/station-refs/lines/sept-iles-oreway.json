@@ -41,8 +41,9 @@
       10000,
       290018
     ],
-    "easeOutM": 10000
+    "easeOutM": 0
   },
+  "bendSpread": { "fromM": 29000, "toM": 34000, "fullM": 500 },
   "scape": {
     "lazy": true,
     "fromM": 200,
@@ -69,6 +70,7 @@
     ],
     "riversFromM": 1500,
     "riversToM": 298518,
+    "riverReaches": {"Rivière Moisie": [[16500,24250,60]]},
     "rivers": {
       "Rivi\u00e8re Moisie": 120,
       "Rivi\u00e8re Nipissis": 80,
@@ -108,6 +110,9 @@
       "path": 3,
       "water": 3.5
     },
+    "waterBanks": [[18422.5,110]],
+    "polygonOpenings": [60895,61443,82995,163689,212052],
+    "shortLevels": [["",4825,44]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
@@ -129,6 +134,7 @@
     ],
     "widths": "mapped",
     "skipDriveways": true,
+    "parallelClearanceM": 4,
     "skipDeadEndService": true
   },
   "legM": 300018

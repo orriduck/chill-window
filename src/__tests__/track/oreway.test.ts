@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../../generated/lines'
-import { GLOBAL_LEGS, getGlobalStationById, LEG_GRID_M } from '../../world/GlobalRailNetwork'
+import { GLOBAL_LEGS, getGlobalStationById, getStationStopS, LEG_GRID_M } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
+import { evaluateElevation } from '../../world/WorldSpline'
 import { isStationOpen } from '../../world/openStations'
 
 const line = MEASURED_LINES.find(l => l.id === 'sept-iles-oreway')!
@@ -20,6 +22,15 @@ describe('Sept-Îles to the real Oreway main line', () => {
     expect(leg.toStationId).toBe('oreway')
     expect(isStationOpen(leg.toStationIndex)).toBe(false)
     expect(Math.abs(leg.lengthM - line.legM!)).toBeLessThan(LEG_GRID_M)
+  })
+
+  it('keeps the full climb in the ride and the north throat on the plateau', async () => {
+    await loadScapes()
+    const start = getStationStopS(leg.fromStationIndex + 1)
+    const end = getStationStopS(leg.toStationIndex + 1)
+    const platform = evaluateElevation(end)
+    expect(platform - evaluateElevation(start)).toBeCloseTo(523, 0)
+    expect(Math.abs(evaluateElevation(end + 10000) - platform)).toBeLessThan(180)
   })
 
   it('climbs the mapped canyon to the plateau and reaches the shared 535 m datum', async () => {

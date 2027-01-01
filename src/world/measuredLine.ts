@@ -96,6 +96,8 @@ export interface MeasuredLine {
   landmarks?: () => Promise<readonly LegLandmark[]>
   /** True where the mapped forests stand on the steep sides of a mountain valley. The sides next to the line are laid back for them. */
   steepForest?: true
+  /** Inside a tight bend, average both arms by this distance from the rail. */
+  bendSpread?: { fromM: number; toM: number; fullM: number }
 }
 
 /** A dedicated per-leg landmark GLB mounted by `LegTowns` in place of generic `towns.ts` boxes. */

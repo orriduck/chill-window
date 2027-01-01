@@ -16,6 +16,8 @@ export interface CrossingData {
   riverBankPaths?: readonly number[]
   /** Open-span crossings whose approach fill ends at the abutment plane. */
   boundedApproaches?: readonly number[]
+  /** Survey centre and bank run beyond the water edge for deep gorges. */
+  waterBanks?: readonly (readonly [number, number])[]
   /** Historical water/bridge-surface proxies, [survey centre, water over bridge surface]. */
   waterLevels?: readonly (readonly [number, number])[]
   /** Crossing, unrounded half width and the cut ends of the baked station street. */
@@ -224,6 +226,11 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     const c = out.find(c => c.kind !== 'water' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
     if (!c) throw new Error(`Missing mapped bank path at ${m}`)
     c.riverBankPath = true
+  }
+  for (const [m, run] of d.waterBanks ?? []) {
+    const c = out.find(o => o.kind === 'water' && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
+    if (!c || run <= 0) throw new Error(`Invalid river bank at ${m}`)
+    c.reachM = Math.max(c.reachM, c.halfM + run)
   }
   for (const [m, level] of d.waterLevels ?? []) {
     const c = out.find(c => c.kind === 'water' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
@@ -532,6 +539,12 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
       const residual = Math.abs(y - level) - bank
       if (residual <= 0) continue
       bank += residual * ease(cliff + (best - reach) / CUT_FADE_M)
+    }
+    // On a high bank the ordinary 75 m cut ends before it reaches land.
+    // Return any residual height gradually across the outer half of the bank.
+    if (deep && c.reachM > DEEP_REACH_M) {
+      const t = (best - c.halfM) / (c.reachM - c.halfM)
+      bank += Math.max(0, y - level - bank) * ease(2 * t - 1)
     }
     if (!deep) low = Math.max(low, level - bank)
     high = Math.min(high, level + bank)

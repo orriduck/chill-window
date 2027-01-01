@@ -11,6 +11,7 @@ import { registerSceneryPoint } from './sceneryRegistration'
 export interface River {
   /** A surveyed bridge approach fixes the bank rather than leaving a procedural shoreline. */
   surveyedBanks?: boolean
+  bankRunM?: number
   /** A broad channel with a single, deck-referenced water level across the mapped reach. */
   broadChannel?: boolean
   halfM: number
@@ -39,7 +40,7 @@ const CELL_M = 50
 export const RIVER_BANK_M = 30
 // A bridge high above a broad river needs enough run for its approach
 // slopes to meet the banks without forming a vertical wall.
-const bankReach = (river: River) => river.broadChannel ? Math.max(RIVER_BANK_M, 2.5 * Math.abs(river.bridges[0].h)) : RIVER_BANK_M
+const bankReach = (river: River) => river.bankRunM ?? (river.broadChannel ? Math.max(RIVER_BANK_M, 2.5 * Math.abs(river.bridges[0].h)) : RIVER_BANK_M)
 /** No water on the bed of the line. */
 export const RIVER_CLEAR_M = 16
 /** Out here the land grid gets too wide for a bed: the water lies on the land. */
@@ -106,7 +107,8 @@ function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
     passages.push(under)
     const surveyedBanks = bridges.some(b => line.crossings?.aprons?.some(([m]) => Math.abs(toGame(m) - b.past) < 1))
     const broadChannel = halfM > BED_END_M && bridges.length === 1
-    return { halfM, surveyedBanks, broadChannel, alpine: line.alpine === true, points, bridges }
+    const bankRunM = line.crossings?.waterBanks?.find(([m]) => bridges.some(b => Math.abs(toGame(m) - b.past) < 1))?.[1]
+    return { halfM, surveyedBanks, bankRunM, broadChannel, alpine: line.alpine === true, points, bridges }
   })
   const cells: LineRivers['cells'] = new Map()
   rivers.forEach((r, k) => {

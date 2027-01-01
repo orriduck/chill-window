@@ -5,5 +5,5 @@ import * as stop1 from './oreway'
 
 export const MEASURED_STOPS: readonly MeasuredStop[] = [
   { id: 'innsbruck-hbf', fromM: -11500, overM: 155, easeM: [14000,12000], openSide: 0, cm: stop0.CM, trackside: { fromM: -8500, toM: 8500 } },
-  { id: 'oreway', fromM: -11500, overM: 0, easeM: [14000,14000], openSide: -1, cm: stop1.CM }
+  { id: 'oreway', fromM: -11500, overM: 530.6, easeM: [14000,65000], openSide: -1, cm: stop1.CM }
 ]

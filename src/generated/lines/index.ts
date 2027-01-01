@@ -560,14 +560,15 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 300018,
     loadProfile: () => import('./sept-iles-oreway/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./sept-iles-oreway/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
-    arrive: { surveyM: 300018, fitM: [10000,290018], easeOutM: 10000 },
+    arrive: { surveyM: 300018, fitM: [10000,290018], easeOutM: 0 },
     scapeToM: 299800,
     loadScape: () => import('./sept-iles-oreway/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     loadCrossings: () => import('./sept-iles-oreway/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./sept-iles-oreway/rivers').then((m) => m.RIVERS),
     towns: () => import('./sept-iles-oreway/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"]],
-    roads: () => import('./sept-iles-oreway/roads').then((m) => m.ROADS)
+    roads: () => import('./sept-iles-oreway/roads').then((m) => m.ROADS),
+    bendSpread: {"fromM":29000,"toM":34000,"fullM":500}
   },
   {
     id: 'south-bend-toledo',

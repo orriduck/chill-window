@@ -374,7 +374,12 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   }
   const slope = own.slope
   const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
-  const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
+  // Both arms of a hairpin can be closer than the usual blend distance.
+  // Ease the change over one blend radius at either end of the bend.
+  const bend = spread === null ? null : scape.l.line.bendSpread
+  const mix = bend ? ease(Math.min(past - bend.fromM, bend.toM - past) / SPREAD_FULL_M) : 0
+  const full = bend ? SPREAD_FULL_M + (bend.fullM - SPREAD_FULL_M) * mix : SPREAD_FULL_M
+  const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (full - SPREAD_FROM_M))
   const h = scape.l.line.steepForest ? layBack(measured, lat - bed) : measured
   const crag = Math.min(CRAG_MAX_M, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
   const rough = crag > 0

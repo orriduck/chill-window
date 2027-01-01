@@ -531,7 +531,7 @@ def main(name, profile, roads, windows=None):
             if w["name"] == street:
                 near = (along >= start) & (along <= end) & (side > 0)
                 side[near] = np.maximum(side[near], CLEAR_RIGHT_M + half + UNIT_M)
-        side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else 0)
+        side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else cfg.get("parallelClearanceM", 0))
         past = at[k] + lead
         free = np.zeros(len(p), bool)
         for a, b in spans["TUNNELS"]:
