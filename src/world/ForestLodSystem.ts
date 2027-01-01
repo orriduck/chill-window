@@ -637,7 +637,7 @@ const MAX_RETAINED_SLICES_BEHIND = 80
 /** Added to the number of a slice on the north leg of the Portland route, past the switch at Allston. */
 const NORTH_SLICE = 1e7
 const sliceNumber = (key: number): number => (key > NORTH_SLICE / 2 ? key - NORTH_SLICE : key)
-/** The slices of both legs stay until the switch is this far behind. */
+/** New slices grow on both legs until the switch is this far behind. */
 const FORK_SLICES = 21
 // Keep the lateral extension out of tree.js storage, shadow bounds and near LOD work.
 const DETAIL_BUCKETS = 4
@@ -1441,7 +1441,7 @@ export class ForestLodSystem {
       const wanted = this.wantedSlices(minSlice, maxSlice, centerSlice)
       for (const [key, slice] of this.sliceCache) {
         const sl = sliceNumber(key)
-        if (!wanted.has(key) && (sl >= minSlice || !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
+        if (!wanted.has(key) && ((sl >= minSlice && !this.onOtherArm(key)) || !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
           this.dropSlice(key)
           this.needsRepack = true
         }
@@ -1536,6 +1536,12 @@ export class ForestLodSystem {
     const outside = THREE.MathUtils.smoothstep(side, 2.5, 6)
     this.shadowCenterS = camAlong + THREE.MathUtils.lerp(lookAhead, toTrack, outside) * dirAlong
     this.sampleTrack(trainS + this.shadowCenterS, track)
+  }
+
+  /** Past a switch, the arm that the train does not take still lies close beside it. */
+  private onOtherArm(key: number): boolean {
+    const route = this.spline.portland
+    return Boolean(route) && sliceNumber(key) >= Math.floor(route!.forkS / TREE_SLICE_STEP_M) && (key > NORTH_SLICE / 2) !== (route!.leg === 'north')
   }
 
   private sliceReachesFocus(slice: CachedTreeSlice, focusPos: THREE.Vector3, slicesBehind: number): boolean {
