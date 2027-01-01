@@ -3480,6 +3480,47 @@ function solveRoadGraphElevations(
   return { edgeDyAt, edgeIsBridge, edgeIsRailBridge, junctionDy, edgeEndJunc }
 }
 
+// OSM 202357968 ends over the displaced running line. Carry the deck
+// across the last track, then descend through both short junction setbacks.
+// Connected streets share the same rise at each landing.
+function maumeeApproaches(pts: [number, number][][], elev: SolvedRoadGraphElevations): Set<number> {
+  const ramps = new Set<number>()
+  const span = pts.findIndex((row, i) => elev.edgeIsRailBridge[i] && row.some(([a, l]) => Math.hypot(a + 672, l + 160) < 2))
+  if (span < 0) return ramps
+  const links = new Map<string, number[]>(), rise = new Map<string, number>()
+  const ends = pts.map((row, i) => !row.length ? [] : [0, 1].map(k => {
+    const j = elev.edgeEndJunc[i][k], p = row[k ? row.length - 1 : 0]
+    const key = j >= 0 ? 'j' + j : p.join(',')
+    const edges = links.get(key) ?? []
+    edges.push(i)
+    links.set(key, edges)
+    return key
+  }))
+  const queue = [...ends[span]]
+  for (const key of queue) rise.set(key, 7.2)
+  for (const key of queue) {
+    if (key.startsWith('j')) elev.junctionDy[Number(key.slice(1))] = rise.get(key)!
+    for (const i of links.get(key)!) {
+      if (elev.edgeIsBridge[i]) continue
+      ramps.add(i)
+      const other = ends[i][ends[i][0] === key ? 1 : 0]
+      const h = rise.get(key)! - polylineLen2D(pts[i]) * BRIDGE_MAX_RAMP_GRADE
+      if (h > (rise.get(other) ?? 0)) {
+        rise.set(other, h)
+        queue.push(other)
+      }
+    }
+  }
+  for (const i of ramps) {
+    const [start, end] = ends[i].map(key => rise.get(key) ?? 0)
+    elev.edgeDyAt[i] = (s, len) => Math.max(0, start - s * BRIDGE_MAX_RAMP_GRADE, end - (len - s) * BRIDGE_MAX_RAMP_GRADE)
+    // Only the arms touching the span need a clear soffit over the tracks.
+    if (ends[i].some(key => ends[span].includes(key))) elev.edgeIsBridge[i] = elev.edgeIsRailBridge[i] = true
+  }
+  ramps.add(span)
+  return ramps
+}
+
 /** Triangulates and emits unified CCW junction fill polygons with plain asphalt (no lane dashes / gutter). */
 function emitJunctionPolygons(
   roadGraph: SerializedRoadGraph,
@@ -3495,7 +3536,8 @@ function emitJunctionPolygons(
   surfaceBridges?: ReadonlySet<number>,
   supports?: RoadSupportPlan[],
   junctionBoundaries?: ReadonlyMap<number, readonly RoadBoundary[]>,
-  levelCrossings:readonly RoadRailCrossing[]=[]
+  levelCrossings:readonly RoadRailCrossing[]=[],
+  retainedJunctions?: ReadonlySet<number>
 ): void {
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
@@ -3586,6 +3628,24 @@ function emitJunctionPolygons(
     }
 
     formCrossingPavement(acc,pavingStart,levelCrossings.filter(c=>c.edges.some(edge=>roadGraph.surfaceSurvey?.endJunctions?.[edge]?.includes(ji))),ROAD_MARK_CODE)
+    // At a landward end the retained side streets meet a solid abutment.
+    // Stop the masonry before the tracks and keep the span itself open.
+    if (retainedJunctions?.has(ji) && !crossesRail) {
+      const out = signedArea(xs, zs) > 0 ? 1 : -1
+      for (let k = 0; k < xs.length; k++) {
+        const m = (k + 1) % xs.length, dx = xs[m] - xs[k], dz = zs[m] - zs[k], len = Math.hypot(dx, dz)
+        if (len < 0.01) continue
+        const n: [number, number, number] = [out * dz / len, 0, -out * dx / len]
+        const v = [k, m, m, k].map((q, c) => {
+          const foot = placer.ground(xs[q], zs[q]).low - 0.35
+          const y = c < 2 ? foot : ys[q]
+          return pushVert(acc, xs[q], y, zs[q], ...n, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE, q === k ? 0 : len, y - foot)
+        })
+        orientTri(acc, v[0], v[1], v[2], n)
+        orientTri(acc, v[0], v[2], v[3], n)
+      }
+      continue
+    }
     // Elevated bridge junctions get a solid underside soffit cap and a central support pier (when off rail ballast).
     if (dy >= BRIDGE_PARAPET_MIN_DY_M) {
       const sBase = acc.pos.length / 3
@@ -5529,6 +5589,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
   if (kit.id === 'cleveland') lakefrontApproaches(elev, edgePts, junctionPolys)
+  const maumee = kit.id === 'toledo' ? maumeeApproaches(edgePts, elev) : undefined
   const mappedTrack = trackGauge(kit, placer)
   let levelCrossings:RoadRailCrossing[]=[]
   if(kit.railGuide||rg.surfaceSurvey?.levelCrossings?.length) {
@@ -5719,7 +5780,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       surveyed: surfaces.edges.has(ei) || isDenver20th,
       gradeKnots:surfaces.knots.get(ei)?.map(s=>s-(free.pts===rawPts?0:free.fromM)),
       heightAt: innerLoopHeight ?? denver20thHeight ?? (surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined),
-      joined: [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
+      joined: maumee?.has(ei) ? [true, true] : [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
   }
@@ -5774,12 +5835,22 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const [a, l] = pts[end], [b, m] = pts[end ? end - 1 : 1]
       const len = Math.hypot(a - b, l - m)
       const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-      const ux = (placer.fx * (a - b) + placer.lx * (l - m)) / len
-      const uz = (placer.fz * (a - b) + placer.lz * (l - m)) / len
-      const base = placer.ground(x + 12 * ux, z + 12 * uz).high
+      // Turn the north stairs along Logan Street, away from each
+      // other, so neither flight lands in a traffic lane.
+      const turn = l > 0 ? (a < -248 ? -1 : 1) : 0
+      const da = turn ? turn / Math.hypot(1, 0.34) : (a - b) / len
+      const dl = turn ? da * 0.34 : (l - m) / len
+      const ux = placer.fx * da + placer.lx * dl, uz = placer.fz * da + placer.lz * dl
+      const base = placer.ground(x + 15 * ux, z + 15 * uz).high
+      box(acc, x, z, ux, uz, 1.55, 1.55, height - 0.5, height + FOOTWAY_LIFT_M, colour, SURF_PLAIN)
+      box(acc, x, z, ux, uz, 0.6, 0.9, placer.ground(x, z).low - 0.4, height - 0.45, colour, SURF_PLAIN)
+      box(acc, x + 15 * ux, z + 15 * uz, ux, uz, 1.55, 1.55, base - 0.35, base + FOOTWAY_LIFT_M, colour, SURF_PLAIN)
       for (let i = 0; i < 40; i++) {
-        const run = (i + 0.5) * 0.3, top = height + FOOTWAY_LIFT_M + (base - height) * i / 40
+        const run = 1.5 + (i + 0.5) * 0.3, top = height + FOOTWAY_LIFT_M + (base - height) * i / 40
         box(acc, x + ux * run, z + uz * run, ux, uz, 0.15, 1.4, top - 0.45, top, colour, SURF_PLAIN)
+        for (const side of [-1.32, 1.32]) {
+          box(acc, x + ux * run - uz * side, z + uz * run + ux * side, ux, uz, 0.15, 0.08, top - 0.45, top + 0.95, colour, SURF_PLAIN)
+        }
       }
     }
   }
@@ -6094,6 +6165,13 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   const surveyedBridgeJunctions = new Set([...surfaces.bridges].flatMap(ei => elev.edgeEndJunc[ei] ?? []))
+  const retainedJunctions = new Set<number>()
+  if (maumee) for (const edge of maumee) for (const j of elev.edgeEndJunc[edge]) {
+    if (j >= 0 && elev.junctionDy[j] > 0) {
+      surveyedBridgeJunctions.add(j)
+      retainedJunctions.add(j)
+    }
+  }
   const junctionBoundaries = new Map<number,RoadBoundary[]>()
   for(const [edge,sections] of endSections??[]) for(const end of [0,1]) {
     const ji=elev.edgeEndJunc[edge]?.[end],point=edgePts[edge]?.[end?edgePts[edge].length-1:0]
@@ -6103,7 +6181,7 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     if(Math.hypot(closest.x-x,closest.z-z)>.2) continue
     const arms=junctionBoundaries.get(ji)??[];arms.push(closest);junctionBoundaries.set(ji,arms)
   }
-  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, surfaces.junctions, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings)
+  emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor, mappedTrack, surfaces.junctions, surveyedBridgeJunctions, supports, junctionBoundaries, levelCrossings, retainedJunctions)
   yield
 
   openRoadParapets(acc, parapets ?? [], ROAD_MARK_CODE)

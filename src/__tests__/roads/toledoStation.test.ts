@@ -51,14 +51,15 @@ it('keeps the Maumee channel open beneath both tracks from abutment to abutment'
 function rayHeights(placer: ReturnType<typeof makePlacer>, mesh: ReturnType<typeof newAcc>) {
   const { fx, fz, lx, lz } = placer
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
-  return (along: number, left: number) => {
-    const ray = new Ray(new Vector3(along * fx + left * lx, 40, along * fz + left * lz), new Vector3(0, -1, 0))
+  return (along: number, left: number, horizontalY?: number) => {
+    const origin = new Vector3(along * fx + left * lx, horizontalY ?? 40, along * fz + left * lz)
+    const ray = new Ray(origin, horizontalY === undefined ? new Vector3(0, -1, 0) : new Vector3(-lx, 0, -lz))
     const heights = []
     for (let i = 0; i < mesh.idx.length; i += 3) {
       a.fromArray(mesh.pos, 3 * mesh.idx[i])
       b.fromArray(mesh.pos, 3 * mesh.idx[i + 1])
       c.fromArray(mesh.pos, 3 * mesh.idx[i + 2])
-      if (ray.intersectTriangle(a, b, c, false, hit)) heights.push(hit.y)
+      if (ray.intersectTriangle(a, b, c, false, hit)) heights.push(horizontalY === undefined ? hit.y : hit.distanceTo(origin))
     }
     return heights.sort((x, y) => x - y)
   }
@@ -102,5 +103,18 @@ it('carries I-75 over the Broadway approach and both Emerald Sidepath crossings'
     const ys = streetHeights(a, l)
     expect(ys[0]).toBeLessThan(5)
     expect(ys[1] - ys[0]).toBeGreaterThan(5)
+  }
+})
+
+it('carries Maumee Avenue off the bridge through the south junction without a drop', () => {
+  for (const [a, l] of [[-672, -159], [-670, -166], [-668, -177], [-665, -190], [-663, -200]]) {
+    expect(Math.max(...streetHeights(a, l)), 'road surface at ' + l).toBeGreaterThan(3.8)
+  }
+})
+
+it('retains the south junction across the full width of the Maumee Avenue approach', () => {
+  for (const a of [-669, -666, -663]) {
+    const distances = streetHeights(a, -178, 2.5)
+    expect(distances.some(d => d > 5 && d < 8), 'abutment at ' + a).toBe(true)
   }
 })
