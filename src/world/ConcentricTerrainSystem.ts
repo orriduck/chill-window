@@ -1,3 +1,4 @@
+import { ForestGroundShade, groundShadeBySurface } from './ForestGroundShade'
 import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { finishSteps, type Steps } from '../core/slicedWork'
 import { refineTerrainSteps, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
@@ -106,6 +107,9 @@ export class ConcentricTerrainSystem {
     this.spline = spline
     this.surface = surface
     this.group.name = 'ConcentricTerrainSystem'
+    if (sharedTerrainMaterial instanceof THREE.MeshStandardNodeMaterial && sharedTerrainMaterial.colorNode) {
+      groundShadeBySurface.set(surface, new ForestGroundShade(sharedTerrainMaterial))
+    }
 
     this.ring1 = this.createRingBuffer(
       'TerrainRing1_MidField',
@@ -941,6 +945,8 @@ export class ConcentricTerrainSystem {
   }
 
   public dispose(): void {
+    groundShadeBySurface.get(this.surface)?.map.dispose()
+    groundShadeBySurface.delete(this.surface)
     this.ring1.mesh.geometry.dispose()
     this.ring2.mesh.geometry.dispose()
     disposeObject3D(this.group)
