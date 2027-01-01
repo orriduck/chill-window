@@ -78,6 +78,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'baie-comeau',
   'sept-iles',
   'oreway',
+  'emeril-junction',
   'denver-union'
 ]
 
@@ -91,7 +92,7 @@ export const STATION_DISTRICT_IDS: readonly string[] = [
  * Compiled kits that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see docs/landscape/areas/TOOLS.md.
  */
-export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['emeril-junction']
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = []
 
 function previewKitIds(): string[] {
   if (typeof window === 'undefined' || !window.location) return []
