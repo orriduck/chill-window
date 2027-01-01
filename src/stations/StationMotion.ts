@@ -44,6 +44,7 @@ export const LEG_WAIT_LIMIT_SEC = 120
 export const LEG_WAIT_COUNT_SEC = 7
 /** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
 const THROAT_BUFFER_M = 400
+const COMFORT_BRAKE_MPS2 = 0.52
 
 export interface StationMotionEvents {
   arrivedAtStation?: StationDescriptor
@@ -148,6 +149,11 @@ export class StationMotion {
   public heading: 1 | -1 = 1
   /** Metres run with `heading` -1, where `s` goes down. */
   public backM = 0
+  /** Debug only: the train holds this speed and takes no notice of stops, limits and waits. */
+  private fixedKmh: number | null = null
+  /** The fixed speed is off, but the train still slows to the line limit or runs past a stop it cannot reach. */
+  private releasing = false
+  private passesStop = false
   private departedFromS: number | null = null
   private readonly localStations = new Map<number, StationDescriptor>()
   private readonly borderScratch = createBorderCrossingSample()
@@ -430,6 +436,84 @@ export class StationMotion {
     return this.phase === 'dwelling' && !this.atServiceEnd() && !this.waitsForLeg()
   }
 
+  public setFixedKmh(kmh: number | null): void {
+    if (kmh === this.fixedKmh) return
+    this.fixedKmh = kmh
+    this.releasing = kmh === null && this.phase !== 'dwelling'
+    this.passesStop = this.releasing && this.overrunsStop()
+  }
+
+  /** The fixed speed is on, or the train still comes down from it. */
+  public get offTimetable(): boolean {
+    return this.fixedKmh !== null || this.releasing
+  }
+
+  /** Seconds to the next stop at the fixed speed, 0 while that speed is 0. Null in normal driving. */
+  public fixedEtaSec(): number | null {
+    if (this.fixedKmh === null) return null
+    return this.fixedKmh > 0 ? Math.ceil(this.getSnapshot().distanceToNextStationM / (this.fixedKmh / 3.6)) : 0
+  }
+
+  protected metresToHalt(): number {
+    return this.distanceToStop()
+  }
+
+  protected lineLimitMs(_runM: number): number {
+    return this.sampleTrackContext(this.s).localTargetKmh / 3.6
+  }
+
+  private overrunsStop(): boolean {
+    return this.speedMs ** 2 / (2 * COMFORT_BRAKE_MPS2) + this.speedMs * 0.1 > this.metresToHalt()
+  }
+
+  /** Runs on, at most to the next halt, and leaves a halt at once. Returns the metres still to run. */
+  protected runPastStops(metres: number): number {
+    if (this.phase === 'dwelling') {
+      this.hold = false
+      this.dwellRemainingSec = this.dwellElapsedSec = 0
+      this.leaveStop(this.getNextStation())
+      this.departedFromS = this.s
+    }
+    this.phase = 'cruising'
+    const left = Math.max(0, this.distanceToStop())
+    this.advance(Math.min(metres, left))
+    if (metres <= left) return 0
+    this.standAtStop()
+    return metres - left
+  }
+
+  private runAtSpeed(speedMs: number, dt: number): void {
+    const before = this.speedMs
+    let passed = false
+    for (let left = speedMs * dt; left > 0 && !this.atServiceEnd();) {
+      left = this.runPastStops(left)
+      passed ||= left > 0
+    }
+    this.speedMs = this.atServiceEnd() ? 0 : speedMs
+    if (passed) this.passesStop = this.releasing && this.overrunsStop()
+    this.refreshTrackTelemetry()
+    this.accelerationMs2 = this.fixedKmh === null ? (this.speedMs - before) / dt : 0
+    this.tractionEffort = clamp((this.accelerationMs2 + this.dragDecelMps2) / 1.05, -1, 0)
+    this.isCoasting = this.tractionEffort === 0
+  }
+
+  /** The part of a step that the fixed speed takes. Returns the seconds left for normal driving. */
+  protected stepFixedSpeed(seconds: number): number {
+    if (this.fixedKmh !== null) {
+      if (seconds > 0) this.runAtSpeed(this.fixedKmh / 3.6, seconds)
+      return 0
+    }
+    while (this.releasing && seconds > 0) {
+      const dt = Math.min(0.1, seconds), v = this.speedMs, limit = this.lineLimitMs(v * dt)
+      if (!this.passesStop && v <= limit) this.releasing = false
+      else {
+        this.runAtSpeed(Math.max(Math.min(v, limit), v - COMFORT_BRAKE_MPS2 * dt), dt)
+        seconds -= dt
+      }
+    }
+    return seconds
+  }
+
   /** The rider asks to leave: the call sounds, the doors close, then the train goes. */
   public callDeparture(): boolean {
     if (!this.mayDepart() || (!this.hold && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC)) return false
@@ -593,11 +677,13 @@ export class StationMotion {
   }
 
   public step(rawDt: number): StationMotionEvents {
-    const dt = Math.max(0, Math.min(0.1, rawDt))
     const events: StationMotionEvents = {}
+    const dt = Math.min(0.1, this.stepFixedSpeed(Math.max(0, rawDt)))
     if (dt <= 0) return events
 
     const prevSpeed = this.speedMs
+    // Only a fixed speed of almost 0 can leave the train slower than this on the open line.
+    const rollMs = Math.min(4, prevSpeed + 0.35 * dt), glideMs = Math.min(3, prevSpeed + 0.35 * dt)
     const nextSt = this.getNextStation()
     const dist = this.distanceToStop()
     const ctx = this.sampleTrackContext(this.s)
@@ -698,7 +784,7 @@ export class StationMotion {
         this.isCoasting = true
         this.tractionEffort = 0
         const netAccel = -dragMps2 - gradeMps2
-        this.speedMs = clamp(this.speedMs + netAccel * dt, 4.0, localTargetMs)
+        this.speedMs = clamp(this.speedMs + netAccel * dt, rollMs, localTargetMs)
       } else {
         // Authentic power -> coast -> re-power high-speed cruising cycle!
         const inBorderApproach = ctx.borderPhase === 'approach'
@@ -736,7 +822,7 @@ export class StationMotion {
           const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.78)
           const driveAccel = effort >= 0 ? effort * maxTraction : effort * maxRegenDecel
           const netAccel = driveAccel - dragMps2 - gradeMps2
-          this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+          this.speedMs = Math.max(rollMs, this.speedMs + netAccel * dt)
         } else {
           const deficitMs = localTargetMs - this.speedMs
           if (deficitMs < -overspeedMarginMs) {
@@ -747,14 +833,14 @@ export class StationMotion {
               : -clamp(0.12 + (-deficitMs) * 0.065, 0.12, 0.45)
             const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.72)
             const netAccel = effort * maxRegenDecel - dragMps2 - gradeMps2
-            this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+            this.speedMs = Math.max(rollMs, this.speedMs + netAccel * dt)
           } else {
             // Smooth electric traction pull to climb back up toward upper coast threshold
             const gradeComp = Math.max(0, ctx.grade) * 22
             const desiredEffort = clamp(0.42 + Math.max(0, deficitMs) * 0.095 + gradeComp, 0.36, 0.95)
             const effort = this.slewEffort(desiredEffort, dt, 0.62)
             const netAccel = effort * maxTraction - dragMps2 - gradeMps2
-            this.speedMs = Math.max(4.0, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
+            this.speedMs = Math.max(rollMs, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
           }
         }
         // Context is sampled before moving. The last approach tick can already cross the power-off board.
@@ -778,7 +864,7 @@ export class StationMotion {
       if (diff >= -0.35 && diff <= 0.35) {
         this.isCoasting = true
         this.slewEffort(0, dt, 0.75)
-        this.speedMs = Math.max(3.0, this.speedMs + (-dragMps2 - gradeMps2) * dt)
+        this.speedMs = Math.max(glideMs, this.speedMs + (-dragMps2 - gradeMps2) * dt)
       } else if (diff < 0) {
         this.isCoasting = false
         const desiredEffort = -clamp(Math.abs(diff) * 0.16, 0.08, 0.62)
@@ -790,7 +876,7 @@ export class StationMotion {
         const desiredEffort = clamp(diff * 0.18, 0.12, 0.55)
         const effort = this.slewEffort(desiredEffort, dt, 0.7)
         const pullAccel = effort * computeMaxTractionAccelMps2(this.speedMs) - dragMps2 - gradeMps2
-        this.speedMs = Math.min(targetV, Math.max(3.0, this.speedMs + pullAccel * dt))
+        this.speedMs = Math.min(targetV, Math.max(glideMs, this.speedMs + pullAccel * dt))
       }
       this.advance(this.speedMs * dt)
     } else if (this.phase === 'braking') {

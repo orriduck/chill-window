@@ -33,6 +33,12 @@ export function advanceMotionInBackground(
   while (remaining > 0.001 && iterations < MAX_STEP_ITERATIONS) {
     iterations++
 
+    if (motion.offTimetable) {
+      const span = motion.fixedEtaSec() === null ? Math.min(0.1, remaining) : remaining
+      motion.step(span)
+      remaining -= span
+      continue
+    }
     // The cab change at Allston and the Portland turn both happen off the global spline.
     if (motion.bostonDeparture && 'portlandRoute' in motion) {
       const span = motion.hold ? remaining : Math.min(10, remaining)

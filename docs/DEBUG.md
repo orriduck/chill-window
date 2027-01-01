@@ -16,6 +16,26 @@ viewpoint profile, world, LOD, controls, lights and shadow casters stay unchange
 mode off restores the cabin. The flag is never saved. The distance cell updates at 4 Hz outside
 React, without subscribing the route map to motion. Both controls also work in a local production build.
 
+### Fixed speed
+
+**Fixed Speed** in Options holds the train at 0 to 300 km/h, so that a frame rate check sees the same place at the
+same speed each time. Set the speed with the slider, then press the button: it shows **On** or **Off**.
+
+- **On:** the train has that speed from the next frame. Acceleration, brakes, speed limits, doors and station stops do not
+  count: it drives through the stations and turns at once at the end of the open section, at Allston and at each reversing
+  station. At 0 km/h it stands where it is, with the dwell countdown stopped.
+- **The world loads as in a normal ride.** The train does not wait for the next leg, so a late leg or a stall stays visible.
+  A frame longer than 50 ms moves the train by 50 ms only, as in a normal ride.
+- **Off:** normal driving goes on from the same place. The train brakes to the line limit and stops at the first station that
+  it can reach with the normal brake (0.52 m/s²). It drives through a nearer one, and turns there if the line ends.
+- The ETA is the distance divided by the fixed speed; at 0 km/h the sign shows the distance. Passed stations give no message,
+  no door sound and no stamp in the journal.
+- **The saved ride stays as it was.** From the first time it is on until the next page load, the ride, camera, cabin and journal are
+  kept in memory only. A reload starts from the save, with the switch off. Leaving developer mode also turns it off.
+
+For a repeatable run, turn it on, then choose a start station in the Itinerary: the train leaves that platform at the fixed
+speed. The `speed` command below is the same switch.
+
 ## Local agent controls (`?debugControls=1`)
 
 Start the Vite dev server on loopback. Open `http://127.0.0.1:5173/?debugControls=1&mute=1`
@@ -40,14 +60,15 @@ Execution uses the existing engine actions; a runtime engine failure can leave e
 
 | Command | `value` |
 | --- | --- |
-| `read` | Omit. Reads view, carriage, seat index/label/available seats, actual display flags, solar/civil clock, timezone, weather, and active overrides. |
+| `read` | Omit. Reads view, carriage, seat index/label/available seats, actual display flags, solar/civil clock, timezone, weather, speed, and active overrides. |
 | `view` | `window`, `exterior`, `platform`. Uses existing viewpoint profiles and instant camera transitions. Platform uses the nearby station's platform side. |
 | `carriage` | `lounge`, `sleeper`, `deluxe`, `bistro`. Keeps the current viewpoint, including platform. |
 | `seat` | Zero-based integer from `help().seats[carriage]`. Requires `window` in the preceding command state. |
 | `display` | An object with boolean values for `forest`, `terrain`, `groundCover`, `train`, `stations`, `valleyMist`, `shadows`, `postProcess`. Other fields are rejected. |
 | `time` | Number in `[0, 24)`, `morning` (9), `noon` (12), `evening` (18), `night` (22), or `live`. A fixed hour pins both solar and displayed civil time. `live` restores the real clock while keeping weather overrides. |
 | `weather` | `clear`, `snow`, `rain`, `mist`, or `auto`. `auto` releases the override to the existing regional weather scheduler while keeping the time override. |
-| `reset` | Omit. Returns to lounge seat 0 in window view, restores boot display flags, and clears all climate overrides. |
+| `speed` | Number in `[0, 300]` (km/h) to hold that speed, or `null` for normal driving. Same switch as [Fixed speed](#fixed-speed). `read` returns `speed: { current, override }`. |
+| `reset` | Omit. Returns to lounge seat 0 in window view, restores boot display flags, and clears all climate overrides and the fixed speed. |
 
 The interface requires a Vite **dev build**, a loopback hostname (`localhost`, `127.0.0.1`, or `[::1]`),
 and `debugControls=1` at page load. Production builds and ordinary dev pages do not install it.

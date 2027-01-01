@@ -174,6 +174,7 @@ One headless ride along the track looks for four faults at once. Round 4 of [`ar
 - **Low sun is a first-class light.** Each audit runs twice: noon, and the last hour before sunset. An area that passes at noon only is not accepted. Take the sunset of the place and the date; do not write one hour for all. `npm run scene -- scan <leg> --from KM --to KM --hours 13,17.8` sets the local *solar* time (17.8 is the low sun of `npm run probe:shadows`).
 - At low sun look for black sides of houses, shadows that end in a line, light under the ballast, and leaks at tunnel mouths.
 - **LoAF needs a moving ride.** The sweep jumps from place to place, and each jump makes long frames of its own. Take pictures from the sweep and LoAF from a ride at speed.
+- **Compare two builds at the same place and speed.** The Fixed Speed switch holds 0 to 300 km/h through the stations ([`docs/DEBUG.md`](../../../docs/DEBUG.md#fixed-speed)).
 - **LoAF sees the main thread, not the GPU.** A frame can be late with no LoAF entry. Keep the frame-time check beside it. The entry names the script, so it finds the cause; only Chromium has it.
 - "Headless" means a browser without a window on the real GPU. A software renderer proves nothing.
 

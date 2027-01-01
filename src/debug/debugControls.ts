@@ -1,5 +1,6 @@
 import type { CarriageId, WeatherPreset } from '../store/trainStore'
 import type { ViewpointProfileId } from '../core/viewpointProfiles'
+import { FIXED_SPEED_MAX_KMH } from './localDebugSession'
 
 export const DEBUG_PERIODS = { morning: 9, noon: 12, evening: 18, night: 22 } as const
 export const DEBUG_DISPLAYS = ['forest', 'terrain', 'groundCover', 'train', 'stations', 'valleyMist', 'shadows', 'postProcess'] as const
@@ -15,6 +16,7 @@ export type DebugCommand =
   | { op: 'display'; value: Partial<DebugDisplays> }
   | { op: 'time'; value: DebugTime }
   | { op: 'weather'; value: WeatherPreset | 'auto' }
+  | { op: 'speed'; value: number | null }
 
 export interface DebugState {
   ready: boolean
@@ -24,6 +26,7 @@ export interface DebugState {
   display: DebugDisplays
   time: { solarHour: number; civilHour: number; label: string; zone: string; override: number | null }
   weather: { current: WeatherPreset; override: WeatherPreset | null }
+  speed: { current: number; override: number | null }
 }
 
 export interface DebugControlsContext {
@@ -35,13 +38,14 @@ export interface DebugControlsContext {
   display: (flags: Partial<DebugDisplays>) => void
   time: (hour: number | null) => void
   weather: (weather: WeatherPreset | null) => void
+  speed: (kmh: number | null) => void
   reset: () => void
 }
 
 const VIEWS = ['window', 'exterior', 'platform'] as const
 const CARRIAGES = ['lounge', 'sleeper', 'deluxe', 'bistro', 'couchette', 'quiet', 'second', 'family'] as const
 const WEATHER = ['clear', 'snow', 'rain', 'mist', 'auto'] as const
-const OPS = ['read', 'view', 'carriage', 'seat', 'display', 'time', 'weather', 'reset'] as const
+const OPS = ['read', 'view', 'carriage', 'seat', 'display', 'time', 'weather', 'speed', 'reset'] as const
 
 function invalid(field: string, values: readonly unknown[]): never {
   throw new Error(`${field}: available values: ${values.join(', ')}`)
@@ -94,6 +98,11 @@ export function parseDebugCommands(input: unknown, state: DebugState, seats: Deb
       case 'weather':
         if (!WEATHER.includes(value as typeof WEATHER[number])) invalid('weather', WEATHER)
         return { op, value: value as WeatherPreset | 'auto' }
+      case 'speed':
+        if (value !== null && !(typeof value === 'number' && value >= 0 && value <= FIXED_SPEED_MAX_KMH)) {
+          invalid('speed', [`number in [0, ${FIXED_SPEED_MAX_KMH}] km/h`, null])
+        }
+        return { op, value: value as number | null }
       default: return invalid('op', OPS)
     }
   })
@@ -105,6 +114,7 @@ export function createDebugControls(ctx: DebugControlsContext) {
     help: () => ({
       ops: [...OPS], views: [...VIEWS], carriages: [...CARRIAGES], displays: [...DEBUG_DISPLAYS],
       time: { hours: '[0, 24)', ...DEBUG_PERIODS, live: 'real clock' }, weather: [...WEATHER],
+      speed: { kmh: `[0, ${FIXED_SPEED_MAX_KMH}]`, null: 'normal driving' },
       seats: Object.fromEntries(CARRIAGES.map((id) => [id, ctx.seats(id)]))
     }),
     run(input: DebugCommand | readonly DebugCommand[]): DebugState[] {
@@ -117,6 +127,7 @@ export function createDebugControls(ctx: DebugControlsContext) {
           case 'display': ctx.display(command.value); break
           case 'time': ctx.time(command.value === 'live' ? null : typeof command.value === 'number' ? command.value : DEBUG_PERIODS[command.value]); break
           case 'weather': ctx.weather(command.value === 'auto' ? null : command.value); break
+          case 'speed': ctx.speed(command.value); break
           case 'reset': ctx.reset(); break
         }
         return ctx.read()
