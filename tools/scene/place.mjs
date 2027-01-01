@@ -69,13 +69,35 @@ export async function openPlace(scene, km, left, reach, map = mapAround) {
   for (far of FIT_M) { round = drawn(scene, laid, spot, Math.max(far, reach)).streets.filter((s) => s.cls < PATH_CLASS); if (round.length >= FEW_STREETS) break }
   const k = Math.cos((spot.rough.lat * Math.PI) / 180) * M_PER_DEG, east = (p) => [(p.lon - spot.rough.lon) * k, (p.lat - spot.rough.lat) * M_PER_DEG]
   const wide = await map(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
-  const own = round.map((s) => s.points), real = ways.filter((w) => !w.rail).map((w) => w.points), bent = fitMap(own, real, tracksThrough(ways.filter((w) => w.rail), spot.rough)), fit = fitStiff(own, real, bent, plan) ?? bent
+  const own = round.map((s) => s.points), real = ways.filter((w) => !w.rail).map((w) => w.points), bent = fitMap(own, real, tracksThrough(ways.filter((w) => w.rail), spot.rough)), initial = fitStiff(own, real, bent, plan) ?? bent
+  const fit = initial.ok ? initial : fitNewHaven(leg, spot, plan, east, own, real, initial) ?? initial
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
   const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, spreadM, share, streets, ok, bearing } = fit
   return {
     ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, spreadM, share, streets, ok, stiff: fit !== bent }, bearing, toPlan, toLatLon,
     near: (pts, r = reach) => pts.some(([a, l]) => Math.abs(a) < r && Math.abs(l - left) < r)
   }
+}
+
+// The itinerary doglegs back to the rounded New Haven dot. In the throat
+// that can seed the street fit from a train facing the opposite direction.
+// Retry from the platform survey, still scoring against the same real streets.
+function fitNewHaven(leg, spot, plan, east, own, real, initial) {
+  const stop = leg.from === 'new-haven-union' ? leg.fromS : leg.to === 'new-haven-union' ? leg.toS : null
+  if (stop === null || Math.abs(stop - spot.s) > 600) return null
+  const { frame } = JSON.parse(readFileSync(join(ROOT, 'docs/landscape/stations/osm/new-haven-union.json'), 'utf8'))
+  const [lat, lon] = frame.origin, [e, n] = east({ lat, lon }), b = frame.travelBearingDeg * Math.PI / 180
+  const [oa, ol] = plan.toPicture([stop - spot.s, 0]), [ua, ul] = plan.toPicture([stop - spot.s, 1])
+  const toEast = (q) => {
+    const [a, l] = plan.toPicture(q)
+    const along = (a - oa) * (ul - ol) - (l - ol) * (ua - oa)
+    const left = (a - oa) * (ua - oa) + (l - ol) * (ul - ol)
+    return [e + Math.sin(b) * along - Math.cos(b) * left, n + Math.cos(b) * along + Math.sin(b) * left]
+  }
+  const fit = fitStiff(own, real, { ...initial, toEast }, plan)
+  if (!fit?.ok || fit.share <= initial.share) return null
+  const [x, y] = fit.toEast([0, 0]), [u, v] = fit.toEast([1, 0]), bearing = Math.atan2(u - x, v - y)
+  return { ...fit, bearing, alongM: x * Math.sin(bearing) + y * Math.cos(bearing), asideM: y * Math.sin(bearing) - x * Math.cos(bearing) }
 }
 
 /** The plan of a place without the real map. */

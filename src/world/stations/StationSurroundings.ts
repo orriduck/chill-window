@@ -685,7 +685,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
   }
-  if (stationId === 'rochester') placer.sidingDeck = (along, left) => {
+  if (stationId === 'rochester' || stationId === 'new-haven-union') placer.sidingDeck = (along, left) => {
     const over = sidingDeckAt(stopS + along, left)
     return over === 'water' ? 'separate' : over === 'under' ? 'shared' : undefined
   }

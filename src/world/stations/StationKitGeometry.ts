@@ -5392,6 +5392,19 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const free = freePart(rawPts)
     if (!free) continue
     const pts = !rg.surfaceSurvey && minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(free.pts, 1.6) : free.pts, rise = elev.edgeDyAt[ei], whole = polylineLen2D(rawPts)
+    // Chapel Street (OSM 94003135). The road graph has just the lanes.
+    // Carry the two elevated sidewalks on the same grade, clear of the yard.
+    if (kit.id === 'new-haven-union' && isRailBridge && rise && dec.cls === 3 &&
+        pts.every(([a, l]) => a > 848 && a < 856 && l > 144 && l < 203)) {
+      for (const side of [-1, 1]) {
+        const half = 2.35
+        paths.push({
+          pts: offsetPath(pts, side * (dec.halfWidthM + half)),
+          bands: [{ half, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls) + 0.12 }],
+          dyAt: rise, isBridge: true, isRailBridge: true, noBallastCut: true
+        })
+      }
+    }
     // The two Inner Loop decks span State Street. Measure the five-metre
     // rise at the approaches so neither deck dips into the cut below.
     let innerLoopHeight: RibbonPath['heightAt']
@@ -5478,6 +5491,21 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       ...(farDecks.floorAt.has(ei) ? { floorAt: farDecks.floorAt.get(ei) } : {})
     }))
     yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides, overTrack })
+  }
+
+  if (kit.id === 'new-haven-union') {
+    // State Street platform footbridge (60000093) and the shared path
+    // beneath the two Oak Street Connector decks (249656849).
+    const walk = { colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: 0.08 }
+    paths.push({
+      pts: [[921.1, 176.8], [915.1, 211.9]],
+      bands: [{ ...walk, half: 1.65 }],
+      isBridge: true, isRailBridge: true, noBallastCut: true,
+      dyAt: () => 6.8, heightAt: () => 6.8
+    }, {
+      pts: [[459.9, 98.3], [454.2, 98.6], [443.5, 96.5], [433.3, 92], [411.4, 76.9], [403.7, 71.8], [397.1, 67.9], [390.8, 65.7], [375.4, 65.3]],
+      bands: [{ ...walk, half: 1.5 }]
+    })
   }
 
   const mapped = mappedDecks(kit, placer, [...paths, ...farBridges])
