@@ -171,21 +171,18 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <span className="developer-label">Fixed Speed</span>
               <span className="drawer-readout">{fixedKmh} km/h</span>
             </div>
-            <div className="text-option-row" role="group" aria-label="Fixed Speed">
-              {([['Off', null], ['On', fixedKmh]] as const).map(([label, kmh]) => (
-                <button
-                  key={label}
-                  className={`nordic-link ${(fixedSpeedKmh === null) === (kmh === null) ? 'active' : ''}`}
-                  aria-pressed={(fixedSpeedKmh === null) === (kmh === null)}
-                  onClick={() => {
-                    setChosenKmh(fixedKmh)
-                    setFixedSpeedKmh(kmh)
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="popover-choice-btn debug-cabin-toggle"
+              aria-label="Hold the fixed speed"
+              aria-pressed={fixedSpeedKmh !== null}
+              onClick={() => {
+                setChosenKmh(fixedKmh)
+                setFixedSpeedKmh(fixedSpeedKmh === null ? fixedKmh : null)
+              }}
+            >
+              {fixedSpeedKmh === null ? 'Off' : 'On'}
+            </button>
             <input
               className="nordic-slider"
               type="range"

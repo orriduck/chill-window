@@ -19,7 +19,7 @@ React, without subscribing the route map to motion. Both controls also work in a
 ### Fixed speed
 
 **Fixed Speed** in Options holds the train at 0 to 300 km/h, so that a frame rate check sees the same place at the
-same speed each time. Set the speed with the slider, then press **On**.
+same speed each time. Set the speed with the slider, then press the button: it shows **On** or **Off**.
 
 - **On:** the train has that speed from the next frame. Acceleration, brakes, speed limits, doors and station stops do not
   count: it drives through the stations and turns at once at the end of the open section, at Allston and at each reversing
@@ -30,7 +30,7 @@ same speed each time. Set the speed with the slider, then press **On**.
   it can reach with the normal brake (0.52 m/s²). It drives through a nearer one, and turns there if the line ends.
 - The ETA is the distance divided by the fixed speed; at 0 km/h the sign shows the distance. Passed stations give no message,
   no door sound and no stamp in the journal.
-- **The saved ride stays as it was.** From the first **On** until the next page load, the ride, camera, cabin and journal are
+- **The saved ride stays as it was.** From the first time it is on until the next page load, the ride, camera, cabin and journal are
   kept in memory only. A reload starts from the save, with the switch off. Leaving developer mode also turns it off.
 
 For a repeatable run, turn it on, then choose a start station in the Itinerary: the train leaves that platform at the fixed
