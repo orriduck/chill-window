@@ -18,6 +18,12 @@ const MEET_M = 0.3
 const BARE_M = 6
 const CAUSE_M = 26
 const NODE_M = 9
+const STEP_M = 0.6
+/** A street whose own paint comes from the photo (PHOTO_TINT). */
+const PHOTO = 120
+const LOW_M = 4.2
+/** Lines that cross or meet at an angle are no double. */
+const ALONG = 0.97
 
 export function roadPaint({ mesh, anchor, m, towns, world, rule, double, from, to, add }) {
   const { position: pos, normal, tint, span } = mesh.geometry.attributes, idx = mesh.geometry.index.array, { ROAD_MARK_CODE, ROAD_ZEBRA_CODE } = m.geometry
@@ -43,7 +49,7 @@ export function roadPaint({ mesh, anchor, m, towns, world, rule, double, from, t
   }
   for (const t of marks) put(painted, t)
   for (let i = 0; i < marks.length; i++) {
-    const t = marks[i], [x, y, z] = middle(t.p), same = over(painted, x, z).filter((h) => h.t !== t && Math.abs(h.y - y) < DECK_M)
+    const t = marks[i], [x, y, z] = middle(t.p), same = over(painted, x, z).filter((h) => h.t !== t && Math.abs(h.y - y) < DECK_M && Math.abs(turnOf(h.t)[0] * turnOf(t)[0] + turnOf(h.t)[1] * turnOf(t)[1]) > ALONG)
     if (same.length) add('mark-doubled', x, z, 1, 'two road marks lie on each other')
   }
 
@@ -60,9 +66,10 @@ export function roadPaint({ mesh, anchor, m, towns, world, rule, double, from, t
     }
   }
   broken()
+  if (towns.roads) shape()
   if (m.marks && towns.roads) planned()
 
-  function lined(t) { return t.code - ROAD_MARK_CODE <= LINED && t.bare < 128 }
+  function lined(t) { return t.code - ROAD_MARK_CODE <= LINED && t.bare < 128 && t.bare !== PHOTO }
   /** Solid pieces (arrows, stop lines) share one place of the material. */
   function solid(t) { return t.s.every(([a, b]) => Math.abs(a - t.s[0][0]) < 0.01 && Math.abs(b - t.s[0][1]) < 0.01) }
 
@@ -87,6 +94,26 @@ export function roadPaint({ mesh, anchor, m, towns, world, rule, double, from, t
     const cls = t.code - ROAD_MARK_CODE, g = t.green, known = g > 127 && g < 255 ? [g - 128, 0, false] : g && g < 128 ? [Math.floor((g - 1) / 10) + 1, Math.floor(((g - 1) % 10) / 2) + 1, (g - 1) % 2 === 1] : undefined
     const { lanes, laneW, paved } = m.rules.computeRoadMarkingLayout({ cls, halfW: t.half, oneway: t.oneway, doubleCentreRule: double, known }), edge = cls <= 0 && t.oneway ? paved : t.half - EDGE_IN_M
     return [...(t.bare === 51 ? [] : [-edge]), ...Array.from({ length: Math.max(0, lanes - 1) }, (_, i) => (i + 1) * laneW - paved), ...(t.bare === 102 ? [] : [edge])]
+  }
+
+  /** A street keeps its width from piece to piece, and a bridge keeps clear of the streets under it. */
+  function shape() {
+    const near = m.roads.roadsBetween(towns.roads, from - 300, to + 300).filter((r) => r.cls <= 7 && r.points.length > 1).map((r) => ({ r, pts: r.points.map(([p, l]) => world(p, l)) })), nodes = new Map(), own = (past) => past >= from && past < to
+    for (const e of near) for (const last of [false, true]) { const p = last ? e.pts.at(-1) : e.pts[0], q = last ? e.pts.at(-2) : e.pts[1], k = `${Math.round(p.x)},${Math.round(p.z)}`; nodes.set(k, [...nodes.get(k) ?? [], { ...e, p, past: e.r.points.at(last ? -1 : 0)[0], u: unit(p, q), half: e.r.wide ? e.r.wide.at(last ? -1 : 0)[1] : e.r.halfM }]) }
+    for (const arms of nodes.values()) for (const [i, a] of arms.entries()) for (const b of arms.slice(i + 1)) {
+      if (a.r.cls !== b.r.cls || a.r.oneway !== b.r.oneway || a.u[0] * b.u[0] + a.u[1] * b.u[1] > -0.95 || !own(a.past)) continue
+      const arm = arms.filter((c) => c !== a && c !== b && c.u[0] * a.u[0] + c.u[1] * a.u[1] > -0.94 && Math.abs(c.u[0] * a.u[0] + c.u[1] * a.u[1]) > 0.94)
+      if (!arm.length && Math.abs(a.half - b.half) > STEP_M) add('street-step', a.p.x, a.p.z, Math.abs(a.half - b.half) * 2, `a street of class ${a.r.cls} is ${(a.half * 2).toFixed(1)} m wide on one side of a joint and ${(b.half * 2).toFixed(1)} m on the other`)
+    }
+    for (const e of near) if (e.r.bridge && e.r.cls <= 5) for (const o of near) {
+      if (o === e || (o.r.bridge && o.r.cls <= e.r.cls) || [o.pts[0], o.pts.at(-1)].some((p) => [e.pts[0], e.pts.at(-1)].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 12))) continue
+      for (let i = 1; i < e.pts.length; i++) for (let j = 1; j < o.pts.length; j++) {
+        const hit = meet(e.pts[i - 1], e.pts[i], o.pts[j - 1], o.pts[j])
+        if (!hit || !own(e.r.from + (e.r.to - e.r.from) / 2)) continue
+        const ys = over(streets, hit.x, hit.z).map((h) => h.y), gap = Math.max(...ys) - Math.min(...ys)
+        if (ys.length && gap < LOW_M) add('bridge-low', hit.x, hit.z, LOW_M - gap, `a bridge of class ${e.r.cls} lies ${gap.toFixed(1)} m over a street of class ${o.r.cls}`)
+      }
+    }
   }
 
   function planned() {
@@ -134,6 +161,8 @@ function cut(t, at) {
   }
   return out.length === 2 ? out : null
 }
+/** Direction of the longest side. */
+const turnOf = (t) => (t.turn ??= [0, 1, 2].map((i) => { const a = t.p[i], b = t.p[(i + 1) % 3], n = Math.hypot(b[0] - a[0], b[2] - a[2]); return [(b[0] - a[0]) / (n || 1), (b[2] - a[2]) / (n || 1), n] }).sort((a, b) => b[2] - a[2])[0])
 const middle = (p) => [0, 1, 2].map((i) => (p[0][i] + p[1][i] + p[2][i]) / 3), middleOf = (p) => ({ x: p.reduce((s, q) => s + q.x, 0) / p.length, z: p.reduce((s, q) => s + q.z, 0) / p.length })
 function weights([a, b, c], x, z) {
   const n = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
@@ -150,4 +179,10 @@ function along(pts, d) {
 }
 /** The next piece of the same street is no cause for a gap. */
 const straightOn = (pts, [a, b]) => [pts[0], pts[pts.length - 1]].some((p) => [a, b].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.7)) && Math.abs(unit(a, b)[0] * unit(pts[0], pts[pts.length - 1])[0] + unit(a, b)[1] * unit(pts[0], pts[pts.length - 1])[1]) > 0.9
+function meet(a, b, c, d) {
+  const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z, n = rx * sz - rz * sx
+  if (Math.abs(n) < 1e-6) return null
+  const t = ((c.x - a.x) * sz - (c.z - a.z) * sx) / n, u = ((c.x - a.x) * rz - (c.z - a.z) * rx) / n
+  return t < 0 || t > 1 || u < 0 || u > 1 ? null : { x: a.x + rx * t, z: a.z + rz * t }
+}
 const unit = (a, b) => { const n = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / n, (b.z - a.z) / n] }

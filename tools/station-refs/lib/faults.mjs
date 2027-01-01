@@ -46,6 +46,8 @@ export const FAULTS = [
   { id: 'House in the air or in the water', kinds: ['house-in-air', 'house-in-water'], stop: 'gate', by: 'inspector', from: '#523 #614', metres: capped(10) },
   { id: 'House in a street', kinds: ['house-on-street'], stop: 'gate', by: 'inspector; legtowns.py moves it first', from: '#614 #642', metres: capped(3), most: 'P1' },
   { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), review: 'Check the building foundation and local ground.' },
+  { id: 'Street that changes its width at a joint', kinds: ['street-step'], stop: 'gate', by: 'inspector (lib/roadPaint.mjs)', from: 'road marks', metres: capped(3), most: 'P2' },
+  { id: 'Bridge through the street under it', kinds: ['bridge-low'], stop: 'gate', by: 'inspector (lib/roadPaint.mjs)', from: 'road marks', metres: capped(10), most: 'P1' },
   { id: 'Road mark in the air, or two in one place', kinds: ['mark-floats', 'mark-doubled'], stop: 'gate', by: 'inspector (lib/roadPaint.mjs)', from: 'road marks', metres: capped(0.5), most: 'P2' },
   { id: 'Road mark that misses, or a line that breaks off or jumps aside', kinds: ['mark-missing', 'mark-broken', 'line-broken'], stop: 'gate', by: 'inspector (lib/roadPaint.mjs)', from: 'road marks', metres: capped(0.5), most: 'P2' },
   { id: 'Edge line across another street', kinds: ['line-across-street'], stop: 'gate', by: 'inspector (lib/roadPaint.mjs)', from: 'road marks', metres: capped(0.5), most: 'P2' },

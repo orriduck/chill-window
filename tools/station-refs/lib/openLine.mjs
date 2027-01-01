@@ -95,6 +95,8 @@ export const KINDS = {
   'house-in-land': { weight: 5, most: 10, size: 'm deep' },
   'house-in-water': { weight: 25, most: 4, size: 'corners' },
   'house-on-street': { weight: 8, most: 10, size: 'm deep' },
+  'street-step': { weight: 2, most: 8, size: 'm wider' },
+  'bridge-low': { weight: 8, most: 4, size: 'm too low' },
   'mark-floats': { weight: 1, most: 1, size: 'mark' },
   'mark-doubled': { weight: 1, most: 1, size: 'mark' },
   'mark-broken': { weight: 0.2, most: 20, size: 'm or pieces' },
