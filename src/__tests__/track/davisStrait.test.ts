@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest'
+import { Matrix4, Vector3 } from 'three/webgpu'
+import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, sampleGlobalLocation } from '../../world/GlobalRailNetwork'
+import { sampleBorderCrossingAtS } from '../../world/borderCrossing'
+import { isStationOpen } from '../../world/openStations'
+import { crossingMatrices } from '../../world/polar/DavisCrossing'
+import { computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, WorldSpline } from '../../world/WorldSpline'
+
+const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'qikiqtarjuaq')!
+const seam = 275986
+const map = (m: number) => crossingMatrices(new WorldSpline(leg.startS + m), leg.startS, m)
+const at = (frame: Matrix4, x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(frame)
+
+it('keeps the customs and elevated platforms closed, level and aligned with both tracks', () => {
+  for (const [index, s, y] of [[leg.fromStationIndex, leg.startS, 12], [leg.toStationIndex, leg.endS, 26]]) {
+    expect(isStationOpen(index)).toBe(false)
+    for (const d of [-196, -94, 0, 8]) {
+      expect(evaluateElevation(s + d)).toBe(y)
+      expect(evaluateTrack2LateralOffset(s + d)).toBeCloseTo(4.2)
+    }
+  }
+  const west = map(0), east = map(leg.lengthM)
+  expect(at(west.get('customs')![0], 0, 0, -102).distanceTo(at(west.get('fence')![0], 0, 0, 0))).toBeLessThan(0.01)
+  expect(at(east.get('station')![0], 0, 0, -108).distanceTo(at(east.get('span')![0], 0, 0, 12))).toBeLessThan(0.01)
+  expect(at(east.get('lot')![0], 9.9, -9.94, 20.76).y).toBeCloseTo(16.06)
+})
+
+it('changes country and opens the breaker at the silver joint between the two glazes in either direction', () => {
+  for (const s of [leg.startS + seam, leg.startS + seam + GLOBAL_LOOP_LENGTH_M]) {
+    expect(sampleGlobalLocation(s - 1)).toMatchObject({ activeCountry: 'Canada', ianaTimeZone: 'America/Iqaluit' })
+    const here = sampleGlobalLocation(s)
+    expect(here).toMatchObject({ activeCountry: 'Greenland', ianaTimeZone: 'America/Nuuk' })
+    expect(here.lat).toBeCloseTo(67.35866667, 6)
+    expect(here.lon).toBeCloseTo(-57.87252778, 6)
+    for (const dir of [1, -1] as const) {
+      expect(sampleBorderCrossingAtS(s - dir * 121, dir).powerFactor).toBe(1)
+      expect(sampleBorderCrossingAtS(s, dir).powerFactor).toBe(0)
+      expect(sampleBorderCrossingAtS(s + dir * 121, dir).powerFactor).toBe(1)
+    }
+  }
+  const parts = map(seam), ring = parts.get('seam')![0]
+  for (const [part, end] of [['maple', 12], ['sun', -12]] as const) {
+    expect(at(ring, 0, 0, end).distanceTo(at(parts.get(part)![0], 0, 0, -end / 4))).toBeLessThan(0.002)
+  }
+})
+
+it('meets the curved island decks at both ends and keeps the bore under the sea', () => {
+  for (const side of [-1, 1]) {
+    const tip = seam + side * (9996 + 1950)
+    const line = new WorldSpline(leg.startS + tip)
+    const island = crossingMatrices(line, leg.startS, tip).get('island')![0]
+    let worst = 0
+    for (let run = 0; run <= 780; run += 2) {
+      const m = tip - side * run * 2.5
+      const p = line.sampleLocal(leg.startS + m)
+      const target = p.pos.clone().addScaledVector(p.flatRight, 2.1)
+      const f = run < 60 ? run * run / 120 : run > 720 ? 720 - (780 - run) ** 2 / 120 : run - 30
+      const centre = at(island, -12 * Math.cos(Math.PI * run / 780), 16.63 - 0.035 * f, 390 - run)
+      worst = Math.max(worst, centre.distanceTo(target))
+    }
+    expect(worst).toBeLessThan(0.25)
+  }
+  let grade = 0
+  for (let m = seam - 14000; m <= seam + 14000; m += 4) {
+    const s = leg.startS + m
+    grade = Math.max(grade, Math.abs(evaluateElevation(s + 4) - evaluateElevation(s)) / 4)
+    if (Math.abs(m - seam) <= 9996) {
+      expect(computeTunnelStyle(s)).toBe('subsea')
+      expect(evaluateElevation(s)).toBeLessThan(-8.5)
+    }
+  }
+  expect(grade).toBeLessThan(0.01401)
+})

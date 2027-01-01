@@ -1,3 +1,6 @@
+import { DavisCrossing } from './polar/DavisCrossing'
+import { borderM, davisMetres, lengthM as davisLength } from './polar/davisRoute'
+import { HALF_BORE, VAULT } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
 import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, type Steps } from '../core/slicedWork'
@@ -463,6 +466,10 @@ export class WorldStreamer {
 
   /** The lake, the sea or the general water level around the train. */
   private readonly waterMesh: THREE.Mesh
+  private readonly davis: DavisCrossing | null
+  private readonly trench = uniform(new THREE.Vector4(0, 0, 1, 0))
+  private trenchWater?: THREE.MeshBasicNodeMaterial
+  private openWater?: THREE.Material | THREE.Material[]
   private readonly shoreMap = new ShoreMap(() => this.shoreSources())
   private readonly shoreDressing: ShoreDressing
   private readonly shoreFocus = new THREE.Vector3()
@@ -582,6 +589,8 @@ export class WorldStreamer {
   ) {
     this.spline = spline
     this.assets = assets ?? null
+    this.davis = assets ? new DavisCrossing(assets) : null
+    if (this.davis) this.group.add(this.davis.group)
     this.terrainArraySize = options?.terrainArraySize
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
@@ -1330,6 +1339,26 @@ export class WorldStreamer {
     return mat
   }
 
+  /** Clip the open sheet inside the two armoured trenches without changing the shared water shader. */
+  private updateTrench(s: number, m: number): void {
+    const portal = borderM + Math.sign(m - borderM) * (HALF_BORE + VAULT)
+    if (Math.abs(m - portal) > 4000) {
+      if (this.openWater) this.waterMesh.material = this.openWater
+      return
+    }
+    if (!this.trenchWater) {
+      this.openWater = this.waterMesh.material
+      const mat = this.trenchWater = (this.openWater as THREE.MeshBasicNodeMaterial).clone()
+      const rel = positionWorld.xz.sub(this.trench.xy)
+      const along = rel.dot(this.trench.zw)
+      const across = rel.x.mul(this.trench.w).sub(rel.y.mul(this.trench.z))
+      mat.maskNode = abs(along).greaterThan(195).or(abs(across).greaterThan(8))
+    }
+    this.waterMesh.material = this.trenchWater
+    const p = this.spline.sampleLocal(s - m + portal)
+    this.trench.value.set(p.pos.x + p.flatRight.x * DOUBLE_TRACK_CENTER_LAT_M, p.pos.z + p.flatRight.z * DOUBLE_TRACK_CENTER_LAT_M, p.tangent.x, p.tangent.z)
+  }
+
   private createWaterMesh(): THREE.Mesh {
     const mesh = waterMesh(openWaterGeometry(5400), 'lake', 'FjordWaterPlane')
     mesh.frustumCulled = false
@@ -1828,6 +1857,7 @@ export class WorldStreamer {
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
+    this.davis?.update(this.spline, trainS)
     if (this.assets && this.regionAssets && (!Number.isFinite(this.lastRegionModelCheckS) || Math.abs(trainS - this.lastRegionModelCheckS) >= 500)) {
       this.lastRegionModelCheckS = trainS
       for (const regionId of this.regionAssets.getStats().wantedRegions) {
@@ -1962,6 +1992,13 @@ export class WorldStreamer {
       this.waterMesh.position.y = lake === null ? waterY : evaluateElevation(legScapeStopS(trainS)) + lake
       this.uWaterActive.value = lake === null ? 0 : 1
     }
+    const davisM = davisMetres(trainS)
+    if (davisM >= 0 && davisM <= davisLength) {
+      this.waterMesh.visible = true
+      this.waterMesh.position.y = 0
+      this.uWaterActive.value = 1
+    }
+    this.updateTrench(trainS, davisM)
     this.uWaterY.value = this.waterMesh.position.y
     const measured = legLineAt(trainS, 1)?.line, kind: WaterKind = lake != null
       ? measuredLineWaterKind(measured)
@@ -2724,7 +2761,8 @@ export class WorldStreamer {
     // 1. Corridor terrain & ballast are globally pooled in `pooledPropsGroup` (2 draw calls total!)
     // 2. Trackbed bridges (Stone-Arch Viaduct, Steel Warren Truss Bridge, or Cable-Stayed Rail Bridge)
     const isBridge = midSample.viaductFactor > 0.35
-    if (isBridge) {
+    const davis = getLegAtDistance(midSample.s).leg.fromStationId === 'qikiqtarjuaq'
+    if (isBridge && !davis) {
       const bridge =
         midSample.bridgeVariant === 'cable-stayed'
           ? buildCableStayedBridge(samples, this.structureMats, this.assets)
@@ -2740,7 +2778,7 @@ export class WorldStreamer {
     const hasTunnel = samples.some((sp) => sp.tunnelFactor > 0.32)
     let hasSubseaTunnel = false
     let isTunnelPortalChunk = false
-    if (hasTunnel && !this.spline.portland?.hall(midSample.s)) {
+    if (hasTunnel && !davis && !this.spline.portland?.hall(midSample.s)) {
       const isSubseaTunnel = samples.some((sp) => sp.tunnelStyle === 'subsea')
       hasSubseaTunnel = isSubseaTunnel
       isTunnelPortalChunk = samples.some((sp) => sp.tunnelFactor < 0.45)
@@ -2778,7 +2816,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    const hasMeasuredScenery = Boolean(this.spline.portland) || legLineAt(midSample.s, 0) !== null
+    const hasMeasuredScenery = davis || Boolean(this.spline.portland) || legLineAt(midSample.s, 0) !== null
 
     if (!this.spline.bostonDeparture && !hasMeasuredScenery && !isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.unifiedSurface.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
@@ -3335,6 +3373,8 @@ export class WorldStreamer {
     this.disposed = true
     this.shoreMap.dispose()
     this.shoreDressing.dispose()
+    this.davis?.dispose()
+    this.trenchWater?.dispose()
     this.waterMesh.geometry.dispose()
     this.waterTowns?.dispose()
     this.waterTowns = null

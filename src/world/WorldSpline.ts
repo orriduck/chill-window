@@ -1,3 +1,5 @@
+import { davisBend, davisRail, ease } from './polar/davisDesign'
+import { borderM, davisMetres, lengthM as davisLength } from './polar/davisRoute'
 import { TERRAIN_LATERAL_OFFSETS } from './terrainColumns'
 import * as THREE from 'three/webgpu'
 import { advanceApproach, approachBend, approachHeight } from './boston/ProvidenceApproach'
@@ -495,6 +497,8 @@ function softBoundCurvature(raw: number): number {
  * own, with a bias that bends it away from the inbound line.
  */
 function evaluateLineCurvature(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -340 && m <= davisLength + 340) return davisBend(m, borderM)
   const g = approachBend(s % GLOBAL_LOOP_LENGTH_M) ?? evaluateBaseCurvature(s)
   const real = realTrackCurvatureAt(s)
   return real ? g + (real.k - g) * real.w : g
@@ -535,6 +539,12 @@ export function evaluateSurveyLift(s: number): number {
 
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -300 && m <= davisLength + 320) return davisRail(m, davisLength, borderM)
+  if (m > -3500 && m < davisLength + 3500) {
+    const w = ease(320, 3500, Math.max(-m, m - davisLength))
+    return davisRail(m, davisLength, borderM) * (1 - w) + evaluateBaseElevation(s) * w
+  }
   const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)
   const own = () => approachHeight(s % GLOBAL_LOOP_LENGTH_M, surveyedElevation(s, evaluateBaseElevation))
   if (!f) return own()

@@ -574,6 +574,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (low > lakeClamp.thresh) return undefined
     return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
+  // The large coastal rings and the small southeast inlet at Sisimiut share
+  // the Davis Strait sea plane. Inland ponds still follow their local banks.
+  if (id === 'sisimiut' || id === 'qikiqtarjuaq') {
+    const tide = -net.GLOBAL_STATIONS[stationIdx - 1].elevationM
+    placer.waterLevel = w => w.a1 - w.a0 > 4000 ||
+      (id === 'sisimiut' && w.l1 < -2100) ? tide : undefined
+  }
   // The Saguenay and St Lawrence share a tide datum. Lac de l’Anse à l’Eau
   // (OSM way 105660023) sits on a separate 25 m shelf above the approach bore.
   if (id === 'tadoussac') placer.waterLevel = (w) => {

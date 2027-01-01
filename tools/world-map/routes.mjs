@@ -155,6 +155,7 @@ export function downeaster(from) {
     .map(([, lat, lon]) => [lon, lat])
 }
 
+const davis = JSON.parse(readFileSync(new URL('../station-refs/lines/qikiqtarjuaq-sisimiut.json', import.meta.url)))
 const RIDDEN = JSON.parse(readFileSync(new URL('../station-refs/rideWays.json', import.meta.url)))
 
 /** `measured`: the legs that the game has surveyed. */
@@ -167,6 +168,7 @@ export function legRoutes(dir, stations, legs, measured) {
   return legs.map((leg, i) => {
     const n = stations.length, from = stations[leg.fromStationIndex], to = stations[leg.toStationIndex], a = spot(from), b = spot(to)
     if (['boston-south', 'portland-me', 'freeport'].includes(from.id)) return { source: 'ridden', points: downeaster(from.id) }
+    if (from.id === davis.from && to.id === davis.to) return { source: 'proposed', points: davis.trace.via.map(([lat, lon]) => [lon, lat]) }
     const line = measured.find((l) => l.from === from.id && l.to === to.id), ridden = RIDDEN[line?.id]
     if (ridden) return { source: 'ridden', points: [a, ...ridden.map(([lat, lon]) => [lon, lat]), b] }
     const traced = traceOf(trace, stations, leg)

@@ -180,3 +180,7 @@ The Port-Cartier loading portrait adapts [Port Cartier 2.jpg](https://commons.wi
 [Survey and sources](docs/landscape/areas/port-cartier-sept-iles.md) for the proposed bay connection, Cartier departure and QNS&L passenger branch. [OpenStreetMap](https://www.openstreetmap.org/copyright) via Geofabrik Québec supplies track, streets, buildings and coastline (ODbL 1.0). [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) provide relative relief. [Tshiuetin’s accessibility report](https://www.tshiuetin.net/wp-content/uploads/2025/05/tshiuetin-rail-transportation-multi-year-accessibility-plan-progress-report-3-2025-05-15.pdf) and [William Davies’ yard photograph](https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg) inform the station. No source photograph is redistributed.
 
 The Sept-Îles loading portrait adapts William Davies’ [Tshiuetin at Sept Iles.jpg](https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The painting reimagines the departure for Schefferville in evening rain.
+
+### Davis Strait (2027-01-01)
+
+[Qikiqtarjuaq and Sisimiut survey, design and sources](docs/landscape/areas/qikiqtarjuaq-sisimiut.md) covers the OpenStreetMap shoreline and airport checks, Terrain Tiles relief, border point 37 and the proposed bridge, artificial islands and submerged tube. The crossing reuses the polar and Greenland station kits.

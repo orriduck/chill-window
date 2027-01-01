@@ -1,4 +1,16 @@
 {
+  "qikiqtarjuaq": {
+    "lat": 67.56518,
+    "lon": -64.0173261,
+    "travelBearingDeg": 0,
+    "note": "Proposed customs stop north of town, heading into the channel west of the ridge."
+  },
+  "sisimiut": {
+    "lat": 66.9366488,
+    "lon": -53.6769466,
+    "travelBearingDeg": 80,
+    "note": "Proposed elevated stop south of the harbour, 94 m beyond the centre of the hall."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

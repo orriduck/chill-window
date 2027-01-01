@@ -1,3 +1,4 @@
+import { DAVIS_WAY, DAVIS_BORDER, DAVIS_LENGTH, WEST_RAIL, EAST_RAIL, davisLocation, davisStructures } from './polar/davisDesign'
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
@@ -200,6 +201,8 @@ export interface GlobalLegSpec {
  */
 export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
+  // Both polar kits have separate side platforms at the normal 4.2 m centres.
+  if (['qikiqtarjuaq', 'sisimiut'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
   // The port service road runs along the south (right) rail shoulder.
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
@@ -1441,7 +1444,20 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     trunk: 'Québec North Shore and Labrador',
     inKind: 'wilderness-overland'
   },
-  { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
+  {
+    id: 'qikiqtarjuaq', name: 'Qikiqtarjuaq', country: 'Canada',
+    lat: DAVIS_WAY[0][1], lon: DAVIS_WAY[0][2], elevM: WEST_RAIL,
+    tz: -5, iana: 'America/Iqaluit', profile: 'north-atlantic', region: 'north-atlantic',
+    tier: 'regional', inKind: 'wilderness-overland', operator: 'Polar Corridor (proposed)'
+  },
+  {
+    id: 'sisimiut', name: 'Sisimiut', country: 'Greenland',
+    lat: DAVIS_WAY[7][1], lon: DAVIS_WAY[7][2], elevM: EAST_RAIL,
+    tz: -2, iana: 'America/Nuuk', profile: 'north-atlantic', region: 'north-atlantic',
+    tier: 'regional', inKind: 'subsea-tunnel', operator: 'Polar Corridor (proposed)',
+    specialLink: 'Davis Strait Crossing'
+  },
+  { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'wilderness-overland', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
   { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
@@ -1755,7 +1771,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const sceneryM = fromRow.id === 'boston-south' ? 176435
       : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
-    const legM = measuredLegM(fromRow.id, toRow.id)
+    const davis = fromRow.id === 'qikiqtarjuaq' && toRow.id === 'sisimiut'
+    const legM = davis ? DAVIS_LENGTH : measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M
     const startS = cumulativeDistancesM[i]
     const endS = startS + lengthM
@@ -1764,7 +1781,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
     const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal, toRow.inSegments)
     // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
-    const structs = hasDepartureProfile(fromRow.id)
+    const structs = davis ? davisStructures(lengthM, DAVIS_BORDER) : hasDepartureProfile(fromRow.id)
       ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, segments: [] as readonly LegSegmentSpec[], snowShedRangeInLeg: null, levelCrossingLocalS: null }
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }
@@ -2247,8 +2264,9 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
   const prevStation = GLOBAL_STATIONS[leg.fromStationIndex]
   const nextStation = GLOBAL_STATIONS[leg.toStationIndex]
 
-  const lat = lerp(prevStation.latDeg, nextStation.latDeg, legProgress)
-  const lon = interpolateLongitude(prevStation.lonDeg, nextStation.lonDeg, legProgress)
+  const point = leg.fromStationId === 'qikiqtarjuaq' ? davisLocation(localS, leg.lengthM) : null
+  const lat = point?.lat ?? lerp(prevStation.latDeg, nextStation.latDeg, legProgress)
+  const lon = point?.lon ?? interpolateLongitude(prevStation.lonDeg, nextStation.lonDeg, legProgress)
 
   const distToPrev = localS
   const distToNext = leg.lengthM - localS
