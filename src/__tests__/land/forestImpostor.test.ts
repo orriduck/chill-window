@@ -1,11 +1,38 @@
 import { expect, it } from 'vitest'
-import { BufferGeometry, Float32BufferAttribute, IndirectStorageBufferAttribute } from 'three/webgpu'
+import { BufferGeometry, Color, Float32BufferAttribute, IndirectStorageBufferAttribute, type InstancedMesh, type MeshStandardNodeMaterial } from 'three/webgpu'
 import { impostorHalfWidth, simplifyImpostorCard } from '../../world/treejs/TreeJsForestLayer'
 import { ForestLodSystem } from '../../world/ForestLodSystem'
 import { getGlobalStationById } from '../../world/GlobalRailNetwork'
 import { WorldSpline } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { snapshotInstances, classifyTree } from '../support/vegetationRig'
+
+it('keeps evergreen pigments independent of a bright pink horizon and lets scene fog tint the lit crown', () => {
+  const s = getGlobalStationById('sargans').stationDistanceM
+  const spline = new WorldSpline(s)
+  const forest = new ForestLodSystem(spline)
+  try {
+    const pigments = (sky: string) => {
+      forest.update(s, 0, 0, spline.sampleLocal(s).pos, new Color(sky))
+      return ['nordic-spruce', 'scots-pine', 'tundra-pine'].map(id => {
+        const tree = forest.group.getObjectByName(`ForestFarImp_${id}`) as InstancedMesh
+        const material = tree.material as MeshStandardNodeMaterial
+        expect(material.fog).toBe(true)
+        const colours = new Map<number, Color>()
+        material.colorNode!.traverse(node => {
+          if ('value' in node && node.value instanceof Color) colours.set(node.value.getHex(), node.value.clone())
+        })
+        expect([...colours.values()].some(({ r, g, b }) =>
+          g > 2 * r && g > 1.25 * b && g > 0.03 && g < 0.2
+        )).toBe(true)
+        return [...colours.keys()]
+      })
+    }
+    expect(pigments('#ffbdcd')).toEqual(pigments('#c2dcf0'))
+  } finally {
+    forest.dispose()
+  }
+})
 
 it('keeps the widest branch inside the trimmed card at every viewing angle', () => {
   const center = [5, 10, -4]

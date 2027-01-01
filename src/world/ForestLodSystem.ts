@@ -34,6 +34,7 @@ import { tslNoise2D } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
+import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { legScapeCover, RIVER_BARE_M } from './legScape'
@@ -690,12 +691,10 @@ export class ForestLodSystem {
   private readonly uFocusPos = uniform(new THREE.Vector3())
   // The canopy shadow box: xy = its centre on the track (scene xz), zw = the track direction there
   private readonly uShadowTrack = uniform(new THREE.Vector4(0, 0, 0, 1))
-  private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
   private readonly uSunDir = uniform(new THREE.Vector3(0.55, 0.35, 0.62).normalize())
   private readonly uSunColor = uniform(new THREE.Color('#ffe5b4'))
   private readonly uDaylight = uniform(0.85)
   private readonly uFoliageSoftness: THREE.UniformNode<'float', number>
-  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
   private builtUpVersion = stationKitBuiltUpVersion()
@@ -738,7 +737,6 @@ export class ForestLodSystem {
     this.surface = surface ?? new UnifiedWorldSurface(spline)
     this.group.name = 'ForestLodSystem'
     this.uFoliageSoftness = renderUniforms?.uFoliageSoftness ?? uniform(0.0)
-    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
 
     for (let i = 0; i < SPECIES_LIST.length; i++) {
       const spec = SPECIES_LIST[i]
@@ -881,7 +879,7 @@ export class ForestLodSystem {
     const makeCanopyMaterial = (tier: 'near' | 'mid' | 'far') => {
       const mat = new THREE.MeshStandardNodeMaterial({
         side: THREE.DoubleSide,
-        roughness: 0.88,
+        roughness: tier === 'far' ? 1 : 0.88,
         metalness: 0.0,
         envMapIntensity: 0.58,
         alphaTest: tier === 'far' ? 0.22 : 0.28
@@ -905,7 +903,12 @@ export class ForestLodSystem {
       const crownSeedXZ = anchoredXZ(crownOriginWorld.xz)
       const crownOffsetWorld = positionWorld.sub(crownOriginWorld)
       const crownRadialFrac = crownOffsetWorld.length().div(float(Math.max(1.0, spec.radiusM))).clamp(0.0, 1.0)
-      const domeVecWorld = crownOffsetWorld
+      // A single billboard has no depth. Restore the front of the crown so
+      // its upper half doesn't face straight up and catch the whole sky.
+      const crownSurface = tier === 'far'
+        ? crownOffsetWorld.add(cameraPosition.sub(crownOriginWorld).normalize().mul(spec.radiusM))
+        : crownOffsetWorld
+      const domeVecWorld = crownSurface
         .add(vec3(float(0.0), float(spec.heightM * 0.16), float(0.0)))
         .normalize()
       // Travelling world-space wind-gust wave subtly ripples canopy normals & sunlit highlight sheen
@@ -944,9 +947,9 @@ export class ForestLodSystem {
       const groveHue = tslNoise2D(worldXZ().mul(0.028))
       const tipGrad = float(1.0).sub(uv().y)
       const tipCol = mix(color(spec.leafTipHex), color(spec.leafAltHex), instHue.mul(0.72).add(groveHue.mul(0.28)))
-      const gradCol = mix(color(spec.leafBaseHex), tipCol, tipGrad.mul(0.58).add(instHue.mul(0.24)).add(0.18))
-        .mul(mix(float(0.84), float(1.16), instVal))
-        .mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
+      const leafHeight = tipGrad.mul(0.58).add(instHue.mul(0.24)).add(0.18)
+      const leafTint = mix(float(0.84), float(1.16), instVal).mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
+      const gradCol = mix(color(spec.leafBaseHex), tipCol, leafHeight).mul(leafTint)
 
       const dist = positionWorld.xz.sub(this.uFocusPos.xz).length()
       const ign = tslScreenIgn()
@@ -999,6 +1002,15 @@ export class ForestLodSystem {
         baseCol = gradCol.mul(canopyAO)
       }
 
+      // The horizon also draws maple and birch among the spruce. Their maps
+      // and pigments both contain autumn colour, unlike the seasonal tree.js
+      // crowns. Keep the card silhouette and use the fall pigment only in fall.
+      if (tier === 'far' && (spec.id === 'autumn-maple' || spec.id === 'silver-birch')) {
+        const summer = mix(color('#244323'), color('#4b7139'), leafHeight).mul(leafTint).mul(canopyAO)
+        const fade = smoothstep(float(FOREST_LOD_THRESHOLDS.farFadeInStartM), float(FOREST_LOD_THRESHOLDS.farFadeInEndM), dist)
+        baseCol = mix(baseCol, summer, fade.mul(float(1).sub(SEASON_UNIFORMS.uColour)))
+      }
+
       // Cohesive 3D crown lighting identical across Near/Mid/Far so LOD handoffs are visually invisible!
       const sunDot = windDomeWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.32), float(0.70), sunDot).mul(this.uDaylight)
@@ -1032,31 +1044,9 @@ export class ForestLodSystem {
         .mul(spec.snowRetention)
         .clamp(0.0, 0.54)
       const snowShaded = mix(color('#cfe0f2'), color('#f5f9ff'), sunlitFac.mul(0.62).add(topLitFac.mul(0.38)))
-      let finalCol = mix(baseCol, snowShaded, upSnow)
-
-      // Smooth cool alpine Rayleigh atmospheric perspective & silhouette contrast softening on Mid & Far tiers
-      // (transforms distant conifers from dark cutouts into rich, layered, painterly blue-green alpine forests!)
-      if (tier !== 'near') {
-        const camD = fragCamDist
-        const baseAerial = smoothstep(
-          float(tier === 'mid' ? 160.0 : 240.0),
-          float(tier === 'mid' ? 980.0 : 1320.0),
-          camD
-        )
-        const zoomLift = localFoliageSoftness
-          .mul(smoothstep(float(90.0), float(440.0), camD))
-          .mul(tier === 'mid' ? 0.24 : 0.34)
-        const aerial = baseAerial
-          .mul(tier === 'mid' ? 0.28 : 0.42)
-          .add(zoomLift)
-          .add(this.uAerialHazeBoost.mul(0.08).mul(smoothstep(float(140.0), float(620.0), camD)))
-          .mul(mix(float(0.32), float(1.0), this.uDaylight))
-          .clamp(0.0, tier === 'mid' ? 0.46 : 0.60)
-        const alpineMistTint = mix(color('#6b8ba6'), this.uSkyHorizon, float(0.30))
-        finalCol = mix(finalCol, alpineMistTint, aerial)
-      }
-
-      mat.colorNode = finalCol
+      // Atmosphere applies distance and height fog to the lit crown. Mixing sky
+      // into albedo first lights the haze twice and bleaches the horizon cards.
+      mat.colorNode = mix(baseCol, snowShaded, upSnow)
 
       // Dual-lobe sun-aligned subsurface back-scattering:
       // broad thin-leaf wrap scatter + tight golden rim glow through backlit outer boughs!
@@ -1071,9 +1061,9 @@ export class ForestLodSystem {
         .mul(float(1.0).sub(upSnow.mul(0.82)))
         .mul(this.uDaylight)
         .mul(float(spec.translucencyWeight))
-      mat.emissiveNode = color(spec.translucencyHex)
-        .rgb.mul(this.uSunColor.rgb)
-        .mul(sssGlow.mul(tier === 'far' ? 0.40 : 0.68))
+      // A distant card represents an entire crown, not one translucent leaf.
+      const scatter = tier === 'far' ? baseCol : color(spec.translucencyHex).rgb.mul(0.68)
+      mat.emissiveNode = scatter.mul(this.uSunColor.rgb).mul(sssGlow)
 
       if (tier === 'near') {
         mat.positionNode = windSwayed
@@ -1402,7 +1392,7 @@ export class ForestLodSystem {
     elapsed: number,
     snowCover: number,
     focusPos: THREE.Vector3,
-    skyHorizon: THREE.Color,
+    _skyHorizon: THREE.Color,
     sunDir?: THREE.Vector3,
     sunColor?: THREE.Color,
     daylightFactor?: number,
@@ -1412,7 +1402,6 @@ export class ForestLodSystem {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
     this.uFocusPos.value.copy(focusPos)
-    this.uSkyHorizon.value.copy(skyHorizon)
     if (sunDir) this.uSunDir.value.copy(sunDir).normalize()
     if (sunColor) this.uSunColor.value.copy(sunColor)
     if (typeof daylightFactor === 'number') this.uDaylight.value = daylightFactor
