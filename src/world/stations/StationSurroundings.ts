@@ -90,6 +90,7 @@ import { type YardTrainBinder, type YardTrainCar, placeYardTrains } from './yard
 import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTrackGraph'
 import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
+import { sidingDeckAt } from '../crossings'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import {
@@ -678,6 +679,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const w = path(x, z)
       return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
+  }
+  if (stationId === 'rochester') placer.sidingDeck = (along, left) => {
+    const over = sidingDeckAt(stopS + along, left)
+    return over === 'water' ? 'separate' : over === 'under' ? 'shared' : undefined
   }
   if (side?.viaduct) placer.deckY = viaductDeck(side, placer)
   return placer

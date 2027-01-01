@@ -140,8 +140,16 @@ def bake(name, inbound, start, end, expected):
         raise ValueError(f"{name}: check the road tunnels {tunnels}")
     first, raw, wide = lc.encode(rows, 0)
     yards = [[round(c["s"], 1), -1] for c, _ in rows]
+    # Left edge of the common deck, including the outer mapped siding
+    # and its shoulder. North Clinton also carries the station apron.
+    edge = {"North Plymouth Avenue": 12, "State Street": 13, "Mill Street": 16,
+            "Brown's Race": 21, "Genesee River": 21, "Saint Paul Street": 17,
+            "North Clinton Avenue": 33, "Joseph Avenue": 26, "Ormond Street": 19,
+            "Hudson Avenue": 16, "North Street": 14}
+    decks = [[round(c["s"], 1), edge[c["way"]["name"]]] for c, _ in rows]
     patch = (f"  firstM: {first}, alongM: {lc.UNIT_M},\n"
              f"  data: '{base64.b64encode(raw).decode()}',\n"
+             f"  yardDecks: {json.dumps(decks)},\n"
              f"  yards: {json.dumps(yards)},\n"
              f"  wideSpans: {json.dumps(wide)},\n")
     path = output(name, "crossings")

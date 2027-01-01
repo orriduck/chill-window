@@ -199,6 +199,8 @@ export interface KitPlacer {
   railY?(x: number, z: number, ga: number): number | undefined
   /** Rail top on the deck of a viaduct at line coordinates [along, left], undefined beside it. */
   deckY?(along: number, left: number): number | undefined
+  /** A siding shares a road underpass or needs its own deck beside a river truss. */
+  sidingDeck?(along: number, left: number): 'shared' | 'separate' | undefined
   /** Beside a surveyed line: its rail top, metres to its left, how far the measured ground stands over the rail, and whether the line is in a cover. */
   surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
   /** Level of a mapped river at station coordinates. */
@@ -5249,6 +5251,18 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const free = freePart(rawPts)
     if (!free) continue
     const pts = !rg.surfaceSurvey && minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(free.pts, 1.6) : free.pts, rise = elev.edgeDyAt[ei], whole = polylineLen2D(rawPts)
+    // The two Inner Loop decks span State Street. Measure the five-metre
+    // rise at the approaches so neither deck dips into the cut below.
+    let innerLoopHeight: RibbonPath['heightAt']
+    if (kit.id === 'rochester' && isBridge && rise && dec.cls === 0 &&
+        pts.every(([a, l]) => a >= -812 && a <= -772 && l >= -89 && l <= -77)) {
+      const head = ([a, l]: [number, number], distance: number) => {
+        const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+        return kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + rise(distance, whole)
+      }
+      const start = head(pts[0], 0), end = head(pts[pts.length - 1], whole)
+      innerLoopHeight = (s, length) => start + (end - start) * s / length
+    }
     const isDenver20th = kit.id === 'denver-union' && dec.cls === 3 && !isBridge && dec.layer === 0 &&
       pts.some((p, i) => {
         if (i === 0) return false
@@ -5289,7 +5303,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       isRailBridge,
       surveyed: surfaces.edges.has(ei) || isDenver20th,
       gradeKnots:surfaces.knots.get(ei)?.map(s=>s-(free.pts===rawPts?0:free.fromM)),
-      heightAt: denver20thHeight ?? (surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined),
+      heightAt: innerLoopHeight ?? denver20thHeight ?? (surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined),
       joined: [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
@@ -6787,7 +6801,11 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
     const level = placer.waterLevel?.(w)
-    const maxE = overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M, maxE2 = maxE * maxE
+    // Long triangles from the Genesee bridge cut to the banks can dip
+    // under the floodplain. Resolve the short transition beyond the outer deck.
+    const genesee = kit.id === 'rochester' && w.a0 < -400 && w.a1 > -650 && w.l0 < 80 && w.l1 > -100
+    const maxE = genesee ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
+    const maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
     const tris = THREE.ShapeUtils.triangulateShape(contour, holes)

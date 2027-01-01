@@ -43,6 +43,8 @@ export interface KitTrackPlacer {
   /** True game rail-top height at `(x, z)` (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
   deckY?(along: number, left: number): number | undefined
+  /** A siding shares a road underpass or needs its own deck beside a river truss. */
+  sidingDeck?(along: number, left: number): 'shared' | 'separate' | undefined
   /** Beside a surveyed line: its rail top and how far the measured ground stands over it. A track there keeps that height. `openM`: metres to a street or stream under the line. */
   surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
 }
@@ -762,7 +764,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const tracks = gameTracks(p.ga)
       const near = tracks.length ? Math.min(...tracks.map((t) => Math.abs(p.gl - t))) : Infinity
       const railY = near < LEVEL_FAR_M ? (placer.railY ? placer.railY(p.x, p.z, p.ga) : placer.line(p.ga).y) : undefined
-      const deck = placer.deckY?.(p.ga, p.gl)
+      const siding = placer.sidingDeck?.(p.ga, p.gl)
+      const deck = siding ? placer.line(p.ga).y : placer.deckY?.(p.ga, p.gl)
       const w = deck !== undefined ? 1 : railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
       const flat = kitFlatY(g, p.gl)
       let y = w > 0 ? flat + ((deck ?? railY!) - RAIL_STACK_M - flat) * w : flat
@@ -779,7 +782,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       if (bridge) y = bridge.base + bridge.rise
       onSurvey.push(Boolean(survey) && !bridge)
       overs.push(survey && !bridge && !onBridge(survey) ? g.high - survey.railY : 0)
-      const span = Boolean(survey && !bridge && (survey.openM === 0 || (onBridge(survey) && y - g.low > SPAN_GROUND_M)))
+      const span = siding === 'separate' || Boolean(survey && !bridge && (survey.openM === 0 || (onBridge(survey) && y - g.low > SPAN_GROUND_M)))
       pts.push({ x: p.x, z: p.z, y, ...(bridge ? { rise: bridge.rise } : {}), ...(span ? { span } : {}), toe: deck !== undefined || (bridge && bridge.rise > 1) || span ? DECK_TOE_M : Math.min(0, g.low - y) - 0.05, along, ga: p.ga, gl: p.gl })
     }
     if (onSurvey.some(Boolean)) {
@@ -836,7 +839,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           p.x += dx * f
           p.z += dz * f
           p.y += dy * f
-          p.toe = placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
+          p.toe = placer.sidingDeck?.(p.ga, p.gl) || placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
