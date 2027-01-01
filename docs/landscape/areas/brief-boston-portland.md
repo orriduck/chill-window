@@ -37,7 +37,7 @@ Not necessary: photos of all stops, night, the scorer.
 
 ## How to stand at a place on this ride
 
-The ride is not on the world loop, so `ride-sweep.mjs` does not reach it. The inspector goes there, with the built site and without sound:
+The ride is not on the world loop. `npm run scene -- all boston-south --at 48.66` goes there ([`scene-toolkit`](../../../.agents/skills/scene-toolkit/SKILL.md)), and so does the inspector, with the built site and without sound:
 
 ```sh
 npm run build

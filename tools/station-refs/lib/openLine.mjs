@@ -18,6 +18,8 @@ const MODULES = {
 }
 
 const TILE_M = 3_000
+/** So far out of Boston South the game calls the ride a start. */
+const LAUNCH_M = 900
 /** Rows of the land beside the line. */
 const ROW_M = 6
 const TRACK_HALF_M = 1.6
@@ -123,6 +125,11 @@ function openLegs({ open, net, service, route, rail: { portlandGeometry: rail },
   }))
 }
 
+/** The cut from Boston South to the change of ends at Allston. The train runs it against the route distance, so it is no leg of the inspector. */
+export function bostonWestCut({ m: { service: { SOUTH_S }, rail: { portlandGeometry: rail }, branch } }) {
+  return { id: 'boston-south – allston', from: 'boston-south', to: 'allston', spec: null, back: true, branch: { leg: 'west', d: (s) => SOUTH_S - s }, fromS: SOUTH_S - rail.stop, toS: SOUTH_S, fromStop: (s) => SOUTH_S - s, at: branch.portlandTowns('west') }
+}
+
 /** Position on the map of a place beside the line. */
 export function latLonOf({ m }, leg, s, right) {
   let line
@@ -144,40 +151,46 @@ export function latLonOf({ m }, leg, s, right) {
 /** A saved ride of the game that stands at `s` of a leg past Boston, as src/stations/PortlandMotion.ts takes it back. */
 export function savedRideAt({ m: { net, service } }, leg, s) {
   if (!leg.branch) return null
-  const [stage, next] = { 'boston-south': ['north', service.PORTLAND], 'portland-me': ['coast', service.FREEPORT], freeport: ['extension', service.BRUNSWICK] }[leg.from]
   const d = leg.branch.d(Math.min(leg.toS, Math.max(leg.fromS, s)))
-  return { routeM: service.SOUTH_S - d - net.sceneryShift(service.SOUTH_S), route: 'allston-reading-ptc-v1', stage, d, direction: -1, carry: 0, next, phase: 'cruising', speedMs: 5, dwell: 0, hold: false }
+  const [stage, next] = leg.back ? [d > LAUNCH_M ? 'west' : 'launch', service.PORTLAND] : { 'boston-south': ['north', service.PORTLAND], 'portland-me': ['coast', service.FREEPORT], freeport: ['extension', service.BRUNSWICK] }[leg.from]
+  return { routeM: service.SOUTH_S - d - net.sceneryShift(service.SOUTH_S), route: 'allston-reading-ptc-v1', stage, d, direction: leg.back ? 1 : -1, carry: 0, next, phase: 'cruising', speedMs: 5, dwell: 0, hold: false }
 }
 
-/** Every suspicious place of a leg, the worst first: `{ kind, s, km, right, size, what, score, count }`. */
-export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = Infinity } = {}) {
-  const { WorldSpline, computeTunnelFactor } = m.splines, spline = new WorldSpline(leg.fromS + 1)
+/** The line, the land and the towns of a leg as the game builds them, without a screen. */
+export async function layOut({ m }, leg) {
+  const spline = new m.splines.WorldSpline(leg.fromS + 1)
   if (leg.branch) {
     spline.bostonDeparture = true
     spline.portland = new m.route.PortlandRoute()
     spline.portland.leg = leg.branch.leg
   }
-  const surface = new m.surfaces.UnifiedWorldSurface(spline), found = [], legKey = leg.branch?.leg
-  let tileS = 0
-  const add = (kind, s, right, size, what, deep) => {
-    const km = leg.fromStop(s)
-    if (s < leg.fromS || s > leg.toS || km < fromM || km > toM || Math.abs(right) > reachM) return
-    found.push({ kind, s, km, right, size, what, deep })
-  }
+  const surface = new m.surfaces.UnifiedWorldSurface(spline), legKey = leg.branch?.leg
   const goTo = (s) => {
     if (spline.portland) spline.portland.distance = leg.branch.d(s)
     spline.rebaseToS(s)
     spline.recenterOriginImmediate(s)
     surface.ensureCacheAround(s)
   }
-  const place = leg.at ?? ((s) => m.scape.legLineAt(s, 8_100))
-  const middle = place((leg.fromS + leg.toS) / 2), baseS = (leg.fromS + leg.toS) / 2 - middle.past
-  goTo((leg.fromS + leg.toS) / 2)
+  const place = leg.at ?? ((s) => m.scape.legLineAt(s, 8_100)), middleS = (leg.fromS + leg.toS) / 2, middle = place(middleS)
+  goTo(middleS)
   const own = leg.at ? { leg: legKey, place: leg.at, on: (fn) => fn(), serves: () => true } : null
   const towns = new m.towns.LegTowns(spline, surface, new (await three()).MeshStandardNodeMaterial(), new (await three()).MeshStandardNodeMaterial(), () => own)
+  const baseS = middleS - middle.past
   towns.line = middle.line
-  towns.load(middle.line, middle.toGame)
+  towns.load(middle.line, middle.toGame, baseS)
   while (!towns.houses) await new Promise((r) => setTimeout(r, 5))
+  return { spline, surface, towns, baseS, legKey, goTo }
+}
+
+/** Every suspicious place of a leg, the worst first: `{ kind, s, km, right, size, what, score, count }`. */
+export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = Infinity } = {}) {
+  const { spline, surface, towns, baseS, legKey, goTo } = await layOut({ m }, leg), { computeTunnelFactor } = m.splines, found = []
+  let tileS = 0
+  const add = (kind, s, right, size, what, deep) => {
+    const km = leg.fromStop(s)
+    if (s < leg.fromS || s > leg.toS || km < fromM || km > toM || Math.abs(right) > reachM) return
+    found.push({ kind, s, km, right, size, what, deep })
+  }
 
   const tunnel = (s) => (spline.portland ? spline.portland.tunnel(s) : computeTunnelFactor(s))
   // Past Boston the game draws one track.

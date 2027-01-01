@@ -289,7 +289,7 @@ const JUNCTIONS = [{
   ends: [[[4945, 28.2], [4945, 42.1], [4942, 42.1], [4942, 28.2]], [[4976.1, 73.9], [4967.2, 69.2], [4965.3, 72.8], [4974.2, 77.5]]]
 }]
 {
-  const layers = JSON.parse(execFileSync('uv', ['run', '-q', 'tools/station-refs/portland/junction.py'], { input: JSON.stringify(JUNCTIONS), maxBuffer: 1 << 26 }))
+  const layers = JSON.parse(execFileSync('uv', ['run', '-q', 'tools/scene/junction.py'], { input: JSON.stringify(JUNCTIONS), maxBuffer: 1 << 26 }))
   const LAYERS = { road: [ASPHALT, 0, .45], kerb: ['#b9b5aa', .15, .75], footway: ['#96918a', .13, .73] }
   for (const [n, { name, d, y, crossings, lines, stops, ends }] of JUNCTIONS.entries()) {
     const home = plans.reduce((u, t) => Math.abs(t.d - d) < Math.abs(u.d - d) ? t : u)

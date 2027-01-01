@@ -112,7 +112,7 @@ Each row has the leg, the km from its first stop, the side, the kind, the size a
 
 ### Stand at a place
 
-`--sheet` and `--open` show the built site: run `npm run build` first. They also work past Boston, where `ride-sweep.mjs` does not go.
+`--sheet` and `--open` show the built site: run `npm run build` first. They also work past Boston. For one place with its map, streets and buildings use the [`scene-toolkit`](../../../.agents/skills/scene-toolkit/SKILL.md) skill.
 
 ```sh
 node tools/station-refs/suspects.mjs --line boston-south --kind street-gap --limit 6 --sheet /tmp/line   # from above, from the train, satellite
@@ -181,18 +181,17 @@ If the answer is empty, compare with the satellite picture. Only then write "not
 
 ```sh
 npm run build
-node scripts/ride-sweep.mjs --station <id> --from 0 --to <m> --step 50 --near <cover and bridge distances, with commas> --label before
+npm run scene -- scan <leg> --from 0 --to <km> --step 50 --views above,front,left,right
+npm run scene -- scan <leg> --from <km - 0.06> --to <km + 0.06> --step 5 --views front,left,right   # each cover and bridge
 ```
 
-- A terminus has two legs. Sweep the way in too: `--s <route metre of the next arrival> --ranges "-1500--500:50"`. At Zürich the fix of the way out put a ramp of ballast across the way in.
-- The sweep waits for the station, not for the houses and streets of the open line. After 11 km they can be speckled: they fade in for 1.6 s after each jump. In a moving ride they are ready 4 km ahead (seen at 150 m/s, 12 to 21 km).
-- `--jobs 1` is enough beside other work. 32 places take about 5 minutes on a busy Mac.
-- On the open line one place each 5 km is enough (`--step 5000`): the three Hudson and Empire legs took 31 to 41 places each. The faults of the geometry come from the inspector.
-- The ride past Boston is not on the world loop, so this script does not reach it. Use `--sheet` or `--open` of the inspector with `--at`.
+- A terminus has two legs. Scan the last kilometres of the leg before it too. At Zürich the fix of the way out put a ramp of ballast across the way in.
+- `--jobs 1` is enough beside other work. Each picture waits until the streets and houses stand.
+- On the open line one place each 5 km is enough (`--step 5000`). The faults of the geometry come from the inspector.
 - **A real ride video:** open it, mute it and pause it before you jump to a time. Take a still, close the tab. A reload turns the sound on again. An advert is a video too.
-- `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
-- Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
-- Without `--url` the script serves `dist`, the built site. Use `--url` with the live site for "before". Keep `--hour` and `--date` equal.
+- The first scan ends at the distance at 190 km/h plus 1 km. The second one looks at each tunnel mouth, cover, bridge and street over the line.
+- Look at **every** sheet. A sheet that nobody opened proves nothing.
+- Without `--url` the tool serves `dist`, the built site. Use `--url` with the live site for "before", with the same `--hours`.
 - The near grass is a private library. A workspace without `vendor/grassworks` shows less grass than the live site, so link it before you judge the ground. Git ignores the link: never commit it.
 
 **The box of the train is free.** `node tools/station-packs/bake.mjs` cuts all kit geometry with a box of 1.62 m to each side and 0.12 to 5.6 m over the rail, on both running tracks. It stops with an error on a new hit and names the builder and the distance. Faults that were there before are in `tools/station-packs/clearanceKnown.json`. Remove a row when you fix it. Never add a row to pass.

@@ -28,21 +28,14 @@ detector, size, visibility and level. A cluster with fifty samples may have one 
 
 ## Locate the object before editing
 
-Fetch overhead imagery first. Use the kit centre at a station. Elsewhere
-`latLonOf` uses simplified map waypoints, so check the result against the rail
-axis, river banks, portals and real junctions. Check the road's level against
-bridge and tunnel tags. Imagery alone cannot measure clearance.
+Use the [`scene-toolkit`](../../../.agents/skills/scene-toolkit/SKILL.md) skill first. It finds
+the place on the map, and gives the aerial photo, the real streets with bridge and
+tunnel tags, and the land heights, each with its source. Imagery alone cannot
+measure clearance.
 
 ```sh
-npm run ref:fetch -- --station sargans --zoom 16 --size 768 --out "$OUT/station.jpg"
-npm run ref:fetch -- --lat 47.074779 --lon 9.484365 --zoom 17 --size 768 --out "$OUT/road.jpg"
+npm run scene -- all "$LEG" --at "$KM,$LEFT" --out "$OUT/place"
 ```
-
-Keep the JSON sidecars with the image. They give the source, attribution, time,
-centre, projection, pixel size and ground width. Use a second source where the
-alignment is uncertain. This pilot used Esri World Imagery for the visible plan,
-[OSM railway geometry](https://www.openstreetmap.org/copyright) for the bore
-and [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) for elevation.
 
 ## Diagnose in this order
 
@@ -111,7 +104,7 @@ node tools/station-refs/runLeg.mjs "$LEG" --base "$BASE" --jobs 2 --out "$OUT/af
 /usr/bin/lockf -k -t 600 /tmp/chill-window-bake.lock npm run build
 npm run check:budgets
 /usr/bin/lockf -k -t 600 /tmp/chill-window-gpu.lock node "$CAPTURE" "$OUT"
-npm run ref:compare -- --manifest "$OUT/compare.json" --out "$OUT/compare.html"
+npm run scene -- draw pair "$OUT/compare.jpg" "$OUT/before.jpg" "$OUT/after.jpg"
 ```
 
 Repeat the build and capture in an isolated base checkout. Use a local preview,

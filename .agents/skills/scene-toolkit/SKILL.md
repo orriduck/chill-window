@@ -1,0 +1,64 @@
+---
+name: scene-toolkit
+description: The one set of tools to see, measure and draw a place beside any open line - real references, scan pictures, guide lines over the game and the aerial photo, the real road network, and which real buildings stand there. Load it before you build or repair any stretch of scenery, street, junction, bridge, tunnel, building or open ground, and when a picture shows something you cannot name.
+---
+
+# Scene toolkit
+
+`npm run scene -- <command> <leg> --at KM[,LEFT]`. One place is a leg, the kilometres from its first stop, and the metres left of the rails (minus: right). `npm run scene -- --help` lists all options.
+
+**The rule:** a new or repaired stretch goes through the six steps below, in this order. Do not write a screenshot, map or overlay script of your own. When the toolkit cannot do something, extend it in `tools/scene/`.
+
+```mermaid
+flowchart LR
+  W[1 where] --> R[2 refs] --> G[3 guide] --> N[4 roads] --> B[5 buildings] --> X[build or fix] --> S[6 scan] --> P[pair: before, after]
+  S -- a fault --> G
+```
+
+`npm run scene -- all <leg> --at KM` does steps 1 to 6 for one place and writes `report.md`. Output goes to `.verify/scene/`, which git ignores.
+
+## The steps
+
+| Step | Command | What you get | What you decide from it |
+| --- | --- | --- | --- |
+| 1 | `where` | Latitude, longitude, heading, and how well the map fits | No fit: do not trust steps 2 to 5 here. Compare by eye |
+| 2 | `refs` | Aerial photo, land heights across and along the line, street photos with heading. `sources.json` has the licence of each | What is really there |
+| 3 | `guide` | Game from above, aerial photo and a plan from the map, in one scale and one frame, with guide lines | What is in the wrong place, missing or too much |
+| 4 | `roads` | Each real street: lanes, width and where the width comes from, one-way, bridge, tunnel, layer, level at the rail, junctions with their surfaces | The road network to draw. Start from these rows, not from the picture |
+| 5 | `buildings` | Each real building: name, use, outline, floors or height, material, roof, photos that look at it. Then the open ground: car park, park, pitch | Which building stands there, and what an empty area is for |
+| 6 | `scan` | `left`, `right`, `chase`, `ground`, `high` pictures with leg, kilometre, view and hour on each | Whether a rider sees it right. Use 13 h and low sun (`--hours 13,17.8`) |
+
+Guide lines: pink is the rail, the chainage and the clearance. Cyan is a real building. Orange dashes are what the game draws. Red is real and not drawn. Lines on both sides of a street are its edges.
+
+Other commands: `shot` takes one picture from your own camera, `fps` measures a ride from the seat and from outside, `draw mark` puts red boxes on a picture, `draw pair` puts before and after side by side, `draw sheet` makes a contact sheet.
+
+## One worked example
+
+```sh
+npm run build
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run scene -- all zurich-sargans --at 30.0
+npm run scene -- roads boston-south-allston --at 1.95,-30 --half 130          # no browser, no build
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run scene -- scan boston-south --from 6 --to 9 --step 250 --hours 13,17.8
+```
+
+The first command writes `guide.jpg`, `roads.json`, `buildings.json`, `photos.jpg`, `heights.jpg`, `scan.jpg` and `report.md`. Read `report.md`, then open `guide.jpg`.
+
+## Rules
+
+- **Build the road network in this order:** rail and clearance, motorway and its decks, ramps, main streets, junction surfaces, side streets, footways, then markings. A street that the map shows as a tunnel goes on under the cover; it does not end at the mouth.
+- **Level before shape.** `at the rail` in `roads` compares the level on the map with the game: over, under or level. Settle it first.
+- **A junction is one surface,** not crossing ribbons. `--junctions N` gives the surface, kerbs, footways and islands of the N nearest junctions from `junction.py`. Write the JSON to your builder.
+- **Name an empty area before you fill it.** The ground list and the building list say what it is. An area that is in neither list is a gap in the map: look at the aerial photo and say so.
+- **Width "usual for its class" is a guess.** Measure it on the aerial photo before you build from it.
+- **Licence.** Put a picture in a PR only when its source says `mayPublish`. A file with `LOOK-ONLY` in its name stays on your machine. Never use Google pictures in the tools; look at them by eye only.
+- **Before and after** use the same command, place, view and hour.
+
+## What to know
+
+- The game keeps metres along and beside the line, and no longitude or latitude. Past the stations it also simplifies the bends of the line. So the tool finds the real track on the map and slides the streets of the game along it until they lie on the real ones (`tools/scene/fit.mjs`). `where` prints how many of them do. 40 % or more with a median under 1.5 m is a good fit; the rest is mostly streets that the map has as two lines or not at all.
+- The aerial photo is bent to the line of the game. Straight houses can look slightly curved at the edge of a wide square. Use `--half 150` or less to measure.
+- The picture from above has perspective: a tall roof leans away from the middle. Compare the foot of a wall, not the roof.
+- Land heights are good to some metres. They find a missing hill or a wrong cutting, not a kerb.
+- The map has a height for some buildings only. `height from: levels` is floors times 3.2 m.
+- The map servers are public and slow. Answers stay in `~/.cache/chill-window`, so the second run of a place is fast.
+- The pictures wait until the streets and houses stand. Pictures of a page that still loads were the cause of several wrong fault reports.

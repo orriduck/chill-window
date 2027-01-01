@@ -10,7 +10,7 @@
  * `--line` rides the open legs from stop to stop (lib/openLine.mjs) and prints the worst places first, with their kilometre from the first stop of the leg.
  * `--each N` keeps the worst N of each kind.
  * With --sheet and --open it needs a fresh `npm run build`. Each picture of --sheet shows the game from above, the game from the side (on the open line: from the
- * train, and from the camera outside), and the satellite view, the first and the last north up and in one scale. The pictures are for the eye only: write them outside the repository.
+ * train, and from the camera outside), and the satellite view, the first and the last with the way of the train up and in one scale. The pictures are for the eye only: write them outside the repository.
  * `--open N` stands at place N of the list in a muted browser window, until you close it.
  */
 import { spawn } from 'node:child_process'
@@ -18,7 +18,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchWebGpuBrowser, startPreview, waitFrames } from '../../scripts/lib/browser.mjs'
 import { loadStationRoadGraph } from '../station-packs/bakeGlb.mjs'
 import { loadNetworkFacts } from '../station-packs/bake.mjs'
 
@@ -68,7 +67,7 @@ console.log(`${found.length} suspects at ${id}`)
 const spots = found.map((f) => {
   // The train stands beside the place, or at the stop where the line does not go on.
   const s = own || stopS + f.at[0] < 0 ? stopS : stopS + f.at[0], [lat, lon] = latLon(f.at)
-  return { name: id, text: `${f.kind}  ${Math.round(f.at[0])},${Math.round(f.at[1])}  ${f.what}`, s, base: stopS - s, at: f.at, lat, lon, bearing: (frame.travelBearingDeg * Math.PI) / 180, own }
+  return { name: id, text: `${f.kind}  ${Math.round(f.at[0])},${Math.round(f.at[1])}  ${f.what}`, s: stopS, trainS: s, way: 1, at: f.at, lat, lon, bearing: (frame.travelBearingDeg * Math.PI) / 180, own }
 })
 await look(spots)
 process.exit(0)
@@ -120,7 +119,7 @@ async function openLine() {
   await look(shown.map((f) => {
     const s = f.leg.branch ? Math.max(f.leg.fromS, f.s - BEHIND_M) : f.s - BEHIND_M
     return {
-      name: f.leg.from, text: `${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.what}`, s, base: f.s - s, at: [0, -f.right], lat: f.lat, lon: f.lon, bearing: f.bearing, own: null, fromTrain: true,
+      name: f.leg.from, text: `${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.what}`, s: f.s, trainS: s, way: 1, km: f.km / 1_000, leg: `${f.leg.from}-${f.leg.to}`, at: [0, -f.right], lat: f.lat, lon: f.lon, bearing: f.bearing, own: null, fromTrain: true,
       ride: savedRideAt(world, f.leg, s)
     }
   }))
@@ -222,80 +221,37 @@ function latLon([along, left]) {
   return [lat + north / m, lon + east / (m * Math.cos((lat * Math.PI) / 180))]
 }
 
-async function satellite({ lat, lon }, px) {
-  const r = 6378137, x = (lon * Math.PI * r) / 180, y = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * r, h = HALF_M / Math.cos((lat * Math.PI) / 180)
-  const answer = await fetch(`https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${x - h},${y - h},${x + h},${y + h}&bboxSR=3857&imageSR=3857&size=${px},${px}&format=jpg&f=image`)
-  if (!answer.ok) throw new Error(`satellite picture: ${answer.status}`)
-  return Buffer.from(await answer.arrayBuffer())
-}
-
-/** The route past Boston is not on the world loop: the game starts there from a saved ride. */
-function rideOf({ ride }) {
-  if (!ride) return { routeDistanceM: 0, visitedStationIds: ['zurich-hb'], backgroundTrack: null }
-  const { routeM, ...boston } = ride
-  return { routeDistanceM: routeM, visitedStationIds: ['boston-south'], backgroundTrack: null, boston }
-}
-
 /** Pictures of places, or a window at the first one that stays until you close it. */
 async function show(list, stay) {
-  const sharp = (await import('sharp')).default, dir = sheetDir && resolve(sheetDir), px = 480
+  const { openGame } = await import('../scene/game.mjs'), { aerial } = await import('../scene/refs.mjs'), { sheet } = await import('../scene/picture.mjs'), { makeFrame } = await import('./lib/geo.mjs')
+  const { openPlace, openScene } = await import('../scene/place.mjs'), scenes = new Map(), dir = sheetDir && resolve(sheetDir), px = 480, game = await openGame({ port: Number(option('port', 4420)), ...(stay ? { headless: false, width: 1280, height: 800 } : { width: px, height: px }) })
   if (!stay) mkdirSync(dir, { recursive: true })
-  const preview = await startPreview(Number(option('port', 4420))), { browser, context } = await launchWebGpuBrowser(stay ? { headless: false } : { width: px, height: px, dpr: 1 })
+  /** On the open line the streets of the game find the place on the map; a station has its own survey. */
+  const mapOf = async (spot) => {
+    const frame = makeFrame(spot.lat, spot.lon, (spot.bearing * 180) / Math.PI), b = spot.bearing, plain = ([x, y]) => { const [lat, lon] = frame.fromEN(x * Math.sin(b) - y * Math.cos(b), x * Math.cos(b) + y * Math.sin(b)); return { lat, lon } }
+    if (!spot.leg) return plain
+    if (!scenes.has(spot.leg)) scenes.set(spot.leg, await openScene(spot.leg))
+    const place = await openPlace(scenes.get(spot.leg), spot.km, spot.at[1], HALF_M).catch((e) => console.log(`${spot.text}: no map (${e.message})`))
+    return place?.fit.ok ? (q) => place.toLatLon(place.plan.fromPicture(q)) : plain
+  }
   try {
-    let page = null
-    const start = async (spot) => {
-      await page?.close()
-      page = await context.newPage()
-      await page.addInitScript((ride) => localStorage.setItem('chill-window:journey-progress:v2', ride), JSON.stringify(rideOf(spot)))
-      await page.goto(`${preview.url}&debugCamera=1&stations=all`)
-      await page.waitForFunction(() => Boolean(window.__CHILL_WINDOW_ENGINE__ && window.__chillDebug && document.querySelector('.hud-shell')), null, { timeout: 180_000 })
-      await page.addStyleTag({ content: '.loading-screen,.hud-shell{display:none!important}' })
-      if (spot.ride && !await page.evaluate((s) => Math.abs(window.__CHILL_WINDOW_ENGINE__.getMotionDiagnostics().s - s) < 100, spot.s)) throw new Error('The game did not take the saved ride')
-    }
     // Along the line, so that the game loads each stretch once.
     for (const [i, spot] of [...list.entries()].sort(([, a], [, b]) => a.s - b.s)) {
-      if (!page || spot.ride) await start(spot)
-      const shots = []
-      // From above, from the side or the train, and on the open line from the camera outside.
-      for (const side of stay ? [true] : spot.fromTrain ? [false, true, 'outside'] : [false, true]) {
-        await page.evaluate(async ({ s, base, at, bearing, half, fov, side, own, ride, fromTrain, first }) => {
-          const e = window.__CHILL_WINDOW_ENGINE__, cam = window.__chillDebug.camera
-          if (first) {
-            e.setActiveDrawer('none'); e.setFreezeForTest({ motion: true })
-            if (!ride) e.setRouteDistanceForTest(s)
-            e.setClimateForTest({ localSolarTime: 13, weather: 'clear', wetness: 0.1, freezeClock: true, nowMs: Date.parse('2026-07-01T12:00:00Z') })
-            const t0 = performance.now()
-            while (performance.now() - t0 < 40_000) {
-              const kits = e.getStationSurroundingsDiagnostics?.().stations ?? []
-              if (performance.now() - t0 > 4_000 && kits.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
-              await new Promise((r) => setTimeout(r, 100))
-            }
-          }
-          const read = (along, left) => cam.set({ position: { along, left, up: 0 }, lookAt: { along, left, up: -1 }, fov }).position
-          const o = read(base, 0), f = read(base + 1, 0), l = read(base, 1), dir = (p) => { const x = p[0] - o[0], z = p[2] - o[2], n = Math.hypot(x, z); return [x / n, z / n] }
-          const [fx, fz] = own ? [0, 1] : dir(f), [lx, lz] = own ? [1, 0] : dir(l), [ox, oz] = own ?? [o[0], o[2]], x = ox + fx * at[0] + lx * at[1], z = oz + fz * at[0] + lz * at[1]
-          const nx = fx * Math.cos(bearing) + lx * Math.sin(bearing), nz = fz * Math.cos(bearing) + lz * Math.sin(bearing), y = cam.groundY([x, 0, z])
-          const h = half / Math.tan((fov * Math.PI) / 360)
-          if (side === 'outside') cam.set({ position: { along: base - 95, left: at[1] * 0.35 - Math.sign(at[1]) * 25, up: 34 }, lookAt: [x, y, z], fov })
-          else if (side && fromTrain) cam.set({ position: { along: base - Math.max(25, Math.abs(at[1]) * 0.6), left: Math.sign(at[1]) * 2, up: 7 }, lookAt: [x, y + 1, z], fov })
-          else cam.set(side ? { position: [x - nx * half * 0.8, y + half * 0.35, z - nz * half * 0.8], lookAt: [x, y, z], fov } : { position: [x - nx, y + h, z - nz], lookAt: [x, y, z], fov })
-        }, { ...spot, half: HALF_M, fov: FOV, side, first: stay || !side })
-        if (stay) continue
-        await waitFrames(page, side ? 20 : 45)
-        shots.push(Buffer.from((await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.captureFrame())).split(',')[1], 'base64'))
-      }
+      const stood = await game.stand(spot), [a, l] = spot.at, far = Math.max(25, Math.abs(l) * 0.6)
+      const from = spot.fromTrain
+        ? [{ position: [-far, Math.sign(l) * 2, 7], lookAt: [a, l, 1, 'land'], fov: FOV }, { position: [-95, l * 0.35 - Math.sign(l) * 25, 34], lookAt: [a, l, 0, 'land'], fov: FOV }]
+        : [{ position: [a - HALF_M * 0.8, l, HALF_M * 0.35, 'land'], lookAt: [a, l, 0, 'land'], fov: FOV }]
       if (stay) {
+        await game.shoot(stood, from.at(-1))
         console.log(`The window stands at ${spot.text}. Close it to go on.`)
-        await page.waitForEvent('close', { timeout: 0 })
+        await game.page.waitForEvent('close', { timeout: 0 })
         return
       }
-      const tiles = await Promise.all([...shots, await satellite(spot, px)].map((b) => sharp(b).resize(px, px, { fit: 'cover' }).toBuffer()))
-      const text = `${i + 1}  ${spot.text}`.replace(/[<&]/g, ' ')
-      const label = Buffer.from(`<svg width="${px * tiles.length}" height="26"><rect width="100%" height="100%" fill="#111"/><text x="8" y="18" font-size="15" font-family="sans-serif" fill="#fff">${text}</text></svg>`)
-      await sharp({ create: { width: px * tiles.length, height: px + 26, channels: 3, background: '#111' } })
-        .composite([{ input: label, left: 0, top: 0 }, ...tiles.map((input, k) => ({ input, left: k * px, top: 26 }))])
-        .jpeg({ quality: 82 }).toFile(resolve(dir, `${spot.name}-${String(i + 1).padStart(2, '0')}.jpg`))
+      const up = HALF_M / Math.tan((FOV * Math.PI) / 360), shots = [await game.shoot(stood, { position: [a - 0.5, l, up, 'land'], lookAt: [a, l, 0, 'land'], fov: FOV }, 30)]
+      for (const pose of from) shots.push(await game.shoot(stood, pose, 20))
+      const photo = await aerial(null, await mapOf(spot), HALF_M, px)
+      await sheet([...shots, photo.image].map((input, k) => ({ input, text: k ? '' : `${i + 1}  ${spot.text}` })), shots.length + 1, px, px, resolve(dir, `${spot.name}-${String(i + 1).padStart(2, '0')}.jpg`))
     }
     console.log(`${list.length} pictures in ${dir}`)
-  } finally { await browser.close(); preview.stop() }
+  } finally { await game.close(); for (const scene of scenes.values()) await scene.close() }
 }

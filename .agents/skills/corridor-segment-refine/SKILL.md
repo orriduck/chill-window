@@ -24,7 +24,7 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 | Rebake of a leg's map data (one command) | `tools/station-refs/rebakeLeg.mjs`, `tools/station-refs/lines/<line>.json` |
 | Per-segment audit card template | `docs/landscape/segments/TEMPLATE.md` |
 | Open-line inspector & LiDAR check | `tools/station-refs/suspects.mjs`, `tools/station-refs/corridorCheck.mjs` |
-| Dual-light visual sweep & checks | `scripts/ride-sweep.mjs`, `docs/landscape/areas/CHECKS.md`, `docs/landscape/areas/TOOLS.md` |
+| References, guide lines, road network, buildings & dual-light scan | [`scene-toolkit`](../scene-toolkit/SKILL.md) (`npm run scene`), `docs/landscape/areas/CHECKS.md`, `docs/landscape/areas/TOOLS.md` |
 | Station signage & hero checks | `src/stations/stationSignage.ts`, `src/stations/StationDwellCraft.ts` |
 | Roads, crossings, furniture & `BRIDGE=128` | `tools/station-refs/legroads.py`, `src/world/stations/legRoads.ts`, `src/world/stations/legCrossings.ts`, `src/world/stations/highwayFurniture.ts`, `src/world/stations/StationKitGeometry.ts`, `scripts/lib/roadMetrics.mjs` |
 | Environment, water & window shadows | `src/world/stations/StationSurroundings.ts`, `src/world/stations/LegTowns.ts`, `src/world/trainWindowSpill.ts`, `src/world/WorldStreamer.ts` |
@@ -89,15 +89,13 @@ node tools/station-refs/rebakeLeg.mjs <line> --profile PROFILE.json.gz --extract
 npm run check:heights
 node tools/station-refs/corridorCheck.mjs --levels <stationId>
 
-# 4. Dual-light WebGPU visual sweep (GPU lock; distances are metres from the stop)
+# 4. Before you edit a place: references, guide lines, streets and buildings (scene-toolkit skill). Then the dual-light scan (GPU lock; km from the stop)
 npm run build
-/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node scripts/ride-sweep.mjs --station <fromStation> --from <m0> --to <m1> --step 250 --hour 13 --label noon --out /tmp/seg-sweep
-/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node scripts/ride-sweep.mjs --station <fromStation> --from <m0> --to <m1> --step 250 --hour 17.8 --label lowsun --out /tmp/seg-sweep
-# Close-ups + satellite side-by-side (also works past Boston South where ride-sweep does not reach):
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run scene -- all <leg> --at <km>,<left>
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run scene -- scan <leg> --from <km0> --to <km1> --step 250 --hours 13,17.8
+# The worst rows of the inspector beside the aerial photo:
 /usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --limit 12 --sheet /tmp/seg-sheets
 
-# Boston South to Allston and behind the switch: pictures at fixed places, several runs at a time (then no lock)
-node scripts/boston-shots.mjs --ch 5050 --jobs JOBS.json --out /tmp/shots
 # The west cut: walls, ramps, decks and streets where they meet (runLeg.mjs boston-portland runs it too)
 node tools/station-refs/portland/checkWest.mjs
 
@@ -127,8 +125,8 @@ npm run test:areas
 - **A path under the line beside a lake:** the one water plane floods all land below its level. `crossings.ts` keeps such a path 0.35 m over the lake. If less than 2 m is left under the rail, list the path in `crossings.closedSubways`: only the stair houses stand then.
 - **Tiles for a wider strip:** a `KeyError` of `trackside.py` names a tile that `swissalti3d/<line>.tiles` does not list. For `ground`, `--pin` adds it with its year and SHA-256.
 - **`vite preview --outDir` still serves `dist` of this worktree**, and a running preview keeps the old index after a build. For a "before" picture start the preview in a worktree of `main`, and compare the `index-*.js` name of both.
-- **The aerial photo of a sheet can be off:** its place comes from the simple line of the Itinerary map. At Zürich it is some 100 m off past 15 km. Find a crossing in both pictures before you trust it; else use the map and the measured ground.
-- **Change of ends (Boston–Brunswick):** `scripts/ride-sweep.mjs` follows the world loop. Use `suspects.mjs --line boston-south --at KM,LEFT --sheet /tmp/...` to locate a fault. Then ride both ways through the dwell. Log `PortlandRoute.journeyDistance`, arm, heading, seat and look direction for each frame. On the north arm journey metres equal twice the stop distance minus `d`. The same `d` on the west arm can be a different street. Pair left outbound with right inbound by a fixed landmark. Check that the same seat stays put during the cab change.
+- **The line of the Itinerary map is some 100 m off** past 15 km at Zürich, and up to 450 m on the way to Sargans. The toolkit finds the place by its streets (`npm run scene -- where`), and `--sheet` uses the same fit.
+- **Change of ends (Boston–Brunswick):** `npm run scene -- where boston-south-allston --at KM` is the west cut, `boston-south` the line after the change of ends. Then ride both ways through the dwell. Log `PortlandRoute.journeyDistance`, arm, heading, seat and look direction for each frame. On the north arm journey metres equal twice the stop distance minus `d`. The same `d` on the west arm can be a different street. Pair left outbound with right inbound by a fixed landmark. Check that the same seat stays put during the cab change.
 - **Roads beside a fork:** The open-line inspector sees one arm. Overlay the road axes on the decoded pavement of both arms and any dedicated viaduct in the same survey frame. Probe each height independently. A missing strip in one layer can be a duplicate below a complete deck. Check the last loaded tile in both directions before dropping a duplicate.
 - **Divided roads at a rail cut:** Compare lane count, axis spacing and the width tag on both ways. A repeated width can cover the entire road. Trace the median to the merge and check the number of physical spans against an underside photo. Probe the opening along each track, then follow each lane through both bridge ends. On a diagonal crossing, test the entire bearing against both pavement edges. A wall clear of the rails can still block an outer motorway lane. Test station fences against the pavement footprint too. A ray at windscreen height passes over a low fence painted across a lane when a bridge screen loses its layer.
 - **Boston district rebake:** After any shared change to `StationKitGeometry.ts` or road levels, run `node tools/station-refs/boston-entry/bake.mjs` before `npm run packs:bake`, or `check:budgets` flags it stale.
@@ -162,5 +160,5 @@ npm run test:areas
 ## 6. Open Gaps
 
 - **Unopened P1 California Zephyr westward legs (W2–W4):** Wave 1 (`galesburg`, `osceola`, `omaha`, `lincoln-ne`) is open on `main`; remaining legs from `hastings-ne` → `denver-union` → `san-francisco-bay` (kickoff plan in `docs/landscape/areas/brief-california-zephyr.md`) appear in `planSegments.mjs` under P1 as each lands in `tools/station-refs/lines/` and `src/world/openStations.ts`.
-- **Single-command cruise + LoAF audit:** Tracked in [`landscape-acceptance`](../landscape-acceptance/SKILL.md) section 4c; until unified, run `runLeg.mjs`, dual-light `ride-sweep.mjs`, and `verify:route-stability` on the same build.
+- **Single-command cruise + LoAF audit:** Tracked in [`landscape-acceptance`](../landscape-acceptance/SKILL.md) section 4c; until unified, run `runLeg.mjs`, a dual-light `npm run scene -- scan`, and `verify:route-stability` on the same build.
 - **LiDAR level coverage:** `corridorCheck.mjs --levels` currently has point-cloud output for `boston-south` only; other segments rely on USGS 3DEP / DEM checks and must mark non-LiDAR heights **estimated**.

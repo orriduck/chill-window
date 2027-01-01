@@ -545,6 +545,8 @@ export interface ChillWindowEngineHandle {
   setBackgroundPausedForTest?: (paused: boolean) => void
   setStreamingStatusForTest?: (status: { active: boolean; label: string } | null) => void
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
+  /** True while houses, streets or land round the train still load or build: no picture yet. */
+  isSceneryPendingForTest: () => boolean
   /** Station pack rings: per pack its state, network fetches, Cache Storage hits and how far ahead it was requested and held. */
   getStationPackDiagnostics: () => StationPackDiagnostics | null
   /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
@@ -4558,6 +4560,7 @@ export class Engine {
         useTrainStore.getState().setStreamingStatus(status)
       },
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
+      isSceneryPendingForTest: () => this.worldStreamer.sceneryPending() || this.worldStreamer.sceneryChunksLoading(),
       getStationPackDiagnostics: () => stationPacksIfReady()?.diagnostics() ?? null,
       getCityPanoramaForTest: () => import('../world/stations/StationPanorama').then((m) => m.panoramaDataUrl(stationKitPanorama())),
       getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
