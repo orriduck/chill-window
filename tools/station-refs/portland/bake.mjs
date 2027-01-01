@@ -71,8 +71,7 @@ const ROAD_W = { motorway: 11, trunk: 9, primary: 9, secondary: 8.5, tertiary: 8
 // Only this mapped walk is included. Keep other below-grade ways out of the plan.
 function coveredWalk(plan, row, { widthM, heightM, openEndM }) {
   plan.paths.push(flat(row))
-  // Leave the slab and the approach to the platform clear. The game has a second
-  // track here, so the platform and the start of its canopy sit further inland.
+  // The last stretch is an open slab up to the platform fence.
   const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
   const run = row.slice(1).map((b, i) => length(row[i], b))
   const unit = run.map((m, i) => row[i + 1].map((x, k) => (x - row[i][k]) / m))
@@ -88,7 +87,7 @@ function coveredWalk(plan, row, { widthM, heightM, openEndM }) {
     for (let k = 1; k <= bays; k++) {
       const at = row[i].map((x, j) => x + unit[i][j] * m * k / bays)
       const b = edge(at, unit[i], k === bays && m === run[i] ? unit[i + 1] : undefined)
-      plan.buildings.push({ p: flat([a[0], b[0], b[1], a[1]]), kind: 'roof', h: heightM, color: '#d8dcd9' })
+      plan.buildings.push({ p: flat([a[0], b[0], b[1], a[1]]), kind: 'roof', walk: true, h: heightM, color: '#d8dcd9' })
       a = b
     }
     remaining -= m
@@ -126,14 +125,23 @@ function bake(site, elements) {
     }
     else if (t.highway) {
       if (spec.coveredWalk?.way === e.id && t.highway === 'footway' && t.covered === 'yes' && !t.tunnel) {
-        coveredWalk(plan, p, spec.coveredWalk)
+        // The covered way now runs to the depot door. Its platform branch
+        // starts at a shared node. Older extracts still have a single way.
+        const branch = elements.find(w => w.id === spec.coveredWalk.branch)
+        if (branch) {
+          const junction = e.nodes.indexOf(branch.nodes[0])
+          if (junction < 1) throw Error('Disconnected Portland platform walk')
+          plan.paths.push(flat(p.slice(0, junction + 1)))
+          coveredWalk(plan, [...p.slice(junction).reverse(), ...local(branch.geometry).slice(1)], spec.coveredWalk)
+        } else coveredWalk(plan, p, spec.coveredWalk)
         continue
       }
       // The Framingham cut carries both directions of the Pike in the same grade-separated model.
       if (site.pack === 'r2-lansdowne' && t.ref === 'I 90' && t.highway === 'motorway') continue
       if (t.tunnel || Number(t.layer) < 0 || t.highway === 'construction' || t.indoor === 'yes') continue
       const kind = t.highway.replace('_link', '')
-      if (ROAD_W[kind]) roads.push({ p, w: t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), span: t.bridge && spec.spans?.[e.id], kind })
+      const ramp = spec.rampWidthM && t.highway === 'motorway_link' && t.lanes === '1'
+      if (ROAD_W[kind]) roads.push({ p, crossing: e.id === spec.gradeCrossing, w: ramp ? spec.rampWidthM : t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), span: t.bridge && spec.spans?.[e.id], kind })
       else if (/footway|path|cycleway|pedestrian/.test(kind) && !t.bridge) plan.paths.push(flat(p))
     }
   }
@@ -149,7 +157,7 @@ function bake(site, elements) {
   }
   for (const r of roads) {
     const h = r.p.map(q => Math.round((up.get(key(q)) ?? 0) * 10) / 10)
-    plan.roads.push({ p: flat(r.p), w: r.w, ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}), ...(r.span ? { span: r.span } : {}) })
+    plan.roads.push({ p: flat(r.p), w: r.w, ...(r.crossing ? { crossing: true } : {}), ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}), ...(r.span ? { span: r.span } : {}) })
   }
   if (site.pack === 'r2-portland-transportation-center') limitApproachGrades(plan.roads)
   // The streets and buildings round Back Bay come from towns.mjs and cityLots.mjs.
