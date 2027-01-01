@@ -1,3 +1,4 @@
+import { curveRows } from './roadCurve'
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, decks, emitPortal, levelStreet, streetWall, type StreetRow } from './legRoads'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
@@ -858,7 +859,24 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
       }
     }
   }
-  return { rows, ends }
+  if (c.kind !== 'level' || c.cls >= PATH_CLS) return { rows, ends }
+  // Exact panel edges were inserted above. Keep them and every connecting
+  // street fixed, and refine only the open approaches outside the track bed.
+  const runs = new Set(c.points.map(p => p.run))
+  const pins = pts.flatMap((p, i) => runs.has(p.run) ? [i] : [])
+  const approach = curveRows<PavedRow, Sample>(rows, pins, c.halfM, 0.35, r => r.s,
+    i => !!at.joints?.some(j => j.run >= pts[pins[i - 1]].run - c.halfM && j.run <= pts[pins[i + 1]].run + c.halfM),
+    r => r.s.lat <= -BED_LEFT_M || r.s.lat >= BED_RIGHT_M,
+    (a, b, mix, offset) => {
+      const run = mix(a.along, b.along), p = a.s, q = b.s, side = offset / (q.run - p.run)
+      const past = mix(p.past, q.past) + (q.lat - p.lat) * side
+      const lat = mix(p.lat, q.lat) - (q.past - p.past) * side
+      const s = { ...p, past, lat, run, rail: mix(p.rail, q.rail), h: mix(p.h, q.h) }
+      return { ...a, s, along: run, left: mix(a.left, b.left), right: mix(a.right, b.right),
+        own: mix(a.own, b.own), lg: mix(a.lg, b.lg), rg: mix(a.rg, b.rg) }
+    },
+    (s, a, b, len) => { s.sideLat = (a.past - b.past) / len })
+  return { rows: approach, ends }
 }
 
 /** The middle of the street of a crossing as it is drawn, in world metres. */
