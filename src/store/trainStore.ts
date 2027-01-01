@@ -288,7 +288,7 @@ export interface TrainActions {
   setSeatIndex?: (seatIndex: number) => void
   toggleStationHold?: () => void
   departNow?: () => void
-  prepareStation?: (stationZeroIndex: number) => void
+  prepareStation?: (stationZeroIndex: number, heading?: 1 | -1) => void
   boardStation?: (request: number) => boolean
   cancelStation?: (request: number) => boolean
   resetCamera?: () => void
@@ -302,6 +302,7 @@ export interface TrainActions {
 }
 
 export interface JumpLoading {
+  toward?: string
   request: number
   stationName: string
   progress: number

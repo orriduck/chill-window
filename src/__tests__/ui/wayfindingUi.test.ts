@@ -125,3 +125,15 @@ describe('journey ETA', () => {
     ).toEqual({ name: 'Zürich HB', eta: 'Held', atStation: true })
   })
 })
+
+
+it.each([-1, 1] as const)('keeps the selected timetable departure consistent with direction %s', selectedHeading => {
+  const stationIndex = GLOBAL_STATIONS.findIndex(st => st.id === 'sargans')
+  const html = renderToStaticMarkup(React.createElement(AtlasTimetable, {
+    highlightedIndex: 0, selectedIndex: stationIndex, selectedHeading,
+    stationPhase: 'dwelling', visitedSet: new Set<string>()
+  }))
+  const row = html.match(/data-station-row="sargans"[\s\S]*?<\/button>/)![0]
+  expect(row).toContain(selectedHeading === -1 ? 'Back to Zürich HB' : 'To Innsbruck Hbf')
+  expect(row).not.toContain(selectedHeading === -1 ? 'To Innsbruck Hbf' : 'Back to Zürich HB')
+})

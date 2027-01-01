@@ -35,6 +35,8 @@ import { MAP_LAT_MIN, mapRadius, turned } from './worldProjection'
 import { LEG_COUNTRIES, LEG_TOWNS, ROUTE_COUNTRIES } from '../generated/mapNames'
 import { BORDER_PATH, DISPUTED_BORDER_PATH, LAKE_PATH, LAND_PATH, RIVER_PATH, SHAPE_UNITS } from '../generated/worldShapes'
 import { IconNextStop } from './HudIcons'
+import { stationDepartureDirection, type TravelDirection } from '../core/travelDirection'
+import { StationDirectionPicker } from './StationDirectionPicker'
 import { useMapView } from './useMapView'
 
 /** Hubs last, on top of the stops between them. */
@@ -304,16 +306,18 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
  */
 export const RouteAtlasModal: React.FC<{
   onClose: () => void
-  onSelect?: (stationIndex: number) => void
+  onSelect?: (stationIndex: number, heading: TravelDirection) => void
 }> = ({ onClose, onSelect }) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<SVGSVGElement>(null)
   const worldRef = useRef<SVGGElement>(null)
   const [mapExpanded, setMapExpanded] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [heading, setHeading] = useState<TravelDirection>(1)
   const [wholeRoute, setWholeRoute] = useState(false)
   const select = useCallback((stationIndex: number) => {
     setSelectedIndex(stationIndex)
+    setHeading(stationDepartureDirection(stationIndex))
     setWholeRoute(false)
   }, [])
   useDialogFocus(dialogRef, true, onClose)
@@ -354,7 +358,9 @@ export const RouteAtlasModal: React.FC<{
   const activeLegIndex = loc.currentLeg
   const trainGeo = bostonDeparture ? projectLonLat(longitudeDeg, latitudeDeg) : interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
 
-  const shownLeg = legShownFor(selectedIndex ?? (bostonDeparture ? currentLegIndex : stationPhase === 'dwelling' ? highlightedIndex : activeLegIndex))
+  const shownLeg = selectedIndex !== null && heading < 0
+    ? (selectedIndex + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT
+    : legShownFor(selectedIndex ?? (bostonDeparture ? currentLegIndex : stationPhase === 'dwelling' ? highlightedIndex : activeLegIndex))
   const shownWays = useMemo(() => legWays(shownLeg), [shownLeg])
   const view = useMemo(() => {
     const near = legView(shownLeg)
@@ -499,6 +505,7 @@ export const RouteAtlasModal: React.FC<{
           <AtlasTimetable
             highlightedIndex={highlightedIndex}
             selectedIndex={selectedIndex}
+            selectedHeading={heading}
             stationPhase={stationPhase}
             visitedSet={visitedSet}
             onSelect={select}
@@ -509,8 +516,9 @@ export const RouteAtlasModal: React.FC<{
           <span className="atlas-start-name" aria-live="polite">
             {selectedIndex === null ? 'Select a station' : GLOBAL_STATIONS[selectedIndex].name}
           </span>
+          {selectedIndex !== null && <StationDirectionPicker stationIndex={selectedIndex} heading={heading} onChange={setHeading} />}
           <button type="button" className="atlas-start-btn" data-atlas-start disabled={selectedIndex === null}
-            onClick={() => selectedIndex !== null && start?.(selectedIndex)}>
+            onClick={() => selectedIndex !== null && start?.(selectedIndex, heading)}>
             Start here<IconNextStop size={17} />
           </button>
         </div>
