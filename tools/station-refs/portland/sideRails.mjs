@@ -4,7 +4,7 @@
  *
  * Centre lines from OSM, heights over the rail of the line from the open USGS point cloud. The tracks that the game draws already
  * (the line itself and the stations) are left out: `--drawn` is a folder of `npm run scene layers` with the game before this data.
- * Each row is [metres from Boston South, flags, then steps of x, z and height in decimetres]. Flag 1 is a yard track, 2 light rail or metro, 4 a bridge over water, 8 on a bridge that a model draws.
+ * Each row is [metres from Boston South, flags, then steps of x, z and height in decimetres]. Flag 1 is a yard track, 2 light rail or metro, 4 a bridge over water, 8 on ground or on a bridge that a station or a model draws.
  *
  * Where the land of the game stands over such a track (the land model has no ground under a wide bridge), the track gets a cutting:
  * src/world/boston/portland/sideCuts.json, rows of [metres from Boston South, metres to the right, height over the rail in decimetres, ...].
@@ -31,7 +31,7 @@ const COVERED_M = 160
 const RAIL_GRADE = 0.035, ROUNDS = 4
 /** Land over a track by more than this is cut, with so many points before and after it. */
 const HIGH_M = 0.3, CUT_MOST_M = 9, CUT_ENDS = 3, GROUND = new Set(['land', 'green', 'paved', 'road'])
-const DRAWN_M = 1.6, BESIDE_M = 40, SHORT_M = 25, KEEP_M = 8
+const DRAWN_M = 1.6, BESIDE_M = 40, SHORT_M = 25, KEEP_M = 8, JOIN_M = 6
 /** A track on the land, and one on a bridge: how little each kind of height fits. */
 const ON_LAND = { land: 0, low: 0.6, deck: 1 }, ON_DECK = { land: 0.25, low: 0.2, deck: 0 }
 
@@ -44,6 +44,13 @@ const landBeside = (read) => {
   const found = []
   for (let r = 4; r <= BESIDE_M && found.length < 12; r += 3) for (let k = 0; k < 16; k++) { const c = read(r * Math.cos((k * Math.PI) / 8), r * Math.sin((k * Math.PI) / 8)); if (c && Number.isFinite(c.land) && !Number.isFinite(c.deck)) found.push(c.land) }
   return found.length >= 5 ? [['land', found.sort((a, b) => a - b)[found.length >> 2]]] : []
+}
+
+/** A track goes on for a few metres to the track that the game draws already, or the two stop short of each other. */
+const joined = (samples, i, step, end) => {
+  const more = []
+  for (let k = i; samples[k]?.drawn && Math.abs(samples[k].run - end.run) < JOIN_M; k += step) more.push({ ...end, ...Object.fromEntries(['at', 'run', 'd', 'r', 'ahead'].map((f) => [f, samples[k][f]])) })
+  return more
 }
 
 let rail
@@ -66,7 +73,8 @@ for (const leg of Object.keys(LEGS)) {
     const samples = sampled(way.points)
     for (const s of samples) {
       const place = places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b)), own = nearLine(s.at)
-      Object.assign(s, own, { out: own.r > SEEN_M || own.r < OWN_M || hypot(s.at, place.at) > HALF_M * REACH * 1.35 || place.drawn(s.at), cost: way.bridge ? ON_DECK : ON_LAND })
+      const far = own.r > SEEN_M || own.r < OWN_M || hypot(s.at, place.at) > HALF_M * REACH * 1.35, drawn = !far && place.drawn(s.at)
+      Object.assign(s, own, { out: far || drawn, drawn, cost: way.bridge ? ON_DECK : ON_LAND })
       if (s.out) continue
       const around = (a, l) => place.cloud.read(fromSurvey([s.at[0] + a, s.at[1] + l]))
       s.heights = heightsAt(around, 1)
@@ -104,7 +112,7 @@ for (const leg of Object.keys(LEGS)) {
           if (cut.length > 3) cuts.push(cut)
         }
         const raised = over.map((_, i) => Math.max(...over.slice(Math.max(0, i - 3), i + 4))), q = pts.map((s, i) => [s.at[0], s.at[1], s.y + (Math.max(over[i], mean(raised.slice(Math.max(0, i - 3), i + 4))))].map((v) => Math.round(v * 10)))
-        out[leg].push([Math.round(mean(pts.map((s) => s.d))), way.flags | (wet ? 4 : 0) | (run[0].model ? 8 : 0), ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
+        out[leg].push([Math.round(mean(pts.map((s) => s.d))), way.flags | (wet ? 4 : 0) | (run[0].model || (!wet && over.some((v) => v > 0)) ? 8 : 0), ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
         count.km += (run.at(-1).run - run[0].run) / 1000
       }
       run = []
@@ -119,9 +127,10 @@ for (const leg of Object.keys(LEGS)) {
     const lift = samples.map((s) => samples.reduce((most, o, k) => (onto[k] ? Math.max(most, onto[k] - Math.abs(o.run - s.run) * RAIL_GRADE * 1.5) : most), 0))
     samples.forEach((s, i) => {
       const key = `${s.at[0].toFixed(0)},${s.at[1].toFixed(0)},${way.id}`, y = soft[i] - bed.height(s.d), tile = Math.floor((LEAD_M - s.d) / TILE_M)
-      if (s.out || !Number.isFinite(y) || taken.has(key)) { close(); return }
+      if (s.out || !Number.isFinite(y) || taken.has(key)) { if (run.length) run.push(...joined(samples, i, 1, run.at(-1))); close(); return }
       taken.add(key)
       const here = { ...s, y: y + lift[i], model: onto[i] > 0, tile, place: places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b)) }
+      if (!run.length) run.push(...joined(samples, i - 1, -1, here).reverse())
       if (run.length && (run.at(-1).tile !== tile || run.at(-1).model !== here.model)) { run.push(here); close(); run = [here] } else run.push(here)
     })
     close()

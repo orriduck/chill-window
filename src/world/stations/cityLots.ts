@@ -26,6 +26,8 @@ const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
 const EDGE_M = 9, FINE_EDGE_M = 4
 /** Steeper land is a bank or the foot of a wall, and no one paves it. */
 const STEEPEST = 0.28
+/** With more of it than this on a bank, an area is left out: the rest would lie there in splinters. */
+const BANK_SHARE = 0.3
 /** The lot material reads the frame of the stalls from the span of a corner beyond this number. */
 export const STALL_SPAN_M = 2_013
 const LOTS_PER_CLOCK_CHECK = 24
@@ -88,10 +90,19 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
       else if (ab) { lay(a, ab, e); lay(ab, b, e) }
       else if (be) { lay(b, be, a); lay(be, e, a) }
       else if (ea) { lay(e, ea, b); lay(ea, a, b) }
-      else if ([a, b, e].every((p) => y(p) >= dryM) && slope(a, b, e) < STEEPEST) upTri(acc, vert(a), vert(b), vert(e))
+      else {
+        const area = Math.abs((b.x - a.x) * (e.y - a.y) - (b.y - a.y) * (e.x - a.x))
+        whole += area
+        if ([a, b, e].every((p) => y(p) >= dryM) && slope(a, b, e) < STEEPEST) tris.push([a, b, e])
+        else bank += area
+      }
     }
+    const tris: [THREE.Vector2, THREE.Vector2, THREE.Vector2][] = []
+    let whole = 0, bank = 0
     const flat = rings.flat()
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) lay(flat[i], flat[j], flat[k])
+    if (bank > whole * BANK_SHARE) continue
+    for (const [a, b, e] of tris) upTri(acc, vert(a), vert(b), vert(e))
     if (kind !== WALK) continue
     for (const [r, ring] of rings.entries()) {
       const way = THREE.ShapeUtils.isClockWise(ring) === (r === 0) ? 1 : -1
@@ -99,7 +110,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
         const m = half(a, b)
         if (m) { edge(a, m); edge(m, b); return }
         const l = a.distanceTo(b)
-        if (l < 0.02 || y(a) < dryM || y(b) < dryM) return
+        if (l < 0.02 || !seen.has(key(a)) || !seen.has(key(b))) return
         const ox = -(b.y - a.y) / l * way, oz = (b.x - a.x) / l * way
         const [p, q, u, v] = ([[a, 0], [b, 0], [b, SKIRT_M], [a, SKIRT_M]] as const).map(([at, down]) => pushVert(acc, at.x - anchor.x, y(at) + lift - down - anchor.y, at.y - anchor.z, ox, 0, oz, KERB, SURF_PLAIN, 0, 0))
         orientTri(acc, p, q, u, [ox, 0, oz])

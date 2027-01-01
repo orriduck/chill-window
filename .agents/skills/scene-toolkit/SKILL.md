@@ -67,6 +67,7 @@ node tools/station-refs/runLeg.mjs boston-portland --levels /tmp/levels/north   
 - Compare before and after with the same check: run `--again` on both folders after each change of `layers.mjs`.
 - `layers` reads the built game (`dist`) and the sources through Vite. Do not change the shape of a data file while it starts, or it waits for ever.
 - New ground or decks can reach past the land of their own leg, where the height is not finite. Draw nothing there: one such vertex breaks the whole mesh.
+- After a change of levels look from the seat too, next to main. The counts do not see these three: a second deck under a baked bridge (`StationHero_r2-pike-*`, km 2.9–5.4 of the west cut), a track under the ground that a station kit draws itself (`StationKit_boston-south`, to km 2.15), and a loose piece of wall where a bank reaches under a road.
 - A second worktree needs `public/packs`, which git ignores: copy the folder, or the kits are missing.
 
 ## Rules

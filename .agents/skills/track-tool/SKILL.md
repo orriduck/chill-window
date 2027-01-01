@@ -92,7 +92,7 @@ A measured centre line always wins over a table value.
 
 **Ground.** The land beside a track, and between two tracks up to 18 m apart, is painted as grit by a map (`yardGround.ts`): 5.5 m from a side track, 3.6 m from the open line. Paving beside a line gets the same rough grain. It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
 
-**Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera. A rail head grows with the pixel (`farRailTop` in `trackBedPattern.ts`), with one rule for the window (`RAIL_DISTANCE_WINDOW`) and one for the outside views (`RAIL_DISTANCE_OUTSIDE`).
+**Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera. A rail head grows with the pixel (`farRailTop` in `trackBedPattern.ts`), with one rule for the window (`RAIL_DISTANCE_WINDOW`) and one for the outside views (`RAIL_DISTANCE_OUTSIDE`). This split does not follow the [one rule for detail](../area-design/SKILL.md#fixed-decisions-of-the-owner) yet.
 
 ## 4. Where the shapes are made
 
@@ -173,7 +173,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - A track can start in the middle of a segment of its neighbour. Split the neighbour there first.
 - When a whole three.js buffer changes, list it as a range too, or old tracks stay in view.
 - 3D sleepers of the running lines end 320 m from the middle of the train. A camera farther ahead sees none.
-- A railway beside the line takes its height from the point cloud, with at most 3.5 % grade and one height where two tracks meet. Else it climbs onto a road deck over it. Where the land model covers it (under a wide bridge), `sideCuts.json` cuts the land. The cut comes last, after the banks of the streets.
+- A railway beside the line takes its height from the point cloud, with at most 3.5 % grade and one height where two tracks meet. Else it climbs onto a road deck over it. Where the land model covers it (under a wide bridge), `sideCuts.json` cuts the land. The cut comes last, after the banks of the streets. Flag 4 in a row draws a deck over water; flag 8 is a track on ground or on a bridge that a station kit or a baked model draws, so it gets no deck of its own.
 - A street under or over a yard stops at the first track (`betweenTracks`).
 - The check list measures along the axis of the stop, not along the line. On a curve the two differ.
 - New tracks beside a finished line meet things made for an empty bank: deck ends, banks up to a deck, stairs, masts, railings, tunnel mouths. Look at each one, from the seat and from above.

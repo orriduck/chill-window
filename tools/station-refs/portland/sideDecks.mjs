@@ -21,6 +21,12 @@ const REACH = 1.45, SEEN_M = HALF_M * REACH
 const SAME_M = 1.7, LANDING_M = 3
 /** The models of the bridges over the Turnpike stand up to this much too high: a second deck there would lie under the first. */
 const MODEL_OFF_M = 2.9, MODEL_KM = [2.9, 5.45], MODEL_ASIDE_M = 70
+/** The boardwalk in the Charles below the Grand Junction. The north squares have its height; the west squares see its end only. */
+const NORTH_PATH = 'Dr. Paul Dudley White Path'
+/** The pavement of such a bridge runs along its edge. */
+const BESIDE_MODEL = [0, 2, 4, 6].flatMap((r) => Array.from({ length: r ? 8 : 1 }, (_, k) => [r * Math.cos((k * Math.PI) / 4), r * Math.sin((k * Math.PI) / 4)]))
+/** A shorter rest of a footway that a model or the other leg draws is left out. */
+const REST_M = 15
 const SHORT_M = 10, CLOSE_GAP = 2, KEEP_M = 8, TWICE_M = 1.2
 /** Share of a way where the cloud must show a deck. */
 const MIN_SEEN = 0.3
@@ -34,7 +40,7 @@ const argv = process.argv.slice(2), dir = argv[argv.indexOf('--drawn') + 1]
 if (!argv.includes('--drawn') || !dir) { console.error('usage: node sideDecks.mjs --drawn DIR'); process.exit(1) }
 
 let rail
-const out = { west: [], north: [] }, taken = [], odd = [], count = { road: 0, foot: 0 }
+const out = { west: [], north: [] }, taken = [], /** Places of each way that the west cut shows, so that the north arm does not draw them again. */ inWest = new Map(), odd = [], count = { road: 0, foot: 0 }
 /** Is there a deck of an earlier row at this place and height? */
 const isTaken = (q, y) => taken.some((t) => Math.abs(t.at[0] - q[0]) < 60 && Math.abs(t.at[1] - q[1]) < 60 && hypot(t.at, q) < t.half + 0.3 && Math.abs(t.y - y) < SAME_M)
 for (const leg of Object.keys(LEGS)) {
@@ -58,6 +64,7 @@ for (const leg of Object.keys(LEGS)) {
     out[leg].push([Math.round(mean(pts.map((s) => s.d))), classOf(w), flags | (w.oneway ? FLAG.oneway : 0) | (w.foot ? FLAG.foot : 0), Math.round(half * 10), ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
   }
   for (const way of bridges) {
+    if (leg === 'west' && way.name === NORTH_PATH) continue
     const samples = sampled(way.points)
     for (const s of samples) {
       const sq = squareOf(s.at)
@@ -88,7 +95,9 @@ for (const leg of Object.keys(LEGS)) {
       const stack = s.sq.stack(s.at)
       s.known = stack !== null
       s.top = (stack ?? []).filter(([, k]) => k !== 'building' && k !== 'thing').sort((a, b) => Math.abs(a[0] - s.y) - Math.abs(b[0] - s.y))[0]?.[0]
-      s.there = stack === null ? null : [0, 1, 2, 3].some((k) => (s.sq.stack([s.at[0] + [0, 1.2, -1.2, 0][k], s.at[1] + [0, 0, 1, -1.2][k]]) ?? []).some(([y, kind]) => ['road', 'paved', 'rail'].includes(kind) && y - s.y > -SAME_M && y - s.y < (modelled(s) ? MODEL_OFF_M : SAME_M))) || isTaken(s.at, s.y)
+      const round = way.foot && modelled(s) ? BESIDE_MODEL : [[0, 0], [1.2, 0], [-1.2, 1], [0, -1.2]]
+      s.there = stack === null ? null : round.some(([x, z]) => (s.sq.stack([s.at[0] + x, s.at[1] + z]) ?? []).some(([y, kind]) => ['road', 'paved', 'rail'].includes(kind) && y - s.y > -SAME_M && y - s.y < (modelled(s) ? MODEL_OFF_M : SAME_M))) || isTaken(s.at, s.y) || (leg === 'north' && (inWest.get(way.id) ?? []).some((q) => hypot(q, s.at) < 3))
+      if (leg === 'west') inWest.set(way.id, [...(inWest.get(way.id) ?? []), s.at])
       const land = s.heights.find(([k]) => k === 'land')
       s.other = !s.there && (stack ?? []).some(([y, kind]) => kind === 'road' && y - s.y > SAME_M && y > (s.top ?? 0) + 3 && !s.heights.some(([, h]) => Math.abs(h - (s.abs - s.y) - y) < SAME_M))
     })
@@ -104,7 +113,7 @@ for (const leg of Object.keys(LEGS)) {
       const from = Math.max(0, i - (i && !samples[i - 1].out ? 1 : 0)), to = Math.min(gone.length - 1, e - (e < gone.length && !samples[e].out ? 0 : 1)), run = samples.slice(from, to + 1).map((s) => ({ ...s }))
       i = e
       const long = run.at(-1).run - run[0].run
-      if (run.length < 2 || long < SHORT_M) continue
+      if (run.length < 2 || long < (way.foot && (run.some(modelled) || inWest.has(way.id)) ? REST_M : SHORT_M)) continue
       if (run.filter((s) => s.other).length > run.length / 2) { odd.push(`${leg} d ${run[0].d.toFixed(0)}: ${way.name ?? way.cls} at ${run[run.length >> 1].y.toFixed(1)} m, the game has another height`); continue }
       // Its ends lie on what the game has there, where that is near.
       for (const k of [0, run.length - 1]) { const s = run[k]; if (s.top !== undefined && Math.abs(s.top - s.y) < LANDING_M) { const off = s.top - s.y; run.forEach((r, j) => { const far = Math.abs(run[j].run - s.run); if (far < 20) r.y += off * (1 - far / 20) }) } }
