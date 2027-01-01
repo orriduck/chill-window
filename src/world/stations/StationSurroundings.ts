@@ -685,7 +685,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
   }
-  if (stationId === 'rochester') placer.sidingDeck = (along, left) => {
+  if (stationId === 'rochester' || stationId === 'new-haven-union') placer.sidingDeck = (along, left) => {
     const over = sidingDeckAt(stopS + along, left)
     return over === 'water' ? 'separate' : over === 'under' ? 'shared' : undefined
   }
@@ -1370,7 +1370,16 @@ export class StationSurroundingsSystem {
     const bedded = kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
-    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)))
+    const bankGrade = kit.id === 'new-haven-union' ? (x: number, z: number) => {
+      const radius = Math.hypot(x, z)
+      if (Math.abs(radius - 1557) > 180 && Math.abs(radius - 2310) > 180) return undefined
+      const surface = this.surface.evaluateWorldSurface(kit.anchor.x + x, kit.anchor.z + z)
+      const along = surface.nearestS - kit.stopS
+      if (surface.height == null || Math.abs(surface.lateralM) > 170 ||
+          (Math.abs(along + 1568.5) > 170 && Math.abs(along - 2510.5) > 170)) return undefined
+      return surface.height - kit.anchor.y
+    } : undefined
+    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)), bankGrade)
     if (!own) return
     kit.waters.push(own.contains)
     kit.banks.push(own.banks)
@@ -1667,11 +1676,22 @@ export class StationSurroundingsSystem {
     const bChunks = new Map<string, Acc>()
     const urbanSlots: UsUrbanSlot[] | undefined = kit.country === 'USA' ? [] : undefined
     const homes = yield* this.startHomes(kit, data, graph, placer)
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots, homes?.take)
+    // State Street's mapped entrance and platform canopy are also recorded
+    // as buildings. Reserve the street landing for the modelled lift and roof.
+    // Both building LODs must also leave the 64 m Quinnipiac reach open.
+    const buildingEx = kit.id === 'new-haven-union' ? {
+      ...ex,
+      boxes: [
+        ...ex.boxes,
+        { along0: 943, along1: 959, left0: 18, left1: 28 },
+        { along0: 4240, along1: 4304, left0: -58, left1: 50 }
+      ]
+    } : ex
+    yield* buildRingB(data, placer, buildingEx, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots, homes?.take)
     kit.progress = 0.8
     this.addRooftopProps(kit, rooftops)
     const corridorNear = new Map<string, Acc>()
-    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots, homes?.take)
+    if (data.e?.length) yield* buildRingB(data, placer, buildingEx, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots, homes?.take)
     if (data.ha?.length) {
       const a = newAcc()
       yield* buildRingA({ ...data, a: data.ha, station: null }, placer, ex, a, kit.placements, { stationBuilding: false, country: kit.country, rooftops, homes: homes?.take })
@@ -1696,9 +1716,9 @@ export class StationSurroundingsSystem {
         }, (err) => { console.warn('[StationSurroundings] usUrbanKit failed:', err) })
     }
     const farChunks = new Map<string, Acc>()
-    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
+    yield* buildRingBFar(data, placer, buildingEx, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
     const corridorFar = new Map<string, Acc>()
-    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e, kit.country)
+    if (data.ef?.length) yield* buildRingBFar(data, placer, buildingEx, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e, kit.country)
     appendAll(accs.B, bChunks.values())
     appendAll(accs.B, corridorNear.values())
     appendAll(accs.Bfar, farChunks.values())
