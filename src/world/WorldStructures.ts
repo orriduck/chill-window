@@ -1,4 +1,5 @@
 import { BRIDGE_BED_Y } from './trackBedPattern'
+import { legLineAt } from './legScape'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -881,6 +882,13 @@ export function buildMountainTunnelSegment(
       const parts: [number, number, number, number, number, number][] = [[to - from + 0.3, 0.32, 1.3, (from + to) / 2, top + 0.16, 0]]
       // The land is left open in front of a bank: this apron closes it beside the bed.
       if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.64, PORTAL_APRON_M / 2 - 1.5])
+      // Return both wings over the sloping fill between the two portal rows.
+      if (entering && !free && legLineAt(portalSmp.s, 0)?.line.id === 'sept-iles-oreway') {
+        const depth = smpB.s - smpA.s + 0.5
+        for (const side of [-1, 1]) {
+          parts.push([half - boreHalfW, top + 0.75, depth, side * (half + boreHalfW) / 2, (top - 0.85) / 2, depth / 2])
+        }
+      }
       let at = from
       for (const [a, b] of openings) {
         parts.push([a - at, top + 0.8, 0.9, (at + a) / 2, (top - 0.8) / 2, 0], [b - a, top - cityCeilingM, 0.9, (a + b) / 2, (top + cityCeilingM) / 2, 0])

@@ -68,6 +68,8 @@ export interface StationKitData {
   lc?: { cellM: number; n: number; rle: string }
   /** Water areas: [[outer x0, y0, ...], [hole ...], ...] decimetres. */
   water?: number[][][]
+  /** Flat source lake levels over the station rail datum, paired with water polygons. */
+  waterLevelsM?: number[]
   /** Parks, woods, cemeteries: outer ring [x0, y0, ...] decimetres. */
   green?: number[][]
   /** Optional class per `green` row: 0 = park/forest/cemetery, 1 = pitch, 2 = playground. */
@@ -5477,6 +5479,8 @@ function stateStreetWalk(placer: KitPlacer, acc: Acc, maxDistM: number): RibbonP
   }
 }
 
+const OREWAY_LANE_LEFT_M = -17.5
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   if (kit.id === 'denver-union') {
     const origGround = placer.ground
@@ -6270,6 +6274,18 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     const bands = [{ half: 1.1, lift: FOOTWAY_LIFT_M, colour: rgb(SERVICE_CURB_TOP_COLOUR) }]
     yield* ribbons(placer, ex, acc, walks.map(pts => ({ pts, bands })), maxDistM, 6, { skirts: true })
   }
+  if (kit.id === 'oreway') {
+    // Unpaved approach skirting the camp, then the yard lane to the service shed.
+    const pts: [number, number][] = [[-143, -310], [-144, -175], [-135, -121], [-112, -95],
+      [-112, -39], [-100, -21], [-73, OREWAY_LANE_LEFT_M], [-10, OREWAY_LANE_LEFT_M], [20, OREWAY_LANE_LEFT_M], [35, -25]]
+    const bands = [
+      { half: 3, colour: rgb(0x746959), lift: FOOTWAY_LIFT_M },
+      { half: 2.25, colour: rgb(0xa49a85), lift: FOOTWAY_LIFT_M + 0.025 }
+    ]
+    // The generic yard exclusion extends across the service lane. Its inner
+    // edge stays 14.5 m from the main line, beyond the mapped boarding track.
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (rg.paths) {
@@ -6334,6 +6350,15 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   const clear = (x: number, z: number, w: number) => {
     const [ga, gl] = placer.track(x, z)
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
+  }
+  const bollard = (a: number, l: number, lift: number) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
+  }
+  if (kit.id === 'oreway') {
+    // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
+    // shoulder. This yard lane has no OSM street edges to seed furniture.
+    for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
   }
   const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
   // Tree synthesis follows this pass in the bake. Keep its exact junctions
@@ -6545,8 +6570,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
           const a = pts[e][0] + (da / len) * setback - (dl / len) * k * 1.4
           const l = pts[e][1] + (dl / len) * setback + (da / len) * k * 1.4
           if (nearJunction(a, l, r) || inOtherRoad(a, l, r, 0.25)) continue
-          const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-          if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
+          bollard(a, l, lift)
         }
       }
     }
@@ -7430,6 +7454,7 @@ export const WATER = 0x2f5a5e
 const WATER_MAX_DIST_M = 2_300
 
 export interface WaterArea {
+  levelM?: number
   rings: [number, number][][]
   a0: number
   a1: number
@@ -7450,12 +7475,13 @@ export function ringContains(ring: [number, number][], a: number, l: number): bo
 /** Water areas of the kit in the stop frame, with a point test (outer ring minus holes). */
 export function kitWater(kit: StationKitData): { areas: WaterArea[]; contains(a: number, l: number): boolean } {
   const areas: WaterArea[] = []
-  for (const poly of kit.water ?? []) {
+  for (const [index, poly] of (kit.water ?? []).entries()) {
     const rings = poly.map((r) => outlineFromFlat(r, 0, 0.1))
     if (rings[0].length < 3) continue
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
     for (const [a, l] of rings[0]) { a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l) }
-    areas.push({ rings, a0, a1, l0, l1 })
+    const level = kit.waterLevelsM?.[index]
+    areas.push({ rings, a0, a1, l0, l1, ...(Number.isFinite(level) ? { levelM: level } : {}) })
   }
   return {
     areas,
@@ -7493,7 +7519,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     // Maumee River at the swing span. The wide water triangles sample
     // both banks and otherwise interpolate across the opening at rail height.
     const maumee = kit.id === 'toledo' && ringContains(w.rings[0], 1010, -241)
-    const level = maumee ? -6.3 : placer.waterLevel?.(w)
+    const level = maumee ? -6.3 : w.levelM ?? placer.waterLevel?.(w)
     // Keep the Cuyahoga continuous over the deep bed cut. The mapped
     // river is a quay mesh, lowered another 1.1 m in the renderer.
     const lift = kit.id === 'cleveland' && ringContains(w.rings[0], -1227, 55)

@@ -44,5 +44,11 @@
     "lat": 46.109120,
     "lon": -70.667860,
     "note": "Gare de Saint-Georges Beauce regional station site on the flat west-bank Chaudiere River terrace in Saint-Georges, Quebec (191.5 m elev, 21.7 m above the Chaudiere River, bearing 356.7 deg), immediately north of the Chaudiere River railway bridge."
+  },
+  "oreway": {
+    "lat": 52.569557,
+    "lon": -65.8803277,
+    "travelBearingDeg": 320.6,
+    "note": "OSM main-line node 1869232493 on QNSL Wacouna way 868466977 beside the Oreway locality."
   }
 }

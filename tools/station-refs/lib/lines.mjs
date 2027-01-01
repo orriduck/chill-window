@@ -65,6 +65,7 @@ export function linesIndex() {
     if (has('landmarks')) row.push(`landmarks: () => import('./${id}/landmarks').then((m) => m.LANDMARKS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')
     if (c.steepForest) row.push('steepForest: true')
+    if (c.bendSpread) row.push(`bendSpread: ${JSON.stringify(c.bendSpread)}`)
     if (c.greatBridges) row.push(`greatBridges: ${JSON.stringify(c.greatBridges)}`)
     if (c.valleys) row.push(`valleys: ${JSON.stringify(c.valleys)}`)
     rows.push(`  {\n    ${row.join(',\n    ')}\n  }`)

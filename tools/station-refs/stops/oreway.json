@@ -1,0 +1,11 @@
+{
+  "source": "terrarium",
+  "epsg": 32619,
+  "heightDatum": "Estimated AWS Terrarium zoom-14 rail, 535 m shared station datum",
+  "credit": "AWS Terrain Tiles; © OpenStreetMap contributors, ODbL 1.0",
+  "fromM": -11500,
+  "toM": 11500,
+  "overM": 530.6,
+  "easeM": [14000, 65000],
+  "openSide": -1
+}

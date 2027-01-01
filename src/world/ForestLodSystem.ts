@@ -1962,6 +1962,7 @@ export class ForestLodSystem {
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
     const citySpruceIdx = this.speciesIndexById.get('nordic-spruce') ?? cityIdx
     const cityPineIdx = this.speciesIndexById.get('scots-pine') ?? cityIdx
+    const boreal = usesKit && this.kitTreesBySlice.has(sl) && nearestStationKit(sMid, 700)?.id === 'oreway'
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
@@ -1972,8 +1973,10 @@ export class ForestLodSystem {
       if (roadBlocksGreenery(wx, wz, anchorY, undefined, TREE_DECK_CLEARANCE_M)) return
       const mixH = hash2D(wx * 0.13 + 7.1, wz * 0.17 + 3.3)
       // Blend ~35% evergreens into urban parks/boulevards so cities retain crisp year-round greenery even in winter.
-      const spIdx = mixH < 0.20 ? cityPineIdx : mixH < 0.36 ? citySpruceIdx : cityIdx
-      const spScale = spIdx === cityIdx ? scale : scale * 0.72
+      const spIdx = boreal ? (mixH < 0.8 ? citySpruceIdx : cityPineIdx) : mixH < 0.20 ? cityPineIdx : mixH < 0.36 ? citySpruceIdx : cityIdx
+      // Replace the urban park mix with 18–28 m conifers above the buried roots.
+      const spScale = boreal ? (18.58 + 10 * Math.min(1, Math.max(0, (scale - 0.7) / 0.3))) / SPECIES_LIST[spIdx].heightM
+        : spIdx === cityIdx ? scale : scale * 0.72
       const yaw = hash2D(wx * 0.37, wz * 0.53) * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)

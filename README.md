@@ -1,6 +1,6 @@
 # Chill Window
 
-**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->8<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,794<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
+**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->8<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,786<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
 
 **[Ride now →](https://chill-window.orriduck.workers.dev)**
 
@@ -10,7 +10,7 @@
 
 There is nothing to win and nothing to set. Pick a seat, put on a track if you like, and let the line carry you. It is made for focus, reading or just looking out.
 
-- **The real world, at full size.** <!-- docs:begin station-count -->193<!-- docs:end station-count --> real stations, from Zürich to Shanghai to New York and back, 1 m in the game for 1 m on Earth. A leg between two stops takes 30 to 60 minutes, like the real train.
+- **The real world, at full size.** <!-- docs:begin station-count -->194<!-- docs:end station-count --> real stations, from Zürich to Shanghai to New York and back, 1 m in the game for 1 m on Earth. A leg between two stops takes 30 to 60 minutes, like the real train.
 - **Real time, real sky.** The clock shows the local time of the place you pass. The sun stands where it stands there today, and the seasons follow the date: autumn leaves in October, snow in the north in winter.
 - **Places that look like themselves.** Stations, streets, bridges and houses come from OpenStreetMap and national terrain surveys. The ride from Zürich along the lake to Sargans is built from survey data, metre by metre.
 - **Across the oceans.** <!-- docs:begin subsea-tunnel-count -->11<!-- docs:end subsea-tunnel-count --> subsea tunnels join the continents, from the Bosphorus to the Bering Strait and the Channel.
@@ -33,7 +33,7 @@ There is nothing to win and nothing to set. Pick a seat, put on a track if you l
 
 ## The route
 
-Version <!-- docs:begin version -->2.4.39.85<!-- docs:end version --> runs <!-- docs:begin station-count -->193<!-- docs:end station-count --> stations, with <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> great hubs on the way. Open the **Itinerary** to see the whole loop and board the train at any station.
+Version <!-- docs:begin version -->2.4.40.85<!-- docs:end version --> runs <!-- docs:begin station-count -->194<!-- docs:end station-count --> stations, with <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> great hubs on the way. Open the **Itinerary** to see the whole loop and board the train at any station.
 
 <details>
 <summary>The hubs, in travel order</summary>

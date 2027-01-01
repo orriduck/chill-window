@@ -531,7 +531,7 @@ def main(name, profile, roads, windows=None):
             if w["name"] == street:
                 near = (along >= start) & (along <= end) & (side > 0)
                 side[near] = np.maximum(side[near], CLEAR_RIGHT_M + half + UNIT_M)
-        side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else 0)
+        side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else cfg.get("parallelClearanceM", 0))
         past = at[k] + lead
         free = np.zeros(len(p), bool)
         for a, b in spans["TUNNELS"]:
@@ -695,6 +695,9 @@ def main(name, profile, roads, windows=None):
             # a detour around the railway bend, and splitting would lose it.
             direct.append([head & 255, head >> 8, *[v * UNIT_M for p in pts for v in p]])
             continue
+        # A road is drawn by the tile containing its first rail kilometre.
+        # Share the boundary point so long roads survive when that tile unloads.
+        reach = cfg.get("maxRoadRunM") if not head & BRIDGE else None
         out = [[pts[0]]]
         for a, b in zip(pts, pts[1:]):
             # On the inner side of a bend two near points can lie far apart along the line. The street goes on over a short jump, and a new row starts after a long one.
@@ -704,7 +707,7 @@ def main(name, profile, roads, windows=None):
                 continue
             n = math.ceil(jump / 127) or 1
             for q in ([round(u + (v - u) * k / n) for u, v in zip(a, b)] for k in range(1, n + 1)):
-                if len(out[-1]) == 255:
+                if len(out[-1]) == 255 or (reach and abs(q[0] - out[-1][0][0]) * UNIT_M > reach):
                     out.append([out[-1][-1]])
                 out[-1].append(q)
         parts += [(head, q) for q in out if len(q) > 1]
@@ -724,7 +727,11 @@ def main(name, profile, roads, windows=None):
     first = last = parts[0][1][0][0]
     raw = bytearray()
     for head, pts in parts:
-        gap, last = pts[0][0] - last, pts[0][0]
+        gap = pts[0][0] - last
+        if gap > 65535:
+            direct.append([head & 255, head >> 8, *[v * UNIT_M for p in pts for v in p]])
+            continue
+        last = pts[0][0]
         raw += bytes([head & 255, *([head >> 8] if head & OWN_WIDTH else []), len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
         for a, b in zip(pts, pts[1:]):
             raw += bytes([(b[0] - a[0]) & 255, (b[1] - a[1]) & 255])
