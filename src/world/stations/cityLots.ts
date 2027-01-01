@@ -26,7 +26,7 @@ const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
 const EDGE_M = 9, FINE_EDGE_M = 4
 /** Steeper land is a bank or the foot of a wall, and no one paves it. */
 const STEEPEST = 0.28
-/** With more of it than this on a bank, an area is left out: the rest would lie there in splinters. */
+/** With more of it than this on a bank, a pavement is left out: the rest would lie there in splinters. */
 const BANK_SHARE = 0.3
 /** The lot material reads the frame of the stalls from the span of a corner beyond this number. */
 export const STALL_SPAN_M = 2_013
@@ -101,7 +101,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
     let whole = 0, bank = 0
     const flat = rings.flat()
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) lay(flat[i], flat[j], flat[k])
-    if (bank > whole * BANK_SHARE) continue
+    if (kind === WALK && bank > whole * BANK_SHARE) continue
     for (const [a, b, e] of tris) upTri(acc, vert(a), vert(b), vert(e))
     if (kind !== WALK) continue
     for (const [r, ring] of rings.entries()) {
