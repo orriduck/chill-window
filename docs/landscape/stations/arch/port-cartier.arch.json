@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "port-cartier",
+  "name": "Port-Cartier",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 172,
+  "travelBearingDeg": 118.5,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 1,
+  "realPlatformCount": 0,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "platformTopGameM": 0.96,
+  "platforms": [
+    {"name":"platform0","role":"player","leftMin":-7.08,"leftMax":-1.68,"alongMin":-202,"alongMax":48}
+  ],
+  "heroBoundsLocal": {"alongMinM":-208,"alongMaxM":48,"leftMinM":-78,"leftMaxM":-1.68},
+  "excludeBoxes": [
+    {"name":"island","alongMin":-208,"alongMax":48,"leftMin":-7.1,"leftMax":-1.65},
+    {"name":"hall","alongMin":-30,"alongMax":25,"leftMin":-34,"leftMax":-11.4},
+    {"name":"walk","alongMin":-2,"alongMax":2,"leftMin":-77,"leftMax":-33}
+  ],
+  "headhouse": {
+    "style":"Proposed ore-port passenger hall with a ribbed zinc roof, red steel fascia, glass wind lobby and enclosed footbridge.",
+    "plinthDepthM":-2.4,
+    "eaveM":5.8,
+    "roofTopM":8.2,
+    "reference":"https://www.openstreetmap.org/way/73905790"
+  },
+  "signageAndFurniture":{"operator":"Côte-Nord","signStyle":"via-rail-canada","verified":"estimated"}
+}

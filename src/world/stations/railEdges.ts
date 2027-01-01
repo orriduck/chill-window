@@ -25,8 +25,11 @@ export const NOISE_RED = 0x552a25
 /** Heights estimated from photos of the Innsbruck viaduct; the colour is from cab views. */
 export const AUSTRIAN_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2.2, noiseWallColour: NOISE_RED, openNoiseWallM: 1.1, rimTreePitchM: 14 }
 
+/** Estimated low, grey retaining walls with sparse boreal cover at the Cartier ore yard. */
+const CARTIER_EDGES: EdgeStyle = { bankWallM: 1.3, tallWallM: 3.6, noiseWallM: 1.8, noiseWallColour: 0x696966, openNoiseWallM: 1, rimTreePitchM: 17 }
+
 /** By `country` of the station. A country with a surveyed line needs its own entry, after cab views of that line. */
-const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES, Austria: AUSTRIAN_EDGES }
+const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES, Austria: AUSTRIAN_EDGES, Canada: CARTIER_EDGES }
 
 export function edgeStyleOf(country: string): EdgeStyle {
   const style = EDGE_STYLES[country]

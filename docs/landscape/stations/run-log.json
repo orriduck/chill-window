@@ -3008,6 +3008,21 @@
    "committedBytes": 107071,
    "bytes": 85369,
    "png": 14640
+  },
+  "port-cartier": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 124,
+   "rings": {
+    "A": 2,
+    "B": 122,
+    "C": 1786
+   },
+   "committedBytes": 106638,
+   "bytes": 90545,
+   "png": 12843
   }
  },
  "visual": {

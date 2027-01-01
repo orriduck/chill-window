@@ -158,6 +158,11 @@ def main(name, profile, cover):
 
     along = np.linspace(-step / 2, step / 2, 9)
     line = np.array([np.mean(cell(dem, x + a * along, y + b * along)) for x, y, a, b in zip(pe, pn, te, tn)])
+    # A high viaduct follows the deck profile, not the shore beneath it.
+    # Retain the bank DEM up to each abutment instead of lifting it to rail level.
+    for start, end in cfg.get("deckGroundM", []):
+        on_deck = (at >= start) & (at <= end)
+        line[on_deck] = ph[on_deck]
     heights, codes = [], []
     for i in range(len(at)):
         row_h, row_c = [], []

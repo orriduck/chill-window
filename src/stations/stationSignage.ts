@@ -405,6 +405,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'Amtrak Downeaster marine navy nameplate paired with the 1910 Canadian Pacific / Moosehead Subdivision northern Maine timber-and-granite halt station beside US 201 and Wood Pond.'
   },
+  'port-cartier': {
+    id: 'port-cartier',
+    style: 'via-rail-canada',
+    primary: 'Port-Cartier, QC',
+    secondary: 'CÔTE-NORD',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'PASSERELLE / FOOTBRIDGE',
+    photoRef: '',
+    verified: 'estimated',
+    note: 'Proposed passenger stop on the Cartier freight line. Bilingual Canadian layout adapted for the game.'
+  },
   'quebec-city': {
     id: 'quebec-city',
     style: 'via-rail-canada',

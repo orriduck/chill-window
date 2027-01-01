@@ -35,6 +35,11 @@
     "lon": -70.246487,
     "note": "Historic Canadian Pacific / Central Maine & Quebec Moosehead Subdivision station and passing siding yard in Jackman, Maine, centered on the 720 m straight tangent immediately east of the US-201 Main Street crossing."
   },
+  "port-cartier": {
+    "lat": 50.0332647,
+    "lon": -66.8274365,
+    "note": "Proposed passenger stop on the Cartier main line (way 73905790), on the tangent beside Boulevard du Portage-des-Mousses."
+  },
   "saint-georges-qc": {
     "lat": 46.109120,
     "lon": -70.667860,
