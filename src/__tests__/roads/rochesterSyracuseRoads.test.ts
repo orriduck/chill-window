@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CROSSINGS } from '../../generated/lines/rochester-syracuse/crossings'
 import { ROADS } from '../../generated/lines/rochester-syracuse/roads'
+import { GLOBAL_LEGS, getStationStopS } from '../../world/GlobalRailNetwork'
+import { legLineAt, loadScapes } from '../../world/legScape'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { WorldSpline } from '../../world/WorldSpline'
 import { decodeCrossings } from '../../world/crossings'
 import { decodeRoads } from '../../world/stations/legRoads'
 
@@ -71,7 +75,7 @@ describe('rochester-syracuse Wave 4E P0/P1 repairs', () => {
   })
 
   it('keeps all roadGrades benches smooth and clear of the inner rail bed', () => {
-    expect(CROSSINGS.roadGrades?.length).toBe(7)
+    expect(CROSSINGS.roadGrades?.length).toBe(9)
     for (const row of CROSSINGS.roadGrades!) {
       expect(row[0]).toBeGreaterThan(0)
       expect(row[1]).toBeGreaterThan(row[0])
@@ -80,5 +84,46 @@ describe('rochester-syracuse Wave 4E P0/P1 repairs', () => {
         expect(Math.abs(row[i + 1])).toBeGreaterThanOrEqual(9.5)
       }
     }
+    // Extended Seneca River east-bank bench (km 81.9), Warners Rd north approach (km 114.1), Old Preemption Rd climb (km 55.0).
+    for (const anchor of [81917, 114119.5, 55000]) {
+      expect(CROSSINGS.roadGrades!.some((row) => {
+        for (let i = 2; i + 2 < row.length; i += 3) if (Math.abs(row[i] - anchor) < 1) return true
+        return false
+      })).toBe(true)
+    }
   })
+
+  it('loads measured curvature bends and avoids hairpin terrain seams at km 21.96-22.38, 33.22, 43.15, and 54.80', async () => {
+    await loadScapes()
+    const leg = GLOBAL_LEGS.find((l) => l.fromStationId === 'rochester')!
+    const baseS = getStationStopS(leg.fromStationIndex + 1)
+    const { line } = legLineAt(baseS + 54_800, 0)!
+    expect(line.bends).toBeDefined()
+    expect(line.bends!.stepM).toBe(20)
+    expect(line.bends!.values.length).toBe(6419)
+
+    const spline = new WorldSpline(baseS + 54_800)
+    const surface = new UnifiedWorldSurface(spline)
+    for (const km of [21.96, 22.376, 33.224, 43.152, 54.8]) {
+      const s = baseS + km * 1000
+      spline.recenterOriginImmediate(s)
+      surface.ensureCacheAround(s)
+      const p = spline.sampleLocal(s)
+      for (const side of [-1, 1]) {
+        let prev: ReturnType<typeof surface.evaluateWorldSurface> | null = null
+        for (let lat = 120; lat <= 600; lat += 16) {
+          const hit = surface.evaluateWorldSurface(
+            p.worldPos.x - p.flatLeft.x * lat * side,
+            p.worldPos.z - p.flatLeft.z * lat * side
+          )
+          // Previously nearestS jumped 4.1-5.1 km across synthetic hairpin loops, creating 19-30 m cliffs.
+          expect(Math.abs(hit.nearestS - s), `km ${km} lat ${lat * side}`).toBeLessThan(1000)
+          if (prev) {
+            expect(Math.abs(hit.height - prev.height), `jump at km ${km} lat ${lat * side}`).toBeLessThan(6.0)
+          }
+          prev = hit
+        }
+      }
+    }
+  }, 30_000)
 })
