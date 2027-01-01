@@ -9,7 +9,6 @@ import {
   cameraPosition,
   cameraViewMatrix,
   color,
-  cos,
   dFdx,
   dFdy,
   float,
@@ -242,6 +241,15 @@ interface StreamedChunk {
   settlementClusters: THREE.Group[]
   hasSubseaTunnel: boolean
   isTunnelPortalChunk: boolean
+}
+
+// Reuse the filtered triplanar grain and warped fractures. Driving either pigment or
+// normal tilt with a wave in world Y draws the same contour across unrelated faces.
+export function cliffStrata(grain: THREE.Node<'float'>, fractures: THREE.Node<'float'>) {
+  return {
+    band: grain.mul(0.72).add(fractures.mul(0.28)),
+    tilt: grain.sub(0.5).mul(0.48)
+  }
 }
 
 function hash2D(a: number, b: number): number {
@@ -848,6 +856,7 @@ export class WorldStreamer {
     const detailNoise = tslFbm3(worldXZ().mul(0.14))
     const rockRidges = tslRidgedFbm2(warpedXZ.mul(0.046))
     const triRock = tslTriplanarFbm(positionWorld, normalWorld, 0.085)
+    const strata = cliffStrata(triRock, rockRidges)
 
     // True World-Space Triplanar WebP PBR Sampling for Steep Cliffs, Gorge Cuts & Embankments (zero UV stretching!):
     // Sample the real photo-scanned ground/rock layer triplanarly with horizontal sedimentary strata aspect (no Voronoi cells!)
@@ -902,7 +911,6 @@ export class WorldStreamer {
       ? mix(float(0.68), float(0.90), rockRidges.mul(0.5).add(triGraniteRgb.r.mul(0.5)))
       : float(0.78)
 
-    // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
     const pavedM = smoothstep(float(1.2), float(1.7), patchAttr.z)
     const cliffMask = smoothstep(
@@ -1016,7 +1024,7 @@ export class WorldStreamer {
       const fleck = microFleck.toVar()
       const speck = litterSpeck.toVar()
 
-      const strataBand = sin(worldY.mul(1.05).add(macroN.mul(6.4)).add(midN.mul(2.8))).mul(0.5).add(0.5).toVar()
+      const strataBand = strata.band.toVar()
       const creviceMask = smoothstep(float(0.48), float(0.84), ridges).toVar()
       const graniteCliffProc = mix(
         mix(
@@ -1222,11 +1230,10 @@ export class WorldStreamer {
     mat.normalNode = Fn(() => {
       const snowM = snowMask.toVar()
       const cliffM = cliffMask.toVar()
-      const strataGrad = cos(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
       const reliefStrength = mix(float(0.28), float(0.52), cliffM).mul(float(1.0).sub(snowM.mul(0.55))).toVar()
       const baseRelief = vec3(
         midNoise.sub(0.5).mul(reliefStrength).add(rockRidges.sub(0.5).mul(cliffM.mul(0.45))),
-        strataGrad.mul(cliffM.mul(0.32)),
+        strata.tilt.mul(cliffM),
         detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
       ).toVar()
       const rockRelief = (triGraniteNormX && triGraniteNormY && triGraniteNormZ
