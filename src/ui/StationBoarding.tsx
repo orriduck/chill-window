@@ -39,7 +39,10 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
       }}>
       <div className="solari-bar departure-board">
         <div className="journey-sign departure-sign">
-          <strong className="boarding-name" data-long={selection.stationName.length > 20 || undefined}>{selection.stationName}</strong>
+          <strong className="boarding-name" data-long={selection.stationName.length > 20 || undefined}>
+            {selection.stationName}
+            {selection.toward && <span className="boarding-toward">Toward {selection.toward}</span>}
+          </strong>
         </div>
         {!unavailable && !boarding && <Suspense fallback={<div className="train-picker" />}><TrainPicker /></Suspense>}
         <div className="entry-choice" ref={choice}>

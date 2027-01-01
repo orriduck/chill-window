@@ -2,19 +2,25 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { GLOBAL_LEGS, GLOBAL_STATIONS, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
 import { OPEN_STATION_COUNT, headingFrom, isStationOpen } from '../world/openStations'
 import { formatLegMinutes } from './nordicFormat'
+import type { TravelDirection } from '../core/travelDirection'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+function journeyToward(stationIndex: number, heading: TravelDirection): string {
+  const previous = (stationIndex + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT
+  const next = GLOBAL_STATIONS[(stationIndex + heading + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT]
+  const leg = GLOBAL_LEGS[heading === 1 ? stationIndex : previous]
+  return `${heading === 1 ? 'To' : 'Back to'} ${next.name} · ${leg.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(leg.estimatedMinutes)}`
+}
+
 const ROWS = GLOBAL_STATIONS.map((st) => {
   const previous = (st.index + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT
   const heading = headingFrom(st.index, 1)
-  const next = GLOBAL_STATIONS[(st.index + heading + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT]
-  const leg = GLOBAL_LEGS[heading === 1 ? st.index : previous]
   return {
     st,
     numStr: String(st.stationNumber).padStart(3, '0'),
     localSuffix: st.localName !== st.name && /[^\x00-\x7F]/.test(st.localName) ? st.localName : null,
     journey: isStationOpen(st.index)
-      ? `${heading === 1 ? 'To' : 'Back to'} ${next.name} · ${leg.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(leg.estimatedMinutes)}`
+      ? journeyToward(st.index, heading)
       : `From ${GLOBAL_STATIONS[previous].name} · ${st.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(st.estimatedMinutes)}`,
     searchable: normalize(`${st.name} ${st.localName} ${st.country} ${String(st.stationNumber).padStart(3, '0')}`)
   }
@@ -51,11 +57,12 @@ export function timetableKeyIndex(key: string, index: number, count: number): nu
 
 /** A station directory: browsing never moves the train; activating a row selects it. */
 export const AtlasTimetable = memo(function AtlasTimetable({
-  highlightedIndex, selectedIndex, stationPhase, visitedSet, onSelect
+  highlightedIndex, selectedIndex, selectedHeading, stationPhase, visitedSet, onSelect
 }: {
   highlightedIndex: number
   /** The rider's choice, before the start. */
   selectedIndex: number | null
+  selectedHeading?: TravelDirection
   stationPhase: string
   visitedSet: ReadonlySet<string>
   onSelect?: (stationIndex: number) => void
@@ -96,6 +103,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
   }
 
   const rowButton = ({ st, numStr, localSuffix, journey }: Row) => {
+    if (st.index === selectedIndex && selectedHeading !== undefined) journey = journeyToward(st.index, selectedHeading)
     const isHighlighted = st.index === highlightedIndex
     const isSelected = st.index === (selectedIndex ?? highlightedIndex)
     return (

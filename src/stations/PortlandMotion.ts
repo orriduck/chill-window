@@ -101,6 +101,24 @@ export class PortlandMotion extends Regular {
     else this.heading = dir
   }
 
+  override startFromStation(stationZeroIndex: number, heading: 1 | -1 = 1) {
+    const dir = headingFrom(stationZeroIndex, heading)
+    this.bostonDeparture = false
+    super.startFromStation(stationZeroIndex, dir)
+    const index = this.nextStationIndex
+    if (index === SOUTH && dir === 1) this.joinBranch()
+    else if (index === BRUNSWICK && dir === -1) this.joinBranchAtBrunswick()
+    else if (index === PORTLAND || index === FREEPORT) {
+      this.bostonDeparture = true
+      this.stage = index === PORTLAND ? (dir === 1 ? 'end' : 'ptcBack') : (dir === 1 ? 'freeport' : 'freBack')
+      this.d = index === PORTLAND ? rail.end : freeport
+      this.carry = 0
+      this.announced = this.back = false
+      this.publish()
+    }
+    return this.getNextStation()
+  }
+
   private joinBranch() {
     this.bostonDeparture = true
     this.stage = 'launch'

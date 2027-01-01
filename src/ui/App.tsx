@@ -484,8 +484,8 @@ export const App: React.FC = () => {
         </EditorialLoadingCurtain>
       )}
       {browsing && (
-        <atlas.Panel onClose={closeDirectory} onSelect={(index) => {
-          actions.prepareStation?.(index)
+        <atlas.Panel onClose={closeDirectory} onSelect={(index, heading) => {
+          actions.prepareStation?.(index, heading)
           setBrowsing(false)
         }} fallback={<button className="entry-atlas-cancel" onClick={closeDirectory}
           autoFocus onKeyDown={(event) => { if (event.key === 'Escape') closeDirectory() }}>Cancel</button>} />

@@ -502,12 +502,12 @@ export class StationMotion {
    * Initialize the train calmly docked & dwelling at a station platform on fresh boot
    * (`speedMs = 0`, `phase = 'dwelling'`, `dwellRemainingSec = 120s`, Hold & Depart immediately active).
    */
-  public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC): StationDescriptor {
+  public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC, heading: 1 | -1 = 1): StationDescriptor {
     const index = Math.max(1, Math.floor(stationIndex))
     this.bostonDeparture = this.bostonDeparture && (index - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
     this.nextStationIndex = this.bostonDeparture ? SOUTH : index
     const st = this.getNextStation()
-    this.heading = 1
+    this.heading = heading
     this.standAtStop()
     this.speedMs = 0
     this.accelerationMs2 = 0
@@ -534,9 +534,9 @@ export class StationMotion {
    * Board at a station picked on the Itinerary (`stationZeroIndex` = `GLOBAL_STATIONS[i].index`):
    * docked and dwelling at its first-lap platform exactly as after a normal arrival.
    */
-  public startFromStation(stationZeroIndex: number): StationDescriptor {
+  public startFromStation(stationZeroIndex: number, heading: 1 | -1 = 1): StationDescriptor {
     const index = Math.max(0, Math.floor(stationZeroIndex)) + 1
-    return this.startAtStationDwell(index, index === SOUTH ? INITIAL_BOOT_DWELL_SEC : this.dwellDurationSec)
+    return this.startAtStationDwell(index, index === SOUTH ? INITIAL_BOOT_DWELL_SEC : this.dwellDurationSec, heading)
   }
 
   /**
@@ -575,11 +575,11 @@ export class StationMotion {
     const nearest = getNearestStationAtDistance(safeS)
     const fold = terminusFoldNear(safeS, 0)
     if (fold && Math.abs(safeS - terminusDepartureS(fold)) <= 25) {
-      this.startAtStationDwell(fold.stationIndex1Based + Math.floor(fold.stopS / GLOBAL_LOOP_LENGTH_M) * GLOBAL_STATION_COUNT, bootDwellSec)
+      this.startAtStationDwell(fold.stationIndex1Based + Math.floor(fold.stopS / GLOBAL_LOOP_LENGTH_M) * GLOBAL_STATION_COUNT, bootDwellSec, heading)
       return
     }
     if (nearest.distanceM <= 25) {
-      this.startAtStationDwell(nearest.stationIndex1Based, bootDwellSec)
+      this.startAtStationDwell(nearest.stationIndex1Based, bootDwellSec, heading)
       return
     }
     this.jumpToCruisingS(safeS, heading)

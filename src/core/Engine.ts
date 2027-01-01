@@ -1,3 +1,4 @@
+import { stationEtaSeconds } from './travelDirection'
 import { DEFAULT_PLAYER_TRAIN_ID, stationTrain, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import { getTrainModelSpec, trainModelKeys } from '../rolling-stock/TrainModelRegistry'
 import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
@@ -121,12 +122,10 @@ import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, statio
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
-  STATION_ZONE_KMH,
   getLegAtDistance,
   getNearestStationAtDistance,
   getStationSpecByIndex,
   getStationStopS,
-  legRunSeconds,
   sampleGlobalLocation,
   type GlobalLocationSample
 } from '../world/GlobalRailNetwork'
@@ -775,7 +774,7 @@ export class Engine {
   private readonly hiddenTick = new MessageChannel()
   private jumpRequest = 0
   /** A station chosen while the engine still starts: it replaces the saved ride as soon as the world exists. */
-  private bootPick: { request: number; index: number } | null = null
+  private bootPick: { request: number; index: number; heading: 1 | -1 } | null = null
   private jumpSettle: {
     request: number; name: string; startMs: number; from: number; steady: number; jumped: boolean; ready: boolean; failed: boolean
     origin: StationMotion; initialStartS: number; returning: boolean; gate: LoadingGate
@@ -1639,7 +1638,7 @@ export class Engine {
     this.worldReady = true
     const pick = this.bootPick
     this.bootPick = null
-    if (pick) this.startJump(pick.index, pick.request)
+    if (pick) this.startJump(pick.index, pick.request, pick.heading)
     this.scheduleTick()
   }
 
@@ -1984,7 +1983,7 @@ export class Engine {
       if (jump.returning) return this.resumeRide()
       if (this.bootRevealed) this.syncTelemetryToStore()
       else this.revealBoot(`${jump.name} · Boarding open`)
-      store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 100, stage: 'Ready' })
+      store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 100, stage: 'Ready', toward: getStationSpecByIndex(this.stationMotion.stopAfterNext()).name })
       if (document.hidden) this.setBackgroundPaused(true)
       return
     }
@@ -2604,13 +2603,13 @@ export class Engine {
 
   /** Usable from the first frame of the start screen, long before the world exists. */
   private readonly entryActions: TrainActions = {
-    prepareStation: (stationZeroIndex) => {
+    prepareStation: (stationZeroIndex, heading = 1) => {
       if (this.jumpSettle || this.bootPick) return
       this.returnTrain = useTrainStore.getState().playerTrain
       useTrainStore.setState({ playerTrain: stationTrain(getStationSpecByIndex(stationZeroIndex + 1)) })
       const request = ++this.jumpRequest
-      if (this.worldReady) return this.startJump(stationZeroIndex, request)
-      this.bootPick = { request, index: stationZeroIndex }
+      if (this.worldReady) return this.startJump(stationZeroIndex, request, heading)
+      this.bootPick = { request, index: stationZeroIndex, heading }
       const { name } = getStationSpecByIndex(Math.max(0, Math.floor(stationZeroIndex)) + 1)
       useTrainStore.getState().setJumpLoading({ request, stationName: name, progress: 4, stage: 'Preparing station' })
     },
@@ -2679,7 +2678,7 @@ export class Engine {
     }
   }
 
-  private startJump(stationZeroIndex: number, request: number): void {
+  private startJump(stationZeroIndex: number, request: number, heading: 1 | -1 = 1): void {
     const store = useTrainStore.getState()
     const stationNumber = Math.max(0, Math.floor(stationZeroIndex)) + 1
     const name = getStationSpecByIndex(stationNumber).name
@@ -2710,7 +2709,7 @@ export class Engine {
       this.stationMotion = this.portlandMotionClass?.serves(targetS) && isStationOpen(PORTLAND - 1)
         ? new this.portlandMotionClass(targetS, store.targetCruiseKmh)
         : new StationMotion(targetS, store.targetCruiseKmh)
-      const st = this.portlandMotion?.getNextStation() ?? this.stationMotion.startFromStation(stationZeroIndex)
+      const st = this.stationMotion.startFromStation(stationZeroIndex, heading)
       this.initialStartS += this.stationMotion.s - jump.origin.s - 2 * jump.origin.backM
       this.syncAfterJump(true, true)
       jump.name = st.name
@@ -3004,18 +3003,7 @@ export class Engine {
     }
 
     const smp = this.spline.sampleLocal(snap.s)
-    const etaLeg = getLegAtDistance(snap.s)
-    const brakeFromM = 270
-    const distM = snap.distanceToNextStationM
-    const etaSec =
-      snap.phase === 'dwelling'
-        ? 0
-        : distM <= brakeFromM
-          ? Math.round((2 * distM) / Math.max(1, snap.speedMs))
-          : Math.round(
-              legRunSeconds(etaLeg.leg.lengthM, etaLeg.leg.lengthM - distM, etaLeg.leg.lengthM - brakeFromM, store.targetCruiseKmh * 0.93) +
-                (2 * brakeFromM) / (STATION_ZONE_KMH / 3.6)
-            )
+    const etaSec = stationEtaSeconds(snap, store.targetCruiseKmh)
     const local = this.stationMotion.bostonDeparture
     const portland = this.portlandMotion
     const geo = portland?.portlandRoute.geo(this.surveyAt(snap.s)) ?? (local ? bostonGeo(this.surveyAt(snap.s)) : loc)
