@@ -76,6 +76,8 @@ export function realLevels(place, half, cloud) {
     if (buried) return { ...c, sure: true, buried: true, gapM: null }
     if (!cloud) return { ...c, sure: true, gapM: null, why: 'no point cloud here' }
     const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
+    // The cloud sees the top deck, one thing under it and the land. With more levels than that only the map tells the order.
+    if (rank.length > heights.length && c.lower.bridge) return { ...c, sure: true, gapM: null, stacked: true, why: 'more levels than the point cloud shows' }
     let gapM = deck === null ? null : at(c.upper) - at(c.lower)
     if (!(gapM >= DECK_M)) gapM = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75) - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
     const near = (y) => (Number.isFinite(y - railM) ? y - railM : null)
@@ -201,7 +203,7 @@ export function compareLevels({ ways, rows }, game, km) {
     if (missing.length) return { ...where, state: 'wrong', fault: missing.some((w) => w.all) ? 'not drawn' : 'broken', why: missing.map(({ n, all }) => `the ${n} way ${all ? 'is not drawn' : 'stops at the crossing'}`).join(', ') }
     const gap = where.gameM
     if (gap < -ON_IT_M) return { ...where, state: 'wrong', fault: 'order', why: `the lower way is ${(-gap).toFixed(1)} m over the upper one` }
-    if (gap < ON_IT_M && c.gapM >= ON_IT_M) return { ...where, state: 'wrong', fault: 'flat', why: `they lie ${gap.toFixed(1)} m apart, in truth ${c.gapM.toFixed(1)} m` }
+    if (gap < ON_IT_M && (c.stacked || c.gapM >= ON_IT_M)) return { ...where, state: 'wrong', fault: 'flat', why: `they lie ${gap.toFixed(1)} m apart, in truth ${c.stacked ? 'one runs over the other' : `${c.gapM.toFixed(1)} m`}` }
     if (c.gapM !== null && Math.abs(gap - c.gapM) > Math.max(OFF_M, c.gapM * OFF)) return { ...where, state: 'wrong', fault: 'height', why: `${gap.toFixed(1)} m between them, in truth ${c.gapM.toFixed(1)} m` }
     return { ...where, state: 'right' }
   })

@@ -14,12 +14,12 @@ import { join } from 'node:path'
 import { pointCloud } from '../../scene/ground.mjs'
 import { ROOT } from '../lib/paths.mjs'
 import { HALF_M, LEAD_M, LEGS, fromSurvey, openSquares, toSurvey } from './drawn.mjs'
-import { Bed, heightsAt, hypot, mean, sampled, thread } from './deckHeights.mjs'
+import { Bed, heightsAt, hypot, mean, median, sampled, thread } from './deckHeights.mjs'
 
 const TILE_M = 3_000, REACH = 1.45
 /** So far from the line they are seen, and this near it is the line itself. */
 const SEEN_M = 400, OWN_M = 2.9
-const DRAWN_M = 1.6, SHORT_M = 25, KEEP_M = 8
+const DRAWN_M = 1.6, BESIDE_M = 40, SHORT_M = 25, KEEP_M = 8
 /** A track on the land, and one on a bridge: how little each kind of height fits. */
 const ON_LAND = { land: 0, low: 0.6, deck: 1 }, ON_DECK = { land: 0.25, low: 0.2, deck: 0 }
 
@@ -27,6 +27,12 @@ const [file, ...rest] = process.argv.slice(2), drawnDir = rest[rest.indexOf('--d
 if (!file || !rest.includes('--drawn')) { console.error('usage: node sideRails.mjs RAILS.geojsonl --drawn DIR'); process.exit(1) }
 const ways = readFileSync(file, 'utf8').split('\n').filter(Boolean).map((t) => JSON.parse(t.replace(/^\x1e/, ''))).filter(({ geometry: g, properties: p }) => g.type === 'LineString' && !(p.tunnel && p.tunnel !== 'no') && !p.construction)
   .map(({ geometry, properties: p }) => ({ id: p['@id'], flags: (p.service ? 1 : 0) | (p.railway === 'rail' ? 0 : 2), bridge: Boolean(p.bridge && p.bridge !== 'no'), points: geometry.coordinates.map(toSurvey) }))
+
+const landBeside = (read) => {
+  const found = []
+  for (let r = 4; r <= BESIDE_M && found.length < 5; r += 3) for (let k = 0; k < 16; k++) { const c = read(r * Math.cos((k * Math.PI) / 8), r * Math.sin((k * Math.PI) / 8)); if (c && Number.isFinite(c.land) && !Number.isFinite(c.deck)) found.push(c.land) }
+  return found.length >= 5 ? [['land', median(found)]] : []
+}
 
 let rail
 const out = { west: [], north: [] }, taken = new Set(), count = { km: 0, rows: 0 }
@@ -46,7 +52,11 @@ for (const leg of Object.keys(LEGS)) {
     for (const s of samples) {
       const place = places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b)), own = nearLine(s.at)
       Object.assign(s, own, { out: own.r > SEEN_M || own.r < OWN_M || hypot(s.at, place.at) > HALF_M * REACH * 1.35 || place.drawn(s.at), cost: way.bridge ? ON_DECK : ON_LAND })
-      if (!s.out) s.heights = heightsAt((a, l) => place.cloud.read(fromSurvey([s.at[0] + a, s.at[1] + l])), 1)
+      if (s.out) continue
+      const read = (a, l) => place.cloud.read(fromSurvey([s.at[0] + a, s.at[1] + l]))
+      s.heights = heightsAt(read, 1)
+      // Under a viaduct the cloud sees only the deck. The track lies on the land beside it.
+      if (!way.bridge && !s.heights.some(([kind]) => kind === 'land')) s.heights = [...s.heights.filter(([kind]) => kind === 'low'), ...landBeside(read)]
     }
     if (samples.filter((s) => s.heights?.length).length < 2) continue
     const ys = thread(samples), soft = ys.map((_, i) => { const r = Math.min(3, i, ys.length - 1 - i); return mean(ys.slice(i - r, i + r + 1)) })

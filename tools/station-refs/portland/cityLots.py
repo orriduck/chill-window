@@ -25,9 +25,13 @@ WALK_M = {2: 3.2, 3: 3.0, 4: 2.7, 5: 2.4, 6: 2.4}
 RAIL_M, REACH_M, DRIVE_M, FINE_M = 7.5, 330, 2.9, .12
 # Two rows of stalls back to back with half an aisle on each side, as the lot material paints them; cars stand this near to a line.
 BAY_M, PITCH_M, CARS_M, FULL = 2.75, 16.5, 150, .58
-BRIDGE_SIDE_M, PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 6, 330, 12, 2_985, 170, 6.5, 2
+BRIDGE_SIDE_M, PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 6, 330, 12, 2_985, 170, 6.5, 1
 # Stones lie this far from a track beside the line, and between tracks up to twice as far apart.
 STONES_M, SIDE_CLEAR_M = 6, 3
+GREENS = {
+    'landuse': {'grass', 'flowerbed', 'meadow', 'village_green', 'orchard', 'allotments', 'cemetery', 'forest', 'recreation_ground'},
+    'leisure': {'park', 'garden', 'playground', 'golf_course', 'dog_park', 'common'},
+    'natural': {'grassland', 'grass', 'wood', 'scrub', 'heath', 'shrubbery', 'wetland'}, 'amenity': {'grave_yard'}}
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -53,14 +57,14 @@ solid = unary_union([Polygon(q).buffer(.05) for q in d['solid']])
 streets, sides, raised = [], [], []
 for s in d['streets']:
     line = LineString(s['p'])
-    if not line.intersects(reach): continue
+    if not line.intersects(reach) or s['high']: continue
     streets.append(line.buffer(s['half'], cap_style='round', join_style='round'))
     if s['bridge']: raised.append(line.buffer(s['half'] + BRIDGE_SIDE_M))
     if not s['bridge'] and s['cls'] in WALK_M: sides.append(line.buffer(s['half'] + WALK_M[s['cls']], cap_style='flat', join_style='round'))
 road = unary_union(streets)
 
 areas = {k: [] for k in range(8)}
-water, green, trees = [], [], []
+water, green, trees = [Polygon(r).buffer(0) for r in d['water']], [], []
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
     p, g = f['properties'], shape(f['geometry'])
@@ -77,8 +81,9 @@ for text in Path(sys.argv[1]).open():
     elif p.get('natural') == 'water' or p.get('landuse') == 'basin': water.append(g)
     elif p.get('amenity') == 'parking' and p.get('parking', 'surface') in ('surface', 'street_side', 'lane') and 'building' not in p and p.get('location') != 'underground': areas[LOT].append(g)
     elif p.get('leisure') == 'pitch': areas[COURT if p.get('surface') in HARD or p.get('sport') in ('tennis', 'basketball', 'pickleball', 'skateboard') else TURF].append(g)
-    elif p.get('place') == 'square' or p.get('highway') in ('pedestrian', 'footway'): areas[SQUARE].append(g)
-    elif p.get('landuse') == 'grass' or p.get('leisure') in ('park', 'garden', 'playground') or p.get('landuse') == 'flowerbed': green.append(g)
+    # A footway that ends where it starts goes round a lawn. It is a paved area only where the map says so.
+    elif p.get('place') == 'square' or p.get('highway') in ('pedestrian', 'footway') and (p.get('area') == 'yes' or p['@type'] == 'relation'): areas[SQUARE].append(g)
+    elif any(p.get(k) in v for k, v in GREENS.items()): green.append(g)
 
 
 side = [LineString(np.cumsum(np.array(r[2:]).reshape(-1, 3)[:, :2], axis=0) / 10) for rows in json.loads((Path(__file__).resolve().parents[3] / 'src/world/boston/portland/sideRails.json').read_text()).values() for r in rows]

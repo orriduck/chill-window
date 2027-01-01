@@ -22,7 +22,7 @@ METRE = math.radians(6371008.8)
 # Metres from Boston South, metres from the line and the area from which a building gets its outline.
 ALONG, REACH_M, AREA_M2 = (1_840, 2_985), 200, 900
 # The same for the buildings that are missing elsewhere, and their distance from the line and from walls, ramps and bridges.
-FAR_M, LEAST_M2, LINE_M = 330, 300, 7
+FAR_M, LEAST_M2, LINE_M = 330, 120, 7
 SKIP = {'roof', 'bridge', 'construction', 'ruins', 'train_station', 'no'}
 WALL, GLASS, PLAIN = 0, 2, 3
 STOREY_M, FINE_M, CELL = 3.3, .3, 1 / 10
@@ -121,7 +121,7 @@ for g, p, at, cover in houses:
         for k in range(floors + 1): lay(g, max(0, k * 3.05 - .35), k * 3.05 + 1.05, tone, PLAIN, at)
         taken.append(g); continue
     own = [(q, t) for q, t, *_ in parts if q.intersection(g).area > .6 * q.area]
-    low, high = height_of(p, name, 12)
+    low, high = height_of(p, name, 12 if g.area > 300 else 9)
     # The part of the outline that no part covers stays at the height of the lowest storeys.
     rest = g.difference(unary_union([q.buffer(.2) for q, t in own if height_of(t, t.get('name') or name, 12)[0] < 1])) if own else g
     others = unary_union([t for t in taken if t.area < g.area * .98 and t.within(g.buffer(2))]) if taken else None

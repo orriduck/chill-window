@@ -3,7 +3,7 @@ import { coastLand, crossingPoint, northLand, portlandGeometry as rail } from '.
 import { pondGeometry, waterMesh } from '../../water/waterMaterial'
 
 /** A level crossing (`width`), a bridge of the line (`span`) or a piece of water, `at` metres after the start of its line. */
-export interface LineFeature { at: number; node?: number; way?: number; angle?: number; width?: number; span?: number; water?: number[][]; level?: number }
+export interface LineFeature { at: number; node?: number; way?: number; angle?: number; width?: number; span?: number; water?: number[][]; level?: number; /** Height of the water over the rail, where the rail of the game is not at its real height. */ overRailM?: number }
 
 /** Water below this height is a tidal cove, above it a pond or a river. */
 const TIDAL_BELOW_M = 1
@@ -29,7 +29,7 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
     // creates a razor-sharp light-cyan rectangular seam against FjordWaterPlane at x=4679.5 m, B27).
     const slotNum = Number(id.split('-').pop() ?? 0) || 0
     const yOff = charlesBasin ? (slotNum % 3) * 0.004 : 0
-    const waterY = level - land.altitude(start - d) - (charlesBasin ? CHARLES_BASIN_WATER_DROP_M : 0) + yOff
+    const waterY = feature.overRailM ?? level - land.altitude(start - d) - (charlesBasin ? CHARLES_BASIN_WATER_DROP_M : 0) + yOff
     root.add(waterMesh(pondGeometry(ring, waterY), kind, `${id}_water`))
     return root
   }

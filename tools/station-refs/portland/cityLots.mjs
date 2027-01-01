@@ -21,6 +21,8 @@ const LEGS = { west: [1_800, 5_615], north: [-1_500, 5_615] }, COVER = [1_875, 2
 const json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
 const { server, modules: [{ portlandGeometry: rail }, { onCutFloor }, { portlandTowns }, { decodeRoads }, { pikeRampWorldQuads }] } = await loadSourceModules([
   'geometry', 'westLand', 'towns'].map(f => `/${ROOT}/${f}.ts`).concat('/src/world/stations/legRoads.ts', `/${ROOT}/pikeRamps.ts`))
+/** The ground goes on under a viaduct. Under a low bridge its walls and ramps take the place. */
+const HIGH_M = 9, highOver = (r) => Boolean(r.measured) && Math.min(...r.measured.overRailM) > HIGH_M
 const out = { streets: [], solid: [], rails: [], legs: {} }
 for (const [leg, [from, to]] of Object.entries(LEGS)) {
   const beside = (d, lateral) => {
@@ -29,9 +31,9 @@ for (const [leg, [from, to]] of Object.entries(LEGS)) {
   }
   const line = portlandTowns(leg)(0).line, place = ([past, lat]) => beside(LEAD_M - past, lat), near = (a, b) => LEAD_M - b < to + 400 && LEAD_M - a > from - 400
   const mapped = decodeRoads(await line.roads(), m => m + LEAD_M), town = line.filterRoads?.(mapped, (past, lat) => { const [x, z] = beside(LEAD_M - past, lat); return { x, z } }) ?? mapped
-  for (const r of town.roads) if (near(r.from, r.to)) out.streets.push({ leg, cls: r.cls, half: r.halfM, bridge: Boolean(r.bridge), p: r.points.map(place) })
+  for (const r of town.roads) if (near(r.from, r.to)) out.streets.push({ leg, cls: r.cls, half: r.halfM, bridge: Boolean(r.bridge), high: highOver(r), p: r.points.map(place) })
   await line.loadCrossings?.()
-  for (const c of line.registeredCrossings?.() ?? []) if (near(c.from, c.to) && c.kind !== 'water') out.streets.push({ leg, cls: c.cls, half: c.halfM, bridge: true, p: c.points.map(p => place([p.past, p.lat])) })
+  for (const c of line.registeredCrossings?.() ?? []) if (near(c.from, c.to) && c.kind !== 'water') out.streets.push({ leg, cls: c.cls, half: c.halfM, bridge: true, high: false, p: c.points.map(p => place([p.past, p.lat])) })
   const line0 = []
   for (let d = from - 400; d <= to; d += 10) line0.push([d, ...beside(d, 0)])
   out.legs[leg] = { from, to, line: line0 }
@@ -42,6 +44,8 @@ for (const [leg, [from, to]] of Object.entries(LEGS)) {
   }
 }
 for (const { poly } of pikeRampWorldQuads()) out.solid.push([0, 2, 4, 6].map(i => [poly[i], poly[i + 1]]))
+const ringOf = (leg, d, ring) => { const o = rail.position(leg, d); return ring.map(([x, z]) => [o.x + x * COS + z * SIN, o.z - x * SIN + z * COS]) }
+out.water = [json('charlesRiver.json'), ...json('sideWater.json').map((w) => ringOf(w.leg, w.d, w.water)), ...json('northFeatures.json').filter((f) => f.water).map((f) => ringOf('north', rail.toe - f.at, f.water))]
 const origins = new Map(json('westCorridor.json').map(t => [t.d, t.at]))
 for (const f of readdirSync(join(ROOT, 'stationPlans')).filter(f => f.startsWith('r2-pike-'))) {
   const plan = json('stationPlans', f), d = Number(f.match(/\d+/g).at(-1)), at = origins.get(d), { x, z } = at ? { x: at[0], z: at[1] } : rail.position('west', d)
@@ -53,7 +57,7 @@ for (const f of readdirSync(join(ROOT, 'stationPlans')).filter(f => f.startsWith
 }
 await server.close()
 /** Buildings of the map that the game leaves out or draws in another place: less than this share of the ground is covered. */
-const COVERED = 0.5, LARGE_M2 = 300, GRID_M = 4
+const COVERED = 0.5, LARGE_M2 = 120, GRID_M = 4
 const drawnDir = process.argv[process.argv.indexOf('--drawn') + 1], squares = (await Promise.all(Object.keys(LEGS).map((leg) => openSquares(leg, drawnDir)))).flat()
 const inRing = ([x, z], ring) => { let hit = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit } return hit }
 out.missing = readFileSync(process.argv[3], 'utf8').split('\n').filter(Boolean).flatMap((text) => {
