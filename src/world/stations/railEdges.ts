@@ -410,11 +410,10 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
           return n.map((v) => v / size) as P3
         }
         const face = normal([0, 0, 1])
-        const wide = Math.hypot(...corners[1].map((v, j) => v - corners[0][j])) * 3.5
-        const tall = Math.hypot(...corners[3].map((v, j) => v - corners[0][j])) * 3.5
-        const angle = hash(key + 31) * Math.PI * 2, cs = Math.cos(angle), sn = Math.sin(angle)
-        const du = hash(key + 17) * 4, dv = hash(key + 29) * 4
-        const uv = [[0, 0], [wide, 0], [wide, tall], [0, tall]].map(([u, v]) => [u * cs - v * sn + du, u * sn + v * cs + dv] as [number, number])
+        // Place on the card (0 to 2) plus four times its size in quarter sprays, so that the leaves can keep clear of its edge.
+        const size = (to: number) => 4 * Math.round(Math.hypot(...corners[to].map((v, j) => v - corners[0][j])) * LEAF_SPRAYS_PER_M * 4)
+        const wide = size(1), tall = size(3)
+        const uv: [number, number][] = [[wide, tall], [wide + 2, tall], [wide + 2, tall + 2], [wide, tall + 2]]
         const shade = 0.78 + hash(key + 9) * 0.28
         const v = corners.map((p, j) => put(p, normal([unit[j][0] * 0.35, unit[j][1] * 0.42, 1]), shade * (j < 2 ? 0.7 : 1), EDGE_HEDGE_LEAF_CODE, uv[j]))
         orientTri(acc, v[0], v[1], v[2], face)
@@ -427,7 +426,7 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
         [pitch * 0.6, h * (0.61 + hash(seed + 73) * 0.15), width * (0.1 + stagger)],
         [-pitch * 0.67, -0.12, width * (0.25 + stagger)],
         [pitch * 0.67, -0.12, width * (-0.25 + stagger)]
-      ].map(([along, up, left]) => [along * 0.8, up > 0 ? up * 0.725 : up, left * 0.625] as P3)
+      ].map(([along, up, left]) => [along * 0.8, up > 0 ? up * 0.6 : up, left * 0.625] as P3)
       const bodyVert = body.map(([along, up, left], j) => {
         const n: P3 = [tx * along / pitch + nx * left / width, j < 2 ? 0.8 : -0.12, tz * along / pitch + nz * left / width], size = Math.hypot(...n)
         return pushVert(acc, ...pos(along, left, up), ...n.map((v) => v / size) as P3, core, EDGE_HEDGE_CODE, u + along, up)
@@ -440,7 +439,7 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
       // Each puff has its own full-circle yaw and crossed faces; no face follows the strip.
       for (let puff = 0; puff < 2; puff++) {
         const key = seed + puff * 53, yaw = hash(key + 2) * Math.PI * 2
-        const centre: P3 = [(puff - 0.5) * pitch * 0.92 + (hash(key + 3) - 0.5) * 0.3, h * (0.38 + hash(key + 4) * 0.1), (hash(key + 5) - 0.5) * 0.3]
+        const centre: P3 = [(puff - 0.5) * pitch * 0.5 + (hash(key + 3) - 0.5) * 0.3, h * (0.38 + hash(key + 4) * 0.1), (hash(key + 5) - 0.5) * 0.3]
         const radii = [pitch * (0.35 + hash(key + 6) * 0.08), h * (0.66 + hash(key + 7) * 0.12), width * (0.38 + hash(key + 8) * 0.12)].map((v) => v * 1.2) as P3
         for (let face = 0; face < (puff === 0 || hash(seed + 20) > 0.5 ? 2 : 1); face++) {
           const f = key + face * 19
@@ -461,3 +460,4 @@ function hedge(acc: Acc, pts: StripPoint[], width: number): void {
 }
 
 const HEDGE_COLOUR = 0x39492a
+const LEAF_SPRAYS_PER_M = 3.5

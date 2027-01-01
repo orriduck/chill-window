@@ -1089,13 +1089,6 @@ export function createStationKitMaterials(
   const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
   const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE).max(isCode(EDGE_HEDGE_LEAF_CODE))
   const isShoot = isCode(EDGE_HEDGE_LEAF_CODE).toVar()
-  const fallbackLeafUv = fract(span)
-  const leafOval = (x: number, y: number, rx: number, ry: number) => {
-    const q = fallbackLeafUv.sub(vec2(x, y)).div(vec2(rx, ry))
-    return float(1).sub(smoothstep(0.82, 1, q.dot(q)))
-  }
-  const shootStem = float(1).sub(smoothstep(0.018, 0.04, fallbackLeafUv.x.sub(0.5).abs())).mul(step(fallbackLeafUv.y, 0.88))
-  const shootLeaves = leafOval(0.32, 0.24, 0.16, 0.12).max(leafOval(0.64, 0.47, 0.15, 0.13)).max(leafOval(0.5, 0.77, 0.10, 0.16)).toVar()
   const isEdge = isStone.max(isRib).max(isCast).max(isHedge)
   const edgePx = fwidth(span.x).max(fwidth(span.y)).max(0.002)
   const line = (d: Node, half: number) => smoothstep(float(half).add(edgePx), float(half), d).mul(smoothstep(half * 14, half * 4, edgePx))
@@ -1168,7 +1161,6 @@ export function createStationKitMaterials(
     const leafTone = texture(noiseTex, p.xz.mul(1.4).add(p.y.mul(0.7))).g
     const hedgeLin = rTint.xyz.mul(rTint.xyz)
     const hedgeCol = mix(hedgeLin.mul(vec3(0.40, 0.48, 0.30)), color('#2b3f20'), float(0.55)).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.74).add(leafTone.mul(0.32)))
-    const shootCol = mix(rTint.xyz.mul(vec3(0.24, 0.2, 0.12)), hedgeCol.mul(1.12), shootLeaves)
 
     const foot = smoothstep(1.8, 0.0, span.y).mul(0.28)
     const masonryRaw = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot)).toVar()
@@ -1182,7 +1174,7 @@ export function createStationKitMaterials(
       overhangDarken: 0.32,
       tonalAmp: 0.13
     }).toVar()
-    const edgeRaw = mix(mix(masonry, ribCol, isRib), mix(hedgeCol, shootCol, isShoot), isHedge).toVar()
+    const edgeRaw = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).toVar()
     const edgeCol = buildWeatherWetnessAlbedo(edgeRaw, {
       uWetness,
       snowMask: activeSnowMask,
@@ -1341,8 +1333,6 @@ export function createStationKitMaterials(
   const padRag = tslFbm3(worldXZ().mul(0.22)).mul(0.75).add(tslFbm3(worldXZ().mul(1.3)).mul(0.25))
   const padKeep = isGroundPlane.lessThan(0.5).or(span.y.lessThan(PAD_EDGE_SPAN - 50)).or(span.x.greaterThan(padRag.mul(0.9).add(0.04)))
   road.maskNode = ditherMask(uReveal).and(roadKeep).and(padKeep)
-  road.opacityNode = mix(float(1), shootLeaves.max(shootStem), isShoot)
-  road.alphaTest = 0.4
 
   // Guarded edge batches contain no ground/ballast faces: their unused normal maps leave room
   // for the already-shared leaf albedo and normal atlases without adding a draw or exhausting StationKitRoad's 15/16 slots.
@@ -1379,23 +1369,30 @@ export function createStationKitMaterials(
   const leafWeight = n.abs().pow(4).toVar()
   const leafWeightSum = leafWeight.x.add(leafWeight.y).add(leafWeight.z).max(0.001)
   const volumeTwig = xLeaf.mul(leafWeight.x).add(yLeaf.mul(leafWeight.y)).add(zLeaf.mul(leafWeight.z)).div(leafWeightSum)
-  const leafUv = vec2(span.x, float(1).sub(span.y))
-  // The map holds one round spray with a clear margin. Turn, move and size it in each cell, and let a
-  // second set cover the margins: a plain repeat shows as a grid of dots from the train.
+  // A leaf card carries its size in sprays and the place on it (see `hedge` in railEdges.ts). The map holds one
+  // round spray with a clear margin: turn, move and size it in each cell, let a second set cover the margins,
+  // and leave out the sprays near the edge. A plain repeat shows as a grid of dots on a square board.
+  const cardSize = floor(span.div(4).add(1e-3)).div(4).max(0.25).toVar()
+  const leafUv = span.sub(floor(span.div(4).add(1e-3)).mul(4)).mul(0.5).mul(cardSize).mul(vec2(1, -1)).toVar()
   const leafDx = dFdx(leafUv), leafDy = dFdy(leafUv)
   const spray = (shift: number) => {
-    const at = leafUv.add(shift).toVar(), cell = at.floor().add(shift * 37)
-    const dice = fract(vec3(127.1, 269.5, 419.2).mul(cell.x).add(vec3(311.7, 183.3, 371.9).mul(cell.y)).sin().mul(43758.5)).toVar()
-    const angle = dice.x.mul(Math.PI * 2), size = dice.y.mul(0.5).add(0.75)
-    const turn = vec2(angle.cos(), angle.sin()).div(size).toVar()
+    const at = leafUv.add(shift).toVar(), cell = floor(at).toVar()
+    const seed = cell.add(cardSize.mul(4)).add(shift * 37)
+    const dice = fract(vec3(127.1, 269.5, 419.2).mul(seed.x).add(vec3(311.7, 183.3, 371.9).mul(seed.y)).sin().mul(43758.5)).toVar()
+    const angle = dice.x.mul(Math.PI * 2)
+    const turn = vec2(angle.cos(), angle.sin()).div(dice.y.mul(0.3).add(0.8)).toVar()
     const turned = (v: Node): Node => vec2(v.x.mul(turn.x).sub(v.y.mul(turn.y)), v.x.mul(turn.y).add(v.y.mul(turn.x)))
-    const uv = turned(fract(at).sub(0.5).add(dice.zx.sub(0.5).mul(0.3))).add(0.5).clamp(0, 1).toVar()
-    return { uv, turn, leaf: twigSample(uv, turned(leafDx), turned(leafDy)).toVar() }
+    const uv = turned(fract(at).sub(0.5).add(dice.zx.sub(0.5).mul(0.12))).add(0.5).clamp(0, 1).toVar()
+    const fromCentre = abs(cell.add(0.5 - shift).mul(vec2(1, -1)).div(cardSize).sub(0.5)).mul(2)
+    const inside = fromCentre.add(vec2(1).div(cardSize)).max(0).pow(3)
+    const kept = inside.x.add(inside.y).lessThan(dice.z.mul(0.5).add(0.6)).select(float(1), float(0))
+    return { uv, turn, shade: dice.y.mul(0.4).add(0.8), leaf: twigSample(uv, turned(leafDx), turned(leafDy)).mul(vec4(1, 1, 1, kept)).toVar() }
   }
   const upper = spray(0), lower = spray(0.5)
   const onUpper = upper.leaf.a.greaterThanEqual(0.4).toVar()
   const sprayUv = onUpper.select(upper.uv, lower.uv), sprayTurn = onUpper.select(upper.turn, lower.turn).normalize()
   const twig = mix(volumeTwig, onUpper.select(upper.leaf, lower.leaf), isShoot).toVar()
+  const sprayShade = mix(float(1), onUpper.select(upper.shade, lower.shade), isShoot)
   const normalUrl = withAssetVersion('/textures/foliage/foliage_birch_normal.ktx2')
   const residentNormal = twigCache?.peek(normalUrl)
   const normalFallback = residentNormal ? null : new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
@@ -1458,7 +1455,7 @@ export function createStationKitMaterials(
       .catch(() => {})
   }
   const twigDetail = twig.rgb.div(vec3(0.574, 0.480, 0.202)).clamp(0.25, 2)
-  const twigCol = twigDetail.mul(color('#415a30')).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.6).add(rTint.y.mul(1.3)))
+  const twigCol = twigDetail.mul(sprayShade).mul(color('#415a30')).mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(float(0.6).add(rTint.y.mul(1.3)))
   const coreCol = color('#35472a').mul(float(0.55).add(rTint.y.mul(1.2))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
   const hedgeAlbedo = mix(coreCol, twigCol, twig.a).mul(mix(float(0.35), float(1), isShoot))
   hedge.colorNode = mix(road.colorNode, hedgeAlbedo, isHedge)
