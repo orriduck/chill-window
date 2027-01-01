@@ -6,8 +6,8 @@
  * The plan is [along, left] in metres: along the line from the kilometre of the place, in the direction of the leg, and beside
  * the rails. A picture has straight axes: [ahead, left] in metres from the place itself.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { cachePath, readCache, writeCache } from '../station-refs/lib/http.mjs'
 import { bostonWestCut, latLonOf, layOut, openWorld, savedRideAt } from '../station-refs/lib/openLine.mjs'
 import { overpass } from '../station-refs/lib/osm.mjs'
@@ -116,9 +116,17 @@ export const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'wa
 const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'relation[natural=wood]', 'relation[landuse=forest]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
 const MAP_CACHE_VER = 'v2'
 
+/** A map in the cache with the same parts that covers the circle, or the path itself. The name of a file holds its centre, reach and parts. */
+function widerMap(path, at, r) {
+  const read = (name) => name.match(/^v\d+_(-?[\d.]+)_(-?[\d.]+)_(\d+)_(.*)-\w+\.json$/), own = read(basename(path)), dir = dirname(path)
+  const same = (parts) => { const n = Math.min(parts.length, own[4].length); return parts.slice(0, n) === own[4].slice(0, n) }
+  const hit = existsSync(dir) && readdirSync(dir).map((name) => ({ name, m: read(name) })).filter(({ m }) => m && same(m[4]) && Math.hypot((m[1] - at.lat) * M_PER_DEG, (m[2] - at.lon) * M_PER_DEG * Math.cos((at.lat * Math.PI) / 180)) + r <= Number(m[3])).sort((a, b) => a.m[3] - b.m[3])[0]
+  return hit ? join(dir, hit.name) : path
+}
+
 /** Parts of OpenStreetMap round a point, kept in the cache outside the repository. A national server has no map past its border. */
 async function mapAround({ lat, lon }, reach, countries, parts) {
-  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${MAP_CACHE_VER},${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path)
+  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${MAP_CACHE_VER},${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path) ?? readCache(widerMap(path, { lat, lon }, r))
   if (kept) return kept
   const { json, endpoint } = await overpass(`[out:json][timeout:120];(${parts.map((p) => `${p}${at};`).join('')});out body geom;`, countries.length > 1 ? null : countries[0])
   if (!json.elements.length) throw new Error(`${endpoint} has no map of this place`)
