@@ -23,6 +23,8 @@ const LAND = ['parking', 'amenity', 'leisure', 'landuse', 'natural', 'man_made']
 const LAND_M2 = 250
 const HOUSE_M2 = 40
 const DEFAULT_TREE_RADIUS_M = 3.5
+const GREEN_LEISURE = new Set(['park', 'garden', 'recreation_ground', 'pitch', 'golf_course'])
+const GREEN_LANDUSE = new Set(['grass', 'meadow', 'village_green', 'orchard', 'vineyard', 'allotments', 'cemetery'])
 const PHOTO_M = 150
 const PHOTO_DEG = 30
 
@@ -131,20 +133,46 @@ export function landOf({ osm, toPlan, near, km }) {
   }).sort((a, b) => a.areaM2 - b.areaM2)
 }
 
+function touchesWindow(pts, place, closed) {
+  const { near, reach: r, left } = place, l0 = left ?? 0
+  if (near(pts)) return true
+  if (closed && [[-r, l0 - r], [r, l0 - r], [r, l0 + r], [-r, l0 + r]].some((c) => inside(c, pts))) return true
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i]
+    if (Math.max(ax, bx) >= -r && Math.min(ax, bx) <= r && Math.max(ay, by) >= l0 - r && Math.min(ay, by) <= l0 + r) return true
+  }
+  return false
+}
+
+/** Real open green spaces (parks, gardens, lawns, meadows, orchards, vineyards, allotments, cemeteries, grasslands) inside or touching the guide window. */
+export function greensOf(place) {
+  const { osm, toPlan, km } = place, greens = []
+  for (const e of osm.elements) {
+    if (e.type !== 'way' && e.type !== 'relation') continue
+    const t = e.tags ?? {}
+    if ((t.building && t.building !== 'no') || t.highway) continue
+    const use = GREEN_LEISURE.has(t.leisure)
+      ? `leisure=${t.leisure}`
+      : GREEN_LANDUSE.has(t.landuse)
+        ? `landuse=${t.landuse}`
+        : t.natural === 'grassland'
+          ? 'natural=grassland'
+          : null
+    if (!use) continue
+    for (const ring of rings(e, toPlan)) {
+      const area = areaOf(ring)
+      if (area <= 0 || !touchesWindow(ring, place, true)) continue
+      const mid = middle(ring)
+      greens.push({ id: `${e.type}/${e.id}`, use, name: t.name ?? null, km: round(km + mid[0] / 1_000, 3), left: round(mid[1], 1), areaM2: Math.round(area), ring })
+    }
+  }
+  greens.sort((a, b) => b.areaM2 - a.areaM2)
+  return greens
+}
+
 /** Real woods, forest, scrub, tree rows and individual mapped trees inside or touching the guide window. */
 export function treesOf(place) {
-  const { osm, toPlan, near, km, reach, left } = place
-  const r = reach, l0 = left ?? 0
-  const corners = [[-r, l0 - r], [r, l0 - r], [r, l0 + r], [-r, l0 + r]]
-  const touches = (pts, closed) => {
-    if (near(pts)) return true
-    if (closed && corners.some((c) => inside(c, pts))) return true
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i]
-      if (Math.max(ax, bx) >= -r && Math.min(ax, bx) <= r && Math.max(ay, by) >= l0 - r && Math.min(ay, by) <= l0 + r) return true
-    }
-    return false
-  }
+  const { osm, toPlan, near, km } = place
   const woods = [], rows = [], points = []
   for (const e of osm.elements) {
     const t = e.tags ?? {}
@@ -152,13 +180,13 @@ export function treesOf(place) {
     if (use && (e.type === 'way' || e.type === 'relation')) {
       for (const ring of rings(e, toPlan)) {
         const area = areaOf(ring)
-        if (area <= 0 || !touches(ring, true)) continue
+        if (area <= 0 || !touchesWindow(ring, place, true)) continue
         const mid = middle(ring)
         woods.push({ id: `${e.type}/${e.id}`, use, name: t.name ?? null, leafType: t.leaf_type ?? null, km: round(km + mid[0] / 1_000, 3), left: round(mid[1], 1), areaM2: Math.round(area), ring })
       }
     } else if (t.natural === 'tree_row' && e.type === 'way' && e.geometry?.length >= 2) {
       const pts = e.geometry.map(toPlan)
-      if (touches(pts, false)) rows.push({ id: `way/${e.id}`, species: t.species ?? t['species:en'] ?? null, leafType: t.leaf_type ?? null, points: pts })
+      if (touchesWindow(pts, place, false)) rows.push({ id: `way/${e.id}`, species: t.species ?? t['species:en'] ?? null, leafType: t.leaf_type ?? null, points: pts })
     } else if (t.natural === 'tree' && e.type === 'node' && Number.isFinite(e.lat) && Number.isFinite(e.lon)) {
       const [a, l] = toPlan(e)
       if (!near([[a, l]])) continue
@@ -179,11 +207,16 @@ const REAL = { motorway: '#ff4d4d', trunk: '#ff8a3d', primary: '#ffc21a', second
 const strokeOf = (r) => REAL[r.foot ? 'foot' : r.cls.replace('_link', '')] ?? '#ffffff'
 
 /** Guide lines over a picture. `px` takes a point of the plan to the picture, `k` is pixels a metre. */
-export function guides(place, { streets, buildings, trees = null, surfaces = [] }, px, k, size, { game = true, fill = false } = {}) {
+export function guides(place, { streets, buildings, greens = null, trees = null, surfaces = [] }, px, k, size, { game = true, fill = false } = {}) {
   const pts = (p) => p.map((q) => px(q).map((v) => v.toFixed(1)).join()).join(' '), out = [], names = []
   const line = (p, c, w, more = '') => out.push(`<polyline points="${pts(p)}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`)
   const text = (p, t, c, s = 11) => { const [x, y] = px(p); if (x > 4 && y > 26 && x < size - 20 && y < size - 24 && !names.some(([u, v]) => Math.abs(u - x) < 90 && Math.abs(v - y) < 12)) { names.push([x, y]); out.push(`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="${s}" fill="${c}" stroke="#000" stroke-width="2.4" paint-order="stroke">${esc(t)}</text>`) } }
   const edge = (p, off) => p.map(([a, l], i) => { const [x0, y0] = p[Math.max(0, i - 1)], [x1, y1] = p[Math.min(p.length - 1, i + 1)], n = Math.hypot(x1 - x0, y1 - y0) || 1; return [a - ((y1 - y0) / n) * off, l + ((x1 - x0) / n) * off] })
+  if (greens) {
+    for (const g of greens) {
+      out.push(`<polygon data-layer="green" data-use="${esc(g.use)}" points="${pts(g.ring)}" fill="#7fe5c2" fill-opacity=".12" stroke="#7fe5c2" stroke-width="1" stroke-dasharray="4 3"/>`)
+    }
+  }
   if (trees) {
     for (const w of trees.woods) {
       const scrub = w.use === 'natural=scrub'

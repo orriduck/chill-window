@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
-import { guides, treesOf } from '../../../tools/scene/plan.mjs'
+import { greensOf, guides, treesOf } from '../../../tools/scene/plan.mjs'
 
 type P = [number, number]
 
@@ -158,5 +158,79 @@ describe('scene tree extraction and guide overlay', () => {
     const noTrees = guides(place, { streets: { rows: [] }, buildings: { rows: [] }, trees: null }, px, 2, 1000, { game: true })
     expect(noTrees).not.toContain('data-layer="wood"')
     expect(noTrees).not.toContain('data-layer="game_tree"')
+  })
+
+  it('extracts green spaces distinct from woodland and draws them underneath woods', () => {
+    const place = makePlace([
+      {
+        type: 'way',
+        id: 10,
+        tags: { leisure: 'park', name: 'Lakeside Park' },
+        geometry: [{ a: -120, l: -80 }, { a: 120, l: -80 }, { a: 120, l: 80 }, { a: -120, l: 80 }, { a: -120, l: -80 }]
+      },
+      {
+        type: 'way',
+        id: 11,
+        tags: { landuse: 'meadow' },
+        geometry: [{ a: -50, l: 10 }, { a: 20, l: 10 }, { a: 20, l: 50 }, { a: -50, l: 50 }, { a: -50, l: 10 }]
+      },
+      {
+        type: 'relation',
+        id: 12,
+        tags: { natural: 'grassland' },
+        members: [
+          {
+            role: 'outer',
+            geometry: [{ a: -400, l: -400 }, { a: 400, l: -400 }, { a: 400, l: 400 }, { a: -400, l: 400 }, { a: -400, l: -400 }]
+          }
+        ]
+      },
+      {
+        type: 'way',
+        id: 13,
+        tags: { leisure: 'pitch' },
+        geometry: [{ a: 0, l: -60 }, { a: 30, l: -60 }, { a: 30, l: -40 }, { a: 0, l: -40 }, { a: 0, l: -60 }]
+      },
+      {
+        type: 'way',
+        id: 14,
+        tags: { landuse: 'forest' },
+        geometry: [{ a: -40, l: 20 }, { a: 40, l: 20 }, { a: 40, l: 80 }, { a: -40, l: 80 }, { a: -40, l: 20 }]
+      },
+      {
+        type: 'way',
+        id: 15,
+        tags: { natural: 'wood' },
+        geometry: [{ a: 10, l: 10 }, { a: 30, l: 10 }, { a: 30, l: 30 }, { a: 10, l: 30 }, { a: 10, l: 10 }]
+      },
+      {
+        type: 'way',
+        id: 16,
+        tags: { leisure: 'park', building: 'yes' },
+        geometry: [{ a: -10, l: -10 }, { a: 10, l: -10 }, { a: 10, l: 10 }, { a: -10, l: 10 }, { a: -10, l: -10 }]
+      }
+    ])
+
+    const greens = greensOf(place)
+    const trees = treesOf(place)
+    expect(greens.map((g: { id: string; use: string }) => [g.id, g.use])).toEqual([
+      ['relation/12', 'natural=grassland'],
+      ['way/10', 'leisure=park'],
+      ['way/11', 'landuse=meadow'],
+      ['way/13', 'leisure=pitch']
+    ])
+
+    const px = ([a, l]: P): P => [500 - l * 2, 500 - a * 2]
+    const svg = guides(place, { streets: { rows: [] }, buildings: { rows: [] }, greens, trees }, px, 2, 1000, { game: false })
+    expect(svg).toContain('data-layer="green"')
+    expect(svg).toContain('fill="#7fe5c2"')
+    expect(svg).toContain('stroke="#7fe5c2"')
+    expect(svg).toContain('data-use="leisure=park"')
+    expect(svg).toContain('data-use="natural=grassland"')
+    expect(svg.indexOf('data-layer="green"')).toBeLessThan(svg.indexOf('data-layer="wood"'))
+
+    const greensOnly = guides(place, { streets: { rows: [] }, buildings: { rows: [] }, greens, trees: null }, px, 2, 1000, { game: true })
+    expect(greensOnly).toContain('data-layer="green"')
+    expect(greensOnly).not.toContain('data-layer="wood"')
   })
 })

@@ -113,8 +113,8 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
 }
 
 const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
-const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'relation[natural=wood]', 'relation[landuse=forest]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
-const MAP_CACHE_VER = 'v2'
+const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'natural=grassland', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure~"^(park|garden|recreation_ground|pitch|golf_course)$"]', 'relation[natural~"^(water|wood|grassland)$"]', 'relation[landuse~"^(forest|grass|meadow|village_green|orchard|vineyard|allotments|cemetery)$"]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
+const MAP_CACHE_VER = 'v3'
 
 /** Parts of OpenStreetMap round a point, kept in the cache outside the repository. A national server has no map past its border. */
 async function mapAround({ lat, lon }, reach, countries, parts) {
