@@ -1,3 +1,4 @@
+import { finishSteps, type Steps } from '../../core/slicedWork'
 /** Shared local terrain topology for the renderer and grounding sampler. No second height field. */
 export type ShoreNear = (x:number,z:number,reachM:number)=>boolean
 export type HeightAt = (x:number,z:number)=>number
@@ -23,7 +24,7 @@ export function shoreGridVertex(x:number,z:number,step:number,at:HeightAt,near:S
 
 type Leaf={x:number;z:number;d:number;cell:number;refined:boolean}
 /** Local dyadic leaves; include the neighbouring base cells so hanging edge points agree. */
-function leavesOf(x0:number,z0:number,cells:number,step:number,near:ShoreNear,requested?:readonly number[]):Leaf[]{
+function* leavesOf(x0:number,z0:number,cells:number,step:number,near:ShoreNear,requested?:readonly number[]):Steps<Leaf[]>{
   const leaves:Leaf[]=[],finest=shoreStepM(step)
   const split=(x:number,z:number,d:number,cell:number)=>{
     if(d>finest&&near(x+d/2,z+d/2,d/Math.SQRT2+1)){
@@ -34,7 +35,9 @@ function leavesOf(x0:number,z0:number,cells:number,step:number,near:ShoreNear,re
   const selected=new Set<number>()
   if(requested)for(const k of requested){const i=k%cells,j=Math.floor(k/cells);for(let b=j-1;b<=j+1;b++)for(let a=i-1;a<=i+1;a++)selected.add((b+1)*(cells+2)+a+1)}
   const ids=requested?[...selected].sort((a,b)=>a-b):Array.from({length:(cells+2)**2},(_,k)=>k)
-  for(const id of ids){const i=id%(cells+2)-1,j=Math.floor(id/(cells+2))-1
+  for(const id of ids){
+    yield
+    const i=id%(cells+2)-1,j=Math.floor(id/(cells+2))-1
     const x=x0+i*step,z=z0+j*step,cell=i<0||j<0||i>=cells||j>=cells?-1:j*cells+i
     if(shoreCellRefined(x,z,step,near)){const d=step/4;for(let b=0;b<4;b++)for(let a=0;a<4;a++)split(x+a*d,z+b*d,d,cell)}
     else leaves.push({x,z,d:step,cell,refined:false})
@@ -43,11 +46,19 @@ function leavesOf(x0:number,z0:number,cells:number,step:number,near:ShoreNear,re
 }
 
 /** Final triangles, including edge nodes shared by fine and coarse leaves. */
-export function shoreGridMesh(x0:number,z0:number,cells:number,step:number,at:HeightAt,near:ShoreNear,active:(i:number,j:number)=>boolean=()=>true,requested?:readonly number[]):ShoreGridMesh {
+export function shoreGridMesh(...args:Parameters<typeof shoreGridMeshSteps>):ShoreGridMesh {
+  return finishSteps(shoreGridMeshSteps(...args))
+}
+const LEAVES_PER_STEP=256
+export function* shoreGridMeshSteps(x0:number,z0:number,cells:number,step:number,at:HeightAt,near:ShoreNear,active:(i:number,j:number)=>boolean=()=>true,requested?:readonly number[]):Steps<ShoreGridMesh> {
   const queries=new Map<string,boolean>(),cachedNear:ShoreNear=(x,z,r)=>{const k=x+','+z+','+r;let v=queries.get(k);if(v===undefined){v=near(x,z,r);queries.set(k,v)}return v}
-  const leaves=leavesOf(x0,z0,cells,step,cachedNear,requested),rows=new Map<number,Set<number>>(),cols=new Map<number,Set<number>>()
+  const leaves=yield* leavesOf(x0,z0,cells,step,cachedNear,requested),rows=new Map<number,Set<number>>(),cols=new Map<number,Set<number>>()
   const put=(m:Map<number,Set<number>>,a:number,b:number)=>{let s=m.get(a);if(!s)m.set(a,s=new Set());s.add(b)}
-  for(const p of leaves)for(const[x,z]of[[p.x,p.z],[p.x+p.d,p.z],[p.x,p.z+p.d],[p.x+p.d,p.z+p.d]]){put(rows,z,x);put(cols,x,z)}
+  for(const[k,p]of leaves.entries()){
+    if(k%(LEAVES_PER_STEP*8)===0)yield
+    for(const[x,z]of[[p.x,p.z],[p.x+p.d,p.z],[p.x,p.z+p.d],[p.x+p.d,p.z+p.d]]){put(rows,z,x);put(cols,x,z)}
+  }
+  yield
   const positions:number[]=[],indices:number[]=[],refined=new Set<number>(),vertices=new Map<string,number>(),cellRanges=new Map<number,[number,number]>()
   const vertex=(x:number,z:number)=>{const key=x+','+z;let k=vertices.get(key);if(k===undefined){k=positions.length/3;positions.push(x,shoreGridVertex(x,z,step,at,cachedNear),z);vertices.set(key,k)}return k}
   // Sort each shared world row/column once, rather than scanning and sorting it for every fine leaf.
@@ -58,7 +69,8 @@ export function shoreGridMesh(x0:number,z0:number,cells:number,step:number,at:He
     r=v.length;while(l<r){const mid=(l+r)>>>1;if(v[mid]<=hi)l=mid+1;else r=mid}
     return v.slice(first,l)
   }
-  for(const p of leaves){
+  for(const[k,p]of leaves.entries()){
+    if(k%LEAVES_PER_STEP===0)yield
     if(p.cell<0||!active(p.cell%cells,Math.floor(p.cell/cells)))continue
     const x=p.x,z=p.z,d=p.d
     const range=cellRanges.get(p.cell)??[indices.length,0];cellRanges.set(p.cell,range)
