@@ -62,7 +62,7 @@ describe('real towns beside the line Boston–Portland', () => {
 
   it('fills the land over the Back Bay tunnel, with no tree or parked car inside a building', () => {
     const same = (d: number) => d
-    const houses = decodeCityHouses(HOUSES.rows as unknown as CityHouseRow[], same), trees = decodeTrees(LOTS.trees.west)
+    const houses = decodeCityHouses(HOUSES.west as unknown as CityHouseRow[], same), trees = decodeTrees(LOTS.trees.west)
     const cars = decodeCityLots(LOTS.west as unknown as CityLotRow[], same).flatMap(lot => lot.cars ?? [])
     expect(Math.max(...houses.filter(h => h.past > 1_890 && h.past < 2_850).map(h => h.high))).toBeGreaterThan(200)
     const inside = (x: number, z: number) => houses.some(({ low, xs, zs }) => low === 0 && xs.reduce((odd, ax, i) => {

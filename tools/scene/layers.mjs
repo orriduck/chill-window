@@ -129,7 +129,7 @@ function longer(ways) {
 }
 
 /** What each surface of the game is, by the names of its mesh and its material. The first rule that fits counts; `land` is for the picture to tell. */
-export const RAIL_SURFACE = /(Line|South|Yard|Station|Beside)\w*(Track|Sleeper|Ballast|Rail)|TrackBed|TrackRail/
+const RAIL_SURFACE = /(Line|South|Yard|Station|Beside)\w*(Track|Sleeper|Ballast|Rail)|TrackBed|TrackRail/
 const KINDS = [
   ['rail', RAIL_SURFACE],
   ['road', /BostonSouth\/(South_decks|Connector)/],
@@ -139,7 +139,7 @@ const KINDS = [
   ['building', /Facade|UsUrban|Houses|Homes|Landmark|houses and yards|roof|brick|siding|glass|window|Annex/i]
 ]
 const GRASS_MORE = 1
-function kindOf({ mesh, material, surf, rgb }) {
+export function kindOf({ mesh, material, surf, rgb }) {
   const [r, g, b] = rgb.split(',').map(Number), turf = rgb && g - Math.max(r, b) >= GRASS_MORE
   if (/^StationKitRoad/.test(material)) return surf >= ROAD_CODE ? 'road' : turf ? 'green' : 'paved'
   if (/StationHero.*_paint$/.test(mesh)) return Math.max(r, g, b) <= 1 ? 'road' : /^(4|5),(4|5),(3|4|5)$/.test(rgb) ? 'paved' : 'thing'

@@ -24,7 +24,7 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
-import { layCityHouses } from './cityHouses'
+import { layCityHouses, underOutline } from './cityHouses'
 import { laySideRails } from './sideRails'
 import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
@@ -204,6 +204,13 @@ export function decodeTowns(d: TownData): TownHouse[] {
     return placed.map(({ house }) => ({ ...house, ...(house.wingOf === undefined ? {} : { wingOf: indices.get(house.wingOf) }) }))
   }
   return out
+}
+
+/** The houses that stay, with each wing on its own house again. A wing stands alone when its house is gone. */
+function withWings(all: readonly TownHouse[], kept: TownHouse[]): TownHouse[] {
+  if (kept.length === all.length) return kept
+  const at = new Map(kept.map((h, i) => [h, i]))
+  return kept.map((h) => h.wingOf === undefined ? h : { ...h, wingOf: at.get(all[h.wingOf]) })
 }
 
 function firstHouse(houses: TownHouse[], past: number): number {
@@ -896,11 +903,20 @@ export class LegTowns {
         if (lineCountry(line) === 'USA' && this.roads) {
           resolveHouseStreetOverlaps(houses, this.roads.roads, this.crossings)
         }
+        const all = houses
         if (line.filterHouses) {
           houses = runInLeg(() =>
             line.filterHouses!(houses, (h) => placeHouse(this.spline, baseS, h))
           )
         }
+        if (city) {
+          const outlined = underOutline(city.houses)
+          houses = runInLeg(() => houses.filter((h) => {
+            const { x, z } = placeHouse(this.spline, baseS, h)
+            return !outlined(h.past, x, z)
+          }))
+        }
+        houses = withWings(all, houses)
         this.houses = houses
         if (city) setLegTreesFor(this.treeKey, runInLeg(() => this.cityTrees(city.trees)))
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))

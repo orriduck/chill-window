@@ -1,9 +1,10 @@
 /** The ground and the large buildings beside the lines out of Boston, from OSM -> src/world/boston/portland/cityLots.json and cityHouses.json.
  *
- *   node tools/station-refs/portland/cityLots.mjs <areas.geojsonl> <buildings.geojsonl>
+ *   node tools/station-refs/portland/cityLots.mjs <areas.geojsonl> <buildings.geojsonl> --drawn DIR
  *
  * areas: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service n/natural=tree`
  * buildings: `osmium tags-filter massachusetts.osm.pbf a/building a/building:part`, both in the box of cityGround.py and exported with `osmium export -a type,id`.
+ * DIR: `npm run scene layers` of both legs before this data. A building that the game does not draw there gets its real outline.
  * This part gives the streets and decks as the game draws them. cityHouses.py cuts the buildings, and then cityLots.py the ground between them.
  * sideRails.mjs runs before it: the land between its tracks is stones.
  * Run towns.mjs after it: it leaves out the boxes of these buildings.
@@ -12,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
+import { openSquares, toSurvey } from './drawn.mjs'
 
 const ROOT = 'src/world/boston/portland', LEAD_M = 8_000, AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
 /** Metres from Boston South on each line, between which the land gets its areas, and where the line lies under the city. */
@@ -50,5 +52,21 @@ for (const f of readdirSync(join(ROOT, 'stationPlans')).filter(f => f.startsWith
   }
 }
 await server.close()
+/** Buildings of the map that the game leaves out or draws in another place: less than this share of the ground is covered. */
+const COVERED = 0.5, LARGE_M2 = 300, GRID_M = 4
+const drawnDir = process.argv[process.argv.indexOf('--drawn') + 1], squares = (await Promise.all(Object.keys(LEGS).map((leg) => openSquares(leg, drawnDir)))).flat()
+const inRing = ([x, z], ring) => { let hit = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit } return hit }
+out.missing = readFileSync(process.argv[3], 'utf8').split('\n').filter(Boolean).flatMap((text) => {
+  const { properties: p, geometry: g } = JSON.parse(text.replace(/^\x1e/, ''))
+  if (!p.building || !/Polygon$/.test(g.type)) return []
+  const ring = (g.type === 'Polygon' ? g.coordinates : g.coordinates[0])[0].map(toSurvey), xs = ring.map((q) => q[0]), zs = ring.map((q) => q[1]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  if ((x1 - x0) * (z1 - z0) < LARGE_M2) return []
+  const near = squares.filter((s) => { const at = rail.position(s.scene.leg.branch.leg, s.d); return Math.hypot(at.x - (x0 + x1) / 2, at.z - (z0 + z1) / 2) < 600 })
+  let n = 0, covered = 0
+  for (let x = x0 + GRID_M / 2; x < x1; x += GRID_M) for (let z = z0 + GRID_M / 2; z < z1; z += GRID_M) if (inRing([x, z], ring)) { const seen = near.map((s) => s.drawn([x, z], 'building')).filter((v) => v !== null); if (seen.length) { n++; if (seen.some(Boolean)) covered++ } }
+  return n * GRID_M ** 2 >= LARGE_M2 && covered / n < COVERED ? [p['@type'] === 'way' ? p['@id'] : -p['@id']] : []
+})
+console.log(out.missing.length, 'large buildings of the map that the game does not draw')
 console.log(out.streets.length, 'streets', out.solid.length, 'solid', JSON.stringify(out.legs, (k, v) => k === 'line' ? v.length : v))
 for (const [script, file] of [['cityHouses', 3], ['cityLots', 2]]) process.stdout.write(execFileSync('uv', ['run', '-q', `tools/station-refs/portland/${script}.py`, resolve(process.argv[file])], { input: JSON.stringify(out), maxBuffer: 1 << 28 }))
+process.exit(0)
