@@ -11,7 +11,7 @@ import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, sampleStationKitTerrain, stationKitTerrain, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
-import { coverRoof } from './stations/trackside'
+import { COVER_CEILING_M, coverRoof } from './stations/trackside'
 import { canonicalCorridorS, terminusFoldNear } from './terminus'
 import { isStationOpen } from './openStations'
 import {
@@ -340,7 +340,7 @@ export class UnifiedWorldSurface {
     return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
-  public coverM(s: number): number { return this.spline.portland?.coverCeiling(s) === undefined ? 7.5 : 6.5 }
+  public coverM(s: number): number { const { portland } = this.spline; return portland ? portland.streetOver(s) ?? (portland.coverCeiling(s) ?? COVER_CEILING_M) + 0.3 : 7.5 }
 
   /** How far the land of the region rises with a measured rail. */
   private landLift(s: number, trackElev: number): number {

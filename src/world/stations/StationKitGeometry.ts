@@ -162,7 +162,7 @@ export function apartmentStyle(front?: [number, number]): number | null {
   return FACADE_STYLES + (levels - 2) * APARTMENT_VARIANTS + way % APARTMENT_VARIANTS
 }
 const SURF_ARCH_WALL = SURF_WALL + 4 * ARCH_STYLE
-const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
+export const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
 
 const ROOF_PITCHED = new Set([1, 2, 3, 4, 5, 7, 11])
 const ROOF_HIPPED = new Set([2, 3, 7, 11])
@@ -376,7 +376,7 @@ function signedArea(xs: number[], zs: number[]): number {
 }
 
 /** Vertical walls between y0 and y1(i) around a closed outline (any winding); normals point outward. */
-function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number, street: number | ((i: number, j: number) => number) = y0): void {
+export function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number, street: number | ((i: number, j: number) => number) = y0): void {
   const n = xs.length
   const ccw = signedArea(xs, zs) > 0
   for (let i = 0; i < n; i++) {
@@ -432,7 +432,7 @@ const HALL_SPAN_DEPTH_M = 3
 const SHED_MIN_CLEAR_M = 7
 const HALL_SOFFIT = 0x6f6a62
 
-function capDown(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
+export function capDown(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
   const n = xs.length
   v2.length = 0
   for (let i = 0; i < n; i++) v2.push(new THREE.Vector2(xs[i], zs[i]))
@@ -447,7 +447,7 @@ function capDown(acc: Acc, xs: number[], zs: number[], y: number, c: [number, nu
   }
 }
 
-function cap(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
+export function cap(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
   const n = xs.length
   v2.length = 0
   for (let i = 0; i < n; i++) v2.push(new THREE.Vector2(xs[i], zs[i]))

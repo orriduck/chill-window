@@ -270,6 +270,9 @@ export class PortlandRoute {
   /** Clear height of the cover between Back Bay and its west mouth, where the streets lie close over the rail. */
   coverCeiling(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 2_090 ? 5.6 : undefined }
 
+  /** Dartmouth Street lies this low over the rails at the end of Back Bay station. */
+  streetOver(s: number): number | undefined { return this.westArm(SOUTH_S - s) && SOUTH_S - s > 1_990 && SOUTH_S - s <= 2_090 ? 5.4 : undefined }
+
   /** Whether a place of the survey is paved city ground. */
   paved(x: number, z: number): boolean { return !this.atPortlandFork && cityPaved(x, z) }
 

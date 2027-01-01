@@ -23,6 +23,7 @@ WALK_M = {2: 3.2, 3: 3.0, 4: 2.7, 5: 2.4, 6: 2.4}
 RAIL_M, REACH_M, DRIVE_M, FINE_M = 7.5, 330, 2.9, .12
 # Two rows of stalls back to back with half an aisle on each side, as the lot material paints them; cars stand this near to a line.
 BAY_M, PITCH_M, CARS_M, FULL = 2.75, 16.5, 150, .58
+TOP_M, TOP_REACH_M, TREES_M = 2_985, 190, 170
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -54,10 +55,11 @@ for s in d['streets']:
 road = unary_union(streets)
 
 areas = {k: [] for k in range(6)}
-water, green = [], []
+water, green, trees = [], [], []
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
     p, g = f['properties'], shape(f['geometry'])
+    if p.get('natural') == 'tree' and g.geom_type == 'Point': trees.append(local(g.x, g.y)); continue
     if 'highway' in p and g.geom_type == 'LineString':
         if p['highway'] == 'service' and p.get('tunnel', 'no') == 'no' and p.get('bridge', 'no') == 'no' and p.get('indoor') is None and int(p.get('layer', 0) or 0) == 0 and p.get('covered', 'no') == 'no':
             g = flat(g)
@@ -113,6 +115,14 @@ for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE):
         if p.area < (4 if kind in (WALK, DRIVE) else 25): continue
         out.append((kind, p, *(stalls(p) if kind == LOT else (None, []))))
     count[NAMES[kind]] = round(g.area)
+# Between the buildings over the cover of the Turnpike all that is no street, lawn or footway is paved.
+top = LineString([q[1:] for q in d['legs']['west']['line'] if q[0] <= TOP_M]).buffer(TOP_REACH_M, cap_style='flat').intersection(free)
+for p in polygons(top.difference(unary_union([taken, grass])).buffer(-.3).buffer(.3).simplify(FINE_M)):
+    if p.area > 6: out.append((SQUARE, p, None, []))
+# Street trees at their own places. A tree stands this far from a kerb and from the wall of a cutting.
+on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), bed, solid.buffer(1.5)])
+sh.prepare(on), sh.prepare(blocked)
+trees = sorted({(round(x * 10), round(z * 10)) for x, z in trees if on.contains(Point(x, z)) and not blocked.contains(Point(x, z))})
 # Long footways are cut at a grid, so that each piece goes with its part of the line.
 CELL = 120
 pieces = []
@@ -137,9 +147,12 @@ for kind, p, frame, cars in pieces:
     parked += len(cars)
     rows[leg].append([kind, round(at), rings, *([[round(frame[0], 2), round(frame[1], 2), round(frame[2], 4)], [v for x, z, a in cars for v in (round(x, 1), round(z, 1), round(a, 2))]] if frame else [])])
 for v in rows.values(): v.sort(key=lambda r: r[1])
+wood = {leg: [] for leg in lines}
+for x, z in trees: wood[min(lines, key=lambda k: lines[k].distance(Point(x / 10, z / 10)))].append((x, z))
+rows['trees'] = {leg: [v for i, (x, z) in enumerate(t) for v in ((x, z) if not i else (x - t[i - 1][0], z - t[i - 1][1]))] for leg, t in wood.items()}
 path = Path('src/world/boston/portland/cityLots.json')
 path.write_text(json.dumps(rows, separators=(',', ':')) + '\n')
-print(parked, 'cars', {k: len(v) for k, v in rows.items()}, count, path.stat().st_size // 1024, 'KB', len(zlib.compress(path.read_bytes())) // 1024, 'KB gzip')
+print(parked, 'cars', len(trees), 'trees', {k: len(v) for k, v in rows.items()}, count, path.stat().st_size // 1024, 'KB', len(zlib.compress(path.read_bytes())) // 1024, 'KB gzip')
 if len(sys.argv) > 2:
     tint = ['#ccc', '#667', '#445', '#db9', '#4a4', '#48c']
     x0, z0, x1, z1 = reach.bounds

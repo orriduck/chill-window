@@ -172,8 +172,8 @@ const BESIDE_BED_M = 7, BESIDE_LEVEL_M = 30
 const OVER_COVER = [2_045, 2_849]
 /** Houses stand over the bed from the mouth at Dartmouth Street to the one at Dalton Street. */
 const HOUSES_OVER = [1_890, 2_838]
-/** Back Bay Station, 145 Dartmouth Street: the map has it as a stop only. Metres along and beside the line, turn, length, width, height, area, flags. */
-const STATION_HOUSES = { west: [[-1_980, -7.5, 0, 150, 42, 11.5, 6_300, buildingFlags({ building: 'civic', 'building:material': 'brick', 'roof:shape': 'flat' })]] }
+/** Buildings that stand in their real outlines (cityLots.mjs). */
+const OUTLINED = new Set(JSON.parse(readFileSync(join(OUT, '../cityHouses.json'), 'utf8')).ways)
 // Road-aware building clipping/shifting (ported from tools/station-refs/legtowns.py).
 const STREET_STEP_M = 1, STREET_CELL_M = 16, STREET_CLEAR_M = 0.3
 const TRIM_MOST = 0.35, TRIM_KEEP_M = 3, TRIMS = 12
@@ -584,7 +584,7 @@ mkdirSync(OUT, { recursive: true })
 const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf('--leg') + 1] : null
 for (const [leg, line] of Object.entries(legs)) {
   if (only && leg !== only) continue
-  const north = leg !== 'west', seen = new Set(), rows = [...STATION_HOUSES[leg] ?? []]
+  const north = leg !== 'west', seen = new Set(), rows = []
   let adjusted = 0
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
@@ -599,7 +599,7 @@ for (const [leg, line] of Object.entries(legs)) {
     const local = p => [(p.lon - lon0) * kx, (p.lat - lat0) * EARTH_M]
     const rail = piece.points.map(p => [...local(p), p.journey]), stations = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly).map(site => [...local({ lat: site.trackLat, lon: site.trackLon }), site.d, site.groundFit])
     for (const { id, tags = {}, geometry } of JSON.parse(readFileSync(file(piece))).elements) {
-      if (seen.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
+      if (seen.has(id) || OUTLINED.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
       const ring = geometry.slice(0, -1).map(local), b = box(ring)
       if (!b || SMALL.test(tags.building) && b.area < CAR_PARK_M2) continue
       const at = place(rail, b.x, b.y, north)

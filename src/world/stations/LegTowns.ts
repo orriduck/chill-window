@@ -24,10 +24,11 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
-import { layCityLots, parkedCars, type CityLot } from './cityLots'
+import { layCityHouses } from './cityHouses'
+import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
-import { nearStationKitTrack, setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
+import { nearStationKitTrack, setLegTreeWater, setStationKitTreesFor, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -119,12 +120,10 @@ export interface TownLine {
   looks?: MeasuredLine['looks']
   /** No house stands on lower ground: water covers it. */
   dryM?: number
-  /** Height of the street over the rail where a house stands on the roof of a road tunnel, by its place on the leg. */
-  roofStreet?: (past: number) => number | undefined
   /** Outlines in the world of baked streets between two places on the leg. No tree or grass stands on them. */
   paved?: (fromPast: number, toPast: number) => readonly (readonly number[])[]
-  /** Footways, car parks, drives and pitches between the streets (cityLots.ts). */
-  lots?: () => Promise<CityLot[]>
+  /** The ground, the large buildings and the trees between the streets of a city (cityLots.ts). */
+  land?: () => Promise<CityLand>
 }
 
 function lineCountry(line: TownLine | null): string | undefined {
@@ -686,7 +685,8 @@ export class LegTowns {
   private gradeSeen = new WeakMap<TownRoad, GradeSample[]>()
   private groundPolys: GroundPolyEntry[] = []
   private groundPolyMaterial: THREE.Material | null = null
-  private cityLots: CityLot[] = []
+  private city: CityLand | null = null
+  private readonly treeKey = `leg-trees-${LegTowns.nextClearanceId}`
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -864,13 +864,13 @@ export class LegTowns {
       line.landmarks?.(),
       lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
       loadLegGroundPolys(line.id).catch(() => []),
-      line.lots?.()
+      line.land?.()
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, cityLots]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city]) => {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
-        this.cityLots = cityLots ?? []
+        this.city = city ?? null
         const own = this.ownLeg()
         const runInLeg = <T>(fn: () => T): T => (own ? own.on(fn) : fn())
         // world(), placeHouse() and tile anchors already use absolute worldPos.
@@ -897,6 +897,7 @@ export class LegTowns {
           )
         }
         this.houses = houses
+        if (city) setStationKitTreesFor(this.treeKey, runInLeg(() => this.cityTrees(city.trees)))
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
         this.landmarks = (landmarks ?? []).map((lm) => ({ ...lm, past: toGame(lm.pastM) }))
         this.rivers = riversOfLine(line, toGame)
@@ -915,12 +916,23 @@ export class LegTowns {
     )
   }
 
+  /** The street trees of a city for the forest: x, z, distance and size of each. */
+  private cityTrees(at: readonly number[]): Float64Array {
+    const out = new Float64Array(at.length * 2)
+    for (let i = 0; i < at.length; i += 2) {
+      const size = Math.abs(Math.sin(at[i] * 12.9898 + at[i + 1] * 78.233) * 43758.5453) % 1
+      out.set([at[i], at[i + 1], this.surface.evaluateWorldSurface(at[i], at[i + 1]).nearestS, 0.55 + 0.35 * size], i * 2)
+    }
+    return out
+  }
+
   private forget(keepHousesMask = false): void {
     if (this.houses && !keepHousesMask) setLegHouses(null, null, this.layer)
     this.usa = undefined
     this.line = null
     this.houses = null
-    this.cityLots = []
+    this.city = null
+    setStationKitTreesFor(this.treeKey, null)
     this.roads = null
     this.signs?.dispose()
     this.signs = undefined
@@ -966,7 +978,8 @@ export class LegTowns {
     }
     if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, world)) out.add(ring)
     for (const ring of this.line?.paved?.(...reach) ?? []) out.add([...ring])
-    for (const { past: at, rings } of this.cityLots) if (at > reach[0] && at < reach[1]) out.add(rings[0].flatMap((p) => [p.x, p.y]))
+    for (const { past: at, kind, rings } of this.city?.lots ?? []) if (at > reach[0] && at < reach[1] && !PAVED_KINDS.has(kind)) out.add(rings[0].flatMap((p) => [p.x, p.y]))
+    for (const { past: at, low, xs, zs } of this.city?.houses ?? []) if (low === 0 && at > reach[0] && at < reach[1]) out.addTown(xs.flatMap((x, i) => [x, zs[i]]), 0)
     return out
   }
 
@@ -986,7 +999,7 @@ export class LegTowns {
     const out = new HouseFootprints(1), from = (k - 0.5) * GRASS_PIECE_M, to = (k + 1.5) * GRASS_PIECE_M
     for (const road of roadsBetween(roads, from, to)) for (const ring of roadRings(road, from, to, GRASS_REACH_M, this.world(s - past))) out.add(ring)
     for (const ring of this.line?.paved?.(from, to) ?? []) out.add([...ring])
-    for (const { past: at, rings } of this.cityLots) if (at > from - GRASS_PIECE_M && at < to + GRASS_PIECE_M) out.add(rings[0].flatMap((p) => [p.x, p.y]))
+    for (const { past: at, rings } of this.city?.lots ?? []) if (at > from - GRASS_PIECE_M && at < to + GRASS_PIECE_M) out.add(rings[0].flatMap((p) => [p.x, p.y]))
     if (this.grassPieces.size >= GRASS_PIECES) this.grassPieces.delete(this.grassPieces.keys().next().value!)
     this.grassPieces.set(k, out)
     return out
@@ -1069,31 +1082,20 @@ export class LegTowns {
       floors = fit.floors
     }
     if (Math.abs(h.lateralM) - (Math.abs(Math.sin(h.turn)) * h.lengthM + Math.abs(Math.cos(h.turn)) * h.widthM) / 2 < BED_CLEAR_M && (this.spline.sampleLocal(own.nearestS).tunnelFactor ?? 0) > 0.45) {
-      const street = this.roofStreet(h, own.nearestS)
-      if (street) top = Math.max(top, street(-1), street(1))
       return { x, z, ux, uz, base: top, top, floors, foot: 0.2, overRail: true }
     }
     return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
   }
 
-  /** World height of the street over a road tunnel, by the share of the half length of the house. */
-  private roofStreet(h: TownHouse, nearestS: number): ((share: number) => number) | null {
-    const over = this.line!.roofStreet, halfM = (Math.abs(Math.cos(h.turn)) * h.lengthM + Math.abs(Math.sin(h.turn)) * h.widthM) / 2
-    if (!over || over(h.past) === undefined) return null
-    const railY = this.spline.sampleLocal(nearestS).worldPos.y
-    return (share) => railY + 0.15 + (over(h.past + share * halfM) ?? 0)
-  }
-
   private baseWalls(acc: Acc, h: TownHouse, { x, z, ux, uz, base }: StandingHouse, anchor: THREE.Vector3): void {
-    const hu = h.lengthM / 2, hv = h.widthM / 2, midS = this.surface.evaluateWorldSurface(x, z).nearestS, street = this.roofStreet(h, midS)
+    const hu = h.lengthM / 2, hv = h.widthM / 2
     for (const [du, dv, along] of [[0, -hv, hu], [0, hv, hu], [-hu, 0, hv], [hu, 0, hv]]) {
       const n = Math.ceil(along / 4), [ax, az] = dv ? [ux, uz] : [-uz, ux]
       for (let i = 0; i < n; i++) {
         const t = ((2 * i + 1) / n - 1) * along, wx = x + ux * du - uz * dv + ax * t, wz = z + uz * du + ux * dv + az * t
         const at = this.surface.evaluateWorldSurface(wx, wz)
-        const foot = street ? street((at.nearestS - midS) / hu) - 0.2 : at.height! - FOOT_M
-        if (Math.abs(at.lateralM) < BED_CLEAR_M + 4 || (street ? foot : at.height!) > base) continue
-        box(acc, wx - anchor.x, wz - anchor.z, ax, az, along / n, 0.15, foot - anchor.y, base - anchor.y, BASE_WALL, SURF_PLAIN)
+        if (Math.abs(at.lateralM) < BED_CLEAR_M + 4 || at.height! > base) continue
+        box(acc, wx - anchor.x, wz - anchor.z, ax, az, along / n, 0.15, at.height! - FOOT_M - anchor.y, base - anchor.y, BASE_WALL, SURF_PLAIN)
       }
     }
   }
@@ -1255,6 +1257,7 @@ export class LegTowns {
       }, () => {})
       yield
     }
+    if (this.city) yield* layCityHouses(acc, this.city.houses.filter(({ past }) => past >= k * TILE_M && past < (k + 1) * TILE_M), roadGround(this.surface, leg), anchor)
     if (acc.idx.length > 0) {
       yield
       this.show(tile, acc, this.material, `LegTowns_${k}`)
@@ -1364,7 +1367,7 @@ export class LegTowns {
       yield
       this.builder?.buildMouth(streets, m, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + m.past)) })
     }
-    const areas = this.cityLots.filter(({ past }) => past >= from && past < from + TILE_M)
+    const areas = this.city?.lots.filter(({ past }) => past >= from && past < from + TILE_M) ?? []
     if (areas.length) {
       yield* layCityLots(streets, areas, offBed, anchor, tileDryM)
       const cars = this.cars?.()

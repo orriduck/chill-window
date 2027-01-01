@@ -1,4 +1,5 @@
 import type { TownLeg, TownLine, TownPlace } from '../../stations/LegTowns'
+import type { CityHouseRow } from '../../stations/cityHouses'
 import type { CityLotRow } from '../../stations/cityLots'
 import type { ProfiledCrossing } from '../../stations/legCrossings'
 import type { PortlandRoute } from './route'
@@ -65,7 +66,11 @@ const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
 
-const lots = (leg: Leg) => () => Promise.all([import('./cityLots.json'), import('../../stations/cityLots')]).then(([rows, { decodeCityLots }]) => decodeCityLots(rows.default[leg] as unknown as CityLotRow[], d => LEAD_M - d))
+const land = (leg: Leg) => async () => {
+  const [lots, houses, { decodeCityLots, decodeTrees }, { decodeCityHouses }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('../../stations/cityLots'), import('../../stations/cityHouses')])
+  const pastOf = (d: number) => LEAD_M - d
+  return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: leg === 'west' ? decodeCityHouses(houses.default.rows as unknown as CityHouseRow[], pastOf) : [], trees: decodeTrees(lots.default.trees[leg]) }
+}
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -160,10 +165,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     },
     // Suppress HighwayCobraPoles/bulbs standing inside or overhanging Pike ramps (B17 #88/#90).
     excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
-    // The land of Boston South lies on the roof of the Pike tunnel here (RIM in SouthBayCut.ts).
-    roofStreet: (past) => { const d = LEAD_M - past; return d > 1_880 && d < 2_060 ? 6.9 - 1.2 * Math.max(0, Math.min(1, (d - 1_900) / 101)) : undefined },
     paved: (from, to) => pikeRampWorldQuads().filter(({ d }) => LEAD_M - d > from - 200 && LEAD_M - d < to + 200).map(({ poly }) => poly),
-    lots: lots('west'),
+    land: land('west'),
     look, dryM, roadPaint, brickShare: 1
   },
   north: {
@@ -187,7 +190,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,
-    lots: lots('north'),
+    land: land('north'),
     look, dryM, roadPaint, brickShare: 1
   }
 }

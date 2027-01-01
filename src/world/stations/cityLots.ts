@@ -1,10 +1,15 @@
 import * as THREE from 'three/webgpu'
 import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pick, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import type { CityHouse } from './cityHouses'
 import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
 
-const WALK = 0, DRIVE = 1, LOT = 2, TURF = 4, COURT = 5
+const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5
+/** Street trees stand on these. */
+export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE])
 /** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
 export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
+/** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the street trees as x, z in the world. */
+export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[] }
 export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
 
 /** Street class of a drive: plain asphalt without marks. */
@@ -19,6 +24,11 @@ const EDGE_M = 9
 export const STALL_SPAN_M = 2_013
 const LOTS_PER_CLOCK_CHECK = 24
 const CAR_CELL_M = 300
+
+export function decodeTrees(steps: readonly number[]): number[] {
+  const at = [0, 0]
+  return steps.map((v, i) => (at[i & 1] += v) / 10)
+}
 
 export function decodeCityLots(rows: readonly CityLotRow[], pastOf: (d: number) => number): CityLot[] {
   return rows.map(([kind, at, rings, frame, cars]) => ({

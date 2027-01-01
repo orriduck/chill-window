@@ -1,9 +1,11 @@
-/** Footways, car parks, drives, squares and pitches beside the lines out of Boston, from OSM -> src/world/boston/portland/cityLots.json.
+/** The ground and the large buildings beside the lines out of Boston, from OSM -> src/world/boston/portland/cityLots.json and cityHouses.json.
  *
- *   node tools/station-refs/portland/cityLots.mjs <areas.geojsonl>
+ *   node tools/station-refs/portland/cityLots.mjs <areas.geojsonl> <buildings.geojsonl>
  *
- * areas.geojsonl: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service`
- * in the box of cityGround.py, exported with osmium. This part gives the streets and decks as the game draws them; cityLots.py cuts the areas.
+ * areas: `osmium tags-filter massachusetts.osm.pbf a/amenity=parking a/leisure a/landuse a/natural a/place=square a/highway w/highway=service n/natural=tree`
+ * buildings: `osmium tags-filter massachusetts.osm.pbf a/building a/building:part`, both in the box of cityGround.py and exported with `osmium export -a type,id`.
+ * This part gives the streets and decks as the game draws them. cityHouses.py cuts the buildings, and then cityLots.py the ground between them.
+ * Run towns.mjs after it: it leaves out the boxes of these buildings.
  */
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -12,7 +14,7 @@ import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 
 const ROOT = 'src/world/boston/portland', LEAD_M = 8_000, AZIMUTH = 20.321733 * Math.PI / 180, COS = Math.cos(AZIMUTH), SIN = Math.sin(AZIMUTH)
 /** Metres from Boston South on each line, between which the land gets its areas, and where the line lies under the city. */
-const LEGS = { west: [2_010, 5_615], north: [300, 5_615] }, COVER = [1_875, 2_846], CUT = [2_842, 5_200]
+const LEGS = { west: [1_800, 5_615], north: [300, 5_615] }, COVER = [1_875, 2_846], CUT = [2_842, 5_200]
 const json = (...p) => JSON.parse(readFileSync(join(ROOT, ...p)))
 const { server, modules: [{ portlandGeometry: rail }, { onCutFloor }, { portlandTowns }, { decodeRoads }, { pikeRampWorldQuads }] } = await loadSourceModules([
   'geometry', 'westLand', 'towns'].map(f => `/${ROOT}/${f}.ts`).concat('/src/world/stations/legRoads.ts', `/${ROOT}/pikeRamps.ts`))
@@ -48,4 +50,4 @@ for (const f of readdirSync(join(ROOT, 'stationPlans')).filter(f => f.startsWith
 }
 await server.close()
 console.log(out.streets.length, 'streets', out.solid.length, 'solid', JSON.stringify(out.legs, (k, v) => k === 'line' ? v.length : v))
-process.stdout.write(execFileSync('uv', ['run', '-q', 'tools/station-refs/portland/cityLots.py', resolve(process.argv[2])], { input: JSON.stringify(out), maxBuffer: 1 << 28 }))
+for (const [script, file] of [['cityHouses', 3], ['cityLots', 2]]) process.stdout.write(execFileSync('uv', ['run', '-q', `tools/station-refs/portland/${script}.py`, resolve(process.argv[file])], { input: JSON.stringify(out), maxBuffer: 1 << 28 }))
