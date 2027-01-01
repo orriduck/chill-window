@@ -867,6 +867,16 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       if (pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || surveyed(p.x, p.z))) graded.add(pc)
       yield
     }
+    // Grade both approaches with their surveyed span. A yard bridge can cross the
+    // lateral grading boundary, leaving one bank to settle independently.
+    if (spanBed.size) for (const pc of pieces) {
+      for (const link of pc.link) {
+        if (link && (spanBed.has(pc.way) || spanBed.has(link.pc.way))) {
+          graded.add(pc)
+          graded.add(link.pc)
+        }
+      }
+    }
     const eachPoint = function* (at: (p: KitTrackPoint) => number): Steps<Map<Piece, number[]>> {
       const out = new Map<Piece, number[]>()
       for (const pc of graded) {

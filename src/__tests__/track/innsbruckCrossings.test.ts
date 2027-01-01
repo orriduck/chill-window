@@ -102,15 +102,26 @@ function yardTracks() {
   const graph: KitTrackGraph = { runs: [], buffers: [], stats: null! }
   for (const _ of buildKitTrackGraph(kit.rails!, placer, ex, kit.railM ?? 2000, graph, kit.railMouths, kit.railDecks, kit.railGuide, kit.railMain, kit.railJoins)) void _
 
-  return (along: number, left: number) => graph.runs.flatMap(r => r.pts).filter(p =>
+  const ends = graph.runs.flatMap(r => [r.pts[0], r.pts.at(-1)!])
+  const at = (along: number, left: number) => graph.runs.flatMap(r => r.pts).filter(p =>
     Math.hypot(p.x * placer.fx + p.z * placer.fz - along, p.x * placer.lx + p.z * placer.lz - left) < 6)
+  return { ends, at }
 }
 
-let at: ReturnType<typeof yardTracks>
-beforeAll(() => { at = yardTracks() }, 30000)
+let yard: ReturnType<typeof yardTracks>
+beforeAll(() => { yard = yardTracks() }, 30000)
+
+it('joins both banks of all three upper Brenner tracks at the same rail height', () => {
+  const deckEnds = yard.ends.filter(p => p.surveyedSpan && p.y > 5)
+  expect(deckEnds).toHaveLength(6)
+  for (const p of deckEnds) {
+    const approach = yard.ends.find(q => !q.surveyedSpan && Math.hypot(p.x - q.x, p.z - q.z) < 0.1)
+    expect(approach?.y).toBeCloseTo(p.y, 2)
+  }
+})
 
 it('carries the turnout over the Museumstraße cycle vault without exposing sleepers below', () => {
-  const tracks = at(301, -15)
+  const tracks = yard.at(301, -15)
   expect(tracks.length).toBeGreaterThan(1)
   for (const p of tracks) {
     expect(p.y).toBeGreaterThan(-0.7)
@@ -119,7 +130,7 @@ it('carries the turnout over the Museumstraße cycle vault without exposing slee
 })
 
 it('keeps the freight access and lower Brenner track free of ballast after stitching turnouts', () => {
-  const freight = at(215, -43), brenner = at(-914, -231)
+  const freight = yard.at(215, -43), brenner = yard.at(-914, -231)
   expect(freight.length).toBeGreaterThan(3)
   const street = cutTracks(side, 0, 215, -43)
   for (const p of freight) expect(p.y + p.toe - street).toBeGreaterThan(3.5)
