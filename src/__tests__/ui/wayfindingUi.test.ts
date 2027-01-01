@@ -43,7 +43,8 @@ describe('wayfinding station directory', () => {
     expect(row('brunswick')).toContain('To Waterville')
     expect(row('saint-georges-qc')).toContain('To Québec City')
     expect(row('quebec-city')).toContain('To La Malbaie')
-    expect(row('la-malbaie')).toContain('Back to Québec City')
+    expect(row('la-malbaie')).toContain('To Tadoussac')
+    expect(row('tadoussac')).toContain('Back to La Malbaie')
   })
 
   it('finds countries and local names, ignoring accents and case without changing route order', () => {

@@ -67,3 +67,26 @@ it('keeps the preceding Charlevoix rock tunnel distinct from the subsea lining',
   expect(computeTunnelFactor(rock)).toBeCloseTo(1)
   expect(computeTunnelStyle(rock)).toBe('mountain')
 })
+
+it('leaves both train envelopes clear through the flared Saguenay exit', async () => {
+  const { WorldSpline } = await import('../../world/WorldSpline')
+  const { buildSubseaTunnelSegment, createStructureMaterials } = await import('../../world/WorldStructures')
+  const { MeshStandardNodeMaterial, Raycaster } = await import('three/webgpu')
+  const spline = new WorldSpline(leg.endS - 164)
+  const samples = Array.from({ length: 25 }, (_, i) => spline.sampleLocal(leg.endS - 207 + i * 3))
+  const materials = createStructureMaterials(null, new MeshStandardNodeMaterial(), new MeshStandardNodeMaterial())
+  const portal = buildSubseaTunnelSegment(samples, materials)
+  portal.updateMatrixWorld(true)
+  const ray = new Raycaster()
+  ray.far = 4.8
+  for (const sample of samples) {
+    for (const center of [0, evaluateTrack2LateralOffset(sample.s)]) {
+      for (const offset of [-1.55, 0, 1.55]) {
+        ray.ray.origin.copy(sample.pos).addScaledVector(sample.flatRight, center + offset)
+        ray.ray.origin.y += 0.15
+        ray.ray.direction.set(0, 1, 0)
+        expect(ray.intersectObject(portal).length, `at ${sample.s - leg.endS} m, right ${center + offset} m`).toBe(0)
+      }
+    }
+  }
+})

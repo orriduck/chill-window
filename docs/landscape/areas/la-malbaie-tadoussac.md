@@ -9,7 +9,7 @@
 
 ## Source and construction
 
-The departure uses the [#937 anchor](https://github.com/orriduck/chill-window/pull/937) at `dedbeb0fa25903a9d15032597dfe10142c455b7f`. The arrival follows a terrace east of École Saint-Joseph. The z14 Terrarium sample there is 23.05 m. [Rue des Pionniers](https://www.openstreetmap.org/way/33008079) runs inland of the stop. The street steps and granite walk reach its near curb. A timber footbridge connects the cedar pavilion and veranda to the island. Its underside clears the primary rail by 6.35 m. The island spans −7.08 to −1.68 m across the track frame.
+The departure uses the [#937 anchor](https://github.com/orriduck/chill-window/pull/937) at `5cd2ef63f2380f801a0baaa2fb6b3bd940650fad`. The arrival follows a terrace east of École Saint-Joseph. The z14 Terrarium sample there is 23.05 m. [Rue des Pionniers](https://www.openstreetmap.org/way/33008079) runs inland of the stop. The street steps and granite walk reach its near curb. A timber footbridge connects the cedar pavilion and veranda to the island. Its underside clears the primary rail by 6.35 m. The island spans −7.08 to −1.68 m across the track frame.
 
 The offline [Québec extract](https://download.geofabrik.de/north-america/canada/quebec.html) of 2026-12-26 supplies the roads, buildings, land cover and water polygons (© OpenStreetMap contributors, ODbL 1.0). [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) supply the 10 m alignment samples and the wider z12 relief every 100 m. Offline checks on 2027-01-01 intersected the projected line with these water polygons.
 
@@ -35,6 +35,8 @@ uv run tools/station-refs/rideways.py "$leg" "$profile"
 node tools/station-refs/rebakeLeg.mjs "$leg" --profile "$profile" --extract quebec --steps crossings,roads,towns,scape
 ```
 
-The generator also writes the Tadoussac station line. Use `writeRealTrackModule` with the station line files to refresh the delta tables. Regenerate the map after integrating #937. Preserve that PR's Québec departure and check its La Malbaie outbound rail against the first bend here.
+The generator also writes the Tadoussac station line. Use `writeRealTrackModule` with the station line files to refresh the delta tables. The first 10 km beyond Tadoussac are a straight design tangent for the unopened line. Replace that tangent with the Baie-Comeau alignment when connecting it. Preserve the anchors and bearings above.
 
-The verifier still needs to inspect both directions, the north portal at full island spacing, grade transitions, water and road seams, platform access, station signage and lighting. Source a licensed portrait and record the credit before adding it. The bilingual sign is an estimate based on Québec City.
+The fitted ride spans 73,445 m. The preceding rock tunnel ends at ride km 63.081 and the subsea lining runs from 63.281 to 73.281. Its north end widens with the second track to clear the 8.76 m island spacing. The platform starts 24 m beyond the portal. The 71.3‰ peak grade exceeds the normal 45‰ screen. Even at a constant 45‰ the two slopes together could only descend about 225 m in 10 km with level endpoints. Treat this crossing as a fictional ride design. No engineering or bathymetric survey establishes clearance.
+
+The forest cuts follow z14 terrain. The road shoulders at Boulevard De Comporté, Port-au-Saumon, Saint-Siméon and the Route 138 approach follow the mapped road bends. Their heights are relative to the nearby rail, with transitions into the coarser terrain. The bilingual platform board is an estimate based on Québec City. The [loading illustration](https://commons.wikimedia.org/wiki/File:Chapelle_et_H%C3%B4tel_de_Tadoussac.JPG) shows the actual chapel and hotel near the proposed stop. Nowisaod’s photograph and the painted adaptation are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

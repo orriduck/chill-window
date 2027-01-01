@@ -72,7 +72,7 @@ describe('the download of the next leg', () => {
     motion.resumeAtDistance(motion.s)
     const planned: string[] = [], run: string[] = [], cameFrom: string[] = []
     let at = ''
-    for (let i = 0; i < 64_000 && run.length < 24; i++) {
+    for (let i = 0; i < 64_000 && run.length < 26; i++) {
       const next = motion.getNextStation().stationId
       if (next !== at) {
         if (at) {
@@ -85,7 +85,7 @@ describe('the download of the next leg', () => {
       advanceMotionInBackground(motion, 5)
     }
     expect(run).toEqual([
-      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me',
+      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me',
       'waterville-me', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'
     ])
     expect(planned.slice(0, run.length)).toEqual(run)

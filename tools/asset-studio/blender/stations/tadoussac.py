@@ -66,9 +66,9 @@ def build(out):
     mats["cedar_warm"] = make_pbr_material("cedar_warm", "#c38755")
     mats["timber_dark"] = make_pbr_material("timber_dark", "#52311f")
     keys = ["asphalt_platform","stone_ashlar","safety_tactile","cedar_warm","timber_dark",
-            "roof_slate","iron_dark","window_glow","lamp_glow","sign_board","glass_ribbed","limestone_warm"]
+            "roof_slate","iron_dark","window_glow","lamp_glow","sign_board","limestone_warm"]
     meshes = [bmesh.new() for key in keys]
-    asphalt, stone, tactile, cedar, wood, slate, iron, glass, lamp, sign, pane, trim = meshes
+    asphalt, stone, tactile, cedar, wood, slate, iron, glass, lamp, sign, trim = meshes
     uv = sign.loops.layers.uv.new("UVMap")
     p = arch["platforms"][0]
     add_platform_deck(asphalt,stone,tactile,p["leftMin"],p["leftMax"],p["alongMin"],p["alongMax"],("neg","pos"))
@@ -96,7 +96,7 @@ def build(out):
             face(wood,.085,z-.98,z+.98,sill,3.96)
             for k in (-1,1):
                 c = z+k*.43
-                face(glass if j%2 else pane,.17,c-.385,c+.385,max(sill+.07,1.55),3.80)
+                face(glass,.17,c-.385,c+.385,max(sill+.07,1.55),3.80)
                 face(trim,.22,c-.02,c+.02,max(sill+.07,1.55),3.80)
                 face(trim,.23,c-.4,c+.4,2.91,2.96)
             face(trim,.19,z-1.04,z+1.04,3.9,4.03)
@@ -118,9 +118,15 @@ def build(out):
         for j in range(23):
             half = min(5,(9.06-5.1-j*.17)*6.2/3.96)
             box(cedar,15-half,15+half,5.1+j*.17,5.27+j*.17,end-.04,end+.04)
+        for j in range(22):
+            y = 1 + j*.18
+            box(cedar,10,20,y,y+.034,end-.056,end+.056)
         for c in (12,15,18):
             box(trim,c-.86,c+.86,1.75,3.94,end-.1,end+.1)
-            box(pane,c-.73,c+.73,1.87,3.81,end-.13,end+.13)
+            box(wood,c-.81,c+.81,1.79,3.9,end-.12,end+.12)
+            box(glass,c-.73,c+.73,1.87,3.81,end-.13,end+.13)
+            box(trim,c-.91,c+.91,1.69,1.8,end-.22,end+.22)
+            box(trim,c-.75,c+.75,2.93,2.98,end-.16,end+.16)
             box(trim,c-.035,c+.035,1.86,3.82,end-.17,end+.17)
         for i in range(6):
             y=5.55+i*.18
@@ -134,13 +140,15 @@ def build(out):
         for x in (-6.55,-2.21):
             beam(wood,(-4.38,3.65,z),(x,4.44,z),.14,.16,True)
             box(lamp,x-.14,x+.14,4.12,4.27,z-.18,z+.18)
+    benches = bmesh.new()
     for z in (-126,-96,-68,-44,-9,9,21,44):
-        add_slatted_bench(iron,-4.38,z,0)
+        add_slatted_bench(benches,-4.38,z,0)
     for z in (-110,-56,-2,36):
         for dz in (-1.51,1.51):
             box(iron,-4.45,-4.31,.96,3.94,z+dz-.05,z+dz+.05)
         box(iron,-4.46,-4.30,3.87,3.99,z-1.62,z+1.62)
         add_platform_hanging_sign(sign,uv,iron,-4.38,3.27,z,2.78,.72,3.9)
+    finish_bm_mesh("island_benches", benches, mats["iron_dark"], root, uv_scale=1.0)
     for key, mesh in zip(keys,meshes):
         finish_bm_mesh(key,mesh,mats[key],root,**({"uv_mode":"keep"} if mesh is sign else {"uv_scale":1.0}))
     create_tier2_sockets(root,arch,4.38)

@@ -1072,6 +1072,12 @@ export function sampleCorridorTerrainHeight(
     const stationGradeY = trackElev - 0.22 + villageStep
     const blendStation = stationFactor * Math.max(yardPadMask, outerSideMask * 0.92)
     naturalY = naturalY * (1 - blendStation) + stationGradeY * blendStation
+    // The Saguenay exit is inside the station terrace. Retain the rock cap
+    // over the lining, tapering to the existing street on either side.
+    if (tunnelBoreRoofClose > 0 && getLegAtDistance(s).leg.toStationId === 'tadoussac') {
+      const cover = 10.5 * (1 - smoothstep(8, 29, latFromDoubleTrack))
+      naturalY = Math.max(naturalY, trackCrownY + tunnelBoreRoofClose * cover)
+    }
   }
 
   return naturalY * (1 - roadbedFlat) + trackCrownY * roadbedFlat + surveyLiftM
