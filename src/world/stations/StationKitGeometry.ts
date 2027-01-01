@@ -6272,6 +6272,18 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     const bands = [{ half: 1.1, lift: FOOTWAY_LIFT_M, colour: rgb(SERVICE_CURB_TOP_COLOUR) }]
     yield* ribbons(placer, ex, acc, walks.map(pts => ({ pts, bands })), maxDistM, 6, { skirts: true })
   }
+  if (kit.id === 'oreway') {
+    // Unpaved approach skirting the camp, then the yard lane to the service shed.
+    const pts: [number, number][] = [[-143, -310], [-144, -175], [-135, -121], [-112, -95],
+      [-112, -39], [-100, -21], [-73, -17.5], [-10, -17.5], [20, -17.5], [35, -25]]
+    const bands = [
+      { half: 3, colour: rgb(0x746959), lift: FOOTWAY_LIFT_M },
+      { half: 2.25, colour: rgb(0xa49a85), lift: FOOTWAY_LIFT_M + 0.025 }
+    ]
+    // The generic yard exclusion extends across the service lane. Its inner
+    // edge stays 14.5 m from the main line, beyond the mapped boarding track.
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (rg.paths) {

@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
-import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover } from './legScape'
+import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover, legLineAt } from './legScape'
 import { applyCrossings } from './crossings'
 import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
@@ -386,6 +386,10 @@ export class UnifiedWorldSurface {
     const river = this.dry ? null : riverSpot(s, lateralM)
     const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
     const ground = this.dry ? wet : applyCrossings(wet, s, lateralM, trackElev)
+    // The approach to the Nipissis bore rises before the portal row opens.
+    // Hold the last daylight row below both beds, leaving the rock roof intact.
+    if (tunnelFactor > 0 && tunnelFactor < BORE_FROM && lateralM >= -5 && lateralM <= 9 &&
+      legLineAt(s, 0)?.line.id === 'sept-iles-oreway') return Math.min(ground, trackElev - 0.42)
     // Keep the fill inside the concrete headwalls. The gap at Back Bay is open.
     return tunnelFactor > 0 && (onSouthApproach(s) ? isSurveyedCover(s) : tunnelFactor >= BORE_FROM && isEarthCover(s))
       ? Math.max(ground, trackElev + coverRoof(lateralM))

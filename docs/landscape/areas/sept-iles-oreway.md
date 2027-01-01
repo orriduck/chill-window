@@ -1,6 +1,6 @@
 # Sept-Îles → Oreway — Track Polar, Wave 1 / Segment 1
 
-Part of [#611](https://github.com/orriduck/chill-window/issues/611). **Implementation-only draft; Oreway remains closed.** No release, version bump, visual acceptance or opening is implied.
+Part of [#611](https://github.com/orriduck/chill-window/issues/611). Oreway is the northern turnaround on the open section through Sept-Îles.
 
 ## Anchors and source decisions
 
@@ -26,7 +26,7 @@ Sources checked 2027-01-01: [OSM main-line node](https://www.openstreetmap.org/n
 | Roads / crossings | Have | 14 crossings including ten bridge openings; sparse-distance encoding preserves >32.767 km gaps |
 | Towns / rivers | Have | 26 open-line houses plus 5 wings; mapped Moisie / Nipissis / Nipisso river lines |
 | Station / yard | Have | Exact main-line frame, OSM camp buildings, water and yard tracks; no surveyed rail heights or mapped station hall |
-| Hero | Estimated | Blender 5.3 platform and modest weather refuge; 894 triangles, 9 materials/draws, 19 sockets, 0 embedded images |
+| Hero | Estimated | Blender 5.3 platform and timber-lined weather refuge with two utility cabins and a tank, 3,150 triangles, 12 materials/draws, 19 sockets, 0 embedded images |
 | Photos / aerial / rider views | Partial | Regional portrait and aerial checks at bridge, bend, road and station sites. The shelter and sign design remain illustrative |
 | Corridor refinement / performance | Pending | Full 20 km × 5 km passes and visual acceptance remain outstanding |
 
@@ -43,7 +43,7 @@ The local ±11.5 km Oreway rail profile follows mapped rails and estimates heigh
 | 60.863–83.038 km | Mapped canyon tributary bridges | Source water levels, deck supports and window-side cover |
 | 103.813–104.220 km | Second mapped tunnel | Portal/terrain contact in both directions |
 | 163.663–232.826 km | Plateau bridges and summit approach | DEM/rail agreement; mapped river openings after long empty gaps |
-| 283.519–300.018 km | Last bridge, plateau lakes, Oreway yard | Lake planes, yard joins, shelter position and overlap, saved ride preview |
+| 283.519–300.018 km | Last bridge, plateau lakes, Oreway yard | Lake planes, yard joins, shelter position and overlap, saved ride |
 | Oreway +5.3–5.5 km | North-side lake bank | The initial coarse water mesh failed clearance; check final flat lake planes visually and against imagery |
 
 ## Reproduce (one station only)
@@ -54,13 +54,15 @@ Use Geofabrik Québec (cached 2026-12-26) and Newfoundland/Labrador (downloaded 
 2. `node tools/station-refs/lib/railProfile.mjs sept-iles-oreway PROFILE.json.gz`; `uv run tools/station-refs/rideways.py sept-iles-oreway PROFILE.json.gz`.
 3. `node tools/station-refs/rebakeLeg.mjs sept-iles-oreway --profile PROFILE.json.gz --extract REGION.osm.pbf --steps crossings,roads,towns,scape`.
 4. `npx tsx tools/station-refs/cli.mjs manifest`; station CLI `osm --only oreway --keep-extracts`; `node tools/station-refs/orewayStation.mjs` preserves the exact main-line node instead of an interpolated generic snap.
-5. Station CLI `streets`, `track`, `corridor`, `kit`, each with `--only oreway` (and `--keep-extracts` on streets). Then `uv run tools/station-refs/orewayWater.py`.
+5. Station CLI `streets`, `track`, `corridor`, `kit`, each with `--only oreway` (and `--keep-extracts` on streets). Then run `uv run tools/station-refs/orewayWater.py` and `node tools/station-refs/orewayGrove.mjs`.
 6. `uv run tools/station-refs/orewayStop.py RAIL.jsonl`; `node tools/station-refs/lib/stops.mjs`; `node tools/world-map/insert-leg.mjs sept-iles-oreway`.
 7. `node tools/asset-studio/build-station-hero.mjs --only oreway`. Use exported `buildPacks({only:['oreway'], ...})` with `loadNetworkFacts`, `bakeStationGlb` and `writePacks`; **do not invoke the all-station bake CLI**.
 
 ## Sequential WebGPU handoff
 
-The draft keeps Oreway closed. For inspection only, append Oreway to the open section ending at Sept-Îles in an isolated preview. The earlier main line ends at Sept-Îles, so its last comparable leg is Port-Cartier → Sept-Îles. Compare the extension with its initial draft using the same preview change on both builds.
+The previous main line ends at Sept-Îles. Use Port-Cartier → Sept-Îles for the regression comparison and the initial Oreway draft with the stop enabled for the extension comparison.
+
+[Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) checked on 2027-01-01 shows wooded margins and the approach beside the camp. The 18–28 m spruce and pine clusters, gravel lane alignment, relay bungalow, maintenance shed and fuel tank are illustrative. The surveyed rail anchor and mapped camp footprints stay in place.
 
 The rendered rail at Sept-Îles is 19 m in world coordinates, 7 m above the geographic datum. At Oreway the procedural base is 11.4 m. Adding 530.6 m puts the platform at 542 m, preserving the 523 m climb. The station profile carries the grade beyond the platform. The provisional north side blends back over 65 km pending the next survey.
 

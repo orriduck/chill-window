@@ -10,7 +10,7 @@ const line = MEASURED_LINES.find(l => l.id === 'sept-iles-oreway')!
 const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'sept-iles')!
 
 describe('Sept-Îles to the real Oreway main line', () => {
-  it('hands the next survey the same mapped node and keeps the draft stop closed', () => {
+  it('hands the next survey the same mapped node and opens the stop at the end of the line', () => {
     const stop = getGlobalStationById('oreway')
     const kit = JSON.parse(readFileSync('public/stations/oreway.json', 'utf8'))
     const card = JSON.parse(readFileSync('docs/landscape/stations/osm/oreway.json', 'utf8'))
@@ -20,7 +20,7 @@ describe('Sept-Îles to the real Oreway main line', () => {
     expect(kit.travelBearingDeg).toBe(card.frame.travelBearingDeg)
     expect(card.frame.travelBearingDeg).toBe(320.6)
     expect(leg.toStationId).toBe('oreway')
-    expect(isStationOpen(leg.toStationIndex)).toBe(false)
+    expect(isStationOpen(leg.toStationIndex)).toBe(true)
     expect(Math.abs(leg.lengthM - line.legM!)).toBeLessThan(LEG_GRID_M)
   })
 
