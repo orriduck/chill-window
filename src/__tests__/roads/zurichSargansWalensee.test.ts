@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { GROUND } from '../../generated/lines/zurich-sargans/ground'
 import { ROADS } from '../../generated/lines/zurich-sargans/roads'
 import { CROSSINGS } from '../../generated/lines/zurich-sargans/crossings'
+import { decodeCrossings } from '../../world/crossings'
 import { groundOfLine, tracksideHeight } from '../../world/stations/trackside'
 import { decodeRoads } from '../../world/stations/legRoads'
 
@@ -46,6 +47,24 @@ describe('zurich-sargans Walensee ground and approach repairs', () => {
         const lat = triples[i + 1]
         expect(lat <= -7.5 || lat >= 11.5).toBe(true)
       }
+    }
+  })
+
+  it('shifts the km 18.31 footbridge left landing clear of the lakeside street', () => {
+    const bridge = decodeCrossings(CROSSINGS).find(
+      (c) => c.kind === 'over' && c.cls === 11 && Math.abs(c.points[c.mid].past - 18335) < 1
+    )
+    expect(bridge).toBeDefined()
+    expect(bridge!.points[0].lat).toBeCloseTo(-15.5, 1)
+    expect(bridge!.points[1].lat).toBeCloseTo(-15.5, 1)
+    expect(bridge!.points[2].lat).toBeCloseTo(0, 1)
+    expect(bridge!.points[3].lat).toBeCloseTo(16, 1)
+  })
+
+  it('includes tapered vergeGrades benches across the cleared P0 embankments', () => {
+    const starts = (CROSSINGS.vergeGrades ?? []).map((row) => row[2])
+    for (const targetM of [4690.5, 7225, 10116.5, 37638, 56315, 67048, 68225, 68645, 68820]) {
+      expect(starts.some((s) => Math.abs(s - targetM) < 1)).toBe(true)
     }
   })
 })
