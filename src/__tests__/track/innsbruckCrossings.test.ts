@@ -105,7 +105,7 @@ function yardTracks() {
   const ends = graph.runs.flatMap(r => [r.pts[0], r.pts.at(-1)!])
   const at = (along: number, left: number) => graph.runs.flatMap(r => r.pts).filter(p =>
     Math.hypot(p.x * placer.fx + p.z * placer.fz - along, p.x * placer.lx + p.z * placer.lz - left) < 6)
-  return { ends, at }
+  return { ends, at, surface, spline, stop }
 }
 
 let yard: ReturnType<typeof yardTracks>
@@ -127,6 +127,14 @@ it('carries the turnout over the Museumstraße cycle vault without exposing slee
     expect(p.y).toBeGreaterThan(-0.7)
     expect(p.y + p.toe).toBeGreaterThan(-1.3)
   }
+})
+
+it('keeps the lower Brenner sleepers above the terrain directly under the crossing', () => {
+  const { at, surface, spline, stop } = yard
+  const bed = at(-910.2, -232.7).find(p => p.y < 2)!
+  const ground = surface.sampleRing0TriangleHeight(stop + bed.ga, -bed.gl).y - spline.sampleLocal(stop).worldPos.y
+  expect(bed.y).toBeGreaterThan(ground)
+  expect(bed.y + bed.toe).toBeLessThan(ground)
 })
 
 it('keeps the freight access and lower Brenner track free of ballast after stitching turnouts', () => {

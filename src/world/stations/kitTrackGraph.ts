@@ -212,6 +212,8 @@ const SURVEYED_ABOVE_M = 4
 const SURVEYED_SINK_M = 0.2
 /** The bed of a track on a viaduct ends on its deck. */
 const DECK_TOE_M = -0.5
+/** Minimum separation of the two track beds when easing a dip under a surveyed span. */
+const UNDER_SPAN_BED_GAP_M = 5.5
 const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
 /** Two run ends closer than this meet (m). */
 export const JOIN_TOL_M = 0.05
@@ -987,6 +989,31 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       p.wall = f
       p.toe = Math.max(p.toe, DECK_TOE_M)
     })
+  }
+
+  // Under a surveyed span the ground samples can plunge into the cut between
+  // shoulders. Carry the lower bed on the grade between them, keeping the toe
+  // on the ground and leaving at least 5.5 m between the two track beds.
+  if (spanBed.size) {
+    const spans = pieces.flatMap(pc => spanBed.has(pc.way) ? pc.run! : [])
+    for (const pc of pieces) {
+      const pts = pc.run!
+      if (spanBed.has(pc.way) || pts.length < 3) continue
+      const under = (p: KitTrackPoint) => spans.find(q => q.y - p.y > UNDER_SPAN_BED_GAP_M && Math.hypot(p.x - q.x, p.z - q.z) < KIT_TRACK_STEP_M)
+      for (let k = 1; k < pts.length - 1; k++) {
+        const deck = under(pts[k])
+        if (!deck) continue
+        const start = k - 1
+        while (k < pts.length - 1 && under(pts[k])) k++
+        const a = pts[start], b = pts[k]
+        for (let j = start + 1; j < k; j++) {
+          const p = pts[j], f = (p.along - a.along) / (b.along - a.along || 1)
+          const lift = Math.max(0, Math.min(deck.y - UNDER_SPAN_BED_GAP_M, a.y + (b.y - a.y) * f) - p.y)
+          p.y += lift
+          p.toe -= lift
+        }
+      }
+    }
   }
 
   // 5. Buffer stops, tunnel mouths and checks. Tracks side by side into one tunnel end at one headwall.
