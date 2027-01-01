@@ -105,9 +105,9 @@ function beyondDeck(road: TownRoad): TownRoad[] | null {
 }
 
 const land = (leg: Leg) => async () => {
-  const [lots, houses, rails, { decodeCityLots, decodeTrees }, { decodeCityHouses }, { decodeSideRails }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('./sideRails.json'), import('../../stations/cityLots'), import('../../stations/cityHouses'), import('../../stations/sideRails')])
+  const [lots, houses, rails, decks, { decodeCityLots, decodeTrees }, { decodeCityHouses }, { decodeSideRails }, { decodeSideDecks, laySideDecks }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('./sideRails.json'), import('./sideDecks.json'), import('../../stations/cityLots'), import('../../stations/cityHouses'), import('../../stations/sideRails'), import('../../stations/sideDecks')])
   const pastOf = (d: number) => LEAD_M - d
-  return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: decodeCityHouses(houses.default[leg] as unknown as CityHouseRow[], pastOf), trees: decodeTrees(lots.default.trees[leg]), rails: decodeSideRails(rails.default[leg], pastOf) }
+  return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: decodeCityHouses(houses.default[leg] as unknown as CityHouseRow[], pastOf), trees: decodeTrees(lots.default.trees[leg]), rails: decodeSideRails(rails.default[leg], pastOf), decks: decodeSideDecks(decks.default[leg], pastOf), layDecks: laySideDecks }
 }
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {

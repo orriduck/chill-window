@@ -36,7 +36,7 @@ const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1]
 export function waysOf(place) {
   const { osm, toPlan, plan } = place, toPicture = (p) => plan.toPicture(p), level = (w) => (w.tunnel ? Math.min(w.layer, -1) : w.layer || (w.bridge ? 1 : 0))
   const inHouse = new Set(osm.elements.filter((e) => e.tags?.highway === 'corridor' || e.tags?.indoor === 'yes' || e.tags?.tunnel === 'building_passage').map((e) => e.id))
-  const streets = streetsOf(place).rows.filter((r) => !inHouse.has(r.id)).map((r) => ({ id: r.id, name: r.name, cls: r.cls, rail: false, foot: r.foot, widthM: r.foot ? r.widthM : sureWidth(r), bridge: r.bridge, tunnel: r.tunnel, layer: r.layer, nodes: r.nodes, points: r.points.map(toPicture) }))
+  const streets = streetsOf(place).rows.filter((r) => !inHouse.has(r.id)).map((r) => ({ id: r.id, name: r.name, cls: r.cls, rail: false, foot: r.foot, oneway: r.oneway, widthM: r.foot ? r.widthM : sureWidth(r), bridge: r.bridge, tunnel: r.tunnel, layer: r.layer, nodes: r.nodes, points: r.points.map(toPicture) }))
   const rails = osm.elements.filter((e) => e.type === 'way' && e.geometry && RAILS.test(e.tags?.railway ?? '')).map((e) => ({ id: e.id, name: e.tags.name ?? null, cls: e.tags.railway, rail: true, foot: false, widthM: 2 * RAIL_HALF_M, bridge: Boolean(e.tags.bridge && e.tags.bridge !== 'no'), tunnel: Boolean(e.tags.tunnel && e.tags.tunnel !== 'no') || e.tags.covered === 'yes', layer: Number(e.tags.layer) || 0, nodes: e.nodes ?? [], points: e.geometry.map(toPlan).map(toPicture) }))
   return [...streets, ...rails].map((w) => ({ ...w, level: level(w) }))
 }

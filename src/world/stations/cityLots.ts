@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pick, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { CityHouse } from './cityHouses'
+import type { SideDeck, laySideDecks } from './sideDecks'
 import type { SideRail } from './sideRails'
 import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
 
@@ -10,7 +11,7 @@ export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD, GRI
 /** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
 export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
 /** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the trees as x, z in the world and the radius of the crown. */
-export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[]; rails: SideRail[] }
+export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[]; rails: SideRail[]; decks: SideDeck[]; layDecks: typeof laySideDecks }
 export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
 
 /** Street class of a drive: plain asphalt without marks. */

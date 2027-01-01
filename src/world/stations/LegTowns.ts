@@ -1391,11 +1391,16 @@ export class LegTowns {
       const cars = this.cars?.()
       if (cars) for (const mesh of parkedCars(areas, ground, anchor, cars.geos, cars.material)) tile.group.add(mesh)
     }
-    const beside = this.city?.rails.filter(({ past }) => past >= from && past < from + TILE_M) ?? []
-    if (beside.length) {
+    const inTile = ({ past }: { past: number }) => past >= from && past < from + TILE_M, beside = this.city?.rails.filter(inTile) ?? [], bridges = this.city?.decks.filter(inTile) ?? []
+    if (beside.length || bridges.length) {
       const line = Array.from({ length: TILE_M / LINE_STEP_M + 1 }, (_, i): [number, number, number] => { const p = world(from + i * LINE_STEP_M, 0); return [p.x - anchor.x, railY(from + i * LINE_STEP_M) - anchor.y, p.z - anchor.z] })
-      const tracks = yield* laySideRails(`LegBeside_${k}_`, streets, beside, line, { ground, anchor, line: (x, z) => { const { nearestS, lateralM } = this.surface.evaluateWorldSurface(x, z); return { y: railY(nearestS - baseS), asideM: Math.abs(lateralM) } } })
+      const lineAt = (x: number, z: number) => { const { nearestS, lateralM } = this.surface.evaluateWorldSurface(x, z); return { y: railY(nearestS - baseS), asideM: Math.abs(lateralM) } }
+      const tracks = beside.length ? yield* laySideRails(`LegBeside_${k}_`, streets, beside, line, { ground, anchor, line: lineAt }) : null
       for (const mesh of tracks ? [tracks.ballast, tracks.bed, tracks.rail, tracks.sleepers] : []) if (mesh) tile.group.add(mesh)
+      if (bridges.length) {
+        const railY = (x: number, z: number) => lineAt(x, z).y
+        yield* this.city!.layDecks(streets, bridges, [line, ...beside.map(({ points }) => points.map(([x, z, h]): [number, number, number] => [x - anchor.x, railY(x, z) + h - anchor.y, z - anchor.z]))], { ground, railY, anchor })
+      }
     }
     if (streets.idx.length === 0) return
     yield

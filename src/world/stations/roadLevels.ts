@@ -13,7 +13,7 @@ export interface RoadLevels {
   /** Pitch of the piers. */
   pierM: number
   ground: { v: number[]; t: number[]; k: string }
-  /** [class, 1 one-way + 2 bridge, half width, along, left, height, ...] */
+  /** [class, 1 one-way + 2 bridge + 4 a street under the bridges that is drawn elsewhere + 8 footway, half width, along, left, height, ...] */
   roads: number[][]
   /** [along, left, degrees into the tunnel, half width, road, land over the tunnel] */
   mouths: number[][]
@@ -22,6 +22,9 @@ export interface RoadLevels {
   /** Roofs over a covered line [along, left, unit way to its left, rail, top of the roof, 1 if the left side is open, 1 if the right side is, ...]. */
   covers: number[][]
 }
+
+/** Height of the land over the rail of the stop at `[along, left]`, null where nothing tells it. */
+export type LandHeight = (a: number, l: number) => number | null
 
 export interface LevelFrame { fx: number; fz: number; lx: number; lz: number }
 
@@ -95,7 +98,7 @@ const ARCADE_BEAM_M = 1.5
 const ARCADE_PITCH_M = 4
 
 type P3 = [number, number, number]
-export interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
+export interface Road { cls: number; oneway: boolean; bridge: boolean; lower?: boolean; foot?: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
 interface Cover { road: Road; segment: number; y: number; off: number; ua: number; ul: number }
 
 /**
@@ -211,7 +214,7 @@ function decode(row: number[]): Road {
     const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
     return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]
   })
-  return { cls: row[0], oneway: (row[1] & 1) > 0, bridge, half: row[2], pts, side, run }
+  return { cls: row[0], oneway: (row[1] & 1) > 0, bridge, lower: (row[1] & 4) > 0, foot: (row[1] & 8) > 0, half: row[2], pts, side, run }
 }
 
 /** The roads with their edges. Two pieces of one street share the edge line where they meet, so no wedge opens in a bend. */
@@ -243,7 +246,7 @@ function closeYardRoads(rows: number[][]): number[][] {
     return Math.hypot(a - p[0] - da * t, l - p[1] - dl * t) - r.half
   }))
   for (const [k, r] of roads.entries()) {
-    const free = r.cls < YARD_CLASS || r.bridge ? [] : [0, r.pts.length - 1].filter((i) => r.pts[i][2] > YARD_LEAST_Y && !roads.some((o) => o !== r && off(r.pts[i][0], r.pts[i][1], o) < 2))
+    const free = r.cls < YARD_CLASS || r.bridge || r.lower ? [] : [0, r.pts.length - 1].filter((i) => r.pts[i][2] > YARD_LEAST_Y && !roads.some((o) => o !== r && off(r.pts[i][0], r.pts[i][1], o) < 2))
     if (free.length && r.run[r.run.length - 1] < YARD_LEAST_M) continue
     out.push(rows[k])
     for (const i of free) {
@@ -281,14 +284,15 @@ function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cove
   }
 }
 
-export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround, tracks: readonly (readonly (readonly number[])[])[], acc: Acc, decks: Acc = acc): Generator<void, void, void> {
+export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround | LandHeight, tracks: readonly (readonly (readonly number[])[])[], acc: Acc, decks: Acc = acc): Generator<void, void, void> {
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
+  const landAt: LandHeight = typeof levels === 'function' ? levels : (a, l) => levelAt(levels, a, l)
   const boston = data.id === 'boston-south'
   if (boston) data = southBayCut(data, tracks)
   const roads = decodeRoads(closeYardRoads(data.roads))
   clampBridgeElevations(roads)
   const drawn = roadIndex(roads), rails = trackIndex(tracks)
-  const bores = data.mouths.map((mouth) => boreOf(mouth, levels, drawn, rails))
+  const bores = data.mouths.map((mouth) => boreOf(mouth, landAt, drawn, rails))
   const inBores = boreIndex(bores, roads)
   const over: typeof drawn = (a, l, reach) => { const all = drawn(a, l, reach); return [...all, ...inBores(a, l, reach).filter((c) => !all.some((o) => o.road === c.road))] }
   data = { ...data, ground: bores.reduce((mesh, { plot }) => plot ? cutHole(mesh, plot) : mesh, data.ground) }
@@ -299,7 +303,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   const deckDepth = (r: Road, [a, l, y]: P3): number => {
     let d = SLAB_M + GIRDER_M
     for (const c of over(a, l, 6)) if (c.road !== r && c.y < y - 3) d = Math.min(d, y - c.y - ROAD_CLEAR_M)
-    const rail = rails(a, l, Math.max(r.half, DECK_PART_M) + 4), ground = levelAt(levels, a, l)
+    const rail = rails(a, l, Math.max(r.half, DECK_PART_M) + 4), ground = landAt(a, l)
     if (rail !== null) d = Math.min(d, y - rail - TRAIN_CLEAR_M)
     if (ground !== null) d = Math.min(d, y - ground - 0.2)
     return Math.max(0.35, d)
@@ -348,7 +352,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   for (const r of roads) {
     yield
     const lift = roadLift(r)
-    const barrier = r.bridge || r.cls === 0
+    const barrier = !r.lower && (r.bridge || r.cls === 0)
     if (!barrier) continue
     const vDepths = bridgeDepths.get(r)
     const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
@@ -438,6 +442,8 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   const atLanding = (r: Road, p: P3) => boston && r.cls === 2 && r.half === 8 && Math.hypot(p[0] + 815.1, p[1] - 129) < 0.1
   const landing = roads.find(r => atLanding(r, r.pts[0]))
   for (const r of roads) {
+    if (r.lower) continue
+    if (r.foot) { footway(r); continue }
     const lift = roadLift(r), surface = joined.has(r) ? decks : acc
     const half = Math.min(16, r.half)
     const bridgeArm = r === landing
@@ -482,6 +488,13 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         orientTri(surface, a[0], b[1], b[0], [0, 1, 0])
       }
       if (end - base >= PAINT_RESET_M) base += PAINT_RESET_M
+    }
+  }
+
+  function footway(r: Road): void {
+    for (let i = 1; i < r.pts.length; i++) {
+      const at = (j: number, sign: number): P3 => [r.pts[j][0] + r.side[j][0] * r.half * sign, r.pts[j][1] + r.side[j][1] * r.half * sign, r.pts[j][2] + roadLift(r)]
+      quad([at(i - 1, 1), at(i - 1, -1), at(i, -1), at(i, 1)], [0, 1, 0], CONCRETE_CAP)
     }
   }
 
@@ -613,7 +626,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
 
   function pierGroundAt(a: number, l: number, fallback: number): number {
     const footSamples = [
-      levelAt(levels, a, l),
+      landAt(a, l),
       meshGround(a, l),
       meshGround(a - 0.6, l - 0.6),
       meshGround(a + 0.6, l - 0.6),
@@ -625,7 +638,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
 
   function tryStraddleBent(r: Road, run: number, most: number): boolean {
     const c = spot(r, run)
-    const ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+    const ground = landAt(c.a, c.l) ?? meshGround(c.a, c.l)
     if (ground === null) return false
     const d = deckDepth(r, [c.a, c.l, c.y])
     const top = c.y - d
@@ -652,7 +665,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const railReach = TRACK_HALF_M + STRADDLE_EDGE_CLEAR_M + STRADDLE_COL_HV
 
     const isColClear = (pa: number, pl: number): boolean => {
-      const g = levelAt(levels, pa, pl) ?? meshGround(pa, pl)
+      const g = landAt(pa, pl) ?? meshGround(pa, pl)
       if (g === null) return false
       if (rails(pa, pl, railReach) !== null) return false
       if (over(pa, pl, colReach).some((o) => o.road !== r && o.y < c.y - 3.0 && o.y > g - 1.5)) return false
@@ -746,7 +759,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
 
   /** Columns in one row between two lower roads, along these roads and no wider than the deck: the pier of a skew bridge. */
   function trySkewPier(r: Road, run: number, clear: number): boolean {
-    const c = spot(r, run), ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+    const c = spot(r, run), ground = landAt(c.a, c.l) ?? meshGround(c.a, c.l)
     if (ground === null) return false
     const top = c.y - deckDepth(r, [c.a, c.l, c.y])
     const lower = over(c.a, c.l, 14).filter((o) => o.road !== r && o.y < c.y - 3 && o.y > ground - 2.5)
@@ -779,7 +792,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       for (const slide of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
         const run = (k + 0.5) * pitch + slide
         if (run < 4 || run > total - 4) continue
-        const c = spot(r, run), ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+        const c = spot(r, run), ground = landAt(c.a, c.l) ?? meshGround(c.a, c.l)
         if (ground === null) continue
         const d = deckDepth(r, [c.a, c.l, c.y])
         const top = c.y - d
@@ -831,9 +844,9 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     if (over(a, l, 0.5).some((c) => c.road !== r && c.road.bridge && Math.abs(c.y - y) < SAME_SURFACE_M)) return
     const at = [a + s.ua * inward * 0.6, l + s.ul * inward * 0.6]
     const footSamples = [-r.half, 0, r.half]
-      .map((o) => levelAt(levels, at[0] - s.ul * o, at[1] + s.ua * o))
+      .map((o) => landAt(at[0] - s.ul * o, at[1] + s.ua * o))
       .filter((v): v is number => v !== null)
-    const inwardGround = levelAt(levels, at[0] + s.ua * inward * 5, at[1] + s.ul * inward * 5)
+    const inwardGround = landAt(at[0] + s.ua * inward * 5, at[1] + s.ul * inward * 5)
     const ground = footSamples.length ? Math.min(...footSamples) : inwardGround
     if (ground === null || y - ground < 0.8) return
     const footBase = inwardGround !== null ? Math.min(ground, inwardGround) : ground
@@ -988,12 +1001,12 @@ function boreIndex(bores: readonly Bore[], roads: readonly Road[]): ReturnType<t
   })
 }
 
-function boreOf(mouth: number[], levels: LevelGround, over: ReturnType<typeof roadIndex>, rails: ReturnType<typeof trackIndex>): Bore {
+function boreOf(mouth: number[], landAt: LandHeight, over: ReturnType<typeof roadIndex>, rails: ReturnType<typeof trackIndex>): Bore {
   const [a, l, deg, half, y, top] = mouth, ua = Math.cos((deg * Math.PI) / 180), ul = Math.sin((deg * Math.PI) / 180)
   // The survey smears the slope behind the mouth over some 12 m: the roof of the bore takes its place.
   const free = (d: number) => {
     const row = [-1, -0.5, 0, 0.5, 1].map((f): [number, number] => [a + ua * d - ul * half * f, l + ul * d + ua * half * f])
-    const land = row.map(([pa, pl]) => levelAt(levels, pa, pl) ?? top).sort((p, q) => p - q)[2]
+    const land = row.map(([pa, pl]) => landAt(pa, pl) ?? top).sort((p, q) => p - q)[2]
     return (d < 3 * BORE_BAY_M || land > top - 2.5) && row.every(([pa, pl]) => {
       const rail = rails(pa, pl, TRACK_HALF_M)
       return (rail === null || rail > top + 1 || rail < y - 7) && over(pa, pl, -0.2).every((c) => c.y > y + MOUTH_CLEAR_M + 0.8 || c.y < y - 6 || (d < 3 * BORE_BAY_M && Math.abs(c.y - y) < 0.6))

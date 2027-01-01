@@ -21,7 +21,16 @@ export async function openSquares(leg, dir) {
   for (let km = from; km <= to + 1e-9; km += SQUARE_KM) {
     const place = await openPlace(scene, Number(km.toFixed(3)), 0, HALF_M), path = join(dir, leg, `layers-${km.toFixed(3)}-surfaces.json.gz`), seen = existsSync(path) ? JSON.parse(gunzipSync(readFileSync(path))) : null, cells = new Map()
     if (seen) { const kinds = seen.surfaces.map(kindOf); for (let i = 0; i < seen.hits.length; i += 3) { const k = kinds[seen.hits[i + 2]], set = cells.get(k) ?? new Set(); cells.set(k, set.add(seen.hits[i])) } }
-    squares.push({ km, place, scene, d: LEAD_M - scene.leg.at(place.s).past, drawn(q, kind, aroundM = 0) {
+    const stacks = new Map()
+    if (seen) { const kinds = seen.surfaces.map(kindOf); for (let i = 0; i < seen.hits.length; i += 3) stacks.set(seen.hits[i], [...stacks.get(seen.hits[i]) ?? [], [seen.hits[i + 1] / 100 - seen.railY, kinds[seen.hits[i + 2]]]]) }
+    squares.push({ km, place, scene, d: LEAD_M - scene.leg.at(place.s).past,
+      /** What the game draws at a place, one above the other: `[metres over the rail, kind]`. Null outside the square. */
+      stack(q) {
+        if (!seen) return null
+        const half = (seen.side * CELL_M) / 2, [a, l] = place.plan.toPicture(place.toPlan(fromSurvey(q)))
+        return Math.max(Math.abs(a), Math.abs(l)) >= half ? null : stacks.get(Math.floor((half - a) / CELL_M) * seen.side + Math.floor((half - l) / CELL_M)) ?? []
+      },
+      drawn(q, kind, aroundM = 0) {
       if (!seen) return null
       const half = (seen.side * CELL_M) / 2, [a, l] = place.plan.toPicture(place.toPlan(fromSurvey(q))), set = cells.get(kind)
       if (Math.max(Math.abs(a), Math.abs(l)) > half) return null
