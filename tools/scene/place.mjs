@@ -13,7 +13,7 @@ import { bostonWestCut, latLonOf, layOut, openWorld, savedRideAt } from '../stat
 import { overpass } from '../station-refs/lib/osm.mjs'
 import { ROOT } from '../station-refs/lib/paths.mjs'
 import { loadStationRoadGraph } from '../station-packs/bakeGlb.mjs'
-import { fitMap, tracksThrough } from './fit.mjs'
+import { fitMap, fitStiff, tracksThrough } from './fit.mjs'
 
 export const M_PER_DEG = (6_371_008.8 * Math.PI) / 180
 /** The line of a leg on the itinerary map is up to 1.5 km off along the line. */
@@ -69,11 +69,11 @@ export async function openPlace(scene, km, left, reach, map = mapAround) {
   for (far of FIT_M) { round = drawn(scene, laid, spot, Math.max(far, reach)).streets.filter((s) => s.cls < PATH_CLASS); if (round.length >= FEW_STREETS) break }
   const k = Math.cos((spot.rough.lat * Math.PI) / 180) * M_PER_DEG, east = (p) => [(p.lon - spot.rough.lon) * k, (p.lat - spot.rough.lat) * M_PER_DEG]
   const wide = await map(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
-  const fit = fitMap(round.map((s) => s.points), ways.filter((w) => !w.rail).map((w) => w.points), tracksThrough(ways.filter((w) => w.rail), spot.rough))
+  const own = round.map((s) => s.points), real = ways.filter((w) => !w.rail).map((w) => w.points), bent = fitMap(own, real, tracksThrough(ways.filter((w) => w.rail), spot.rough)), fit = fitStiff(own, real, bent, plan) ?? bent
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
-  const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
+  const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, spreadM, share, streets, ok, bearing } = fit
   return {
-    ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, share, streets, ok }, bearing, toPlan, toLatLon,
+    ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, spreadM, share, streets, ok, stiff: fit !== bent }, bearing, toPlan, toLatLon,
     near: (pts, r = reach) => pts.some(([a, l]) => Math.abs(a) < r && Math.abs(l - left) < r)
   }
 }

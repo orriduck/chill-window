@@ -156,11 +156,43 @@ export function fitMap(streets, mapStreets, tracks) {
   }
   const off = own.map((q) => best.at(move(q))?.d ?? FAR_M).sort((a, b) => a - b), same = off.filter((d) => d <= SAME_M), share = off.length ? same.length / off.length : 0, { chain, zero } = best
   return {
-    alongM: best.a, asideM: best.l, medianM: same.length ? same[same.length >> 1] : null, share, streets: streets.length, ok: own.length >= OK_SAMPLES && share >= OK_SHARE, bearing: chain.heading(zero + best.a),
+    spreadM: off[Math.floor(off.length * 0.8)] ?? FAR_M, alongM: best.a, asideM: best.l, medianM: same.length ? same[same.length >> 1] : null, share, streets: streets.length, ok: own.length >= OK_SAMPLES && share >= OK_SHARE, bearing: chain.heading(zero + best.a),
     toPlan: (p) => { const [a, l] = chain.project(p), x = (a - zero - best.a) / (1 + best.ka); return [x, l - best.l - x * best.kl] },
     toEast: (q) => { const [a, l] = move(q); return chain.point(zero + a, l) }
   }
 }
+
+/**
+ * Where the game keeps the true shape of its streets, the map only has to be moved and turned. `bent` is the answer of fitMap
+ * and gives the start; `toPicture` and `fromPicture` turn points of the plan into metres with straight axes and back.
+ * Null where the bent fit lies nearer.
+ */
+export function fitStiff(streets, mapStreets, bent, { toPicture, fromPicture }) {
+  const own = samples(streets), from = own.map(toPicture), at = nearestOn(mapStreets)
+  let to = own.map(bent.toEast), turn = null
+  for (let round = 0; round < 40; round++) {
+    const reach = round < 10 ? 12 : round < 25 ? 6 : 3, pairs = to.map((p, i) => { const hit = at(p); return hit && hit.d < reach ? [from[i], [hit.x, hit.y]] : null }).filter(Boolean)
+    if (pairs.length < OK_SAMPLES) return null
+    const mean = (k, j) => pairs.reduce((sum, pair) => sum + pair[k][j], 0) / pairs.length, [ux, uy, vx, vy] = [mean(0, 0), mean(0, 1), mean(1, 0), mean(1, 1)]
+    const [straight, mirrored] = [1, -1].map((side) => {
+      let c = 0, s = 0
+      for (const [u, v] of pairs) { const x = u[0] - ux, y = (u[1] - uy) * side, X = v[0] - vx, Y = v[1] - vy; c += x * X + y * Y; s += x * Y - y * X }
+      const n = Math.hypot(c, s) || 1
+      return { side, n, c: c / n, s: s / n, ux, uy, vx, vy }
+    })
+    turn = straight.n >= mirrored.n ? straight : mirrored
+    to = from.map((p) => stiff(turn, p))
+  }
+  const off = to.map((p) => at(p)?.d ?? FAR_M).sort((a, b) => a - b), same = off.filter((d) => d <= SAME_M), share = same.length / off.length, spreadM = off[Math.floor(off.length * 0.8)]
+  if (spreadM >= bent.spreadM) return null
+  return {
+    ...bent, spreadM, share, medianM: same[same.length >> 1] ?? null, ok: own.length >= OK_SAMPLES && share >= OK_SHARE,
+    toEast: (q) => stiff(turn, toPicture(q)),
+    toPlan: ([e, n]) => { const X = e - turn.vx, Y = n - turn.vy; return fromPicture([turn.ux + X * turn.c + Y * turn.s, turn.uy + (Y * turn.c - X * turn.s) * turn.side]) }
+  }
+}
+
+const stiff = (t, [a, b]) => { const x = a - t.ux, y = (b - t.uy) * t.side; return [t.vx + x * t.c - y * t.s, t.vy + x * t.s + y * t.c] }
 
 function solve(m) {
   const n = m.length

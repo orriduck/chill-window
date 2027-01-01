@@ -2630,8 +2630,10 @@ export function buildTownRoadJunctions(
           const centerDist = Math.hypot(sb.x - sa.x, sb.z - sa.z)
           const edgeGap = centerDist - (a.road.halfM + b.road.halfM)
           if (d > 0 && edgeGap > GORE_MAX_EDGE_GAP_M) break
-          leftPts.push({ x: sa.x, z: sa.z, y: deckAlongChain(chA.segs, d) })
-          rightPts.push({ x: sb.x, z: sb.z, y: deckAlongChain(chB.segs, d) })
+          // From edge to edge: farther in it would lie over the crown and hide the edge lines.
+          const into = (half: number) => (centerDist > 0.01 ? Math.min(half - 0.25, centerDist / 2) / centerDist : 0), ta = into(a.road.halfM), tb = into(b.road.halfM)
+          leftPts.push({ x: sa.x + (sb.x - sa.x) * ta, z: sa.z + (sb.z - sa.z) * ta, y: deckAlongChain(chA.segs, d) })
+          rightPts.push({ x: sb.x - (sb.x - sa.x) * tb, z: sb.z - (sb.z - sa.z) * tb, y: deckAlongChain(chB.segs, d) })
         }
         if (leftPts.length >= 2) {
           emitStripBetween(acc, leftPts, rightPts, Math.min(a.road.cls, b.road.cls), Math.max(a.road.halfM, b.road.halfM), -0.0045, ground, anchor, dryM)
