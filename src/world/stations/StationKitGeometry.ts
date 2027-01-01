@@ -3106,6 +3106,17 @@ function clipPolylineOutsideRadius(pts: [number, number][], minRadiusM: number):
   return out
 }
 
+// North ends of the West 3rd and East 9th bridges, between setback lines.
+const westThirdNorth = (l: number) => 5 - (l - 75.6) * 1.2 / 15.5
+const eastNinthNorth = (l: number) => 6.4 - (l - 50.2) * 1.4 / 20.7
+
+function lakefrontPropRise(a: number, l: number): number {
+  if (Math.abs(a + 357) < 10 && Math.abs(l - 65) < 1) return 5
+  if (Math.abs(a + 357) < 8 && l > 75.6 && l < 91.1) return westThirdNorth(l)
+  if (Math.abs(a - 333) < 13 && l > 50.2 && l < 70.9) return eastNinthNorth(l)
+  return 0
+}
+
 // The station apron is flat. West 3rd and East 9th instead reach the
 // first intersections on high ground. Carry the bridge grade across the
 // setback stubs (some under a metre) and down the adjoining streets.
@@ -3129,6 +3140,10 @@ function lakefrontApproaches(elev: SolvedRoadGraphElevations, edges: [number, nu
         junctions[j] = [[-369.6, 41.2], [-343.6, 41.8], [-344, 52.6], [-370, 52.6]]
       } else if (landing[0] === -357 && landing[1] === 70) {
         junctions[j] = [[-370, 65.2], [-344, 65.2], [-349.1, 75.6], [-365.1, 75.6]]
+      } else if (landing[0] === 333) {
+        junctions[j] = [[320.2, 27.7], [347.2, 28.6], [346.7, 42.8], [346.5, 47.2], [346.5, 50.8], [319.5, 49.6]]
+      } else if (landing[0] === 332) {
+        junctions[j] = [[318.7, 70.4], [345.7, 71.4], [343.4, 78.4], [342.7, 85], [339.4, 92.2], [323.2, 91.4], [320, 84], [318.7, 74.3]]
       }
     }
   })
@@ -3787,7 +3802,9 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
     // These short ramp mouths are on the West 3rd deck. Paint on the
     // adjoining ground would land on the port road below.
     if (stationId === 'cleveland' && Math.abs(cx + 357) < 10 && cy > 40 && cy < 76) {
-      path.dyAt = () => cy < 58 ? 5.5 : 5
+      if (cy > 75) path.dyAt = s => westThirdNorth(cy + 0.2 + s) + 0.035
+      else if (cy < 43) path.dyAt = s => 5.5 + (0.2 + s) * 0.1 / 3.8 + 0.035
+      else path.dyAt = () => cy < 58 ? 5.5 : 5
     }
     const dedupeSameArm = ZEPHYR_ZEBRA_DEDUPE_IDS.has(stationId)
     const dup = kept.find((k) => crosswalkBoxesOverlap(k, box, 0.5) || (dedupeSameArm && sameArmCloseCrosswalk(k, box, 10)))
@@ -4898,6 +4915,11 @@ export function* buildFootways(
 
   let stepsDone = 0
   for (const flat of footways) {
+    // Both East 9th sidewalks are carried by the deck below. The access
+    // drive splits the OSM line but does not lower either end to the lawn.
+    if (kit.id === 'cleveland' && flat.length === 4 &&
+        flat[0] >= 3190 && flat[0] <= 3460 && flat[2] >= 3190 && flat[2] <= 3460 &&
+        Math.min(flat[1], flat[3]) >= -415 && Math.max(flat[1], flat[3]) <= 710) continue
     // The South 10th Street sidewalks and Burlington entrance have their own decks.
     if (kit.id === 'omaha' && flat.length === 4 && (
       (flat[0] === -1616 && flat[1] === 4043) || (flat[0] === -427 && flat[1] === -196) ||
@@ -5644,6 +5666,11 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         pts.every(([a, l]) => a >= -358 && a <= -352 && l >= -52 && l <= 66)) {
       bands.unshift({ half: 13, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true })
     }
+    if (kit.id === 'cleveland' && isBridge) {
+      const east9 = dec.cls === 2 && pts.every(([a, l]) => a >= 332 && a <= 337 && l >= -41 && l <= 71)
+      const west3 = dec.cls === 4 && pts.every(([a, l]) => Math.abs(a + 357) < 1 && l >= 75 && l <= 92)
+      if (east9 || west3) bands.unshift({ half: east9 ? 13.5 : 8, colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: roadLiftM(dec.cls), sidewalkDeck: true })
+    }
     // Omaha's viaducts carry sidewalks beyond the mapped driving lanes.
     // OSM 699559420 (10th) and 332485351 (16th), split at the cross streets.
     if (kit.id === 'omaha' && isBridge) {
@@ -6265,7 +6292,8 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         const z = placer.fz * a + placer.lz * l
         if (!clear(x, z, 1)) return
         const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-        const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift
+        const rise = kit.id === 'cleveland' ? lakefrontPropRise(a, l) : 0
+        const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift + rise
         if (list === out.lamps && opts?.poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return
         list.push(x, y, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
       }
@@ -6607,8 +6635,7 @@ function* placeSignals(
     if (totalPlaced() >= MAX_SIGNALS || !isPoleClear(pa, pl, minSpacing)) return false
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-    // Route the two port-side signal masts to the upper junction.
-    const deck = kit.id === 'cleveland' && Math.abs(pa + 357) < 10 && Math.abs(pl - 65) < 1 ? 5 : 0
+    const deck = kit.id === 'cleveland' ? lakefrontPropRise(pa, pl) : 0
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M + deck
     if (poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return false
     // Pole stands on the right kerb of approach direction T=(ta,tl): yaw = atan2(fx, fz) + PI points +z lenses

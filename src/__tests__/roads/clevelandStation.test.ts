@@ -136,6 +136,17 @@ it('joins the West 3rd and East 9th decks to their lakefront junctions without a
   for (const left of [39, 43, 47, 51, 55, 59, 63, 67]) {
     expect(Math.max(...heights(roads, placer, -367, left))).toBeGreaterThan(4.5)
   }
+  // The West 3rd crosswalk follows the ramp instead of hovering at the
+  // upper landing. Its stripes sit just above the driving surface.
+  for (const left of [76, 78, 80]) {
+    const [paint, pavement] = heights(roads, placer, -357, left).sort((a, b) => b - a)
+    expect(paint - pavement).toBeLessThan(0.04)
+  }
+  for (const left of [23, 35, 48, 55, 65]) {
+    for (const along of [322, 345]) {
+      expect(Math.max(...heights(roads, placer, along, left))).toBeGreaterThan(4.8)
+    }
+  }
   // A car in either lane must get through both spans without hitting a pier.
   for (const along of [-354, -350]) {
     const start = new Vector3(placer.fx * along - placer.lx * 65, 5, placer.fz * along - placer.lz * 65)
