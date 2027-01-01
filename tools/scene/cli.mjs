@@ -115,9 +115,9 @@ async function lists() {
 
 async function guide() {
   const showTrees = !flag('no-trees')
-  const p = await at(), lists0 = await lists(), shownLists = showTrees ? lists0 : { ...lists0, trees: null }, k = SIZE / 2 / half, straight = (q) => { const [a, l] = p.plan.toPicture(q); return [SIZE / 2 - l * k, SIZE / 2 - a * k] }, cells = [], over = async (input, file, how, source) => {
+  const p = await at(), lists0 = await lists(), shownLists = showTrees ? lists0 : { ...lists0, trees: null }, k = SIZE / 2 / half, straight = (q) => { const [a, l] = p.plan.toPicture(q); return [SIZE / 2 - l * k, SIZE / 2 - a * k] }, cells = [], over = async (input, file, how, source, text = '') => {
     await sharp(input).composite([{ input: svg(SIZE, SIZE, guides(p, shownLists, straight, k, SIZE, how)) }, ...(source ? [credit(source)] : [])]).jpeg({ quality: 90 }).toFile(join(dir, file))
-    cells.push({ input: join(dir, file), text: '' })
+    cells.push({ input: join(dir, file), text })
   }
   await where()
   known.air ??= await aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE, flag('sharp'))
@@ -127,7 +127,8 @@ async function guide() {
     const g = await play(), spot = await g.stand(spotAt(scene, km, left)), top = await g.above(spot, half, left, SIZE)
     p.plan.trees = showTrees ? await g.trees(spot, half, left) : []
     await sharp(top).jpeg({ quality: 90 }).toFile(join(dir, 'game.jpg'))
-    await over(top, 'game-guide.jpg', { game: false })
+    const caption = showTrees ? `Game with map lines · lime dashes mark ${p.plan.trees.length} game trees` : 'Game with map lines'
+    await over(top, 'game-guide.jpg', { game: false, gameTrees: true }, undefined, caption)
     await sharp(top).composite([{ input: await sharp(known.air.image).ensureAlpha(0.5).png().toBuffer() }, credit(known.air.source)]).jpeg({ quality: 90 }).toFile(join(dir, `game-over-aerial${look}.jpg`))
     cells.push({ input: join(dir, `game-over-aerial${look}.jpg`), text: 'aerial photo over the game, half and half' })
     cells.unshift({ input: top, text: `game, km ${km}, ahead is up, ${2 * half} m wide` })
@@ -144,9 +145,11 @@ async function guide() {
   })
   cells.push({ input: await sharp(known.air.image).composite([credit(known.air.source)]).png().toBuffer(), text: `aerial photo, ${known.air.source.name}` })
   await over(known.air.image, `aerial-guide${look}.jpg`, { game: true }, known.air.source)
-  await over(await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#26302a' } }).png().toBuffer(), 'plan.jpg', { game: false, fill: true }, { credit: '© OpenStreetMap contributors', licence: 'ODbL 1.0' })
+  const planCaption = showTrees && p.plan.trees?.length ? 'Map · lime dashes show game trees' : 'Map'
+  await over(await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#26302a' } }).png().toBuffer(), 'plan.jpg', { game: false, gameTrees: true, fill: true }, { credit: '© OpenStreetMap contributors', licence: 'ODbL 1.0' }, planCaption)
   await sheet(cells, 3, 640, 640, join(dir, `guide${look}.jpg`))
-  console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, green ${lists0.greens.length} areas, game ${(p.plan.trees ?? []).length}`)
+  const live = !showTrees ? 'hidden (--no-trees)' : flag('map-only') ? 'not loaded (--map-only)' : p.plan.trees.length
+  console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, green ${lists0.greens.length} areas, game ${live}`)
   console.log('guide lines: pink rail and clearance, cyan real building, mint dashed green space (park/garden/meadow/lawn), green real wood/row/tree (dashed: scrub), lime dashed game tree, orange dashes game, red real but not drawn; white kerbs by street width')
 }
 

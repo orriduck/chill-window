@@ -33,7 +33,12 @@ export const areaOf = (ring) => Math.abs(ring.reduce((t, [a, l], i) => { const [
 const middle = (ring) => { const a = ring.map((p) => p[0]), l = ring.map((p) => p[1]); return [(Math.min(...a) + Math.max(...a)) / 2, (Math.min(...l) + Math.max(...l)) / 2] }
 const inside = ([a, l], ring) => { let hit = false; ring.forEach(([x, y], i) => { const [u, v] = ring.at(i - 1); if (y > l !== v > l && a < ((u - x) * (l - y)) / (v - y) + x) hit = !hit }); return hit }
 const along = (p) => p.slice(1).flatMap((b, i) => { const a = p[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP_M)); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * (k + 0.5)) / n, a[1] + ((b[1] - a[1]) * (k + 0.5)) / n]) })
-const rings = (e, toPlan) => (e.type === 'relation' ? (e.members ?? []).filter((m) => m.role !== 'inner' && m.geometry?.length > 3).map((m) => m.geometry.map(toPlan)) : e.geometry?.length > 3 ? [e.geometry.map(toPlan)] : [])
+// Overpass may clip a member outside the query bounds to null coordinates.
+// Keep its complete neighbours without drawing an invented edge across a gap.
+const rings = (e, toPlan) => {
+  const parts = e.type === 'relation' ? (e.members ?? []).filter((m) => m.role !== 'inner') : [e]
+  return parts.filter((m) => m.geometry?.length > 3 && m.geometry.every(Boolean)).map((m) => m.geometry.map(toPlan))
+}
 
 function widthOf(t, cls) {
   const said = parseFloat(t.width), lanes = Number(t.lanes) || null
@@ -207,7 +212,7 @@ const REAL = { motorway: '#ff4d4d', trunk: '#ff8a3d', primary: '#ffc21a', second
 const strokeOf = (r) => REAL[r.foot ? 'foot' : r.cls.replace('_link', '')] ?? '#ffffff'
 
 /** Guide lines over a picture. `px` takes a point of the plan to the picture, `k` is pixels a metre. */
-export function guides(place, { streets, buildings, greens = null, trees = null, surfaces = [] }, px, k, size, { game = true, fill = false } = {}) {
+export function guides(place, { streets, buildings, greens = null, trees = null, surfaces = [] }, px, k, size, { game = true, gameTrees = game, fill = false } = {}) {
   const pts = (p) => p.map((q) => px(q).map((v) => v.toFixed(1)).join()).join(' '), out = [], names = []
   const line = (p, c, w, more = '') => out.push(`<polyline points="${pts(p)}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`)
   const text = (p, t, c, s = 11) => { const [x, y] = px(p); if (x > 4 && y > 26 && x < size - 20 && y < size - 24 && !names.some(([u, v]) => Math.abs(u - x) < 90 && Math.abs(v - y) < 12)) { names.push([x, y]); out.push(`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="${s}" fill="${c}" stroke="#000" stroke-width="2.4" paint-order="stroke">${esc(t)}</text>`) } }
@@ -240,10 +245,10 @@ export function guides(place, { streets, buildings, greens = null, trees = null,
       out.push(`<circle data-layer="tree" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="none" stroke="#38e86c" stroke-width="1.2"/>`)
     }
   }
-  if (game && trees && place.plan.trees?.length) {
+  if (gameTrees && trees && place.plan.trees?.length) {
     for (const [a, l, radiusM = DEFAULT_TREE_RADIUS_M] of place.plan.trees) {
       const [cx, cy] = px([a, l]), rad = Math.max(1.8, Math.min(18, radiusM * k))
-      out.push(`<circle data-layer="game_tree" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="none" stroke="#d4ff2a" stroke-opacity=".85" stroke-width="1" stroke-dasharray="2 2"/>`)
+      out.push(`<circle data-layer="game_tree" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="none" stroke="#d4ff2a" stroke-width="1.8" stroke-dasharray="4 3"/>`)
     }
   }
   const rail = place.plan.rail, two = place.plan.track2
