@@ -5,7 +5,8 @@ import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetw
 import { loadScapes } from '../../world/legScape'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { buildKitTrackGraph, RAIL_STACK_M, type KitTrackGraph } from '../../world/stations/kitTrackGraph'
-import { buildRoads, newAcc } from '../../world/stations/StationKitGeometry'
+import { QUAY_DROP_M } from '../../world/water/ShoreMap'
+import { buildRoads, buildWater, newAcc } from '../../world/stations/StationKitGeometry'
 import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
 // @ts-expect-error Offline ESM bake step
 import { loadStationRoadGraph } from '../../../tools/station-packs/bakeGlb.mjs'
@@ -63,8 +64,34 @@ it('carries the Chapel sidewalks and State Street walk above the tracks and the 
     return heights
   }
   for (const [a, l] of [[860.6, 180], [842.7, 180], [918.8, 190]]) {
-    expect(Math.max(...layers(a, l)), 'deck at ' + a).toBeGreaterThan(5.7)
+    const heights = layers(a, l)
+    expect(heights.some(y => y > 5.7 && y < 7.5), 'deck at ' + a).toBe(true)
+    if (a === 918.8) expect(Math.max(...heights), 'roof of State Street walk').toBeGreaterThan(9)
   }
   const path = layers(433.3, 92)
   expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(5)
+}, 30_000)
+
+it('holds a single tide level through the West and Mill rail openings', () => {
+  const rig = createAuditRig()
+  settleAuditRig(rig, stop)
+  const placer = makePlacer(rig.spline, rig.surface, stop, rig.spline.sampleLocal(stop).worldPos.clone())
+  const water = newAcc()
+  Array.from(buildWater(kit, placer, water, 3500))
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
+  for (const along of [-1568.5, 2510.5]) {
+    const p = placer.line(along)
+    for (const left of [-5, 0, 5]) {
+      const ray = new Ray(new Vector3(p.x + p.lx * left, 20, p.z + p.lz * left), new Vector3(0, -1, 0))
+      const levels: number[] = []
+      for (let i = 0; i < water.idx.length; i += 3) {
+        a.fromArray(water.pos, 3 * water.idx[i])
+        b.fromArray(water.pos, 3 * water.idx[i + 1])
+        c.fromArray(water.pos, 3 * water.idx[i + 2])
+        if (ray.intersectTriangle(a, b, c, false, hit)) levels.push(hit.y - QUAY_DROP_M)
+      }
+      expect(levels, 'water at ' + along + ' left ' + left).not.toHaveLength(0)
+      for (const level of levels) expect(p.y! - level).toBeCloseTo(3.5, 1)
+    }
+  }
 }, 30_000)

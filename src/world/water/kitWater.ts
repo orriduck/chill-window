@@ -40,10 +40,12 @@ const STONE = rgb(0x8c867a), COPING = rgb(0xa39d90)
 let bankGroundCache: [number, number, number][] | null = null
 const bankGround = () => (bankGroundCache ??= [rgb(0x6c6556), rgb(0x61594a), rgb(0x574f41), rgb(0x4d4537), rgb(0x3d372b), rgb(0x2b2820)])
 
+type BankGrade = (x: number, z: number) => number | undefined
+
 type P = readonly [x: number, y: number, z: number]
 
 /** Takes every water triangle out of a street geometry. `matrix` leads from the geometry to metres around the stop. */
-export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false): KitWater | null {
+export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false, bankGrade?: BankGrade): KitWater | null {
   const tint = geometry.getAttribute('tint'), pos = geometry.getAttribute('position'), index = geometry.index
   if (!tint || !index) return null
   const wet = (i: number) => Math.round(tint.getW(i) * 255) === SURF_GLASS, dry: number[] = [], tris: number[] = []
@@ -66,7 +68,7 @@ export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matri
   }
   const idx = tris.map(weld), contains = testOf(points, idx), open = joinAreas(points, idx, contains)
   const banks: number[] = []
-  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
+  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks, bankGrade) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
 }
 
 function testOf(points: readonly P[], idx: readonly number[]): KitWater['contains'] {
@@ -202,19 +204,19 @@ function corners(shores: readonly Shore[]): Map<P, [number, number]> {
   return turn
 }
 
-function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[]): THREE.BufferGeometry | null {
+function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[], bankGrade?: BankGrade): THREE.BufferGeometry | null {
   const acc = newAcc(), turn = corners(shores)
   for (const { a, b, out, len } of shores) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
     if (Math.hypot(x, z) < CITY_M || dense(x, z)) wall(acc, a, b, out, len, turn.get(a)!, turn.get(b)!)
-    else bank(acc, a, b, turn.get(a)!, turn.get(b)!, len, banks)
+    else bank(acc, a, b, turn.get(a)!, turn.get(b)!, len, banks, bankGrade)
   }
   return acc.idx.length > 0 ? accToGeometry(acc) : null
 }
 
 const roll = (x: number, z: number) => { const v = Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233) * 43758.5453; return v - Math.floor(v) }
 
-function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: readonly [number, number], len: number, banks: number[]): void {
+function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: readonly [number, number], len: number, banks: number[], bankGrade?: BankGrade): void {
   const n = Math.max(1, Math.round(len / BANK_PIECE_M))
   let before: number[] | null = null
   for (let k = 0; k <= n; k++) {
@@ -222,7 +224,11 @@ function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: reado
     const wide = 1 + (roll(at(0), at(2)) - 0.5) * 2 * BANK_UNEVEN
     const row = BANK_M.map(([into, up], i) => {
       const d = into <= 0 ? into : into * wide
-      return pushVert(acc, at(0) - ox * d, at(1) + up, at(2) - oz * d, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
+      const x = at(0) - ox * d, z = at(2) - oz * d
+      // A level river can lie well below its bank. Tie the landward lip
+      // to the bank without lifting the water or filling the bridge opening.
+      const grade = i === 0 ? bankGrade?.(x, z) : undefined
+      return pushVert(acc, x, (grade ?? at(1)) + up, z, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
     })
     if (k < n) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
     if (before) for (let i = 0; i + 1 < row.length; i++) {

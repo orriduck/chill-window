@@ -14,6 +14,7 @@ import {
   denver20thUnderpassDrop
 } from './stationKits'
 import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, MAPPED_DECK_DEPTH_M, type MappedDeck } from './mappedDecks'
+import { QUAY_DROP_M } from '../water/ShoreMap'
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
@@ -5182,6 +5183,58 @@ function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, plac
   yield* buildMappedDecks(decks, kit, placer, acc, { paving: (d) => rgb(motorway(d) ? ASPHALT : DECK_PAVING_COLOUR), taper: motorway, concrete: rgb(BRIDGE_CONCRETE_COLOUR), soffit: rgb(BRIDGE_SOFFIT_COLOUR), blocked: (x, z) => besideRails(placer, ex, x, z) })
 }
 
+// State Street's enclosed crossing (OSM 60000093). The curb on a road
+// bridge has no way down to the island. Put the lift between the two tracks.
+function stateStreetWalk(placer: KitPlacer, acc: Acc, maxDistM: number): RibbonPath {
+  const start: [number, number] = [921.4, 174.8], end: [number, number] = [915.1, 211.9]
+  const span = Math.hypot(end[0] - start[0], end[1] - start[1])
+  const da = (end[0] - start[0]) / span, dl = (end[1] - start[1]) / span
+  const ux = placer.fx * da + placer.lx * dl, uz = placer.fz * da + placer.lz * dl
+  const x = placer.fx * start[0] + placer.lx * start[1], z = placer.fz * start[0] + placer.lz * start[1]
+  const at = (s: number, side: number, h: number) => [x + ux * s - uz * side, h, z + uz * s + ux * side]
+  const steel = rgb(0x3c6375), roof = rgb(0x5895a2), glass = rgb(0x567181)
+  const part = (s: number, side: number, half: number, width: number, bottom: number, top: number, colour: typeof steel) => {
+    const [cx, , cz] = at(s, side, 0)
+    box(acc, cx, cz, ux, uz, half, width, bottom, top, colour, SURF_PLAIN)
+  }
+  if (Math.max(Math.hypot(...start), Math.hypot(...end)) <= maxDistM) {
+    for (const s of [0, span]) {
+      const [cx, , cz] = at(s, 0, 0)
+      part(s, 0, 1.55, 1.85, placer.ground(cx, cz).low - 0.5, 6.86, rgb(BRIDGE_CONCRETE_COLOUR))
+      part(s, 0, 1.54, 1.84, 6.86, 10.65, glass)
+      for (const side of [-1, 1]) for (const d of [-1.45, 0, 1.45]) part(s + d, side * 1.84, 0.08, 0.08, 6.8, 10.7, steel)
+      part(s, 0, 1.9, 2.18, 10.65, 10.93, roof)
+    }
+    // The covered street landing projects along the station entrance.
+    part(span + 1.4, 3.5, 2.25, 5.5, 9.85, 10.12, roof)
+    for (const side of [2.5, 8.5]) for (const s of [span - 0.4, span + 3.2]) {
+      const [cx, , cz] = at(s, side, 0)
+      part(s, side, 0.12, 0.12, placer.ground(cx, cz).low - 0.2, 9.85, steel)
+    }
+    part(span / 2, 0, span / 2 - 1.5, 1.82, 9.58, 9.8, roof)
+    const pitch = (span - 3.2) / 12
+    for (const side of [-1.6, 1.6]) {
+      for (let i = 0; i <= 12; i++) {
+        const s = 1.6 + i * pitch
+        part(s, side, 0.07, 0.07, 6.83, 9.6, steel)
+        if (i === 12) continue
+        const y0 = i % 2 ? 9.6 : 6.9, y1 = i % 2 ? 6.9 : 9.6
+        const a = at(s - 0.1, side, y0), b = at(s + 0.1, side, y0)
+        const c = at(s + pitch + 0.1, side, y1), d = at(s + pitch - 0.1, side, y1)
+        for (const face of [-2, 2]) {
+          tri(acc, [a, b, c], steel, SURF_PLAIN, at(s, face, 8))
+          tri(acc, [a, c, d], steel, SURF_PLAIN, at(s, face, 8))
+        }
+      }
+    }
+  }
+  return {
+    pts: [start, end], bands: [{ colour: steel, lift: 0.08, half: 1.65 }],
+    isBridge: true, isRailBridge: true, noBallastCut: true, joined: [true, true],
+    heightAt: () => 6.8
+  }
+}
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   if (kit.id === 'denver-union') {
     const origGround = placer.ground
@@ -5497,12 +5550,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     // State Street platform footbridge (60000093) and the shared path
     // beneath the two Oak Street Connector decks (249656849).
     const walk = { colour: rgb(BRIDGE_CONCRETE_COLOUR), lift: 0.08 }
-    paths.push({
-      pts: [[921.1, 176.8], [915.1, 211.9]],
-      bands: [{ ...walk, half: 1.65 }],
-      isBridge: true, isRailBridge: true, noBallastCut: true,
-      dyAt: () => 6.8, heightAt: () => 6.8
-    }, {
+    paths.push(stateStreetWalk(placer, acc, maxDistM), {
       pts: [[459.9, 98.3], [454.2, 98.6], [443.5, 96.5], [433.3, 92], [411.4, 76.9], [403.7, 71.8], [397.1, 67.9], [390.8, 65.7], [375.4, 65.3]],
       bands: [{ ...walk, half: 1.5 }]
     })
@@ -6984,7 +7032,12 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     // Long triangles from the Genesee bridge cut to the banks can dip
     // under the floodplain. Resolve the short transition beyond the outer deck.
     const genesee = kit.id === 'rochester' && w.a0 < -400 && w.a1 > -650 && w.l0 < 80 && w.l1 > -100
-    const maxE = genesee ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
+    // West and Mill River share their water with the station. Long shore
+    // triangles otherwise climb over one deck and sink below the other bed.
+    const channel = kit.id !== 'new-haven-union' ? undefined
+      : ringContains(w.rings[0], -1522, 329) ? placer.line(-1568.5)
+      : ringContains(w.rings[0], 2289, -305) ? placer.line(2510.5) : undefined
+    const maxE = channel ? 24 : genesee ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
     const maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
@@ -7007,7 +7060,14 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       let idx = vertCache.get(key)
       if (idx === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        idx = pushVert(acc, x, (level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
+        let y = level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M
+        if (channel?.y !== undefined) {
+          const distance = Math.hypot(x - channel.x, z - channel.z)
+          // Match the surveyed opening near the tracks and meet the rest of
+          // the polygon gradually. The quay shader lowers the baked surface.
+          y += (channel.y - 3.5 + QUAY_DROP_M - y) * THREE.MathUtils.smoothstep(170 - distance, 0, 110)
+        }
+        idx = pushVert(acc, x, y, z, 0, 1, 0, c, SURF_GLASS)
         vertCache.set(key, idx)
       }
       return idx
