@@ -6,7 +6,7 @@
 
 | Chainage | Basis |
 | --- | --- |
-| 0–2,400 m | The Port-Cartier draft anchors the platform on Cartier way 73905790 at 50.0332647, −66.8274365, 118.5°, 18 m. Controls follow the yard departure. |
+| 0–2,400 m | The Port-Cartier survey anchors the platform on Cartier way 73905790 at 50.0332647, −66.8274365, 118.5°, 18 m. Controls follow the yard departure. |
 | 2,400–20,700 m | Proposed alignment inland of the gulf shore across the Brochu drainage. Check Route 138 near the river. |
 | 20,700–22,800 m | Proposed Sainte-Marguerite crossing. The tidal mask spans 20,842–22,602 m along the centreline. |
 | 22,800–27,700 m | Dry approach through Pointe-Noire. Check the industrial railway crossings and street approaches. |
@@ -20,7 +20,9 @@ The projected trace is 39,665.7 m in WGS84 / UTM zone 19N (EPSG 32619). The game
 
 The [operator](https://www.tshiuetin.net/wp-content/uploads/2025/05/tshiuetin-rail-transportation-multi-year-accessibility-plan-progress-report-3-2025-05-15.pdf) describes the leased QNS&L station and drop-off at the central doors. OSM way 72655232 gives a 38 × 36 m hall. The left platform joins the hall at grade under a canopy. A stepped landing meets the curb at the Rue Retty loop (way 1086457624). [The description of the orange shed](https://www.goexploria.com/company/147217/transport-ferroviaire-tshiuetin) informs the metal cladding. Roof, windows, signs and platform height are adaptations.
 
-TODO for verification — obtain a clear licensed hall or platform portrait, adapt it and add framing and credit. [William Davies’ CC0 departure view](https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg) shows the yard but obscures the hall. Confirm the actual board design, shelter and access from the curb. Review the two 5 km wide windows at 0–20 and 20–39.666 km with 500 m overlap, including arrival from both directions. Keep the temporary closed Baie-Comeau anchor until incorporating the adjacent drafts so open Québec City cannot dispatch across the unfinished gap.
+The loading portrait paints [William Davies’ CC0 departure view](https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg) in evening rain. The locomotive and coaches obscure the hall. The station board, shelter and landing details are estimates.
+
+The two proposed tidal spans use paired concrete columns and slatted wind screens. These are visual design choices. There is no wind or structural analysis for this fictional crossing. The mapped shore roads use local approach grades where coarse terrain otherwise submerges the pavement or cuts through the bank. The Port-Cartier and Sept-Îles platforms retain their surveyed plan coordinates and design heights.
 
 ## Reproduction
 

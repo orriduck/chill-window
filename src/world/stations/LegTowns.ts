@@ -1404,7 +1404,8 @@ export class LegTowns {
         place.northeast = kit
         place.track2 = runningTrack
       }
-      this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      const tidalSpan = this.line?.id === 'port-cartier-sept-iles' && c.kind === 'water' && !!c.span
+      this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, tidalSpan, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     kit?.mount(tile.group)
     for (const m of this.mouths) {

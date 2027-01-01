@@ -36,6 +36,7 @@
   "arrive": {"surveyM":39666,"fitM":[8000,31666],"easeOutM":8000},
   "scape": {
     "lazy": true, "fromM": 200, "toM":39400, "stepM": 100, "box": [645000,5533000,696000,5572000],
+    "deckGroundM": [[20700,22800],[27700,38700]],
     "lakes": [{"names":["Baie des Sept Îles"],"levelM":0.01,"overStopM":-17.99,"fromM":200,"toM":39400,"crossingM":33000}]
   },
   "towns": {
@@ -46,10 +47,22 @@
   "crossings": {
     "source": "terrarium", "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over":[[1500,38166]], "under":[[1500,38166]],
-    "inferredLevelRanges":[[1500,38166]], "gradedLevelRanges":[[1500,38166,0.05]],
+    "relativeLevelRanges":[[1500,38166]], "inferredLevelRanges":[[1500,38166]], "gradedLevelRanges":[[1500,38166,0.05]],
     "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "roadGrades":[
+      [16,55,13245,-73,3,13281,-95,2.4,13327.5,-122,2.2,13377.5,-151,2,13427.5,-180.5,2.4],
+      [25,90,13705,537,-16.4,13801,527,-15.8],
+      [24,85,19470,354,-5.3,19545,369,-5.5],
+      [26,90,20265,378,-5.5,20301,388,-5.6,20322,385,-5.5,20370,360,-5.6],
+      [20,65,20730,195,-8.1,20774,175,-8.4,20800,155,-8.6],
+      [21,65,23029,366,-11.1,23050,295,-10.9]
+    ],
+    "vergeGrades":[
+      [14,45,22530,-90,-2.4,22583,-48,-2.5,22598,-36,-2.9,22644.5,-10,-4.2,22660,-1.5,-4.3,22667,13,-4.4,22693,66,-3.6],
+      [15,48,20791,-78.5,1.9,20781.5,-37,-2.1,20779.5,-9.5,-4.8,20779,0,-5.3,20778.5,15,-6,20778,20,-5.7,20775,45,-5,20772,80,-3]
+    ],
     "subways": [], "gradeSeparatedRoadsOnly": true, "mappedRiverBridges": true,
     "trimLevelBridges": true, "trackSpacingM": 4.2
   },
-  "roads": {"fromM":1500, "toM":38166, "reachM":[[0,500],[38166,500]], "widths": "mapped", "skipDriveways": true, "skipDeadEndService": true}
+  "roads": {"fromM":1500, "toM":38166, "reachM":[[0,700],[18000,1000],[24000,1000],[38166,800]], "widths": "mapped", "skipDriveways": true, "skipDeadEndService": true}
 }
