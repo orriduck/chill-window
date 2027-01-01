@@ -1367,8 +1367,8 @@ export function createStationKitMaterials(
   }
   const twigTexture = residentTwig ? leafTexture(residentTwig) : twigFallback!
   const twigSamples: ReturnType<typeof texture>[] = []
-  const twigSample = (at: Node) => {
-    const sample = texture(twigTexture, fract(at)).grad(dFdx(at), dFdy(at))
+  const twigSample = (at: Node, dx: Node = dFdx(at), dy: Node = dFdy(at)) => {
+    const sample = texture(twigTexture, fract(at)).grad(dx, dy)
     twigSamples.push(sample)
     return sample
   }
@@ -1380,7 +1380,22 @@ export function createStationKitMaterials(
   const leafWeightSum = leafWeight.x.add(leafWeight.y).add(leafWeight.z).max(0.001)
   const volumeTwig = xLeaf.mul(leafWeight.x).add(yLeaf.mul(leafWeight.y)).add(zLeaf.mul(leafWeight.z)).div(leafWeightSum)
   const leafUv = vec2(span.x, float(1).sub(span.y))
-  const twig = mix(volumeTwig, twigSample(leafUv), isShoot).toVar()
+  // The map holds one round spray with a clear margin. Turn, move and size it in each cell, and let a
+  // second set cover the margins: a plain repeat shows as a grid of dots from the train.
+  const leafDx = dFdx(leafUv), leafDy = dFdy(leafUv)
+  const spray = (shift: number) => {
+    const at = leafUv.add(shift).toVar(), cell = at.floor().add(shift * 37)
+    const dice = fract(vec3(127.1, 269.5, 419.2).mul(cell.x).add(vec3(311.7, 183.3, 371.9).mul(cell.y)).sin().mul(43758.5)).toVar()
+    const angle = dice.x.mul(Math.PI * 2), size = dice.y.mul(0.5).add(0.75)
+    const turn = vec2(angle.cos(), angle.sin()).div(size).toVar()
+    const turned = (v: Node): Node => vec2(v.x.mul(turn.x).sub(v.y.mul(turn.y)), v.x.mul(turn.y).add(v.y.mul(turn.x)))
+    const uv = turned(fract(at).sub(0.5).add(dice.zx.sub(0.5).mul(0.3))).add(0.5).clamp(0, 1).toVar()
+    return { uv, turn, leaf: twigSample(uv, turned(leafDx), turned(leafDy)).toVar() }
+  }
+  const upper = spray(0), lower = spray(0.5)
+  const onUpper = upper.leaf.a.greaterThanEqual(0.4).toVar()
+  const sprayUv = onUpper.select(upper.uv, lower.uv), sprayTurn = onUpper.select(upper.turn, lower.turn).normalize()
+  const twig = mix(volumeTwig, onUpper.select(upper.leaf, lower.leaf), isShoot).toVar()
   const normalUrl = withAssetVersion('/textures/foliage/foliage_birch_normal.ktx2')
   const residentNormal = twigCache?.peek(normalUrl)
   const normalFallback = residentNormal ? null : new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
@@ -1395,8 +1410,8 @@ export function createStationKitMaterials(
   }
   const normalTexture = residentNormal ? leafNormalTexture(residentNormal) : normalFallback!
   const normalSamples: ReturnType<typeof texture>[] = []
-  const leafNormalSample = (at: Node) => {
-    const sample = texture(normalTexture, fract(at)).grad(dFdx(at), dFdy(at))
+  const leafNormalSample = (at: Node, dx: Node, dy: Node) => {
+    const sample = texture(normalTexture, fract(at)).grad(dx, dy)
     normalSamples.push(sample)
     return sample
   }
@@ -1405,7 +1420,7 @@ export function createStationKitMaterials(
   const xMajor = leafAxes.x.greaterThanEqual(leafAxes.y).and(leafAxes.x.greaterThanEqual(leafAxes.z))
   const yMajor = leafAxes.y.greaterThanEqual(leafAxes.z)
   const bodyUv = xMajor.select(vec2(p.z, p.y), yMajor.select(p.xz, vec2(p.x, p.y))).mul(4.5).add(twigWarp)
-  const normalSample = leafNormalSample(mix(bodyUv, leafUv, isShoot))
+  const normalSample = leafNormalSample(mix(bodyUv, sprayUv, isShoot), mix(dFdx(bodyUv), leafDx, isShoot), mix(dFdy(bodyUv), leafDy, isShoot))
   const detailNormal = normalSample.xyz.mul(2).sub(1)
   const bodyBump = xMajor.select(vec3(0, detailNormal.y, detailNormal.x), yMajor.select(vec3(detailNormal.x, 0, detailNormal.y), vec3(detailNormal.x, detailNormal.y, 0))).mul(0.65)
   const bodyNormal = transformNormalToView(normalLocal.add(bodyBump).normalize())
@@ -1416,7 +1431,8 @@ export function createStationKitMaterials(
     const r1 = dy.cross(n), r2 = n.cross(dx)
     const t = r1.mul(ux.x).add(r2.mul(uy.x)).toVar(), b = r1.mul(ux.y).add(r2.mul(uy.y)).toVar()
     const scale = t.dot(t).max(b.dot(b)).max(1e-12).inverseSqrt()
-    const leaf = normalSample.xyz.mul(2).sub(1)
+    const bump = normalSample.xyz.mul(2).sub(1)
+    const leaf = vec3(bump.x.mul(sprayTurn.x).add(bump.y.mul(sprayTurn.y)), bump.y.mul(sprayTurn.x).sub(bump.x.mul(sprayTurn.y)), bump.z)
     const mapped = t.mul(scale).mul(leaf.x).add(b.mul(scale).mul(leaf.y)).add(n.mul(leaf.z)).normalize()
     return mix(edgeNormal, mix(bodyNormal, mapped, isShoot), isHedge)
   })()

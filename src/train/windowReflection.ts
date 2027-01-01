@@ -54,8 +54,8 @@ export function windowSeatReflection(shared: TrainSharedUniforms, seats: WindowS
       const half = vec2(halfY, halfZ)
       const flat = abs(p).sub(half).sub(steep.mul(halfWidth.mul(wide)))
       const skew = abs(p.x.mul(slope.y).sub(p.y.mul(slope.x))).sub(half.x.mul(steep.y).add(half.y.mul(steep.x))).div(steepLength)
-      const outside = vec3(flat, skew).add(0.06).max(0).length()
-      return float(1).sub(smoothstep(0.02, 0.10, outside))
+      const outside = vec3(flat, skew).add(0.09).max(0).length()
+      return float(1).sub(smoothstep(0.045, 0.125, outside))
     }
     const seat = (centre: Num) => {
       const s = centre.toVar()
@@ -72,17 +72,18 @@ export function windowSeatReflection(shared: TrainSharedUniforms, seats: WindowS
       return vec2(back.max(cushion), head).mul(shown)
     }
 
-    // The two seats on either side of the ray: back to back at a pier, or across a table.
-    const pier = floor(z.div(SEAT_BAY_PITCH_M)).add(0.5).mul(SEAT_BAY_PITCH_M).toVar()
-    const fromPier = z.sub(pier).toVar()
+    // The two seats on either side of the ray where it comes in from the glass.
+    const entry = z.sub(slope.y.mul(halfWidth)).toVar()
+    const pier = floor(entry.div(SEAT_BAY_PITCH_M)).add(0.5).mul(SEAT_BAY_PITCH_M).toVar()
+    const fromPier = entry.sub(pier).toVar()
     const gap = SEAT_BAY_PITCH_M - BACK_TO_BACK_M
     const past = fromPier.greaterThan(BACK_TO_BACK_M), between = fromPier.greaterThan(-BACK_TO_BACK_M)
     const atTable = vec2(
       past.select(float(BACK_TO_BACK_M), between.select(float(-BACK_TO_BACK_M), float(-gap))),
       past.select(float(gap), between.select(float(BACK_TO_BACK_M), float(-BACK_TO_BACK_M)))
     ).add(pier)
-    const firstRow = floor(z.div(ROW_PITCH_M).sub(0.5)).add(0.5).mul(ROW_PITCH_M)
-    const pair = mix(atTable, vec2(firstRow, firstRow.add(ROW_PITCH_M)), inRows.mul(abs(z).greaterThan(ROWS_FROM_M).select(1, 0))).toVar()
+    const firstRow = floor(entry.div(ROW_PITCH_M).sub(0.5)).add(0.5).mul(ROW_PITCH_M)
+    const pair = mix(atTable, vec2(firstRow, firstRow.add(ROW_PITCH_M)), inRows.mul(abs(entry).greaterThan(ROWS_FROM_M).select(1, 0))).toVar()
     const a = seat(pair.x), b = seat(pair.y)
     const shape = a.max(b).toVar()
 
