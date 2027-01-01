@@ -59,6 +59,8 @@ export interface TownRoad {
   bridgeApproachM?: number
   /** True when the OSM way is tagged `bridge=yes` / `viaduct`. */
   bridge?: boolean
+  /** Height over the rail of the built deck that the start and the end of this bridge join. The bridges that go on from it pass over the streets. */
+  deckM?: readonly [start: number | null, end: number | null]
   wallColour?: number
   halfM: number
   /** Metres along the line and metres right of it. */
@@ -488,6 +490,56 @@ function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists:
   return { dist: Math.sqrt(bestD2), along: bestAlong, qx: bqx, qz: bqz }
 }
 
+interface SolvedRoad { road: TownRoad; pts: { x: number; z: number }[]; dists: number[]; totalLen: number; startCl: number; endCl: number; minX: number; maxX: number; minZ: number; maxZ: number }
+/** From the asphalt of a street to that of the viaduct over it, and the steepest way up to that height and down from it. */
+const VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
+
+/** Bridges that go on from a built deck (`deckM`) start at its height and keep clear of each street under them. Gives the heights of one bridge. */
+function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: { pinned: Uint8Array; overConn: Uint8Array; nodeY: Float64Array }, railY: (past: number) => number, ground: (x: number, z: number) => number): ((info: SolvedRoad, dists: readonly number[], ys: number[]) => void) | undefined {
+  const chain = new Set(infos.filter((i) => i.road.deckM)), at = new Map<number, SolvedRoad[]>()
+  if (!chain.size) return undefined
+  for (const i of infos) if (i.road.bridge) for (const c of new Set([i.startCl, i.endCl])) at.set(c, [...(at.get(c) ?? []), i])
+  for (const { road, startCl, endCl } of chain) road.deckM!.forEach((h, k) => {
+    if (h === null) return
+    const c = k ? endCl : startCl
+    nodeY[c] = railY(road.points[k ? road.points.length - 1 : 0][0]) + h
+    pinned[c] = overConn[c] = 1
+  })
+  const street = (i: SolvedRoad) => i.road.cls >= 2 && !(i.road.cls === 5 && i.road.oneway), queue = [...chain]
+  for (const i of queue) for (const c of [i.startCl, i.endCl]) for (const o of at.get(c) ?? []) if (!chain.has(o) && !street(o)) { chain.add(o); queue.push(o) }
+  /** Metres along the chain from a set of places on it, for each joint. */
+  const reach = (from: readonly [number, number][]): Map<number, number> => {
+    const far = new Map(from), todo = from.map(([c]) => c)
+    for (let c = todo.shift(); c !== undefined; c = todo.shift()) for (const i of at.get(c) ?? []) {
+      if (!chain.has(i)) continue
+      const o = i.startCl === c ? i.endCl : i.startCl, d = far.get(c)! + i.totalLen
+      if (d < (far.get(o) ?? Infinity)) { far.set(o, d); todo.push(o) }
+    }
+    return far
+  }
+  const needs: { info: SolvedRoad; d: number; halfM: number; y: number; far: Map<number, number> }[] = []
+  for (const info of chain) for (const under of infos) {
+    if (chain.has(under) || under.minX > info.maxX || under.maxX < info.minX || under.minZ > info.maxZ || under.maxZ < info.minZ || [under.startCl, under.endCl].some((c) => c === info.startCl || c === info.endCl)) continue
+    for (let i = 0; i + 1 < info.pts.length; i++) for (let j = 0; j + 1 < under.pts.length; j++) {
+      const a = info.pts[i], b = info.pts[i + 1], p = under.pts[j], q = under.pts[j + 1], hit = segIntersectXZ(a.x, a.z, b.x, b.z, p.x, p.z, q.x, q.z)
+      if (!hit) continue
+      const d = info.dists[i] + (info.dists[i + 1] - info.dists[i]) * hit.t, y = Math.max(...[p, hit, q].map(({ x, z }) => ground(x, z)))
+      if (Number.isFinite(y)) needs.push({ info, d, halfM: under.road.halfM, y: y + VIADUCT_CLEAR_M, far: reach([[info.startCl, d], [info.endCl, info.totalLen - d]]) })
+    }
+  }
+  const held = [...new Set([...chain].flatMap((i) => [i.startCl, i.endCl]))].filter((c) => pinned[c]).map((c) => ({ y: nodeY[c], far: reach([[c, 0]]) }))
+  const along = (far: Map<number, number>, info: SolvedRoad, d: number) => Math.min((far.get(info.startCl) ?? Infinity) + d, (far.get(info.endCl) ?? Infinity) + info.totalLen - d)
+  return (info, dists, ys) => {
+    if (!chain.has(info)) return
+    dists.forEach((d, k) => {
+      let y = ys[k]
+      for (const n of needs) y = Math.max(y, n.y - VIADUCT_GRADE * Math.max(0, (n.info === info ? Math.min(Math.abs(d - n.d), along(n.far, info, d)) : along(n.far, info, d)) - n.halfM - 2))
+      for (const p of held) y = Math.min(y, p.y + LANDING_GRADE * along(p.far, info, d))
+      ys[k] = y
+    })
+  }
+}
+
 /**
  * Solves connected road bridge deck elevations (from OSM `bridge=yes` tags + carved crossing headroom)
  * and asymmetric split-carriageway width tapers for a tile and its 600 m boundary neighborhood.
@@ -728,6 +780,8 @@ export function prepareRoadTileLayout(
       }
     }
 
+    const viaduct = railY ? viaductOver(infos, { pinned, overConn, nodeY }, railY, ground) : undefined
+
     // Harmonic (inverse-length-weighted) relaxation over interior & open-water bridge junctions.
     for (let iter = 0; iter < 32; iter++) {
       for (let ci = 0; ci < clusters.length; ci++) {
@@ -800,6 +854,7 @@ export function prepareRoadTileLayout(
       if (maxBoost > 0.05 && !grade) {
         applyGradeLimitedBridgeBoost(dists, ys, boostCenter, maxBoost)
       }
+      viaduct?.(info, dists, ys)
       // Never dip below natural interior centerline terrain crests on any bridge span.
       // (Avoid lifting the whole span to an uphill cliff shoulder, which tents hillside ramps into sharp inverted-V peaks.)
       for (let k = 1; k + 1 < ys.length; k++) {
