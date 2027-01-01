@@ -10,7 +10,7 @@ import { bridgesWithoutOpening, legStructures } from '../../world/regions/LegStr
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { buildKitTrackGraph, type KitTrackGraph } from '../../world/stations/kitTrackGraph'
 import { decodeStationKitTerrain, setStationKitTerrain } from '../../world/stations/stationKits'
-import { buildRailWorks, buildRoads, buildWater, type KitPlacer, newAcc } from '../../world/stations/StationKitGeometry'
+import { buildRailWorks, buildRoads, buildStreetProps, buildWater, type KitPlacer, newAcc, type StreetProps } from '../../world/stations/StationKitGeometry'
 import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
 // @ts-expect-error Offline ESM bake step
 import { loadStationRoadGraph } from '../../../tools/station-packs/bakeGlb.mjs'
@@ -133,6 +133,9 @@ it('joins the West 3rd and East 9th decks to their lakefront junctions without a
   }
   const port = heights(roads, placer, -357, 58)
   expect(Math.max(...port) - Math.min(...port)).toBeGreaterThan(4.5)
+  for (const left of [39, 43, 47, 51, 55, 59, 63, 67]) {
+    expect(Math.max(...heights(roads, placer, -367, left))).toBeGreaterThan(4.5)
+  }
   // A car in either lane must get through both spans without hitting a pier.
   for (const along of [-354, -350]) {
     const start = new Vector3(placer.fx * along - placer.lx * 65, 5, placer.fz * along - placer.lz * 65)
@@ -147,3 +150,18 @@ it('joins the West 3rd and East 9th decks to their lakefront junctions without a
     expect(soffit - street).toBeGreaterThan(4.6)
   }
 }, 30_000)
+
+it('seats the West 3rd traffic lights on the deck above the port road', () => {
+  const { kit, placer, ex } = cleveland()
+  const masts: number[] = []
+  const props: StreetProps = { lamps: [], cars: [], signals: [], signalMasts: masts, bollards: [] }
+  Array.from(buildStreetProps(kit, placer, ex, props, { roadGraph: loadStationRoadGraph('cleveland') }))
+  const bases: number[] = []
+  for (let i = 0; i < masts.length; i += 4) {
+    const x = masts[i], z = masts[i + 2]
+    const a = x * placer.fx + z * placer.fz, l = x * placer.lx + z * placer.lz
+    if (Math.abs(a + 357) < 12 && l > 60 && l < 70) bases.push(masts[i + 1])
+  }
+  expect(bases).toHaveLength(2)
+  for (const y of bases) expect(y).toBeCloseTo(4.8, 1)
+}, 20_000)

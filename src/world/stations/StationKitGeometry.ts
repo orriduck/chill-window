@@ -3123,6 +3123,13 @@ function lakefrontApproaches(elev: SolvedRoadGraphElevations, edges: [number, nu
     if (landing) {
       rise.set(j, landing[2])
       elev.junctionDy[j] = landing[2]
+      // Road polygons stop at the kerbs. Continue both walks over the
+      // two ramp mouths, then narrow to the north approach.
+      if (landing[0] === -357 && landing[1] === 47) {
+        junctions[j] = [[-369.6, 41.2], [-343.6, 41.8], [-344, 52.6], [-370, 52.6]]
+      } else if (landing[0] === -357 && landing[1] === 70) {
+        junctions[j] = [[-370, 65.2], [-344, 65.2], [-349.1, 75.6], [-365.1, 75.6]]
+      }
     }
   })
   // A bridge end and its connector have the same point, even when the
@@ -3578,6 +3585,17 @@ function emitJunctionPolygons(
       for (let k = 0; k < xs.length; k++) {
         const m = (k + 1) % xs.length, ex = xs[m] - xs[k], ez = zs[m] - zs[k], len = Math.hypot(ex, ez) || 1
         const n: [number, number, number] = [(out * ez) / len, 0, (-out * ex) / len]
+        // Protect the outside edges of the Lakefront landings. The
+        // Shoreway slip roads and the East 9th drive enter from the east.
+        if (placer.stationId === 'cleveland' && Math.abs(usePoly[m][1] - usePoly[k][1]) > 5) {
+          const west3 = Math.abs(ca + 357) < 2 && cl > 40 && cl < 75
+          const east9 = Math.abs(ca - 334) < 5 && cl > 30 && cl < 50
+          if ((west3 && usePoly[k][0] < ca) || east9) {
+            const y = (ys[k] + ys[m]) / 2
+            box(acc, (xs[k] + xs[m]) / 2, (zs[k] + zs[m]) / 2, ex / len, ez / len,
+              len / 2, 0.12, y - 0.05, y + BRIDGE_PARAPET_H_M, concreteCol, SURF_PLAIN)
+          }
+        }
         const v = [k, m, m, k].map((q, c) => pushSkirtVert(acc, xs[q], ys[q] - (c < 2 ? BRIDGE_DECK_DEPTH_M : 0), zs[q], n[0], 0, n[2], concreteCol))
         orientTri(acc, v[0], v[1], v[2], n)
         orientTri(acc, v[0], v[2], v[3], n)
@@ -3765,6 +3783,11 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
       ],
       bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway, stopBar }],
       mark: ROAD_ZEBRA_CODE
+    }
+    // These short ramp mouths are on the West 3rd deck. Paint on the
+    // adjoining ground would land on the port road below.
+    if (stationId === 'cleveland' && Math.abs(cx + 357) < 10 && cy > 40 && cy < 76) {
+      path.dyAt = () => cy < 58 ? 5.5 : 5
     }
     const dedupeSameArm = ZEPHYR_ZEBRA_DEDUPE_IDS.has(stationId)
     const dup = kept.find((k) => crosswalkBoxesOverlap(k, box, 0.5) || (dedupeSameArm && sameArmCloseCrosswalk(k, box, 10)))
@@ -6584,7 +6607,9 @@ function* placeSignals(
     if (totalPlaced() >= MAX_SIGNALS || !isPoleClear(pa, pl, minSpacing)) return false
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-    const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
+    // Route the two port-side signal masts to the upper junction.
+    const deck = kit.id === 'cleveland' && Math.abs(pa + 357) < 10 && Math.abs(pl - 65) < 1 ? 5 : 0
+    const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M + deck
     if (poleBlocked?.(Math.fround(x), Math.fround(z), Math.fround(y))) return false
     // Pole stands on the right kerb of approach direction T=(ta,tl): yaw = atan2(fx, fz) + PI points +z lenses
     // toward oncoming traffic (-T) and aligns `signalMast`'s -x cantilever arm inward over the roadway.
