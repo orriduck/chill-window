@@ -16,10 +16,10 @@ import { loadStationRoadGraph } from '../station-packs/bakeGlb.mjs'
 import { fitMap, tracksThrough } from './fit.mjs'
 
 export const M_PER_DEG = (6_371_008.8 * Math.PI) / 180
-/** The line of a leg on the itinerary map is a few hundred metres off along the line at most. */
-const SEARCH_M = 800
-/** The streets this far round the place find it on the map; where they are few, the second reach. */
-const FIT_M = [500, 1_200]
+/** The line of a leg on the itinerary map is up to 1.5 km off along the line. */
+const SEARCH_M = 1_700
+/** The streets this far round the place find it on the map; where they are few, the next reach. */
+const FIT_M = [500, 1_200, 3_000]
 const FEW_STREETS = 6
 const RAIL_STEP_M = 5
 const KIT_REACH_M = 6_000
@@ -38,8 +38,8 @@ export function findLeg(world, name) {
 
 export async function openScene(name) {
   const world = await openWorld(), leg = findLeg(world, name)
-  const country = world.m.net.GLOBAL_STATIONS.find((s) => s.id === leg.from)?.country ?? null
-  return { world, leg, country, laid: null, close: () => world.close() }
+  const countries = [...new Set([leg.from, leg.to].map((id) => world.m.net.GLOBAL_STATIONS.find((s) => s.id === id)?.country).filter(Boolean))]
+  return { world, leg, countries, laid: null, close: () => world.close() }
 }
 
 /** The west cut of Boston is ridden against the route distance of the game. */
@@ -65,14 +65,15 @@ export function spotAt(scene, km, left = 0, standM = 0) {
 /** The place with its plan and the map laid over it. `reach` is half the width of the square, in metres. */
 export async function openPlace(scene, km, left, reach) {
   const spot = spotAt(scene, km, left), { leg, world } = scene, laid = (scene.laid ??= await layOut(world, leg)), plan = drawn(scene, laid, spot, reach)
-  const own = FIT_M.map((r) => drawn(scene, laid, spot, Math.max(r, reach)).streets.filter((s) => s.cls < PATH_CLASS)), [round, far] = own[0].length < FEW_STREETS ? [own[1], FIT_M[1]] : [own[0], FIT_M[0]]
+  let round = [], far = 0
+  for (far of FIT_M) { round = drawn(scene, laid, spot, Math.max(far, reach)).streets.filter((s) => s.cls < PATH_CLASS); if (round.length >= FEW_STREETS) break }
   const k = Math.cos((spot.rough.lat * Math.PI) / 180) * M_PER_DEG, east = (p) => [(p.lon - spot.rough.lon) * k, (p.lat - spot.rough.lat) * M_PER_DEG]
-  const wide = await mapAround(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.country, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
+  const wide = await mapAround(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
   const fit = fitMap(round.map((s) => s.points), ways.filter((w) => !w.rail).map((w) => w.points), tracksThrough(ways.filter((w) => w.rail), spot.rough))
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
-  const osm = await mapAround(toLatLon([0, left]), reach * 1.5, scene.country, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
+  const osm = await mapAround(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
   return {
-    ...spot, leg, country: scene.country, reach, plan, osm, fit: { alongM, asideM, medianM, share, streets, ok }, bearing, toPlan, toLatLon,
+    ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, share, streets, ok }, bearing, toPlan, toLatLon,
     near: (pts, r = reach) => pts.some(([a, l]) => Math.abs(a) < r && Math.abs(l - left) < r)
   }
 }
@@ -114,12 +115,13 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
 const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
 const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
 
-/** Parts of OpenStreetMap round a point, kept in the cache outside the repository. */
-async function mapAround({ lat, lon }, reach, country, parts) {
+/** Parts of OpenStreetMap round a point, kept in the cache outside the repository. A national server has no map past its border. */
+async function mapAround({ lat, lon }, reach, countries, parts) {
   const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path)
   if (kept) return kept
-  const { json, endpoint } = await overpass(`[out:json][timeout:120];(${parts.map((p) => `${p}${at};`).join('')});out body geom;`, country)
-  const map = { source: endpoint, dated: json.osm3s?.timestamp_osm_base?.slice(0, 10), licence: '© OpenStreetMap contributors, ODbL 1.0', elements: json.elements }
+  const { json, endpoint } = await overpass(`[out:json][timeout:120];(${parts.map((p) => `${p}${at};`).join('')});out body geom;`, countries.length > 1 ? null : countries[0])
+  if (!json.elements.length) throw new Error(`${endpoint} has no map of this place`)
+  const map = { source: endpoint, dated: json.osm3s?.timestamp_osm_base?.match(/^\d{4}-\d\d-\d\d/)?.[0], licence: '© OpenStreetMap contributors, ODbL 1.0', elements: json.elements }
   writeCache(path, map)
   return map
 }

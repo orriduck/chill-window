@@ -41,10 +41,17 @@ async function mosaic(source, z, corners) {
 }
 
 /** The aerial photo as the game sees the place from above: `toLatLon(ahead, left)` bends it to the line of the game. */
-export async function aerial(country, toLatLon, half, size, lookOnly = false) {
-  const source = (!lookOnly && selectOrthoProvider(country)) || LOOK_ONLY, node = [], span = GRID + 1
+export async function aerial(countries, toLatLon, half, size, lookOnly = false) {
+  const node = [], span = GRID + 1, out = Buffer.alloc(size * size * 3)
   for (let j = 0; j < span; j++) for (let i = 0; i < span; i++) node.push(toLatLon([half - (2 * half * j) / GRID, half - (2 * half * i) / GRID]))
-  const z = Math.min(source.maxZoom, Math.ceil(Math.log2((M_PER_PX_Z0 * Math.cos((node[0].lat * Math.PI) / 180) * size) / (2 * half)))), read = await mosaic(source, z, node), at = node.map((c) => tileAt(c, z)), out = Buffer.alloc(size * size * 3)
+  // Past its border a national photo has no tiles, or white ones. The Swiss one goes on there with 10 m a pixel, so it comes last.
+  let source, z, read
+  for (source of [...(lookOnly ? [] : countries.map(selectOrthoProvider).filter(Boolean).sort((a, b) => (a.id === 'swisstopo') - (b.id === 'swisstopo'))), LOOK_ONLY]) {
+    z = Math.min(source.maxZoom, Math.ceil(Math.log2((M_PER_PX_Z0 * Math.cos((node[0].lat * Math.PI) / 180) * size) / (2 * half))))
+    read = await mosaic(source, z, node).catch((e) => { if (source === LOOK_ONLY) throw e; return null })
+    if (read && (source === LOOK_ONLY || node.some((c) => read(...tileAt(c, z)).some((v) => v < 245)))) break
+  }
+  const at = node.map((c) => tileAt(c, z))
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x / size) * GRID, v = (y / size) * GRID, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * span + i
     const mix = (n) => (at[k][n] * (1 - s) + at[k + 1][n] * s) * (1 - t) + (at[k + span][n] * (1 - s) + at[k + span + 1][n] * s) * t

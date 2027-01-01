@@ -224,7 +224,7 @@ function latLon([along, left]) {
 /** Pictures of places, or a window at the first one that stays until you close it. */
 async function show(list, stay) {
   const { openGame } = await import('../scene/game.mjs'), { aerial } = await import('../scene/refs.mjs'), { sheet } = await import('../scene/picture.mjs'), { makeFrame } = await import('./lib/geo.mjs')
-  const { openPlace, openScene } = await import('../scene/place.mjs'), scenes = new Map(), dir = sheetDir && resolve(sheetDir), px = 480, game = await openGame({ port: Number(option('port', 4420)), ...(stay ? { headless: false, width: 1280, height: 800 } : { width: px, height: px }) })
+  const { openPlace, openScene } = await import('../scene/place.mjs'), scenes = new Map(), dir = sheetDir && resolve(sheetDir), px = 480, game = await openGame({ port: option('port') && Number(option('port')), ...(stay ? { headless: false, width: 1280, height: 800 } : { width: px, height: px }) })
   if (!stay) mkdirSync(dir, { recursive: true })
   /** On the open line the streets of the game find the place on the map; a station has its own survey. */
   const mapOf = async (spot) => {
@@ -249,7 +249,7 @@ async function show(list, stay) {
       }
       const up = HALF_M / Math.tan((FOV * Math.PI) / 360), shots = [await game.shoot(stood, { position: [a - 0.5, l, up, 'land'], lookAt: [a, l, 0, 'land'], fov: FOV }, 30)]
       for (const pose of from) shots.push(await game.shoot(stood, pose, 20))
-      const photo = await aerial(null, await mapOf(spot), HALF_M, px)
+      const photo = await aerial([], await mapOf(spot), HALF_M, px)
       await sheet([...shots, photo.image].map((input, k) => ({ input, text: k ? '' : `${i + 1}  ${spot.text}` })), shots.length + 1, px, px, resolve(dir, `${spot.name}-${String(i + 1).padStart(2, '0')}.jpg`))
     }
     console.log(`${list.length} pictures in ${dir}`)
