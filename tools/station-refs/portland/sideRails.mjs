@@ -4,7 +4,7 @@
  *
  * Centre lines from OSM, heights over the rail of the line from the open USGS point cloud. The tracks that the game draws already
  * (the line itself and the stations) are left out: `--drawn` is a folder of `npm run scene layers` with the game before this data.
- * Each row is [metres from Boston South, flags, then steps of x, z and height in decimetres]. Flag 1 is a yard track, 2 light rail or metro.
+ * Each row is [metres from Boston South, flags, then steps of x, z and height in decimetres]. Flag 1 is a yard track, 2 light rail or metro, 4 a bridge over water, 8 on a bridge that a model draws.
  *
  * Where the land of the game stands over such a track (the land model has no ground under a wide bridge), the track gets a cutting:
  * src/world/boston/portland/sideCuts.json, rows of [metres from Boston South, metres to the right, height over the rail in decimetres, ...].
@@ -19,6 +19,10 @@ import { ROOT } from '../lib/paths.mjs'
 import { HALF_M, LEAD_M, LEGS, fromSurvey, openSquares, toSurvey } from './drawn.mjs'
 import { Bed, heightsAt, hypot, mean, sampled, thread } from './deckHeights.mjs'
 
+/** The ground that Boston South draws, how far it is off the survey at most, and the rail over it. */
+const KIT_M = 2_150, KIT_OFF_M = 1.3, ON_KIT_M = 0.42
+/** The models of the bridges over the Turnpike stand up to this much too high. A tram there runs on the model, not under it. */
+const MODEL_KM = [2.9, 5.35], MODEL_OFF_M = 2.9, ON_MODEL_M = 0.25
 const TILE_M = 3_000, REACH = 1.45
 /** So far from the line they are seen, and this near it is the line itself. */
 const SEEN_M = 400, OWN_M = 2.9
@@ -90,24 +94,35 @@ for (const leg of Object.keys(LEGS)) {
       if (run.length > 1 && run.at(-1).run - run[0].run > SHORT_M) {
         const n = Math.max(1, Math.round((run.at(-1).run - run[0].run) / KEEP_M)), pts = []
         for (let k = 0; k <= n; k++) pts.push(run[Math.round(((run.length - 1) * k) / n)])
+        // A station draws ground of its own, up to a metre off the survey: a track there lies on what is drawn.
+        const over = pts.map((s) => { const land = (s.place.stack(s.at) ?? []).filter(([y, kind]) => GROUND.has(kind) && y < s.y + KIT_OFF_M).map(([y]) => y); return leg === 'west' && s.d < KIT_M && land.length ? Math.max(0, Math.max(...land) + ON_KIT_M - s.y) : 0 })
+        const wet = way.bridge && pts.some((s) => (s.place.stack(s.at) ?? []).some(([, kind]) => kind === 'water'))
         if (leg === 'north') {
           const high = pts.map((s) => { const land = (s.place.stack(s.at) ?? []).filter(([y, kind]) => GROUND.has(kind) && y < s.y + CUT_MOST_M).map(([y]) => y); return land.length > 0 && Math.min(...land) > s.y + HIGH_M })
           let cut = []
           pts.forEach((s, i) => { if (high.slice(Math.max(0, i - CUT_ENDS), i + CUT_ENDS + 1).some(Boolean)) cut.push(Math.round(s.d), Math.round(s.r * Math.sign(s.place.right(s.at)) * 10) / 10, Math.round(s.y * 10)); else if (cut.length) { cuts.push(cut); cut = [] } })
           if (cut.length > 3) cuts.push(cut)
         }
-        const q = pts.map((s) => [s.at[0], s.at[1], s.y].map((v) => Math.round(v * 10)))
-        out[leg].push([Math.round(mean(pts.map((s) => s.d))), way.flags, ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
+        const raised = over.map((_, i) => Math.max(...over.slice(Math.max(0, i - 3), i + 4))), q = pts.map((s, i) => [s.at[0], s.at[1], s.y + (Math.max(over[i], mean(raised.slice(Math.max(0, i - 3), i + 4))))].map((v) => Math.round(v * 10)))
+        out[leg].push([Math.round(mean(pts.map((s) => s.d))), way.flags | (wet ? 4 : 0) | (run[0].model ? 8 : 0), ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
         count.km += (run.at(-1).run - run[0].run) / 1000
       }
       run = []
     }
+    const onto = samples.map((s, i) => {
+      const y = soft[i] - bed.height(s.d)
+      if (leg !== 'west' || s.out || !(y > 4) || s.d < MODEL_KM[0] * 1000 || s.d > MODEL_KM[1] * 1000) return 0
+      const at = places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b))
+      const decks = (at.stack(s.at) ?? []).filter(([h, kind]) => (kind === 'road' || kind === 'paved') && h > y + 0.4 && h < y + MODEL_OFF_M).map(([h]) => h)
+      return decks.length ? Math.max(...decks) + ON_MODEL_M - y : 0
+    })
+    const lift = samples.map((s) => samples.reduce((most, o, k) => (onto[k] ? Math.max(most, onto[k] - Math.abs(o.run - s.run) * RAIL_GRADE * 1.5) : most), 0))
     samples.forEach((s, i) => {
       const key = `${s.at[0].toFixed(0)},${s.at[1].toFixed(0)},${way.id}`, y = soft[i] - bed.height(s.d), tile = Math.floor((LEAD_M - s.d) / TILE_M)
       if (s.out || !Number.isFinite(y) || taken.has(key)) { close(); return }
       taken.add(key)
-      const here = { ...s, y, tile, place: places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b)) }
-      if (run.length && run.at(-1).tile !== tile) { run.push(here); close(); run = [here] } else run.push(here)
+      const here = { ...s, y: y + lift[i], model: onto[i] > 0, tile, place: places.reduce((b, p) => (hypot(s.at, p.at) < hypot(s.at, b.at) ? p : b)) }
+      if (run.length && (run.at(-1).tile !== tile || run.at(-1).model !== here.model)) { run.push(here); close(); run = [here] } else run.push(here)
     })
     close()
   }

@@ -116,6 +116,8 @@ const land = (leg: Leg) => async () => {
   const pastOf = (d: number) => LEAD_M - d
   return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: decodeCityHouses(houses.default[leg] as unknown as CityHouseRow[], pastOf), trees: decodeTrees(lots.default.trees[leg]), rails: decodeSideRails(rails.default[leg], pastOf), decks: decodeSideDecks(decks.default[leg], pastOf), layDecks: laySideDecks }
 }
+/** Bridges at Commonwealth Avenue (north data, metres past and right) that the model r2-pike-4820 of the west cut draws already. */
+const onWestModel = (r: TownRoad) => Boolean(r.bridge) && r.points.every(([p, l]) => p - LEAD_M > -5160 && p - LEAD_M < -5092 && l > 108 && l < 207)
 /** A ramp of the older data from the street up to I-93 at Sullivan Square. The map has no such ramp. */
 const notOnMap = (r: TownRoad) => Boolean(r.bridge) && r.cls === 5 && r.points.length === 3 && Math.hypot(r.points[0][0] + 14.5 - LEAD_M, r.points[0][1] - 44) < 1
 const LINES: Record<Leg | 'coast', TownLine> = {
@@ -222,7 +224,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     from: 'boston-south',
     towns: () => import('./towns/north').then(m => m.TOWNS),
     roads: () => Promise.all([import('./towns/northRoads'), import('./towns/northDecks')]).then(([m, k]) => ({ ...m.ROADS, decks: k.DECKS })),
-    filterRoads: (town) => ({ ...town, roads: town.roads.filter((r) => !notOnMap(r)) }),
+    filterRoads: (town) => ({ ...town, roads: town.roads.filter((r) => !notOnMap(r) && !onWestModel(r)) }),
     registeredCrossings: () => portlandCrossingsOf('north'),
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),

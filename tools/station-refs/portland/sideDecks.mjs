@@ -19,6 +19,8 @@ import { Bed, coverDeck, heightsAt, hypot, mean, median, nearest, sampled, threa
 const REACH = 1.45, SEEN_M = HALF_M * REACH
 /** A surface of the game this close to the real height is the bridge itself. */
 const SAME_M = 1.7, LANDING_M = 3
+/** The models of the bridges over the Turnpike stand up to this much too high: a second deck there would lie under the first. */
+const MODEL_OFF_M = 2.9, MODEL_KM = [2.9, 5.45], MODEL_ASIDE_M = 70
 const SHORT_M = 10, CLOSE_GAP = 2, KEEP_M = 8, TWICE_M = 1.2
 /** Share of a way where the cloud must show a deck. */
 const MIN_SEEN = 0.3
@@ -50,6 +52,7 @@ for (const leg of Object.keys(LEGS)) {
   const inReach = (w) => w.points.some((q) => hypot(q, squareOf(q).at) < SEEN_M)
   const read = (q) => squareOf(q).cloud.read(fromSurvey(q))
   const all = [...ways.values()].filter(inReach), bridges = all.filter((w) => w.bridge && !w.rail && !w.tunnel).sort((a, b) => a.foot - b.foot || classOf(a) - classOf(b))
+  const modelled = (s) => leg === 'west' && s.d > MODEL_KM[0] * 1000 && s.d < MODEL_KM[1] * 1000 && s.r < MODEL_ASIDE_M && s.y > DECK_M
   const row = (w, half, flags, pts) => {
     const q = pts.map((s) => [s.at[0], s.at[1], s.y].map((v) => Math.round(v * 10)))
     out[leg].push([Math.round(mean(pts.map((s) => s.d))), classOf(w), flags | (w.oneway ? FLAG.oneway : 0) | (w.foot ? FLAG.foot : 0), Math.round(half * 10), ...q[0], ...q.slice(1).flatMap((v, i) => v.map((c, j) => c - q[i][j]))])
@@ -85,7 +88,7 @@ for (const leg of Object.keys(LEGS)) {
       const stack = s.sq.stack(s.at)
       s.known = stack !== null
       s.top = (stack ?? []).filter(([, k]) => k !== 'building' && k !== 'thing').sort((a, b) => Math.abs(a[0] - s.y) - Math.abs(b[0] - s.y))[0]?.[0]
-      s.there = stack === null ? null : [0, 1, 2, 3].some((k) => (s.sq.stack([s.at[0] + [0, 1.2, -1.2, 0][k], s.at[1] + [0, 0, 1, -1.2][k]]) ?? []).some(([y, kind]) => ['road', 'paved', 'rail'].includes(kind) && Math.abs(y - s.y) < SAME_M)) || isTaken(s.at, s.y)
+      s.there = stack === null ? null : [0, 1, 2, 3].some((k) => (s.sq.stack([s.at[0] + [0, 1.2, -1.2, 0][k], s.at[1] + [0, 0, 1, -1.2][k]]) ?? []).some(([y, kind]) => ['road', 'paved', 'rail'].includes(kind) && y - s.y > -SAME_M && y - s.y < (modelled(s) ? MODEL_OFF_M : SAME_M))) || isTaken(s.at, s.y)
       const land = s.heights.find(([k]) => k === 'land')
       s.other = !s.there && (stack ?? []).some(([y, kind]) => kind === 'road' && y - s.y > SAME_M && y > (s.top ?? 0) + 3 && !s.heights.some(([, h]) => Math.abs(h - (s.abs - s.y) - y) < SAME_M))
     })
