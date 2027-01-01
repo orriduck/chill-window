@@ -53,6 +53,15 @@ export const TOWN_LOOKS = {
     roofs: photo(0x3d4044, 0x4b4d51, 0x35383c, 0x57534e, 0x46484b),
     hipped: 0.14, flat: 0.14, flatRoofs: GRAVEL, timber: TIMBER
   },
+  /** Boston and Cambridge: of 1,729 buildings with a wall material on OpenStreetMap 55 % are brick, 21 % stone or concrete, 10 % glass and 10 % metal. */
+  boston_city: {
+    walls: photo(0x8e473a, 0x9f5646, 0xa4664f, 0x7d3d32, 0x96604e, 0xc9bda6, 0xb8ab98, 0xd8d2c4),
+    brickWalls: photo(0x8e473a, 0x9f5646, 0x7d3d32, 0x96604e, 0xa4664f),
+    clapboardWalls: photo(0xe3dccb, 0xd1c8b4, 0xb9bfae, 0xa3adb0, 0x9f5646, 0xc4b08f),
+    industrialWalls: photo(0x96604e, 0x8e473a, 0xa4664f, 0xc2b7a3, 0xb0a695, 0x9a958c, 0x8a6552, 0xcbc4b6),
+    roofs: photo(0x3d4044, 0x4b4d51, 0x35383c, 0x57534e, 0x46484b),
+    hipped: 0.14, flat: 0.6, flatRoofs: GRAVEL, timber: TIMBER
+  },
   /** Great Lakes & Midwest metro approaches (Chicago western suburbs, Gary-Hammond, Toledo, Cleveland, Omaha): Chicago common red/buff brick, Bedford limestone, warm precast concrete, and dark shingle/tar roofs. */
   midwest_metro: {
     walls: photo(0x9a4b38, 0xa66449, 0x844132, 0xc8b596, 0xd4c7ad, 0xb2aba0, 0x9e9a92, 0xc2bcb2, 0x8f8c86, 0x7f5847),

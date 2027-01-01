@@ -261,7 +261,7 @@ export async function buildUsUrbanInstancedMeshes(
         _dummy.updateMatrix()
         mesh.setMatrixAt(i, _dummy.matrix)
         if (withWallColor) {
-          _col.setHex(s.wallHex)
+          _col.setHex(s.wallHex, THREE.LinearSRGBColorSpace)
           mesh.setColorAt(i, _col)
         }
       }

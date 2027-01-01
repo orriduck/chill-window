@@ -152,6 +152,8 @@ function bake(site, elements) {
     plan.roads.push({ p: flat(r.p), w: r.w, ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}), ...(r.span ? { span: r.span } : {}) })
   }
   if (site.pack === 'r2-portland-transportation-center') limitApproachGrades(plan.roads)
+  // The streets and buildings round Back Bay come from towns.mjs and cityLots.mjs.
+  if (site.pack === 'r2-back-bay-7') Object.assign(plan, { buildings: [], roads: [], paths: [] })
   return plan
 }
 

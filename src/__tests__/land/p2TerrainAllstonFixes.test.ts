@@ -16,6 +16,6 @@ describe('P2 terrain & Allston regression guards', () => {
   it('ForestLodSystem checks stationKitLandAt on positive ground-contact gaps and legHouses for mapped kit trees', () => {
     const src = readFileSync(resolve('src/world/ForestLodSystem.ts'), 'utf8')
     expect(src).toContain('if (kitY !== null) gap = placedY - Math.max(ground.y, kitY)')
-    expect(src).toContain('if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue')
+    expect(src).toContain('if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M))) continue')
   })
 })

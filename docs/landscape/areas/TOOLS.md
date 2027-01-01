@@ -38,6 +38,7 @@ The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-de
 | `node tools/station-refs/suspects.mjs --line FROM_STATION\|all` | The open legs as the game builds them (`lib/openLine.mjs`) | Every round: faults between the stations, the worst first; `--open N` stands at one in the game | Open legs only. See [`CHECKS.md`](CHECKS.md), "The inspector of the open line" |
 | `node tools/station-refs/corridorCheck.mjs --levels ID` | `levels/ID.out.json.gz` | Steps and low crossings in streets with LiDAR heights, in under 1 s | Boston South is the only station with such a file |
 | `uv run tools/station-refs/portland/crossings.py`, then `node tools/station-refs/portland/towns.mjs --roads` | OSM extract, 3DEP 1 m ground, the rail of the game | `towns/northCrossings.ts` and `coastCrossings.ts`: 263 bridges, underpasses and level crossings past Boston | That line only. Run `towns.mjs` after it, or streets lie twice |
+| `uv run tools/station-refs/portland/cityGround.py GROUND`, then `node tools/station-refs/portland/cityLots.mjs AREAS BUILDINGS`, then `towns.mjs` | OSM extract, the open USGS/NAIP photo with near infrared | `cityGround.json`, `cityHouses.json` (large buildings part by part), `cityLots.json` (footways, car parks, yards, lawns, trees): the real ground of a city beside the line | Boston only, 1.4–9 km from Boston South. See "City ground" below |
 | `node tools/asset-studio/build-leg-landmarks.mjs --leg LINE` | Blender script of the leg | Landmark models of the open line, `src/generated/lines/<LINE>/landmarks/`. Rules: [`station-craft`](../../../.agents/skills/station-craft/SKILL.md) | Add the leg to `LEGS` in the script |
 | `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
 | `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
@@ -219,6 +220,15 @@ A line can bring its own check of baked plans: `planCheck` in `lines/<line>.json
 - Export the water as lines too (`waterway`). A point in the file is left out.
 - Put a stair house only where no mapped house, track or street stands.
 - Export the `level_crossing` nodes with the streets, or no street crosses the bed.
+
+**City ground**
+- A house with a yard is a relation in OSM. A query for ways only leaves out whole rows of brick houses.
+- The map has few lawns and trees. The near infrared of the NAIP photo (`bandIds=3,0,1`, public domain) shows both, and where no plan says what lies there.
+- Ask the photo server for small tiles, several at a time. One large picture fails or takes minutes.
+- A colour that you read from a photo goes through `photo()` in `townLooks.ts`. Without it the walls come out nearly white.
+- Cut a tall building into the parts of the map (`building:part`), and give all parts one street level, or they stand at different heights.
+- A station plan can hold the same streets and houses as the town data. Take them out of one of the two, or the paving buries the streets.
+- Do not pave land steeper than about 0.28, or nearer than 12 m to the rail and 6 m to a bridge.
 
 **Runs**
 - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.

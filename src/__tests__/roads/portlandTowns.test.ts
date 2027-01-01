@@ -10,6 +10,10 @@ import { TOWNS as NORTH } from '../../world/boston/portland/towns/north'
 import { ROADS as NORTH_ROADS } from '../../world/boston/portland/towns/northRoads'
 import { TOWNS as WEST } from '../../world/boston/portland/towns/west'
 import { ROADS as WEST_ROADS } from '../../world/boston/portland/towns/westRoads'
+import LOTS from '../../world/boston/portland/cityLots.json'
+import HOUSES from '../../world/boston/portland/cityHouses.json'
+import { decodeCityHouses, type CityHouseRow } from '../../world/stations/cityHouses'
+import { decodeCityLots, decodeTrees, type CityLotRow } from '../../world/stations/cityLots'
 import { LegTowns, decodeTowns, type TownHouse } from '../../world/stations/LegTowns'
 import { decodeRoads, roadsBetween } from '../../world/stations/legRoads'
 import { HouseFootprints, legHousesNear, setLegHouses } from '../../world/stations/houseFootprints'
@@ -54,6 +58,20 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(faults.slice(0, 5)).toEqual([])
     const [from, to] = leg === 'coast' ? [185_000, 186_000] : leg === 'west' ? [-4_000, -3_000] : [20_000, 21_000], near = roadsBetween(all, from, to)
     expect(new Set(near)).toEqual(new Set(all.roads.filter(road => road.from < to && road.to >= from)))
+  })
+
+  it('fills the land over the Back Bay tunnel, with no tree or parked car inside a building', () => {
+    const same = (d: number) => d
+    const houses = decodeCityHouses(HOUSES.rows as unknown as CityHouseRow[], same), trees = decodeTrees(LOTS.trees.west)
+    const cars = decodeCityLots(LOTS.west as unknown as CityLotRow[], same).flatMap(lot => lot.cars ?? [])
+    expect(Math.max(...houses.filter(h => h.past > 1_890 && h.past < 2_850).map(h => h.high))).toBeGreaterThan(200)
+    const inside = (x: number, z: number) => houses.some(({ low, xs, zs }) => low === 0 && xs.reduce((odd, ax, i) => {
+      const j = (i + 1) % xs.length
+      return zs[i] > z !== zs[j] > z && x < ax + (xs[j] - ax) * (z - zs[i]) / (zs[j] - zs[i]) ? !odd : odd
+    }, false))
+    const faults = [trees, cars].map(list => list.filter((x, i) => i % 3 === 0 && inside(x, list[i + 1])).length)
+    expect(trees.length / 3).toBeGreaterThan(1_000)
+    expect(faults).toEqual([0, 0])
   })
 
   it('carries Memorial Drive over the Grand Junction on one continuous span', async () => {

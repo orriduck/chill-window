@@ -45,7 +45,7 @@ if (process.argv.includes('--fetch')) {
       renameSync(`${pbf}.part`, pbf)
     }
     buildings.push(join(raw, `${state}-buildings.osm.pbf`))
-    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'w/building', 'w/highway')
+    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'wr/building', 'w/highway')
   }
   const all = join(raw, 'buildings.osm.pbf'), config = join(raw, 'pieces.json')
   osmium('merge', '-O', '-o', all, ...buildings)
@@ -53,14 +53,15 @@ if (process.argv.includes('--fetch')) {
     const lats = piece.points.map(p => p.lat), lons = piece.points.map(p => p.lon), dy = (REACH_M + 50) / EARTH_M, dx = dy / Math.cos(lats[0] * Math.PI / 180)
     return { output: `${piece.leg}-${piece.i}.osm.pbf`, bbox: [Math.min(...lons) - dx, Math.min(...lats) - dy, Math.max(...lons) + dx, Math.max(...lats) + dy] }
   }) }))
-  osmium('extract', '-O', '-s', 'complete_ways', '-c', config, all)
+  osmium('extract', '-O', '-s', 'smart', '-c', config, all)
   for (const piece of pieces) {
     const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon,linestring', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
-    const ways = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way')
-    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
+    const shapes = lines.map(line => JSON.parse(line))
+    const roads = shapes.filter(f => f.properties['@type'] === 'way' && f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
     writeFileSync(file(piece).replace('.json', '.roads.json'), JSON.stringify(roads))
-    const elements = ways.filter(f => f.properties.building && f.geometry.type !== 'LineString').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
-      ({ id, tags, geometry: (type === 'MultiPolygon' ? coordinates[0][0] : coordinates[0]).map(([lon, lat]) => ({ lat, lon })) }))
+    // A house with a yard inside is a relation on the map: half of the row houses of Boston. Its id is negative here.
+    const elements = shapes.filter(f => f.properties.building && f.geometry.type !== 'LineString').flatMap(({ properties: { '@id': id, '@type': kind, ...tags }, geometry: { type, coordinates } }) =>
+      (type === 'MultiPolygon' ? coordinates : [coordinates]).map(([ring], part) => ({ id: kind === 'way' ? id : part ? `${-id}.${part}` : -id, tags, geometry: ring.map(([lon, lat]) => ({ lat, lon })) })))
     writeFileSync(file(piece), JSON.stringify({ elements }))
     console.log(piece.leg, piece.i, elements.length, 'buildings', roads.length, 'roads')
   }
@@ -172,8 +173,8 @@ const BESIDE_BED_M = 7, BESIDE_LEVEL_M = 30
 const OVER_COVER = [2_045, 2_849]
 /** Houses stand over the bed from the mouth at Dartmouth Street to the one at Dalton Street. */
 const HOUSES_OVER = [1_890, 2_838]
-/** Back Bay Station, 145 Dartmouth Street: the map has it as a stop only. Metres along and beside the line, turn, length, width, height, area, flags. */
-const STATION_HOUSES = { west: [[-1_980, -7.5, 0, 150, 42, 11.5, 6_300, buildingFlags({ building: 'civic', 'building:material': 'brick', 'roof:shape': 'flat' })]] }
+/** Buildings that stand in their real outlines (cityLots.mjs). */
+const OUTLINED = new Set(JSON.parse(readFileSync(join(OUT, '../cityHouses.json'), 'utf8')).ways)
 // Road-aware building clipping/shifting (ported from tools/station-refs/legtowns.py).
 const STREET_STEP_M = 1, STREET_CELL_M = 16, STREET_CLEAR_M = 0.3
 const TRIM_MOST = 0.35, TRIM_KEEP_M = 3, TRIMS = 12
@@ -584,7 +585,7 @@ mkdirSync(OUT, { recursive: true })
 const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf('--leg') + 1] : null
 for (const [leg, line] of Object.entries(legs)) {
   if (only && leg !== only) continue
-  const north = leg !== 'west', seen = new Set(), rows = [...STATION_HOUSES[leg] ?? []]
+  const north = leg !== 'west', seen = new Set(), rows = []
   let adjusted = 0
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
@@ -599,7 +600,7 @@ for (const [leg, line] of Object.entries(legs)) {
     const local = p => [(p.lon - lon0) * kx, (p.lat - lat0) * EARTH_M]
     const rail = piece.points.map(p => [...local(p), p.journey]), stations = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly).map(site => [...local({ lat: site.trackLat, lon: site.trackLon }), site.d, site.groundFit])
     for (const { id, tags = {}, geometry } of JSON.parse(readFileSync(file(piece))).elements) {
-      if (seen.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
+      if (seen.has(id) || OUTLINED.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
       const ring = geometry.slice(0, -1).map(local), b = box(ring)
       if (!b || SMALL.test(tags.building) && b.area < CAR_PARK_M2) continue
       const at = place(rail, b.x, b.y, north)
@@ -637,7 +638,9 @@ for (const [leg, line] of Object.entries(legs)) {
   if (process.argv.includes('--count')) { console.log([...byKm].sort((a, b) => a[0] - b[0]).map(([km, l]) => `${km}:${l.length}`).join(' ')); continue }
   const heightM = kept.some(row => row[5] > 255 * UNIT.heightM) ? UNIT.highM : UNIT.heightM
   const byte = (v, unit) => Math.max(1, Math.min(255, Math.round(v / unit)))
-  const steps = [], firstM = kept[0][0]
+  const steps = [], path = join(OUT, `${leg}.ts`)
+  // The grid of the last bake stays, so that a new house does not move the others by half a step.
+  const grid = existsSync(path) ? Number(readFileSync(path, 'utf8').match(/firstM: ([-\d.]+)/)[1]) : 0, firstM = grid + Math.floor((kept[0][0] - grid) / UNIT.alongM) * UNIT.alongM
   let last = 0
   const out = []
   for (const row of kept) {
@@ -651,6 +654,6 @@ for (const [leg, line] of Object.entries(legs)) {
     ...out.map(row => row ? byte(row[3], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[4], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[5], heightM) : 0)]).toString('base64')
   const flags = Buffer.from(out.map(row => row ? row[7] : 0)).toString('base64')
   const text = `// Generated by tools/station-refs/portland/towns.mjs. Buildings: © OpenStreetMap contributors, ODbL 1.0.\nexport const TOWNS = {\n  firstM: ${firstM.toFixed(2)}, alongM: ${UNIT.alongM}, sideM: ${UNIT.sideM}, sizeM: ${UNIT.sizeM}, heightM: ${heightM}, count: ${out.length},\n  flags: '${flags}',\n  data: '${data}'\n} as const\n`
-  writeFileSync(join(OUT, `${leg}.ts`), text)
+  writeFileSync(path, text)
   console.log(leg, (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
 }

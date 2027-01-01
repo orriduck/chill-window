@@ -1051,6 +1051,14 @@ export function setStationKitTreesFor(key: string, next: Float64Array | null): v
   recordBuiltUpChange(key)
 }
 
+const legTreesMap = new Map<string, Float64Array>()
+/** The same for the mapped trees of a city beside an open line. They stand on both arms of a branch. */
+export function setLegTreesFor(key: string, next: Float64Array | null): void {
+  if (next?.length) legTreesMap.set(key, next)
+  else legTreesMap.delete(key)
+}
+export const legTrees = (): Iterable<Float64Array> => legTreesMap.values()
+
 export function stationKitTrees(): Float64Array | null {
   if (mergedKitTreesDirty) {
     mergedKitTreesDirty = false
