@@ -390,7 +390,16 @@ interface CrossingSeg {
   water: boolean
 }
 
+interface WallOpening {
+  /** Fractions along the exposed wall and highest pavement underneath. */
+  from: number
+  to: number
+  y: number
+}
+
 export interface RoadTileLayout {
+  /** Width to cross before a minor arm reaches the middle of a wider street. */
+  mouthHalfM?(road: TownRoad, point: TownRoad['points'][number]): number
   prepareSurfaces?(river: Parameters<typeof layStreet>[4], onBed: OnBed | undefined): Steps
   /** Whether this point of a street is its end or shared with another one: all streets have one height there. */
   isJoint(point: TownRoad['points'][number]): boolean
@@ -412,10 +421,10 @@ export interface RoadTileLayout {
   isSharedBridgeEdge(road: TownRoad, x: number, z: number, ox: number, oz: number, y: number): boolean
   /** True when a grounded retaining-wall edge faces across the mouth of a joining level/under crossing road. */
   isCrossingMouth?(x: number, z: number, ox: number, oz: number): boolean
-  /** True when a grounded retaining-wall segment crosses through a level/under crossing carriageway. */
-  blocksCrossing?(x0: number, z0: number, x1: number, z1: number, footY: number, topY: number): boolean
-  /** True when a grounded retaining-wall segment intersects another laid town road's carriageway pavement. */
-  blocksRoad?(road: TownRoad, x0: number, z0: number, x1: number, z1: number, footY: number, topY: number, lay: (r: TownRoad) => LaidStreet): boolean
+  /** Highest crossing pavement intersected by this wall, or -Infinity. */
+  crossingFloor?(x0: number, z0: number, x1: number, z1: number, footY: number, topY: number): number
+  /** Actual intervals occupied by other road surfaces, including tracks and access paths. */
+  wallOpenings?(road: TownRoad | null, x0: number, z0: number, x1: number, z1: number, footY: number, topY: number, lay: (r: TownRoad) => LaidStreet): WallOpening[]
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
@@ -456,6 +465,28 @@ function segIntersectXZ(ax: number, az: number, bx: number, bz: number, cx: numb
   const u = (qX * rZ - qZ * rX) / det
   if (t < 0 || t > 1 || u < 0 || u > 1) return null
   return { t, u, x: ax + rX * t, z: az + rZ * t }
+}
+
+/** Clip a wall segment to a pavement triangle in plan. The three
+ * barycentric weights must stay nonnegative over the surviving interval. */
+function wallOverlap(x0: number, z0: number, x1: number, z1: number, tri: RoadSurfaceTriangle): WallOpening | null {
+  const [a, b, c] = tri
+  const det = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
+  if (Math.abs(det) < 1e-8) return null
+  let from = 0, to = 1, y0 = 0, y1 = 0
+  for (let i = 0; i < 3; i++) {
+    const p = tri[(i + 1) % 3], q = tri[(i + 2) % 3]
+    const dx = q[0] - p[0], dz = q[2] - p[2]
+    const u = (dx * (z0 - p[2]) - dz * (x0 - p[0])) / det
+    const v = (dx * (z1 - p[2]) - dz * (x1 - p[0])) / det
+    if (u < 0 && v < 0) return null
+    if (u < 0) from = Math.max(from, u / (u - v))
+    if (v < 0) to = Math.min(to, u / (u - v))
+    if (from >= to) return null
+    y0 += u * tri[i][1]
+    y1 += v * tri[i][1]
+  }
+  return { from, to, y: y0 + (y1 - y0) * (y1 > y0 ? to : from) }
 }
 
 function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists: readonly number[], x: number, z: number): { dist: number; along: number; qx: number; qz: number } {
@@ -543,7 +574,7 @@ export function prepareRoadTileLayout(
     minZ: number
     maxZ: number
   }
-  const infos: RoadInfo[] = []
+  const infos: RoadInfo[] = [], wallRoads: RoadInfo[] = []
   const cellM = 4
   const grid = new Map<string, number[]>()
   const clusters: { x: number; z: number; arms: { info: RoadInfo; atEnd: boolean }[] }[] = []
@@ -581,8 +612,8 @@ export function prepareRoadTileLayout(
 
   let hasExplicitBridge = false
   for (const road of roads) {
-    if (road.cls > 9 || road.points.length < 2) continue
-    if (road.bridge) hasExplicitBridge = true
+    if (road.points.length < 2) continue
+    if (road.cls <= 9 && road.bridge) hasExplicitBridge = true
     const pts = road.points.map(([past, side]) => world(past, side))
     const dists = [0]
     let minX = pts[0].x, maxX = pts[0].x, minZ = pts[0].z, maxZ = pts[0].z
@@ -606,6 +637,10 @@ export function prepareRoadTileLayout(
       startCl: -1, endCl: -1,
       minX, maxX, minZ, maxZ
     }
+    // Unpainted tracks need a notch in a retaining wall too, but must not
+    // influence carriageway widths, deck promotion or highway clustering.
+    wallRoads.push(info)
+    if (road.cls > 9) continue
     info.startCl = addToCluster(pts[0], info, false)
     info.endCl = addToCluster(pts[pts.length - 1], info, true)
     infos.push(info)
@@ -1162,7 +1197,8 @@ export function prepareRoadTileLayout(
       }
       return false
     },
-    blocksCrossing(x0, z0, x1, z1, footY, topY) {
+    crossingFloor(x0, z0, x1, z1, footY, topY) {
+      let floor = -Infinity
       const wMinX = Math.min(x0, x1), wMaxX = Math.max(x0, x1)
       const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
       const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5
@@ -1172,7 +1208,7 @@ export function prepareRoadTileLayout(
           const hit = segIntersectXZ(x0, z0, x1, z1, s.ax, s.az, s.bx, s.bz)
           if (hit) {
             const cy = s.yA + (s.yB - s.yA) * hit.u
-            if (footY < cy + 0.5 && topY > cy - 0.1) return true
+            if (footY < cy + 0.5 && topY > cy - 0.1) floor = Math.max(floor, cy)
             continue
           }
           const dx = s.bx - s.ax, dz = s.bz - s.az, len2 = dx * dx + dz * dz || 1
@@ -1181,25 +1217,25 @@ export function prepareRoadTileLayout(
             const u = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / len2))
             if (Math.hypot(px - (s.ax + dx * u), pz - (s.az + dz * u)) <= reach) {
               const cy = s.yA + (s.yB - s.yA) * u
-              if (footY < cy + 0.5 && topY > cy - 0.1) return true
+              if (footY < cy + 0.5 && topY > cy - 0.1) floor = Math.max(floor, cy)
             }
           }
         }
       }
-      return false
+      return floor
     },
-    blocksRoad(road, x0, z0, x1, z1, footY, topY, lay) {
+    mouthHalfM(road, point) {
+      let half = 0
+      for (const { road: other } of atPoint.get(pointKey(point)) ?? []) {
+        if (other.cls <= 5 && other.halfM > road.halfM && !bridges.has(other)) half = Math.max(half, other.halfM)
+      }
+      return half
+    },
+    wallOpenings(road, x0, z0, x1, z1, footY, topY, lay) {
       const wMinX = Math.min(x0, x1), wMaxX = Math.max(x0, x1)
       const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
-      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5
-      const probes: readonly (readonly [number, number])[] = [[x0, z0], [mx, mz], [x1, z1]]
-      const inTriXZ = (px: number, pz: number, ax: number, az: number, bx: number, bz: number, cx: number, cz: number): boolean => {
-        const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz)
-        const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz)
-        const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az)
-        return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
-      }
-      for (const inf of infos) {
+      const cuts: WallOpening[] = []
+      for (const inf of wallRoads) {
         if (inf.road === road) continue
         const wp = widths.get(inf.road)
         const maxH = wp ? Math.max(wp.leftMid, wp.rightMid, inf.road.halfM) : inf.road.halfM
@@ -1217,34 +1253,22 @@ export function prepareRoadTileLayout(
           const arx = a.x - a.lx * a.halfR, arz = a.z - a.lz * a.halfR
           const blx = b.x + b.lx * b.halfL, blz = b.z + b.lz * b.halfL
           const brx = b.x - b.lx * b.halfR, brz = b.z - b.lz * b.halfR
-          let hitU: number | null = null
-          const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1
-          for (const [px, pz] of probes) {
-            if (inTriXZ(px, pz, alx, alz, arx, arz, brx, brz) || inTriXZ(px, pz, alx, alz, brx, brz, blx, blz)) {
-              hitU = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / len2))
-              break
-            }
+          // Clip against the same diagonal and crossfall used for the asphalt.
+          // A midpoint probe can miss both edges of a narrow skew approach.
+          const al = [alx, a.left + a.crown + liftOther, alz] as const
+          const ar = [arx, a.right + a.crown + liftOther, arz] as const
+          const bl = [blx, b.left + b.crown + liftOther, blz] as const
+          const br = [brx, b.right + b.crown + liftOther, brz] as const
+          for (const tri of [[al, ar, br], [al, br, bl]]) {
+            const cut = wallOverlap(x0, z0, x1, z1, tri)
+            // Adjacent carriageways often share the same outer edge. Only
+            // an access path may land a little above the low-side shoulder.
+            const ceiling = inf.road.cls > 9 ? topY + 0.5 : topY - 0.08
+            if (cut && cut.y > footY - 0.05 && cut.y < ceiling) cuts.push(cut)
           }
-          if (hitU === null) {
-            const edges: readonly (readonly [number, number, number, number])[] = [
-              [alx, alz, blx, blz], [arx, arz, brx, brz], [alx, alz, arx, arz], [blx, blz, brx, brz],
-            ]
-            for (const [ea, eb, ec, ed] of edges) {
-              const hit = segIntersectXZ(x0, z0, x1, z1, ea, eb, ec, ed)
-              if (hit) {
-                hitU = Math.max(0, Math.min(1, ((hit.x - a.x) * dx + (hit.z - a.z) * dz) / len2))
-                break
-              }
-            }
-          }
-          if (hitU === null) continue
-          const yA = (a.left + a.right) * 0.5 + a.crown + liftOther
-          const yB = (b.left + b.right) * 0.5 + b.crown + liftOther
-          const cy = yA + (yB - yA) * hitU
-          if (cy > footY - 0.05 && cy < topY - 0.08) return true
         }
       }
-      return false
+      return cuts
     },
     deckAt(road, dist) {
       const p = bridges.get(road)
@@ -1734,6 +1758,35 @@ export function streetWall(acc: Acc, a: readonly number[], b: readonly number[],
   orientTri(acc, v[0], v[2], v[3], [ox, 0, oz])
 }
 
+/** Retain both wings of a partly obstructed edge. Keep the coping exactly
+ * on the asphalt vertices, stopping it with the wall at each opening. */
+function retainingWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number, cuts: WallOpening[], cls: number, colour?: number): void {
+  const mix = (x: number, y: number, t: number) => x + (y - x) * t
+  const point = (t: number) => a.map((v, i) => mix(v, b[i], t))
+  const length = Math.hypot(b[0] - a[0], b[2] - a[2])
+  const wing = (start: number, end: number) => {
+    if ((end - start) * length < 0.05) return
+    const p = point(start), q = point(end), bottomP = mix(footA, footB, start), bottomQ = mix(footA, footB, end)
+    if (cls <= 5 && Math.min(p[1] - bottomP, q[1] - bottomQ) > STREET_WALL_FOOT_M + 1) {
+      // A flush precast coping band. Its lower seam shares both endpoints
+      // with the stone face, even where the next panel changes direction.
+      const cap = (v: number[], down: number) => pushVert(acc, v[0], v[1] - down, v[2], ox, 0, oz, DECK_CAP_COLOUR, SURF_PLAIN)
+      const v = [cap(p, 0), cap(q, 0), cap(q, 0.22), cap(p, 0.22)]
+      orientTri(acc, v[0], v[1], v[2], [ox, 0, oz])
+      orientTri(acc, v[0], v[2], v[3], [ox, 0, oz])
+      p[1] -= 0.22
+      q[1] -= 0.22
+    }
+    streetWall(acc, p, q, bottomP, bottomQ, mix(alongA, alongB, start), mix(alongA, alongB, end), ox, oz, colour)
+  }
+  let done = 0
+  for (const cut of cuts.sort((p, q) => p.from - q.from)) {
+    wing(done, cut.from)
+    done = Math.max(done, cut.to)
+  }
+  wing(done, 1)
+}
+
 interface Sample {
   x: number
   z: number
@@ -2053,6 +2106,34 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   for (let i = 0; i < samples.length; i++) {
     if (samples[i] && samples[i]!.deck === null && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
   }
+  // An access track joins the near edge of the main road, not just its
+  // centre node. Ease the last climb back to the next fixed sample without
+  // moving a surveyed joint, deck end, rail crossing or the main road.
+  if (road.cls > 9 && !road.bridge && layout?.mouthHalfM) for (const step of [1, -1]) {
+    const end = step === 1 ? 0 : samples.length - 1, tip = samples[end]
+    const half = layout.mouthHalfM(road, step === 1 ? road.points[0] : road.points.at(-1)!)
+    if (!half || !tip || tip.deck !== null || layout.keepsLand(tip.x, tip.z)) continue
+    const level = (r: Sample) => (r.left + r.right) / 2 + r.crown
+    let last = end
+    for (let j = end + step; samples[j]; j += step) {
+      const r = samples[j]!
+      last = j
+      const pin = pins.indexOf(j)
+      if (r.deck !== null || layout.keepsLand(r.x, r.z) || (pin >= 0 && layout.isJoint(road.points[pin])) || Math.abs(r.along - tip.along) > NOTCH_REACH_M) break
+    }
+    const tail = samples[last]!, run = Math.abs(tail.along - tip.along)
+    const reach = half + road.halfM
+    const rise = level(tip) - level(tail)
+    if (run <= reach || rise <= run * STREET_GRADE || rise > (run - reach) * CLIFF_GRADE) continue
+    // Follow the downhill crossfall to the inside edge of the turning
+    // track so the unpaved surface does not run over the traffic lanes.
+    const rim = level(tip) - (half - road.halfM) * STREET_FALL
+    for (let j = end + step; j !== last; j += step) {
+      const r = samples[j]!, d = Math.abs(r.along - tip.along)
+      const y = rim + (level(tail) - rim) * Math.max(0, d - reach) / (run - reach)
+      r.crown += Math.max(0, Math.min(y - level(r), NOTCH_RAISE_M + r.groundY - level(r)))
+    }
+  }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   const laid = { samples, bored, totalLen, pins }
   layout?.laid.set(road, laid)
@@ -2088,7 +2169,12 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   if (furniture && layout?.isDeadEndService(road)) return
   const laid = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
   const { bored, totalLen } = laid, samples = pavementRows(road, laid, layout)
+  const lay = (r: TownRoad) => layStreet(r, world, ground, dryM, river, layout, onBed)
   const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls
+  // Only span a gap between two openings if the entire gap stays high.
+  // Keep the pending edges as indices into the existing asphalt batch.
+  const pending: [number, number, number, number][] = []
+  let spanning = false
   let before: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
@@ -2098,7 +2184,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   }
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]
-    if (!s) { before = null; if (wantHw) flushHw(); continue }
+    if (!s) { before = null; spanning = false; pending.length = 0; if (wantHw) flushHw(); continue }
     const ly = s.left + s.crown + lift - anchor.y
     const ry = s.right + s.crown + lift - anchor.y
     const lx = s.x + s.lx * s.halfL - anchor.x, lz = s.z + s.lz * s.halfL - anchor.z
@@ -2115,21 +2201,44 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
       const prev = samples[i - 1]!
-      if (!s.elevated && !prev.elevated) for (const k of [0, 1] as const) {
+      const lowEdge = Math.min(ly, ry, acc.pos[before[0] * 3 + 1], acc.pos[before[1] * 3 + 1]) + anchor.y
+      const retained = !s.elevated && !prev.elevated
+      let opening = false, clear = true
+      if (retained) for (const k of [0, 1] as const) {
         const [y0, y1] = k === 0 ? [prev.left, s.left] : [prev.right, s.right], sign = k === 0 ? 1 : -1
-        if (Math.max(y0 - prev.feet[k], y1 - s.feet[k]) < STREET_WALL_FROM_M) continue
+        if (Math.max(y0 + prev.crown - prev.feet[k], y1 + s.crown - s.feet[k]) < STREET_WALL_FROM_M) continue
         const hPrev = k === 0 ? prev.halfL : prev.halfR
         const hCur = k === 0 ? s.halfL : s.halfR
         const x0 = prev.x + prev.lx * hPrev * sign, z0 = prev.z + prev.lz * hPrev * sign
         const x1 = s.x + s.lx * hCur * sign, z1 = s.z + s.lz * hCur * sign
         const ex = (x0 + x1) * 0.5, ez = (z0 + z1) * 0.5
-        if (layout?.isCrossingMouth?.(ex, ez, s.lx * sign, s.lz * sign)) continue
         const footMin = Math.min(prev.feet[k], s.feet[k]) - STREET_WALL_FOOT_M
-        const topMax = Math.max(y0, y1) + s.crown + lift
-        if (layout?.blocksCrossing?.(x0, z0, x1, z1, footMin, topMax)) continue
-        if (layout?.blocksRoad?.(road, x0, z0, x1, z1, footMin, topMax, (r) => layStreet(r, world, ground, dryM, river, layout, onBed))) continue
+        const topMax = Math.max(y0 + prev.crown, y1 + s.crown) + lift
+        const floor = layout?.crossingFloor?.(x0, z0, x1, z1, footMin, topMax) ?? -Infinity
+        const cuts = layout?.wallOpenings?.(road, x0, z0, x1, z1, footMin, topMax, lay) ?? []
+        const highest = cuts.reduce((y, c) => Math.max(y, c.y), floor)
+        // Suppressing a wall must not leave bare asphalt over a lower street.
+        // Only use a full-depth slab where four metres stay clear below it.
+        if (Number.isFinite(highest) && lowEdge - highest >= 4 + DECK_THICK_M) {
+          deckSide(acc, before[k], pair[k], before[1 - k], true)
+          opening = true
+          continue
+        }
+        if (Number.isFinite(highest)) clear = false
+        if (Number.isFinite(floor) || layout?.isCrossingMouth?.(ex, ez, s.lx * sign, s.lz * sign)) continue
         const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
-        streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, road.wallColour)
+        retainingWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, cuts, road.cls, road.wallColour)
+      }
+      if (opening && clear) {
+        for (const edge of pending) deckSoffit(acc, ...edge)
+        pending.length = 0
+        deckSoffit(acc, before[0], before[1], pair[1], pair[0])
+        spanning = true
+      } else if (spanning && retained && clear && lowEdge - Math.max(prev.groundY, s.groundY) >= 4 + DECK_THICK_M) {
+        pending.push([before[0], before[1], pair[1], pair[0]])
+      } else {
+        spanning = false
+        pending.length = 0
       }
       if (s.elevated || prev.elevated) {
         deckSoffit(acc, before[0], before[1], pair[1], pair[0])
@@ -2208,7 +2317,13 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
           { x: (ring[1].x + ring[2].x) * 0.5, z: (ring[1].z + ring[2].z) * 0.5 },
           ...ring
         ]
-        return probes.every((p) => layout.clearForPier(road, p.x, p.z, deckY))
+        if (!probes.every((p) => layout.clearForPier(road, p.x, p.z, deckY))) return false
+        // A skew road may cut between two corner probes of a wide abutment.
+        return ring.every((p, j) => {
+          const q = ring[(j + 1) % ring.length]
+          return !layout.wallOpenings?.(road, p.x, p.z, q.x, q.z, -Infinity, deckY - DECK_THICK_M, lay).length
+            && !Number.isFinite(layout.crossingFloor?.(p.x, p.z, q.x, q.z, -Infinity, deckY - DECK_THICK_M))
+        })
       }
       if ((a > 0 || !bridgeProfile.startBridgeConn) && abutClear(abutStart, -1)) {
         emitAbutment(acc, abutStart, -1, ground, anchor)
@@ -2312,7 +2427,9 @@ function emitApronPolygon(
   skipCrown = false,
   armEntries?: readonly { x: number; z: number; dx: number; dz: number }[],
   fillM = BRIDGE_DRY_ELEV_MIN_M,
-  wallColour = STREET_WALL_COLOUR
+  wallColour = STREET_WALL_COLOUR,
+  layout?: RoadTileLayout,
+  lay?: (road: TownRoad) => LaidStreet
 ): void {
   if (hull.length < 3) return
   let cx = 0, cz = 0
@@ -2370,7 +2487,11 @@ function emitApronPolygon(
         if (Math.max(ys[i] - gA, ys[j] - gB) < STREET_WALL_FROM_M) { alongAccum += edgeLen; continue }
         const pA = [a.x - anchor.x, ys[i] + lift - anchor.y, a.z - anchor.z] as const
         const pB = [b.x - anchor.x, ys[j] + lift - anchor.y, b.z - anchor.z] as const
-        streetWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz, wallColour)
+        const foot = Math.min(gA, gB) - STREET_WALL_FOOT_M, top = Math.max(ys[i], ys[j]) + lift
+        if (!Number.isFinite(layout?.crossingFloor?.(a.x, a.z, b.x, b.z, foot, top))) {
+          const cuts = lay && layout?.wallOpenings?.(null, a.x, a.z, b.x, b.z, foot, top, lay)
+          retainingWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz, cuts ?? [], cls, wallColour)
+        }
         alongAccum += edgeLen
       }
     }
@@ -2701,7 +2822,7 @@ export function buildTownRoadJunctions(
       })
       const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge) && !onRetainedSlope
       const armEntries = c.arms.map((a) => ({ x: a.pts[0].x, z: a.pts[0].z, dx: a.dx, dz: a.dz }))
-      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms), c.arms.find((a) => a.road.wallColour !== undefined)?.road.wallColour)
+      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms), c.arms.find((a) => a.road.wallColour !== undefined)?.road.wallColour, layout, r => layStreet(r, world, ground, dryM, river, layout))
     }
   }
 
