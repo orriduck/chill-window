@@ -90,7 +90,7 @@ export function windowSeatReflection(shared: TrainSharedUniforms, seats: WindowS
     const light = mix(upholstery, headrest, shape.y).mul(shape.x.max(shape.y)).mul(0.75)
     // Two glass-air faces (n ~= 1.5), capped to keep the view clear.
     const face = pow(float(1).sub(facing), 5).mul(0.96).add(0.04).toVar()
-    const strength = mix(shared.uInteriorGlow.mul(0.65), float(0.12), shared.uDaylight.clamp(0, 1))
+    const strength = mix(shared.uInteriorGlow.mul(0.5), float(0.12), shared.uDaylight.clamp(0, 1))
     return light.mul(face.mul(2).div(face.add(1)).min(0.14)).mul(strength).mul(shared.uIsInteriorView)
   })()
 }
