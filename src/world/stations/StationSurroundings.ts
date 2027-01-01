@@ -91,7 +91,8 @@ import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTr
 import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
 import { sidingDeckAt } from '../crossings'
-import { onLangstrasseRoof } from './langstrasse'
+import { LANGSTRASSE, LANGSTRASSE_ROOF, onLangstrasseRoof } from './langstrasse'
+import { CSM_SHADOW_ONLY_LAYER } from '../../atmosphere/RailCSMShadowNode'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import {
@@ -1565,6 +1566,22 @@ export class StationSurroundingsSystem {
         kit.ringStats[ring].meshes++
       }
       kit.bakedRoot.add(mesh)
+    }
+    if (kit.id === 'zurich-hb') {
+      // Baked streets receive shadows but do not cast them. Only the slab
+      // above this road needs to enter the shadow maps, not the whole yard.
+      const [a, l] = LANGSTRASSE[1], [b, r] = LANGSTRASSE[2]
+      const slab = new THREE.BoxGeometry(r - l, LANGSTRASSE_ROOF + 1.2, 13)
+      slab.applyMatrix4(new THREE.Matrix4().makeShear(0, (b - a) / (r - l), 0, 0, 0, 0))
+      slab.translate((l + r) / 2, (LANGSTRASSE_ROOF - 1.2) / 2, (a + b) / 2)
+      const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
+      slab.addEventListener('dispose', () => mat.dispose())
+      const shade = new THREE.Mesh(slab, mat)
+      shade.name = 'LangstrasseRoofShadow'
+      shade.layers.set(CSM_SHADOW_ONLY_LAYER)
+      shade.castShadow = true
+      kit.ringMeshes.roads.push(shade)
+      kit.bakedRoot.add(shade)
     }
     if (data.bakedBuildings) {
       for (const r of RING_IDS) {
