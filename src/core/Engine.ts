@@ -4591,7 +4591,7 @@ export class Engine {
       },
       getSurfacesForTest: async (grid) => {
         const { surfacesBelow } = await import('./surfacesForTest')
-        return surfacesBelow(this.scene, [this.consist.group, this.passingTrain.group], grid)
+        return surfacesBelow(this.scene, [this.consist.group, this.passingTrain.group], grid, this.spline.originOffset)
       },
       captureClassMaskForTest: async (only) => {
         const { renderClassMask } = await import('./frameClassMask')

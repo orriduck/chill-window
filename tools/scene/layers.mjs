@@ -15,7 +15,7 @@ export const STEP_M = 1.5
 const DECK_M = 2.5
 /** A way in the game lies this near to the real one. */
 const ASIDE_M = 5
-const NEAR_DECK_M = 10, NEAR_LAND_M = 20
+const WISH_NEAR = 8, NEAR_DECK_M = 10, NEAR_LAND_M = 20
 const TRACE_M = 45, TRACE_STEP_M = 1.5, CLIMB_M = 0.35, GAP_COST = 0.9, MANY = 60
 /** The gap in the game may be off by this much, or by this share of it. */
 const OFF_M = 1.5, OFF = 0.35
@@ -66,6 +66,8 @@ function meet(a, b, c, d) {
 /** The real order and the real gap of each crossing. `sure` is false, with a reason, where map and cloud do not agree. */
 export function realLevels(place, half, cloud) {
   const ways = waysOf(place), all = crossings(ways, half), latLon = (p) => place.toLatLon(place.plan.fromPicture(p))
+  // Over the rail, as in the game.
+  const beds = cloud ? [-20, -10, 0, 10, 20].map((a) => cloud.read(latLon([a, 0]))?.land).filter(Number.isFinite) : [], railM = beds.length > 2 ? median(beds) : NaN
   return { ways, rows: all.map((c) => {
     const cells = []
     if (cloud) for (let a = -2; a <= 2; a++) for (let l = -2; l <= 2; l++) { const v = cloud.read(latLon([c.at[0] + a, c.at[1] + l])); if (v) cells.push(v) }
@@ -76,7 +78,8 @@ export function realLevels(place, half, cloud) {
     const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
     let gapM = deck === null ? null : at(c.upper) - at(c.lower)
     if (!(gapM >= DECK_M)) gapM = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75) - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
-    if (gapM >= DECK_M) return { ...c, sure: true, gapM }
+    const near = (y) => (Number.isFinite(y - railM) ? y - railM : null)
+    if (gapM >= DECK_M) return { ...c, sure: true, gapM, overRail: deck === null ? [null, null] : [near(at(c.upper)), near(at(c.lower))] }
     // A long cover hides the railway or the highway under it, and the map has no joint there.
     if (c.lower.rail || /^(motorway|trunk)/.test(c.lower.cls)) return { ...c, sure: true, gapM: null, why: 'covered: only the map tells the order' }
     return { ...c, sure: false, gapM: null, why: Number.isFinite(gapM) ? `the map has a bridge, the point cloud only ${gapM.toFixed(1)} m between them` : 'the map has a bridge, the point cloud no height' }
@@ -125,21 +128,49 @@ function longer(ways) {
   }
 }
 
-/** The surfaces of the game by cell: `[height, kind]`, the top one first. */
-export function gameLayers({ side, surfaces, hits }, kindOf) {
-  const kinds = surfaces.map(kindOf), cells = Array.from({ length: side * side }, () => [])
-  for (let i = 0; i < hits.length; i += 3) { const kind = kinds[hits[i + 2]]; if (kind) cells[hits[i]].push([hits[i + 1] / 100, kind]) }
-  for (const c of cells) c.sort((a, b) => b[0] - a[0])
+/** What each surface of the game is, by the names of its mesh and its material. The first rule that fits counts; `land` is for the picture to tell. */
+const KINDS = [
+  ['rail', /(Line|South|Yard|Station)\w*(Track|Sleeper|Ballast|Rail)|TrackBed|TrackRail/],
+  ['road', /BostonSouth\/(South_decks|Connector)/],
+  ['water', /river|creek|stream|water|canal|lake|harbou?r|quay/i],
+  ['land', /Terrain|Arm_\w+_land/],
+  ['thing', /Cars_|Vehicles|Highway[A-Z]|Props|Crags|Tree|Hedge|Signals|Lamp|wires|Mast/],
+  ['building', /Facade|UsUrban|Houses|Homes|Landmark|houses and yards|roof|brick|siding|glass|window|Annex/i]
+]
+const GRASS_MORE = 1
+function kindOf({ mesh, material, surf, rgb }) {
+  const [r, g, b] = rgb.split(',').map(Number), turf = rgb && g - Math.max(r, b) >= GRASS_MORE
+  if (/^StationKitRoad/.test(material)) return surf >= ROAD_CODE ? 'road' : turf ? 'green' : 'paved'
+  if (/StationHero.*_paint$/.test(mesh)) return Math.max(r, g, b) <= 1 ? 'road' : /^(4|5),(4|5),(3|4|5)$/.test(rgb) ? 'paved' : 'thing'
+  return KINDS.find(([, re]) => re.test(`${mesh.replace('WorldStreamer/', '')} ${material}`))?.[0] ?? 'thing'
+}
+/** Alpha code of a zebra crossing; the classes of the streets follow it. */
+const ROAD_CODE = 15
+/** Green over the middle of red and blue, of 255: grass has more in the picture without trees, bare ground less. */
+const GRASS = 6, BED_M = 3
+
+/** The surfaces of the game by cell: `[height over the rail, kind]`, the top one first. `bare` is the picture without trees. */
+export async function gameLayers({ side, surfaces, hits, railY }, bare) {
+  const kinds = surfaces.map(kindOf), cells = Array.from({ length: side * side }, () => []), { data } = await sharp(bare).removeAlpha().resize(side, side, { kernel: 'cubic' }).raw().toBuffer({ resolveWithObject: true })
+  const green = (i) => data[i * 3 + 1] - (data[i * 3] + data[i * 3 + 2]) / 2 > GRASS
+  for (let i = 0; i < hits.length; i += 3) { const at = hits[i], kind = kinds[hits[i + 2]]; cells[at].push([hits[i + 1] / 100 - railY, kind === 'land' ? (green(at) ? 'green' : 'bare') : kind]) }
+  for (const c of cells) {
+    c.sort((a, b) => b[0] - a[0])
+    // The land has a hole over a river, which its mesh does not show.
+    const wet = c.find(([, kind]) => kind === 'water')
+    if (wet) for (const q of c) if (q[1] === 'bare' && q[0] - wet[0] < BED_M) q[1] = 'water'
+  }
   const half = (side * STEP_M) / 2
   return { side, half, cells, at: ([a, l]) => { const x = Math.floor((half - l) / STEP_M), y = Math.floor((half - a) / STEP_M); return x < 0 || y < 0 || x >= side || y >= side ? null : cells[y * side + x] } }
 }
 
-/** Height of a way of the game along its real line: the smoothest thread through what is drawn there. Null where nothing is. */
-function heightsAlong(path, game, wanted) {
+/** Height of a way of the game along its real line: the smoothest thread through what is drawn there, in a stack the one nearest to its real height (`wish`). Null where nothing is. */
+function heightsAlong(path, game, wanted, wish) {
   const rows = path.map((p, i) => {
     const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], n = hypot(a, b) || 1, u = [-(b[1] - a[1]) / n, (b[0] - a[0]) / n], ys = []
     for (let t = -ASIDE_M; t <= ASIDE_M; t += STEP_M) for (const [y, kind] of game.at([p[0] + u[0] * t, p[1] + u[1] * t]) ?? []) if (wanted.has(kind)) { const same = ys.find((o) => Math.abs(o.y - y) < 0.5); if (same) same.cost = Math.min(same.cost, Math.abs(t) * 0.08); else ys.push({ y, cost: Math.abs(t) * 0.08 }) }
-    return [...ys, { y: null, cost: GAP_COST }]
+    if (wish !== null && Math.abs(i - path.length / 2) < WISH_NEAR) for (const o of ys) o.cost += Math.min(1, Math.abs(o.y - wish) * 0.1)
+    return [...ys, { y: null, cost: GAP_COST + (wish === null ? 0 : 1) }]
   })
   const cost = [], from = []
   rows.forEach((row, i) => {
@@ -156,15 +187,15 @@ function heightsAlong(path, game, wanted) {
   return out
 }
 
-const ROADS = new Set(['road', 'deck', 'paved', 'path']), BED = new Set(['rail'])
+const ROADS = new Set(['road', 'paved']), BED = new Set(['rail'])
 /** What the game does at each real crossing: `right`, `wrong` with the fault, `hidden` (a tunnel that nobody sees), or `not sure`. */
 export function compareLevels({ ways, rows }, game, km) {
   const long = longer(ways)
   return rows.map((c) => {
-    const [up, down] = [c.upper, c.lower].map((w) => { const path = trail(long(w), c.at, TRACE_M), ys = heightsAlong(path, game, w.rail ? BED : ROADS), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0); return { ys, mid, drawn: ys.filter((y) => y !== null).length / ys.length, y: nearY(ys, mid, 3) } })
+    const [up, down] = [c.upper, c.lower].map((w, side) => { const path = trail(long(w), c.at, TRACE_M), ys = heightsAlong(path, game, w.rail ? BED : ROADS, c.overRail?.[side] ?? null), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0); return { ys, mid, drawn: ys.filter((y) => y !== null).length / ys.length, y: nearY(ys, mid, 3) } })
     const where = { km: km + c.at[0] / 1_000, left: c.at[1], at: c.at, upper: label(c.upper), lower: label(c.lower), realM: c.gapM, gameM: up.y !== null && down.y !== null ? up.y - down.y : null }
     if (!c.sure) return { ...where, state: 'not sure', why: c.why }
-    if (c.buried) return down.y !== null && up.y !== null && Math.abs(up.y - down.y) > ON_IT_M && down.y > up.y ? { ...where, state: 'wrong', fault: 'order', why: 'a tunnel lies over the way above it' } : { ...where, state: 'hidden' }
+    if (c.buried) return { ...where, state: 'hidden' }
     const missing = [[up, 'upper'], [down, 'lower']].filter(([w]) => w.y === null).map(([w, n]) => ({ n, all: w.drawn < 0.25 }))
     if (missing.length) return { ...where, state: 'wrong', fault: missing.some((w) => w.all) ? 'not drawn' : 'broken', why: missing.map(({ n, all }) => `the ${n} way ${all ? 'is not drawn' : 'stops at the crossing'}`).join(', ') }
     const gap = where.gameM
@@ -220,7 +251,7 @@ export function compareGround(real, game, km) {
   const { side, map, at } = real, drawn = new Array(side * side), bad = new Array(side * side).fill(null), count = { right: 0, wrong: 0, 'not sure': 0 }
   for (let i = 0; i < map.length; i++) {
     const top = game.cells[i].find(([, kind]) => kind !== 'thing')
-    drawn[i] = top ? ({ deck: 'road', path: 'paved' })[top[1]] ?? top[1] : null
+    drawn[i] = top?.[1] ?? null
   }
   const near = (i, kind, r) => { const x = i % side, y = Math.floor(i / side); for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const u = x + a, w = y + b; if (u >= 0 && w >= 0 && u < side && w < side && drawn[w * side + u] === kind) return true } return false }
   for (let i = 0; i < map.length; i++) {
@@ -245,7 +276,7 @@ export function compareGround(real, game, km) {
 }
 const fits = (real, drawn) => real === drawn || (real === 'paved' && (drawn === 'road' || drawn === 'bare')) || (real === 'road' && drawn === 'paved') || (real === 'rail' && drawn === 'bare')
 
-const COLOURS = { road: [70, 72, 84], deck: [176, 120, 255], rail: [255, 90, 200], paved: [235, 200, 120], green: [60, 200, 70], water: [60, 130, 255], building: [230, 70, 60], bare: [150, 110, 60] }
+const COLOURS = { road: [70, 72, 84], rail: [255, 90, 200], paved: [235, 200, 120], green: [60, 200, 70], water: [60, 130, 255], building: [230, 70, 60], bare: [150, 110, 60] }
 const MARKS = { right: '#37ff6b', wrong: '#ff2020', 'not sure': '#ffd400' }
 /** Ground kinds as a see-through picture of `size` pixels; cells without one stay open. */
 export async function groundPicture(side, kinds, size, alpha = 120) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 
-/** Square of `half` metres round a render-space point, in cells of `step` metres; `ahead` is its up axis and `left` its left one. */
+/** Square of `half` metres round a point of the world, in cells of `step` metres; `ahead` is its up axis and `left` its left one. */
 export interface SurfaceGrid { at: readonly [x: number, z: number]; ahead: readonly [x: number, z: number]; left: readonly [x: number, z: number]; half: number; step: number }
 /** What a ray from above meets in each cell: cell (rows from the far edge, columns from the left), height in cm, index of the surface. */
 export interface SurfaceHits { side: number; surfaces: { mesh: string; material: string; surf: number; rgb: string }[]; hits: number[] }
@@ -9,8 +9,8 @@ const UP = 0.2
 const SKIP = /tree|forest|foliage|leaf|bush|shrub|hedge|blade|grassfield|cloud|atmosphere|sky(?!line)|rainfall|raindrop|snowfall|bird|particle|glow|shadow/i
 
 /** Reads the drawn world from above, every layer of it. Trees and blades of grass stay out. */
-export function surfacesBelow(scene: THREE.Scene, skip: readonly THREE.Object3D[], grid: SurfaceGrid): SurfaceHits {
-  const { at, ahead, left, half, step } = grid, side = Math.round((2 * half) / step), surfaces: SurfaceHits['surfaces'] = [], index = new Map<string, number>(), hits: number[] = []
+export function surfacesBelow(scene: THREE.Scene, skip: readonly THREE.Object3D[], { at: middle, ahead, left, half, step }: SurfaceGrid, origin: THREE.Vector3): SurfaceHits {
+  const at = [middle[0] - origin.x, middle[1] - origin.z], side = Math.round((2 * half) / step), surfaces: SurfaceHits['surfaces'] = [], index = new Map<string, number>(), hits: number[] = []
   const out = new Set(skip), box = new THREE.Box3(), world = new THREE.Matrix4(), one = new THREE.Matrix4(), v = [0, 1, 2].map(() => new THREE.Vector3()), reach = half * 1.5
   const surfaceOf = (mesh: THREE.Mesh, material: THREE.Material, tint: THREE.BufferAttribute | undefined, i: number): number => {
     const q = tint ? [tint.getX(i), tint.getY(i), tint.getZ(i)].map((c) => Math.round(c * 15)) : [], surf = tint && tint.itemSize > 3 ? Math.round(tint.getW(i) * 255) : -1, rgb = surf >= 15 || !tint ? '' : q.join(), key = `${mesh.uuid}|${material.uuid}|${surf}|${rgb}`
@@ -45,12 +45,11 @@ export function surfacesBelow(scene: THREE.Scene, skip: readonly THREE.Object3D[
         const px = x + 0.5 - a[0], py = y + 0.5 - a[1], s = (px * (c[1] - a[1]) - py * (c[0] - a[0])) / det, r = ((b[0] - a[0]) * py - (b[1] - a[1]) * px) / det
         if (s < 0 || r < 0 || s + r > 1) continue
         if (own < 0) { const group = geometry.groups.find((g) => t >= g.start && t < g.start + g.count); own = surfaceOf(mesh, materials[group?.materialIndex ?? 0] ?? materials[0], tint, i[0]) }
-        hits.push(y * side + x, Math.round((a[2] + (b[2] - a[2]) * s + (c[2] - a[2]) * r) * 100), own)
+        hits.push(y * side + x, Math.round((a[2] + (b[2] - a[2]) * s + (c[2] - a[2]) * r + origin.y) * 100), own)
       }
     }
   }
   const visit = (o: THREE.Object3D): void => {
-    if ((globalThis as any).__dbg) (globalThis as any).__dbg.push([o.parent?.name, o.name, o.visible, out.has(o), SKIP.test(o.name), (o as THREE.Mesh).isMesh === true])
     if (!o.visible || out.has(o) || SKIP.test(o.name)) return
     const mesh = o as THREE.Mesh
     if (mesh.isMesh && mesh.geometry) {

@@ -135,7 +135,7 @@ export function latLonOf({ m }, leg, s, right) {
   let line
   if (leg.branch) {
     const r = new m.route.PortlandRoute()
-    line = [0, 10].map((d) => { r.distance = leg.branch.d(s + d); r.leg = leg.branch.leg; const { lat, lon } = r.place({ x: 0, z: 0 }); return [lon, lat] })
+    line = [0, 10].map((d) => { r.distance = leg.branch.d(s + d); r.leg = leg.branch.leg; const { lat, lon } = r.place(m.rail.portlandGeometry.position(leg.back ? 'west' : 'north', Math.max(0, r.distance))); return [lon, lat] })
   } else {
     const way = m.map.WORLD_LEG_WAYPOINTS[leg.spec.index], step = (a, b) => 111_195 * Math.hypot(b[1] - a[1], (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180))
     leg.way ??= way.reduce((sum, p, k) => [...sum, k ? sum[k - 1] + step(way[k - 1], p) : 0], [])
