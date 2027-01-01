@@ -1363,12 +1363,12 @@ export function createStationKitMaterials(
     return sample
   }
   const twigWarp = texture(noiseTex, p.xz.mul(0.08)).rg.mul(0.2)
-  const xLeaf = twigSample(vec2(p.z, p.y).mul(4.5).add(twigWarp))
-  const yLeaf = twigSample(p.xz.mul(4.5).add(twigWarp))
-  const zLeaf = twigSample(vec2(p.x, p.y).mul(4.5).add(twigWarp))
-  const leafWeight = n.abs().pow(4).toVar()
-  const leafWeightSum = leafWeight.x.add(leafWeight.y).add(leafWeight.z).max(0.001)
-  const volumeTwig = xLeaf.mul(leafWeight.x).add(yLeaf.mul(leafWeight.y)).add(zLeaf.mul(leafWeight.z)).div(leafWeightSum)
+  // One fetch per pixel for the dense cores: the dominant projection.
+  const leafAxes = normalLocal.abs()
+  const xMajor = leafAxes.x.greaterThanEqual(leafAxes.y).and(leafAxes.x.greaterThanEqual(leafAxes.z))
+  const yMajor = leafAxes.y.greaterThanEqual(leafAxes.z)
+  const bodyUv = xMajor.select(vec2(p.z, p.y), yMajor.select(p.xz, vec2(p.x, p.y))).mul(4.5).add(twigWarp).toVar()
+  const bodyDx = dFdx(bodyUv), bodyDy = dFdy(bodyUv)
   // A leaf card carries its size in sprays and the place on it (see `hedge` in railEdges.ts). The map holds one
   // round spray with a clear margin: turn, move and size it in each cell, let a second set cover the margins,
   // and leave out the sprays near the edge. A plain repeat shows as a grid of dots on a square board.
@@ -1386,12 +1386,14 @@ export function createStationKitMaterials(
     const fromCentre = abs(cell.add(0.5 - shift).mul(vec2(1, -1)).div(cardSize).sub(0.5)).mul(2)
     const inside = fromCentre.add(vec2(1).div(cardSize)).max(0).pow(3)
     const kept = inside.x.add(inside.y).lessThan(dice.z.mul(0.5).add(0.6)).select(float(1), float(0))
-    return { uv, turn, shade: dice.y.mul(0.4).add(0.8), leaf: twigSample(uv, turned(leafDx), turned(leafDy)).mul(vec4(1, 1, 1, kept)).toVar() }
+    const leaf = shift ? twigSample(uv, turned(leafDx), turned(leafDy)).mul(vec4(1, 1, 1, kept))
+      : twigSample(mix(bodyUv, uv, isShoot), mix(bodyDx, turned(leafDx), isShoot), mix(bodyDy, turned(leafDy), isShoot)).mul(vec4(1, 1, 1, mix(float(1), kept, isShoot)))
+    return { uv, turn, shade: dice.y.mul(0.4).add(0.8), leaf: leaf.toVar() }
   }
   const upper = spray(0), lower = spray(0.5)
-  const onUpper = upper.leaf.a.greaterThanEqual(0.4).toVar()
+  const onUpper = upper.leaf.a.greaterThanEqual(0.4).or(isShoot.lessThan(0.5)).toVar()
   const sprayUv = onUpper.select(upper.uv, lower.uv), sprayTurn = onUpper.select(upper.turn, lower.turn).normalize()
-  const twig = mix(volumeTwig, onUpper.select(upper.leaf, lower.leaf), isShoot).toVar()
+  const twig = onUpper.select(upper.leaf, lower.leaf).toVar()
   const sprayShade = mix(float(1), onUpper.select(upper.shade, lower.shade), isShoot)
   const normalUrl = withAssetVersion('/textures/foliage/foliage_birch_normal.ktx2')
   const residentNormal = twigCache?.peek(normalUrl)
@@ -1412,12 +1414,8 @@ export function createStationKitMaterials(
     normalSamples.push(sample)
     return sample
   }
-  // One normal fetch per pixel: cards use their UVs, dense cores use the dominant projection.
-  const leafAxes = normalLocal.abs()
-  const xMajor = leafAxes.x.greaterThanEqual(leafAxes.y).and(leafAxes.x.greaterThanEqual(leafAxes.z))
-  const yMajor = leafAxes.y.greaterThanEqual(leafAxes.z)
-  const bodyUv = xMajor.select(vec2(p.z, p.y), yMajor.select(p.xz, vec2(p.x, p.y))).mul(4.5).add(twigWarp)
-  const normalSample = leafNormalSample(mix(bodyUv, sprayUv, isShoot), mix(dFdx(bodyUv), leafDx, isShoot), mix(dFdy(bodyUv), leafDy, isShoot))
+  // One normal fetch per pixel, at the place of the leaf.
+  const normalSample = leafNormalSample(mix(bodyUv, sprayUv, isShoot), mix(bodyDx, leafDx, isShoot), mix(bodyDy, leafDy, isShoot))
   const detailNormal = normalSample.xyz.mul(2).sub(1)
   const bodyBump = xMajor.select(vec3(0, detailNormal.y, detailNormal.x), yMajor.select(vec3(detailNormal.x, 0, detailNormal.y), vec3(detailNormal.x, detailNormal.y, 0))).mul(0.65)
   const bodyNormal = transformNormalToView(normalLocal.add(bodyBump).normalize())
