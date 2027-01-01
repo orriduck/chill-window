@@ -1,3 +1,4 @@
+import { curveRows } from './roadCurve'
 import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
 import type { Leg } from '../boston/portland/track'
 import type { Crossing } from '../crossings'
@@ -393,6 +394,8 @@ export interface RoadTileLayout {
   prepareSurfaces?(river: Parameters<typeof layStreet>[4], onBed: OnBed | undefined): Steps
   /** Whether this point of a street is its end or shared with another one: all streets have one height there. */
   isJoint(point: TownRoad['points'][number]): boolean
+  /** Keep overlapping pavement fixed even when the other street has no shared node. */
+  nearStreet?(road: TownRoad, x: number, z: number, reach: number): boolean
   /** Beside the rails and under a bridge a street keeps the height of the land. */
   keepsLand(x: number, z: number): boolean
   /** Height of the level place where streets meet, off a slope of the land. Null where the land, a bridge or a crossing of the line gives it. */
@@ -1312,6 +1315,22 @@ export function prepareRoadTileLayout(
       return fills.length ? Math.max(...fills) : BRIDGE_DRY_ELEV_MIN_M
     },
     isJoint,
+    nearStreet(road, x, z, reach) {
+      for (const inf of infos) {
+        if (inf.road === road) continue
+        // A side street can end halfway between two rows on this chord.
+        const pad = Math.hypot(reach + inf.road.halfM, STEP_M / 2)
+        if (x < inf.minX - pad || x > inf.maxX + pad || z < inf.minZ - pad || z > inf.maxZ + pad) continue
+        const near = closestPointOnPolyline(inf.pts, inf.dists, x, z)
+        if (near.dist >= pad) continue
+        if (near.dist < reach + inf.road.halfM) return true
+        // A shared end already has an exact, immovable row. Apply the
+        // between-row margin only to approaches without such a pin.
+        const end = near.along === 0 ? inf.road.points[0] : near.along === inf.totalLen ? inf.road.points.at(-1) : null
+        if (!end || !atPoint.get(pointKey(end))?.some(arm => arm.road === road)) return true
+      }
+      return false
+    },
     isDeadEndService: (road) => deadEndServices.has(road),
     clearForPier(road, x, z, deckY) {
       if (excludePier?.(x, z)) return false
@@ -1738,6 +1757,8 @@ interface Sample {
 const ROWS_PER_STEP = 8
 
 interface LaidStreet {
+  /** Sample index of each surveyed vertex. */
+  pins: number[]
   /** A row each few metres, null where the street is left out. */
   samples: (Sample | null)[]
   /** Rows in a tunnel. */
@@ -1759,7 +1780,9 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
   if (known) return known
   const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
+  const pins: number[] = []
   ends.forEach((p, i) => {
+    pins.push(line.length)
     const q = ends[i + 1]
     if (!q) { line.push(p); return }
     const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / stepM))
@@ -2031,7 +2054,7 @@ export function* layStreetSteps(road: TownRoad, world: (past: number, lateralM: 
     if (samples[i] && samples[i]!.deck === null && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
-  const laid = { samples, bored, totalLen }
+  const laid = { samples, bored, totalLen, pins }
   layout?.laid.set(road, laid)
   return laid
 }
@@ -2044,10 +2067,27 @@ function laidY({ samples }: LaidStreet, dist: number, side = 0): number | null {
   return y(p) + (y(q) - y(p)) * t
 }
 
+/** Keep retaining walls, cuts, abutments and steep banks on their surveyed footprint. */
+function pavementRows(road: TownRoad, laid: LaidStreet, layout?: RoadTileLayout): (Sample | null)[] {
+  const { samples, pins } = laid
+  if (road.junction || road.bridge || road.cls >= 8 || pins.length < 3 || laid.bored.size || layout?.bridges.has(road)) return samples
+  return curveRows(samples, pins, road.halfM, 0.6, s => s,
+    i => !!layout?.isJoint(road.points[i]),
+    s => Math.max(s.left - s.feet[0], s.right - s.feet[1], s.crown) < STREET_WALL_FROM_M
+      && (s.along === 0 || s.along === laid.totalLen || !layout?.nearStreet?.(road, s.x, s.z, Math.max(s.halfL, s.halfR) + 0.6)),
+    (a, b, mix) => ({
+      ...a, along: mix(a.along, b.along), halfL: mix(a.halfL, b.halfL), halfR: mix(a.halfR, b.halfR),
+      left: mix(a.left, b.left), right: mix(a.right, b.right), crown: mix(a.crown, b.crown),
+      feet: [mix(a.feet[0], b.feet[0]), mix(a.feet[1], b.feet[1])]
+    }),
+    s => { s.lx = s.uz; s.lz = -s.ux })
+}
+
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
 export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
   if (furniture && layout?.isDeadEndService(road)) return
-  const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
+  const laid = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
+  const { bored, totalLen } = laid, samples = pavementRows(road, laid, layout)
   const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls
   let before: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
