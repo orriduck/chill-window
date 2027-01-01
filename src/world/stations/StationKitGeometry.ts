@@ -3480,6 +3480,35 @@ function solveRoadGraphElevations(
   return { edgeDyAt, edgeIsBridge, edgeIsRailBridge, junctionDy, edgeEndJunc }
 }
 
+// I-75 splits into short OSM ways between the rail decks and the next
+// overpass. A 10 cm stub cannot take the 14 m drop. Carry both directions
+// down the same grade, including the two branches of the south merge.
+function toledoMotorway(pts: [number, number][][], rows: SerializedRoadGraph['edges'], elev: SolvedRoadGraphElevations): Set<number> {
+  const decks = new Set<number>()
+  // Distance along the south approach from the last rail span.
+  const height = ([a, l]: [number, number]) => Math.max(0, 14 - BRIDGE_MAX_RAMP_GRADE * Math.max(0, (a + 230) * 0.77 - (l + 73) * 0.64))
+  for (const [i, row] of pts.entries()) {
+    if (rows[i][0] !== 0 || row.length < 2) continue
+    const ends = [row[0], row[row.length - 1]]
+    if (!ends.some(([a, l]) => a >= -231 && a < -120 && l >= -131 && l < -55)) continue
+    const rise = ends.map((p, k) => {
+      const j = elev.edgeEndJunc[i][k]
+      if (j < 0 || p[0] > -120) return height(p)
+      // The merge occupies the setback between the three arms.
+      elev.junctionDy[j] = p[0] > -150 ? height([-130, -126]) : 14
+      return elev.junctionDy[j]
+    })
+    if (Math.min(...rise) > 0) {
+      elev.edgeIsBridge[i] = true
+      decks.add(i)
+      elev.edgeDyAt[i] = (s, len) => rise[0] + (rise[1] - rise[0]) * Math.min(1, s / Math.max(0.01, len))
+    } else {
+      elev.edgeDyAt[i] = (s, len) => Math.max(0, rise[0] - s * BRIDGE_MAX_RAMP_GRADE, rise[1] - (len - s) * BRIDGE_MAX_RAMP_GRADE)
+    }
+  }
+  return decks
+}
+
 // OSM 202357968 ends over the displaced running line. Carry the deck
 // across the last track, then descend through both short junction setbacks.
 // Connected streets share the same rise at each landing.
@@ -5589,6 +5618,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
   if (kit.id === 'cleveland') lakefrontApproaches(elev, edgePts, junctionPolys)
+  const motorway = kit.id === 'toledo' ? toledoMotorway(edgePts, rg.edges, elev) : undefined
   const maumee = kit.id === 'toledo' ? maumeeApproaches(edgePts, elev) : undefined
   const mappedTrack = trackGauge(kit, placer)
   let levelCrossings:RoadRailCrossing[]=[]
@@ -5780,7 +5810,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       surveyed: surfaces.edges.has(ei) || isDenver20th,
       gradeKnots:surfaces.knots.get(ei)?.map(s=>s-(free.pts===rawPts?0:free.fromM)),
       heightAt: innerLoopHeight ?? denver20thHeight ?? (surfaces.edges.has(ei) ? (s, length) => surfaces.edges.get(ei)!(s + (free.pts === rawPts ? 0 : free.fromM), whole || length) : undefined),
-      joined: maumee?.has(ei) ? [true, true] : [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
+      joined: maumee?.has(ei) || motorway?.has(ei) ? [true, true] : [0, 1].map((k) => surfaces.joined.get(ei)?.[k] || (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
   }

@@ -118,3 +118,22 @@ it('retains the south junction across the full width of the Maumee Avenue approa
     expect(distances.some(d => d > 5 && d < 8), 'abutment at ' + a).toBe(true)
   }
 })
+
+it('keeps the two I-75 carriageways continuous from the rail spans to the south ramps', () => {
+  for (const lane of [
+    [[-235, -70], [-230, -74], [-214, -84], [-202, -96], [-189, -109], [-176, -118], [-163, -128]],
+    [[-232, -44], [-213, -57], [-192, -78], [-175, -92], [-155, -107], [-135, -122], [-125, -130]],
+  ]) {
+    let previous = 14
+    for (const [a, l] of lane) {
+      const y = Math.max(...streetHeights(a, l))
+      expect(Math.abs(y - previous), 'step at ' + a).toBeLessThan(3)
+      previous = y
+    }
+  }
+  for (const [a, l] of [[-39, -210], [-32, -192], [-24, -178]]) {
+    const y = Math.max(...streetHeights(a, l))
+    expect(y).toBeGreaterThan(-1)
+    expect(y).toBeLessThan(2)
+  }
+})
