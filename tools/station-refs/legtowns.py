@@ -221,6 +221,8 @@ def drawn_streets(name):
         run = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
         at = np.linspace(0, run[-1], max(2, round(run[-1] / STREET_STEP_M) + 1))
         out.append(np.column_stack([np.interp(at, run, p[:, 0]), np.interp(at, run, p[:, 1]), np.full(len(at), half)]))
+    if not out:
+        return {}
     points = np.vstack(out)
     cell = np.floor(points[:, :2] / STREET_CELL_M).astype(int)
     order = np.lexsort(cell.T)

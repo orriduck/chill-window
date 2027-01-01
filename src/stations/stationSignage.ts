@@ -482,6 +482,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'The departure photo shows the train and yard. The lettering and Canadian board layout are estimates.'
   },
+  'emeril-junction': {
+    id: 'emeril-junction',
+    style: 'via-rail-canada',
+    primary: 'Emeril Junction',
+    secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN',
+    trackTag: 'VOIE 1',
+    wayfinding: 'QNS&L · TSHIUETIN',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Emeril_station,_Labrador.jpg',
+    verified: 'estimated',
+    note: 'Proposed boarding island at the real junction. The photographed passenger cabin is 2.3 km north; board layout is estimated.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',

@@ -91,7 +91,7 @@ export const STATION_DISTRICT_IDS: readonly string[] = [
  * Compiled kits that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see docs/landscape/areas/TOOLS.md.
  */
-export const STATION_KIT_PREVIEW_IDS: readonly string[] = []
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['emeril-junction']
 
 function previewKitIds(): string[] {
   if (typeof window === 'undefined' || !window.location) return []

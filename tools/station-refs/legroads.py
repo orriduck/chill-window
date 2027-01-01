@@ -724,7 +724,7 @@ def main(name, profile, roads, windows=None):
         direct.append([road["class"] | OWN_WIDTH, round(road["widthM"] / WIDTH_UNIT_M),
                        *[v for point in road["points"] for v in point]])
     parts.sort(key=lambda q: q[1][0][0])
-    first = last = parts[0][1][0][0]
+    first = last = parts[0][1][0][0] if parts else 0
     raw = bytearray()
     for head, pts in parts:
         gap = pts[0][0] - last
