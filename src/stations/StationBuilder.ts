@@ -2702,7 +2702,9 @@ export class StationManager {
       else if (key === 'chi_amtrak_blue' || /_amtrak_blue$/.test(key)) bound = this.amtrakBlueMat
       else if (key === 'clock_face') bound = this.clockMat
       else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
-      else if (key === 'palais_copper' || key === 'alb_copper' || key === 'roc_copper' || key === 'syr_trim' ||
+      else if (key === 'cedar_warm' || key === 'pointe_cedar' || key === 'timber_dark' || key === 'pointe_timber') {
+        bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'paint')
+      } else if (key === 'palais_copper' || key === 'alb_copper' || key === 'roc_copper' || key === 'syr_trim' ||
         key === 'cle_white_steel' || key === 'tol_vault_roof' || key === 'tol_verdigris' ||
         key === 'sb_aluminum' || key === 'sb_white_trim') {
         bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'metal')

@@ -38,7 +38,11 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     // Check the public street network; pruning yard service spurs must not satisfy this guard.
     // `jackman-me-saint-georges-qc` crosses the 12 km Boundary Mountains Tunnel and Maine–Québec forest (379 OSM public roads).
     const minPublicRoads = line.id === 'jackman-me-saint-georges-qc' ? 350 : 600
-    expect(roads.filter((road) => road.cls < 9).length).toBeGreaterThan(minPublicRoads)
+    // The proposed Saguenay line runs mostly under forest and water. Pin
+    // its public network to the Québec extract, excluding service roads.
+    const publicRoads = roads.filter((road) => road.cls < 9).length
+    if (line.id === 'la-malbaie-tadoussac') expect(publicRoads).toBeGreaterThanOrEqual(221)
+    else expect(publicRoads).toBeGreaterThan(minPublicRoads)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
     for (const road of roads) road.points.forEach(([past, side], i) => {
@@ -424,7 +428,8 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
 
   it('leaves room for the trains and for the traffic below them', () => {
     // `jackman-me-saint-georges-qc` crosses the 12 km Boundary Mountains Tunnel and Maine–Québec forest (23 OSM crossings).
-    expect(list.length).toBeGreaterThanOrEqual(line.id === 'jackman-me-saint-georges-qc' ? 20 : 45)
+    const minimum = line.id === 'la-malbaie-tadoussac' ? 26 : line.id === 'jackman-me-saint-georges-qc' ? 20 : 45
+    expect(list.length).toBeGreaterThanOrEqual(minimum)
     const faults: string[] = []
     const clear = (at: string, from: number, to: number, build: (acc: Built) => void) => faults.push(...inTrain(from - 60, to + 60, build).slice(0, 1).map((hit) => `${at} stands in the way of a train: ${hit}`))
     for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, m.past, m.past, (acc) => buildMouth(acc, m, place))

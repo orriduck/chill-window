@@ -101,7 +101,9 @@ const missing = wanted.filter(([name]) => !args.includes('--keep') || !existsSyn
 let legBox = null
 if (missing.length) {
   legBox = (await run('box', 'uv', 'run', '--with', 'numpy', '--with', 'pyproj', 'python', '-c', BOX, line, rail)).split('\n').at(-1)
-  await run('extract', 'osmium', 'extract', '-b', legBox, '-s', 'complete_ways', extract, '-o', file('leg', 'osm.pbf'), '-O', '--no-progress')
+  // The Saguenay and St Lawrence polygons extend far beyond the ride box.
+  const strategy = config.scape?.completeWaterRelations ? 'smart' : 'complete_ways'
+  await run('extract', 'osmium', 'extract', '-b', legBox, '-s', strategy, extract, '-o', file('leg', 'osm.pbf'), '-O', '--no-progress')
   await Promise.all(missing.map(async ([name, [filter, types]]) => {
     await run(name, 'osmium', 'tags-filter', file('leg', 'osm.pbf'), ...filter, '-o', file(name, 'osm.pbf'), '-O', '--no-progress')
     const attrs = name === 'buildings' && buildingsSupplement === 'overture' ? ['-a', 'type,id'] : []

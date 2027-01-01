@@ -548,6 +548,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (low > lakeClamp.thresh) return undefined
     return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
+  // The Saguenay and St Lawrence share a tide datum. Lac de l’Anse à l’Eau
+  // (OSM way 105660023) sits on a separate 25 m shelf above the approach bore.
+  if (id === 'tadoussac') placer.waterLevel = (w) => {
+    if (w.a1 - w.a0 > 10_000) return -23.1
+    if (geomMod.ringContains(w.rings[0], -1050, 0)) return 25 - 23.1
+    return undefined
+  }
   // Both river polygons meet under the Saint-Charles truss. Their baked Y
   // is the top of the quay, not sea level. Match the flat station apron
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.

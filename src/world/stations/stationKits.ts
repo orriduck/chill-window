@@ -73,6 +73,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'saint-georges-qc',
   'quebec-city',
   'la-malbaie',
+  'tadoussac',
   'denver-union'
 ]
 

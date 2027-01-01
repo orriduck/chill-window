@@ -63,12 +63,12 @@ describe('selectDeckRoads global station retention', () => {
     }
   })
 
-  it('covers all 64 built station kits with lean total gzip size', () => {
+  it('covers all 65 built station kits with lean total gzip size', () => {
     const ids = readdirSync(STATIONS_DIR)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.terrain.json'))
       .map((f) => f.slice(0, -5))
       .sort()
-    expect(ids.length).toBe(64)
+    expect(ids.length).toBe(65)
 
     let totalRows = 0
     let totalGzBytes = 0

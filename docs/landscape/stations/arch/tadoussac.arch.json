@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "tadoussac",
+  "name": "Tadoussac",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 172,
+  "travelBearingDeg": 100,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 0,
+  "realPlatformCount": 0,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM":-146,"alongMaxM":54,"leftMinM":-7.08,"leftMaxM":44.2},
+  "platforms": [
+    {"name":"platform0","role":"player","alongMin":-140,"alongMax":54,"leftMin":-7.08,"leftMax":-1.68}
+  ],
+  "excludeBoxes": [
+    {"name":"pavilion","alongMin":-16,"alongMax":16,"leftMin":5,"leftMax":25},
+    {"name":"platform0","alongMin":-146,"alongMax":54,"leftMin":-7.1,"leftMax":-1.65},
+    {"name":"footbridge","alongMin":-35,"alongMax":-18,"leftMin":3,"leftMax":10}
+  ],
+  "headhouse": {
+    "style":"Proposed coastal cedar pavilion with paired sash windows, a slate gable, open veranda and a footbridge to the island.",
+    "plinthDepthM":-2.4,
+    "eaveM":5.1,
+    "roofTopM":9.2
+  },
+  "signageAndFurniture": {
+    "operator":"Côte-Nord",
+    "signPhotoRef":"https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG",
+    "signStyle":"via-rail-canada",
+    "trackLabels":["Voie 1 / Track 1"],
+    "verified":"estimated"
+  }
+}

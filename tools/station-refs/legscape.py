@@ -89,7 +89,8 @@ def cover_grids(path, box, to_map, lakes):
     for line in open(path):
         f = json.loads(line.lstrip("\x1e"))
         t, g = f["properties"], f["geometry"]
-        kind = (lakes.get(t.get("name")) if t.get("natural") == "water" else
+        # The Saguenay river polygon carries its local name in description.
+        kind = (lakes.get(t.get("name") or t.get("description")) if t.get("natural") == "water" else
                 "forest" if t.get("natural") in ("wood", "scrub") or t.get("landuse") == "forest" else
                 "built" if t.get("landuse") else None)
         if not kind:

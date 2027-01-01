@@ -254,6 +254,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
+    id: 'la-malbaie-tadoussac',
+    from: 'la-malbaie',
+    to: 'tadoussac',
+    openSide: 1,
+    leadM: 0,
+    legM: 73481,
+    loadProfile: () => import('./la-malbaie-tadoussac/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./la-malbaie-tadoussac/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 73481, fitM: [8000,55000], easeOutM: 8000 },
+    preferLine: [[450,1200,-145,180,90],[72800,73360,-55,55,40]],
+    scapeToM: 73000,
+    loadScape: () => import('./la-malbaie-tadoussac/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,73000,-7.3]] })),
+    loadCrossings: () => import('./la-malbaie-tadoussac/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./la-malbaie-tadoussac/rivers').then((m) => m.RIVERS),
+    towns: () => import('./la-malbaie-tadoussac/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./la-malbaie-tadoussac/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'lincoln-ne-omaha',
     from: 'lincoln-ne',
     to: 'omaha',

@@ -242,7 +242,12 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
         if (i > 0) expect(seg.startM).toBe(leg.segments[i - 1].endM)
         if (seg.kind !== 'rail') {
           expect(seg.startM).toBeGreaterThanOrEqual(safePad)
-          expect(seg.endM).toBeLessThanOrEqual(leg.lengthM - safePad)
+          // The Saguenay portal has a design chainage within the usual
+          // synthetic buffer, 24 m before the island begins.
+          if (leg.toStationId === 'tadoussac' && seg.kind === 'subsea') {
+            expect(seg.endM).toBe(leg.lengthM - 164)
+            expect(seg.endM - seg.startM).toBe(10_000)
+          } else expect(seg.endM).toBeLessThanOrEqual(leg.lengthM - safePad)
         }
       }
     }

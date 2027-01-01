@@ -2978,6 +2978,21 @@
    "committedBytes": 94369,
    "bytes": 76138,
    "png": 11016
+  },
+  "tadoussac": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 111,
+   "rings": {
+    "A": 48,
+    "B": 63,
+    "C": 35
+   },
+   "committedBytes": 129573,
+   "bytes": 115236,
+   "png": 12461
   }
  },
  "visual": {

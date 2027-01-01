@@ -27,6 +27,7 @@ import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
+  getLegAtDistance,
   type SettlementScale,
   type StationStyle,
   type StationTier,
@@ -965,20 +966,25 @@ export function buildSubseaTunnelSegment(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
-  const boreCenterLeftX = -DOUBLE_TRACK_CENTER_LAT_M // -2.10 m (+2.10 m flatRight)
+  // The island at Tadoussac starts just beyond the north portal. Follow
+  // the turnout through the lining while preserving the two walkway widths.
+  const saguenay = samples.length > 0 && getLegAtDistance(samples[0].s).leg.toStationId === 'tadoussac'
+  const halfSpacing = (s: number) => saguenay ? evaluateTrack2LateralOffset(s) / 2 : DOUBLE_TRACK_CENTER_LAT_M
+  const upOnGrade = new THREE.Vector3()
   const boreRadius = 5.95
+  const radiusAt = (half: number) => boreRadius + half - DOUBLE_TRACK_CENTER_LAT_M
   const boreCenterY = 2.35
   const ringSegs = 20
   const archPts: [number, number][] = []
-  archPts.push([boreCenterLeftX - boreRadius, BORE_FLOOR_M])
+  archPts.push([-boreRadius, BORE_FLOOR_M])
   for (let k = 0; k <= ringSegs; k++) {
     const a = Math.PI - (k / ringSegs) * Math.PI
     archPts.push([
-      boreCenterLeftX + Math.cos(a) * boreRadius,
+      Math.cos(a) * boreRadius,
       boreCenterY + Math.sin(a) * boreRadius
     ])
   }
-  archPts.push([boreCenterLeftX + boreRadius, BORE_FLOOR_M], [boreCenterLeftX + boreRadius, BORE_FLOOR_M], [boreCenterLeftX - boreRadius, BORE_FLOOR_M])
+  archPts.push([boreRadius, BORE_FLOOR_M], [boreRadius, BORE_FLOOR_M], [-boreRadius, BORE_FLOOR_M])
 
   const rows = samples.length
   const cols = archPts.length
@@ -990,8 +996,11 @@ export function buildSubseaTunnelSegment(
   const sOriginUv = sceneryFloor(samples[0]?.s ?? 0, 1000)
   for (let r = 0; r < rows; r++) {
     const smp = samples[r]
+    const half = halfSpacing(smp.s)
+    const scale = radiusAt(half) / boreRadius
     for (let c = 0; c < cols; c++) {
-      const [lat, dy] = archPts[c]
+      const [x, dy] = archPts[c]
+      const lat = x * scale - half
       positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
       positions[pIdx++] = smp.pos.y + dy
       positions[pIdx++] = smp.pos.z + smp.flatLeft.z * lat
@@ -1041,9 +1050,15 @@ export function buildSubseaTunnelSegment(
     const b = samples[i + 1]
     if (a.tunnelFactor < 0.46 || b.tunnelFactor < 0.46) continue
     const mid = a.pos.clone().add(b.pos).multiplyScalar(0.5)
-    tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
+    const half = halfSpacing((a.s + b.s) / 2)
+    const radius = radiusAt(half)
+    // Pitch the continuous lights, conductors and handrails with the climb.
+    // Flat three-metre pieces leave a visible step at every joint.
+    tmpFwd.subVectors(b.pos, a.pos)
+    if (!saguenay) tmpFwd.y = 0
+    tmpFwd.normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
-    basis.makeBasis(tmpLeft, up, tmpFwd)
+    basis.makeBasis(tmpLeft, upOnGrade.crossVectors(tmpFwd, tmpLeft), tmpFwd)
 
     const seg = new THREE.Group()
     seg.position.copy(mid)
@@ -1051,8 +1066,8 @@ export function buildSubseaTunnelSegment(
 
     // Raised concrete emergency walkways + handrails + continuous recessed cool-white LED safety strips on BOTH sides
     for (const side of [-1, 1]) {
-      const wallX = boreCenterLeftX + side * (boreRadius - 0.56)
-      const curbX = boreCenterLeftX + side * (boreRadius - 0.98)
+      const wallX = -half + side * (radius - 0.56)
+      const curbX = -half + side * (radius - 0.98)
 
       const walk = new THREE.Mesh(walkGeom, mats.subseaConcreteMat)
       walk.position.set(wallX, 0.36, 0)
@@ -1060,12 +1075,12 @@ export function buildSubseaTunnelSegment(
       seg.add(walk)
 
       const handrail = new THREE.Mesh(railBarGeom, mats.steelBridgeMat)
-      handrail.position.set(boreCenterLeftX + side * (boreRadius - 0.34), 1.48, 0)
+      handrail.position.set(-half + side * (radius - 0.34), 1.48, 0)
       seg.add(handrail)
 
       // Continuous recessed cool-white upper safety walkway LED strip (crisp modern subsea lighting!)
       const led = new THREE.Mesh(ledStripGeom, mats.subseaLedStripMat)
-      led.position.set(boreCenterLeftX + side * (boreRadius - 0.26), 1.96, 0)
+      led.position.set(-half + side * (radius - 0.26), 1.96, 0)
       seg.add(led)
 
       // Continuous lower walkway curb LED guide strip (merged into subseaLedStripMat for 0 extra draw calls!)
@@ -1075,7 +1090,7 @@ export function buildSubseaTunnelSegment(
     }
 
     // Twin overhead rigid aluminum catenary conductor beams (Track 1 at x = 0, Track 2 at x = -4.20)
-    for (const tx of [0, -DOUBLE_TRACK_CENTER_LAT_M * 2]) {
+    for (const tx of [0, -half * 2]) {
       const beam = new THREE.Mesh(conductorBeamGeom, mats.steelBridgeMat)
       beam.position.set(tx, 5.64, 0)
       seg.add(beam)
@@ -1083,13 +1098,13 @@ export function buildSubseaTunnelSegment(
 
     // Ceiling insulator drop brackets & subtle crown LED strip every 4 steps (~12 m)
     if (i % 4 === 0) {
-      for (const tx of [0, -DOUBLE_TRACK_CENTER_LAT_M * 2]) {
+      for (const tx of [0, -half * 2]) {
         const br = new THREE.Mesh(bracketGeom, mats.steelBridgeMat)
         br.position.set(tx, 6.72, 0)
         seg.add(br)
       }
       const crownLed = new THREE.Mesh(ledStripGeom, mats.subseaLedStripMat)
-      crownLed.position.set(boreCenterLeftX, boreCenterY + boreRadius - 0.16, 0)
+      crownLed.position.set(-half, boreCenterY + boreRadius - 0.16, 0)
       crownLed.scale.set(2.2, 0.8, 0.72)
       seg.add(crownLed)
     }
@@ -1099,11 +1114,13 @@ export function buildSubseaTunnelSegment(
       const ribSegs = 12
       for (let k = 0; k < ribSegs; k++) {
         const ang = Math.PI - ((k + 0.5) / ribSegs) * Math.PI
-        const rx = boreCenterLeftX + Math.cos(ang) * (boreRadius - 0.20)
+        const rx = -half + Math.cos(ang) * (radius - 0.20)
         const ry = boreCenterY + Math.sin(ang) * (boreRadius - 0.20)
         const rib = new THREE.Mesh(ringRibSegGeom, mats.subseaConcreteMat)
         rib.position.set(rx, ry, 0)
-        rib.rotation.z = ang - Math.PI * 0.5
+        const dx = Math.sin(ang) * radius / boreRadius
+        rib.rotation.z = Math.atan2(-Math.cos(ang), dx)
+        rib.scale.x = Math.hypot(dx, Math.cos(ang))
         seg.add(rib)
       }
     }
@@ -1115,6 +1132,8 @@ export function buildSubseaTunnelSegment(
   const midIdx = Math.floor(rows / 2)
   const midSmp = samples[midIdx]
   if (midSmp && midSmp.tunnelFactor >= 0.62) {
+    const half = halfSpacing(midSmp.s)
+    const radius = radiusAt(half)
     tmpFwd.set(midSmp.tangent.x, 0, midSmp.tangent.z).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
@@ -1122,7 +1141,7 @@ export function buildSubseaTunnelSegment(
     // Backlit kilometer marker plaque on both walls (merged into subseaLedStripMat -> 0 extra draws!)
     for (const side of [-1, 1]) {
       const mk = new THREE.Mesh(markerPlaqueGeom, mats.subseaLedStripMat)
-      const latX = boreCenterLeftX + side * (boreRadius - 0.24)
+      const latX = -half + side * (radius - 0.24)
       mk.position.set(
         midSmp.pos.x + midSmp.flatLeft.x * latX,
         midSmp.pos.y + 2.48,
@@ -1143,7 +1162,7 @@ export function buildSubseaTunnelSegment(
 
       for (const side of [-1, 1]) {
         const alc = new THREE.Group()
-        const wallX = boreCenterLeftX + side * (boreRadius - 0.42)
+        const wallX = -half + side * (radius - 0.42)
         alc.position.set(
           midSmp.pos.x + midSmp.flatLeft.x * wallX,
           midSmp.pos.y + 0.84,
@@ -1184,10 +1203,12 @@ export function buildSubseaTunnelSegment(
     if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
-    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
+    const half = halfSpacing(portalSmp.s)
+    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, half)
 
     const portalGroup = new THREE.Group()
     portalGroup.position.copy(portalCenter)
+    portalGroup.scale.x = radiusAt(half) / boreRadius
     portalGroup.quaternion.setFromRotationMatrix(basis)
 
     // True arched reinforced-concrete coastal portal headwall (zero bore occlusion!)

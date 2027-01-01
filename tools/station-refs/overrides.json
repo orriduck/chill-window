@@ -1,4 +1,10 @@
 {
+  "tadoussac": {
+    "lat": 48.142757,
+    "lon": -69.71142,
+    "travelBearingDeg": 100,
+    "note": "Proposed station on the bay terrace parallel to Rue des Pionniers, east of the school. No existing rail through the town."
+  },
   "yozgat": {
     "lat": 39.758201,
     "lon": 34.840114,
