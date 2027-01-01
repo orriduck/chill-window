@@ -1,3 +1,4 @@
+import { LANGSTRASSE, LANGSTRASSE_ROOF } from './langstrasse'
 import {
   DENVER_20TH_TERRAIN_MARGIN_A_M,
   DENVER_20TH_TERRAIN_MARGIN_L_M,
@@ -22,7 +23,7 @@ import { photo } from './townLooks'
 import { SLEEPER_PITCH_M } from '../trackBedPattern'
 import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
 import { TrackNetwork, type NetTrack } from '../trackNetwork'
-import {roadRailCrossings,crossingRailSurface,formCrossingPavement,type RoadRailCrossing} from './roadLevelCrossings'
+import {roadRailCrossings,crossingRailSurface,formCrossingPavement,cutPaving,type RoadRailCrossing} from './roadLevelCrossings'
 import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrackOptions, type KitTrackResult, type TrackPiece } from './kitTrackLay'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
@@ -227,6 +228,8 @@ export interface KitPlacer {
 
 /** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
 export interface KitExclusion {
+  /** A covered street supports the ballast at grade in station coordinates. */
+  onSlab?(along: number, left: number): boolean
   nativeBranches?: readonly number[]
   /** Native cross-section centres where a reversing station has no template yard. */
   tracksAt?(along: number): number[]
@@ -5418,6 +5421,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   // 1. Setback-trimmed near road edges (0-2 km) with bridge clearance profiles & noBallastCut preservation.
   const paths: RibbonPath[] = []
   const absorbedRoads=new Set(rg.surfaceSurvey?.absorbedEdges??[])
+  if (kit.id === 'zurich-hb' && maxDistM >= 880 && rg.portals.some((p) => p[5] === -1)) {
+    const ramps = edgePts.flatMap((pts, i) => pts.some(([a, l]) =>
+      LANGSTRASSE.slice(1, 3).some(([x, z]) => Math.hypot(a - x, l - z) < 0.1)) ? [i] : [])
+    if (ramps.length === 2) {
+      for (const i of ramps) absorbedRoads.add(i)
+      emitLangstrasse(placer, acc, edgeDecs[ramps[0]].cls)
+    }
+  }
   for (let ei = 0; ei < rg.edges.length; ei++) {
     const rawPts = edgePts[ei]
     if (rawPts.length < 2 || decks?.dropped.has(ei) || absorbedRoads.has(ei)) continue
@@ -5607,6 +5618,73 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
   }
+/** The road, sidewalks and roof share the same sections, including the
+ * two joins where the road disappears beneath the track bed. */
+function emitLangstrasse(placer: KitPlacer, acc: Acc, cls: number): void {
+  type Point = [number, number, number]
+  const point = (i: number, offset: number, y: number): Point => {
+    const [a, l] = LANGSTRASSE[i]
+    return [placer.fx * (a + offset) + placer.lx * l, y, placer.fz * (a + offset) + placer.lz * l]
+  }
+  const face = (a: Point, b: Point, c: Point, d: Point, normal: Point, colour: number) => {
+    const v = [a, b, c, d].map(([x, y, z]) => pushSkirtVert(acc, x, y, z, ...normal, rgb(colour)))
+    orientTri(acc, v[0], v[1], v[2], normal)
+    orientTri(acc, v[0], v[2], v[3], normal)
+  }
+  // The city surface includes parking lots and sidewalks. Remove only
+  // the two ramp footprints, keeping the yard surface on top of the bore.
+  for (const i of [0, 2]) {
+    const corners = [point(i, -6.6, 0), point(i, 6.6, 0), point(i + 1, 6.6, 0), point(i + 1, -6.6, 0)]
+    cutPaving(acc, corners.map(([x, , z]) => [x, z]))
+  }
+  const up: Point = [0, 1, 0]
+  // Cap the last coarse terrain cell below each junction. The adjoining
+  // streets and their markings already carry the intersection itself.
+  for (const i of [0, 3]) {
+    const extend = (offset: number): Point => {
+      const [x, y, z] = point(i, offset, -0.55), d = i ? 42 : -36
+      return [x + d * placer.lx, y, z + d * placer.lz]
+    }
+    face(point(i, -22, -0.46), point(i, 22, -0.46), extend(22), extend(-22), up, 0x77776b)
+  }
+  for (let i = 0; i < 3; i++) {
+    const j = i + 1, y = LANGSTRASSE[i][2], end = LANGSTRASSE[j][2]
+    const strip = (l: number, r: number, y0: number, y1: number, colour: number, n = up) =>
+      face(point(i, l, y0), point(i, r, y0), point(j, r, y1), point(j, l, y1), n, colour)
+    // Use the same street surface and continuous paint coordinates as the
+    // adjoining roads. A plain dark pad would generate parking stalls.
+    const slope = (end - y) / (LANGSTRASSE[j][1] - LANGSTRASSE[i][1])
+    const ny = 1 / Math.hypot(1, slope)
+    const normal: Point = [-placer.lx * slope * ny, ny, -placer.lz * slope * ny]
+    const road = (k: number, offset: number) => pushVert(acc, ...point(k, offset, LANGSTRASSE[k][2]),
+      ...normal, [4.9 / 16, 0, 0], ROAD_MARK_CODE + cls, offset, LANGSTRASSE[k][1])
+    const a = road(i, -4.9), b = road(i, 4.9), c = road(j, 4.9), d = road(j, -4.9)
+    orientTri(acc, a, b, c, normal)
+    orientTri(acc, a, c, d, normal)
+    if (i === 1) {
+      strip(-6.5, 6.5, -1.2, -1.2, BRIDGE_SOFFIT_COLOUR, [0, -1, 0])
+      strip(-6.5, 6.5, LANGSTRASSE_ROOF, LANGSTRASSE_ROOF, BRIDGE_CONCRETE_COLOUR)
+    }
+    for (const side of [-1, 1]) {
+      const n: Point = [-side * placer.fx, 0, -side * placer.fz]
+      const wall = (off: number, lo: number, hi: number, farLo: number, farHi: number, colour: number) =>
+        face(point(i, off, lo), point(i, off, hi), point(j, off, farHi), point(j, off, farLo), n, colour)
+      strip(side * 4.9, side * 6.5, y + 0.15, end + 0.15, 0x888783)
+      wall(side * 4.9, y, y + 0.15, end, end + 0.15, CUTTING_WALL_COLOUR)
+      wall(side * 6.5, y, -0.05, end, -0.05, i === 1 ? 0x474747 : CUTTING_WALL_COLOUR)
+      strip(side * 6.5, side * 7, -0.05, -0.05, BRIDGE_CONCRETE_COLOUR)
+      face(point(i, side * 7, -0.5), point(i, side * 7, -0.05), point(j, side * 7, -0.05), point(j, side * 7, -0.5),
+        [-n[0], 0, -n[2]], CUTTING_WALL_COLOUR)
+      strip(side * 6.5, side * 22, -0.46, -0.46, 0x77776b)
+      if (i === 1) {
+        const k = side < 0 ? i : j
+        face(point(k, -7, -1.2), point(k, 7, -1.2), point(k, 7, -0.05), point(k, -7, -0.05),
+          [side * placer.lx, 0, side * placer.lz], BRIDGE_CONCRETE_COLOUR)
+      }
+    }
+  }
+}
+
 /**
  * Continuous retaining walls and solid concrete railway bridge deck slab spanning Denver Union's
  * real depressed 20th Street underpass (`road 2529` & `road 3458`, `l ∈ [-98, +98]`, `a ∈ [433.8, 458.2]`).

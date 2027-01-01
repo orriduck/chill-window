@@ -91,6 +91,7 @@ import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTr
 import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
 import { sidingDeckAt } from '../crossings'
+import { onLangstrasseRoof } from './langstrasse'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import {
@@ -340,6 +341,7 @@ export function stationExclusion(stationId: string, stopS: number, spline?: Line
     { along0: -19, along1: 17, left0: 8, left1: 26.5 }
   ] : [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }]
   return {
+    ...(stationId === 'zurich-hb' ? { onSlab: onLangstrasseRoof } : {}),
     trackMinLeft: stationId === 'rochester' ? -9.5 : TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
     trackEndAlong: end,

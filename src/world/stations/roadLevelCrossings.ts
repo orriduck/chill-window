@@ -130,3 +130,40 @@ export function formCrossingPavement(acc:Acc,from:number,crossings:readonly Road
   acc.idx.length=from
   for(const i of indices) acc.idx.push(i)
 }
+
+/** Subtract a convex opening from paving already laid down. Interpolate all
+ * vertex attributes so markings and material boundaries survive the cut. */
+export function cutPaving(acc: Acc, ring: [number, number][]): void {
+  const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z)
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs)
+  const orientation = Math.sign(ring.reduce((s, [x, z], i) => {
+    const [u, v] = ring[(i + 1) % ring.length]
+    return s + x * v - z * u
+  }, 0))
+  const before = acc.idx.slice()
+  acc.idx.length = 0
+  for (let i = 0; i < before.length; i += 3) {
+    const ids = before.slice(i, i + 3)
+    if (ids.every((v) => acc.pos[v * 3] < x0) || ids.every((v) => acc.pos[v * 3] > x1) ||
+        ids.every((v) => acc.pos[v * 3 + 2] < z0) || ids.every((v) => acc.pos[v * 3 + 2] > z1)) {
+      acc.idx.push(...ids)
+      continue
+    }
+    let inside = ids.map((v) => [...acc.pos.slice(v * 3, v * 3 + 3), ...acc.nrm.slice(v * 3, v * 3 + 3), ...acc.tint.slice(v * 4, v * 4 + 4), ...acc.span.slice(v * 2, v * 2 + 2)])
+    for (let j = 0; j < ring.length && inside.length; j++) {
+      const [x, z] = ring[j], [u, v] = ring[(j + 1) % ring.length]
+      const distance = (p: Vertex) => orientation * ((u - x) * (p[2] - z) - (v - z) * (p[0] - x))
+      const outside = clip(inside, (p) => -distance(p))
+      inside = clip(inside, distance)
+      if (area(outside) < 1e-10) continue
+      const base = acc.pos.length / 3
+      for (const p of outside) {
+        acc.pos.push(...p.slice(0, 3))
+        acc.nrm.push(...p.slice(3, 6))
+        acc.tint.push(...p.slice(6, 10))
+        acc.span.push(...p.slice(10, 12))
+      }
+      for (let k = 1; k + 1 < outside.length; k++) acc.idx.push(base, base + k, base + k + 1)
+    }
+  }
+}

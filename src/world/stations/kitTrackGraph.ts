@@ -50,6 +50,8 @@ export interface KitTrackPlacer {
 }
 
 export interface KitTrackExclusion {
+  /** A covered street supports the ballast at grade in station coordinates. */
+  onSlab?(along: number, left: number): boolean
   tracksAt?(along: number): number[]
   /** Other branches are supplied by the mapped graph, rather than a hub template. */
   nativeBranches?: readonly number[]
@@ -996,6 +998,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const total = pts[pts.length - 1].along
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]
+      if (ex.onSlab?.(p.x * placer.fx + p.z * placer.fz, p.x * placer.lx + p.z * placer.lz)) {
+        p.toe = Math.max(p.toe, DECK_TOE_M)
+      }
       const inTaper = ends.some((e, side) => e === 'turnout' && (side === 0 ? p.along : total - p.along) <= TURNOUT_MAX_M + KIT_TRACK_STEP_M)
       if (!inTaper && onBallast(p.ga, p.gl, slopeAt(pts, i), alongSlope(pts, i))) stats.ballastOverlaps++
     }

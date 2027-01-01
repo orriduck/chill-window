@@ -1,3 +1,4 @@
+import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
 import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -2971,6 +2972,8 @@ export class WorldStreamer {
       startRow = keepRows
     }
 
+    const stop = stationKitTerrain('zurich-hb') && nearestStationKit(samples[startRow].s, STATION_KIT_LOAD_M)
+    const zurich = stop?.id === 'zurich-hb' ? this.spline.sampleLocal(stop.stopS) : null
     let pIdx = startRow * cols * 3
     let uvIdx = startRow * cols * 2
     let bIdx = startRow * cols * 4
@@ -2990,7 +2993,11 @@ export class WorldStreamer {
         const px = smp.pos.x + smp.flatRight.x * lat
         const pz = smp.pos.z + smp.flatRight.z * lat
         const surf = this.unifiedSurface.evaluateCorridorPoint(smp, lat)
-        const py = isLeftSkirt || isRightSkirt ? surf.height - 4.0 : surf.height
+        let py = isLeftSkirt || isRightSkirt ? surf.height - 4.0 : surf.height
+        if (zurich) {
+          const dx = px - zurich.pos.x, dz = pz - zurich.pos.z, left = zurich.flatLeft
+          if (belowLangstrasse(dz * left.x - dx * left.z, dx * left.x + dz * left.z)) py = Math.min(py, zurich.pos.y - 6.5)
+        }
         foreign[r * cols + c] = maskForeign && surf.leg && surf.leg !== leg && smp.s > route!.forkS ? 1 : 0
 
         positions[pIdx++] = px
