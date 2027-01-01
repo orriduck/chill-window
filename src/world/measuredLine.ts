@@ -1,5 +1,6 @@
 import type { CrossingData } from './crossings'
 import type { RoadData } from './stations/legRoads'
+import type { RoadMarkData } from './stations/roadMarks'
 import type { TownLookName } from './stations/townLooks'
 import type { GroundWindow } from './stations/trackside'
 
@@ -86,6 +87,8 @@ export interface MeasuredLine {
   looks?: readonly (readonly [fromM: number, look: TownLookName])[]
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>
+  /** What the map says about the paint of those streets (tools/station-refs/roadMarks.mjs). */
+  roadMarks?: () => Promise<RoadMarkData>
   /** False where cab views show no fence between the line and the fields. */
   fieldFence?: false
   /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */

@@ -7,7 +7,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, RAIL_FAR_SIDE_COLOUR, ballastSurface, bedContactShade, bedSurfaceNode, farRailTop, paintedSleeperShare, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { Fn, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, frontFacing, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionView, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, frontFacing, fwidth, instanceIndex, mix, mod, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionView, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import {
   INTERIOR_FACES,
@@ -728,6 +728,7 @@ export function createStationKitMaterials(
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, oneway (0|1) in tint.g,
   // and junction-fill (0|1) in tint.b (suppresses lane/edge markings & kerb gutter on unified junction polygons).
+  // tint.g also holds the lanes of the map (laneTint) and tint.b an edge line that opens beside a ramp (EDGE_OFF), see roadMarkingRules.
   const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
   const isZebra = step(ROAD_ZEBRA_CODE - 0.5, roadCode).mul(step(roadCode, ROAD_ZEBRA_CODE + 0.5))
   const cls = roadCode.sub(ROAD_MARK_CODE)
@@ -750,22 +751,35 @@ export function createStationKitMaterials(
   const euMwLanes = floor(w.sub(EU_MW_SHOULDER_M).div(EU_MW_LANE_DIV_M)).max(1)
   const usMwLanes = floor(w.sub(US_MW_SHOULDER_M).div(US_MW_LANE_M).add(0.5)).max(1)
   const mwLanes = mix(euMwLanes, usMwLanes, uDoubleCentre)
-  const lanes = mix(streetLanes, mwLanes, hardShoulder)
+  const laneCode = floor(rTint.y.mul(255).add(0.5))
+  const oneWayKnown = step(127.5, laneCode).mul(step(laneCode, 254.5))
+  const twoWayKnown = step(0.5, laneCode).mul(step(laneCode, 127.5))
+  const lanesAlong = floor(laneCode.sub(1).div(10)).add(1)
+  const lanesAgainst = floor(mod(laneCode.sub(1), 10).div(2)).add(1)
+  const sharedLane = mod(laneCode.sub(1), 2).mul(twoWayKnown)
+  const lanes = mix(mix(mix(streetLanes, mwLanes, hardShoulder), laneCode.sub(128).max(1), oneWayKnown), lanesAlong.add(lanesAgainst).add(sharedLane), twoWayKnown)
   const usMwLaneW = w.sub(0.9).div(lanes).clamp(2.8, 3.75)
   const laneW = mix(mix(w.div(lanes), float(EU_MW_LANE_W_M), euMotorway), usMwLaneW, usMotorway)
   const paved = laneW.mul(lanes).mul(0.5)
   const dLane = fract(rAcross.add(paved).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
   const inner = step(aAbs, paved.sub(0.8))
-  const singleCentre = step(aAbs, 0.08)
-  const doubleCentreLine = step(aAbs.sub(0.095).abs(), 0.055)
+  // A line covers the share of a pixel that it fills, so it thins out with its size on the screen and does not flicker.
+  const acrossM = fwidth(rAcross).max(0.004)
+  const stripe = (off: THREE.Node<'float'>, half: number) => float(half).sub(off).div(acrossM).add(0.5).clamp(0, 1).mul(float(half * 2).div(acrossM).min(1))
+  // Where the two directions part, and the far side of a lane for turns from both.
+  const centreAt = lanesAlong.mul(laneW).sub(paved).mul(twoWayKnown)
+  const cAbs = rAcross.sub(centreAt).abs().min(rAcross.sub(centreAt.add(laneW)).abs().add(float(1).sub(sharedLane).mul(1e3)))
+  const singleCentre = stripe(cAbs, 0.08)
+  const doubleCentreLine = stripe(cAbs.sub(0.095).abs(), 0.055)
   const arterialTwoWay = step(cls, US_DOUBLE_CENTRE_MAX_CLS).mul(step(US_DOUBLE_CENTRE_MIN_HALF_M, halfW)).mul(step(1.5, lanes)).mul(uDoubleCentre)
-  const hasCentre = step(3.5, lanes).max(arterialTwoWay).mul(float(1).sub(isOneway))
+  const hasCentre = step(mix(float(3.5), float(2.5), twoWayKnown), lanes).max(arterialTwoWay).mul(float(1).sub(isOneway))
   const centre = mix(singleCentre, doubleCentreLine, uDoubleCentre).mul(hasCentre)
   // Suppress dashed lane bars inside the solid/double centerline band so no dash bleeds down the double-yellow gap.
-  const clearCentre = float(1).sub(hasCentre.mul(step(aAbs, CENTRE_CLEAR_M)))
+  const clearCentre = float(1).sub(hasCentre.mul(step(cAbs, CENTRE_CLEAR_M)))
   const dash = step(fract(rAlong.div(mix(uDashPitch, uMotorwayPitch, hardShoulder).max(1))), uDashDuty)
-  const laneLine = step(dLane, 0.07).mul(inner).mul(clearCentre).mul(dash).max(centre)
-  const edgeLine = step(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07)
+  const laneLine = stripe(dLane, 0.07).mul(inner).mul(clearCentre).mul(dash).max(centre)
+  const edgeOpen = step(0.1, rTint.z).mul(step(rTint.z, 0.3)).mul(step(rAcross, 0)).max(step(0.3, rTint.z).mul(step(rTint.z, 0.5)).mul(step(0, rAcross)))
+  const edgeLine = stripe(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07).mul(float(1).sub(edgeOpen))
   const markLine = major.mul(laneLine.max(edgeLine))
   // Crosswalk stripes (rAlong <= 3.25 m) + optional stop line behind crosswalk (rAlong in [4.15, 4.70 m], encoded in rTint.z: 0.5 = approaching half, 1.0 = full oneway width).
   // Add +0.25 phase so the stripe pattern is symmetric around rAcross=0 (avoids half-pitch shift if crossing strips meet).
@@ -832,7 +846,7 @@ export function createStationKitMaterials(
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
   const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
   // Two-way centerlines use uCentreColour; US/CA one-way left edge lines (rAcross > 0) also use yellow uCentreColour per MUTCD.
-  const isCentreCol = step(aAbs, 0.19).mul(float(1).sub(isOneway))
+  const isCentreCol = step(cAbs, 0.19).mul(float(1).sub(isOneway))
     .max(step(0.0, rAcross).mul(edgeLine).mul(isOneway).mul(uDoubleCentre))
   const lineCol = mix(uLaneColour, uCentreColour, isCentreCol)
   const paintCol = mix(mix(lineCol, uLaneColour, stopBar), uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))

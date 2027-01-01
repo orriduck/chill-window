@@ -5,6 +5,8 @@ import type { RoadClearanceSegment } from '../roadClearance'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, smoothLockedVerticalProfile, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
+import { laneTint, type RoadLanes } from './roadMarkingRules'
+import type { RoadMarkNode, RoadPaint } from './roadMarks'
 import { gradeHighways, type GradeLand } from './highwayGrade'
 import { stationKitTerrainVersion } from './stationKits'
 import { PointCache } from '../pointCache'
@@ -41,6 +43,11 @@ export interface NoiseWall { highM: number; points: [past: number, lateralM: num
 export interface ExitSign { past: number; lateralM: number; country: string; ref: string; name: string; aheadM: number }
 
 export interface TownRoad {
+  /** Number of the street in its data, for the rows of `RoadMarkData`. */
+  id?: number
+  lanes?: RoadLanes
+  /** Turns of each lane from the left, with and against the street: `left|through;right`. */
+  turns?: readonly [string, string]
   continuousGrade?: boolean
   /** Class of the station kits: 0 motorway to 10 busway, and 11 for a farm track. `oneway` marks a track of earth and grass. */
   cls: number
@@ -67,6 +74,8 @@ export interface TownRoads {
   portals?: readonly (readonly [past: number, lateralM: number])[]
   walls?: readonly NoiseWall[]
   exits?: readonly ExitSign[]
+  /** Crossings, stop signs and signals of the map. Absent where no one has asked the map. */
+  markNodes?: readonly RoadMarkNode[]
 }
 
 export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m) => m): TownRoads {
@@ -77,7 +86,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     const cls = head & 15, oneway = Boolean(head & 16), junction = Boolean(head & 32), bridge = Boolean(head & 128)
     const pasts = points.map(p => p[0]), from = Math.min(...pasts), to = Math.max(...pasts)
     const continuousGrade = d.continuousGradesM?.some(([a, b]) => to >= toGame(a) && from <= toGame(b))
-    const road: TownRoad = { cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from, to, ...(continuousGrade ? { continuousGrade } : {}) }
+    const road: TownRoad = { id: roads.length, cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from, to, ...(continuousGrade ? { continuousGrade } : {}) }
     if (d.matchBridgeApproachesM && junction && !oneway && !bridge && own) road.bridgeApproachM = d.matchBridgeApproachesM
     const wallColour = d.wallColours?.find(([a, b]) => points.every(([past]) => past >= toGame(a) && past <= toGame(b)))?.[2]
     if (wallColour !== undefined) road.wallColour = wallColour
@@ -2045,11 +2054,21 @@ function laidY({ samples }: LaidStreet, dist: number, side = 0): number | null {
 }
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals'], paint?: RoadPaint): void {
   if (furniture && layout?.isDeadEndService(road)) return
   const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
-  const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls
-  let before: [number, number] | null = null
+  const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls, lanes = laneTint(road.oneway, road.lanes)
+  const blueAt = (d: number) => (road.junction ? 1 : paint?.find((p) => d >= p.from && d < p.to)?.tint ?? 0)
+  const surface = (s: Sample, blue: number): [number, number] => {
+    // Keep tint.x (halfW/16) and centered span.x synchronized with physical tapered/asymmetric half-widths.
+    const half = Math.min(16, (s.halfL + s.halfR) * 0.5), tint: [number, number, number] = [half / 16, lanes, blue], y = s.crown + lift - anchor.y
+    return [
+      pushVert(acc, s.x + s.lx * s.halfL - anchor.x, s.left + y, s.z + s.lz * s.halfL - anchor.z, 0, 1, 0, tint, code, half, s.along),
+      pushVert(acc, s.x - s.lx * s.halfR - anchor.x, s.right + y, s.z - s.lz * s.halfR - anchor.z, 0, 1, 0, tint, code, -half, s.along)
+    ]
+  }
+  const pave = (a: [number, number], b: [number, number]) => { upTri(acc, a[0], a[1], b[1]); upTri(acc, a[0], b[1], b[0]) }
+  let before: [number, number] | null = null, lead: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
   const flushHw = () => {
@@ -2058,22 +2077,23 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   }
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]
-    if (!s) { before = null; if (wantHw) flushHw(); continue }
+    if (!s) { before = lead = null; if (wantHw) flushHw(); continue }
     const ly = s.left + s.crown + lift - anchor.y
     const ry = s.right + s.crown + lift - anchor.y
     const lx = s.x + s.lx * s.halfL - anchor.x, lz = s.z + s.lz * s.halfL - anchor.z
     const rx = s.x - s.lx * s.halfR - anchor.x, rz = s.z - s.lz * s.halfR - anchor.z
-    // Keep tint.x (halfW/16) and centered span.x synchronized with physical tapered/asymmetric half-widths.
-    const localHalf = Math.min(16, (s.halfL + s.halfR) * 0.5)
-    const rowTint: [number, number, number] = [localHalf / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0]
-    const pair: [number, number] = [
-      pushVert(acc, lx, ly, lz, 0, 1, 0, rowTint, code, localHalf, s.along),
-      pushVert(acc, rx, ry, rz, 0, 1, 0, rowTint, code, -localHalf, s.along)
-    ]
+    const prior = before ? samples[i - 1]! : null, cuts = prior && paint ? [...new Set(paint.flatMap((p) => [p.from, p.to]))].filter((d) => d > prior.along + 0.02 && d < s.along - 0.02).sort((a, b) => a - b) : []
+    let blue = blueAt(prior ? (prior.along + (cuts[0] ?? s.along)) / 2 : s.along + 0.01)
+    if (prior) for (const [k, d] of cuts.entries()) {
+      const row = between(prior, s, (d - prior.along) / (s.along - prior.along))
+      pave(lead!, surface(row, blue))
+      lead = surface(row, blue = blueAt((d + (cuts[k + 1] ?? s.along)) / 2))
+    }
+    const pair = surface(s, blue), ahead = blueAt(s.along + 0.05)
+    if (lead) pave(lead, pair)
+    lead = ahead === blue || i === samples.length - 1 ? pair : surface(s, ahead)
     let sharedL = false, sharedR = false
     if (before) {
-      upTri(acc, before[0], before[1], pair[1])
-      upTri(acc, before[0], pair[1], pair[0])
       const prev = samples[i - 1]!
       if (!s.elevated && !prev.elevated) for (const k of [0, 1] as const) {
         const [y0, y1] = k === 0 ? [prev.left, s.left] : [prev.right, s.right], sign = k === 0 ? 1 : -1
@@ -2209,6 +2229,14 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   }
 }
 
+const between = (a: Sample, b: Sample, t: number): Sample => {
+  const mix = (u: number, v: number) => u + (v - u) * t
+  // The edges stay on the straight lines between both rows.
+  const left = { x: mix(a.x + a.lx * a.halfL, b.x + b.lx * b.halfL), z: mix(a.z + a.lz * a.halfL, b.z + b.lz * b.halfL) }, right = { x: mix(a.x - a.lx * a.halfR, b.x - b.lx * b.halfR), z: mix(a.z - a.lz * a.halfR, b.z - b.lz * b.halfR) }
+  const halfL = mix(a.halfL, b.halfL), halfR = mix(a.halfR, b.halfR), wide = halfL + halfR || 1, lx = (left.x - right.x) / wide, lz = (left.z - right.z) / wide
+  return { ...a, x: left.x - lx * halfL, z: left.z - lz * halfL, lx, lz, halfL, halfR, left: mix(a.left, b.left), right: mix(a.right, b.right), crown: mix(a.crown, b.crown), along: mix(a.along, b.along) }
+}
+
 interface RoadArm {
   road: TownRoad
   atEnd: boolean
@@ -2256,6 +2284,14 @@ function convexHullXZ<P extends { x: number; z: number }>(points: readonly P[]):
   lower.pop()
   upper.pop()
   return [...lower, ...upper]
+}
+
+/** Height of the middle of a laid street, on its deck too. Null where it is left out. */
+export function streetY(laid: LaidStreet | undefined, d: number): number | null {
+  const i = laid?.samples.findIndex((s) => s !== null && s.along >= d - 0.01) ?? -1, q = laid?.samples[i], p = laid?.samples[i - 1] ?? q
+  if (!p || !q) return null
+  const y = (s: Sample) => (s.left + s.right) / 2 + s.crown
+  return q === p ? y(q) : y(p) + ((y(q) - y(p)) * (d - p.along)) / (q.along - p.along)
 }
 
 function emitApronPolygon(

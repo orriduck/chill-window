@@ -62,6 +62,7 @@ export function linesIndex() {
       const data = extras.length ? `({ ...m.ROADS, ${extras.join(', ')} })` : 'm.ROADS'
       row.push(`roads: () => import('./${id}/roads').then((m) => ${data})`)
     }
+    if (has('marks')) row.push(`roadMarks: () => import('./${id}/marks').then((m) => m.MARKS)`)
     if (has('landmarks')) row.push(`landmarks: () => import('./${id}/landmarks').then((m) => m.LANDMARKS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')
     if (c.steepForest) row.push('steepForest: true')

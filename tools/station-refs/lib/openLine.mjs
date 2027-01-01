@@ -14,7 +14,8 @@ const MODULES = {
   surfaces: '/src/world/UnifiedWorldSurface.ts', scape: '/src/world/legScape.ts', towns: '/src/world/stations/LegTowns.ts', roads: '/src/world/stations/legRoads.ts',
   crossings: '/src/world/crossings.ts', structures: '/src/world/regions/LegStructures.ts', kits: '/src/world/stations/stationKits.ts',
   second: '/src/world/secondTrack.ts', real: '/src/world/realTrack.ts', deltas: '/src/generated/realTrackLines.ts', geometry: '/src/world/stations/StationKitGeometry.ts',
-  service: '/src/world/boston/BostonService.ts', route: '/src/world/boston/portland/route.ts', rail: '/src/world/boston/portland/geometry.ts', branch: '/src/world/boston/portland/towns.ts'
+  service: '/src/world/boston/BostonService.ts', route: '/src/world/boston/portland/route.ts', rail: '/src/world/boston/portland/geometry.ts', branch: '/src/world/boston/portland/towns.ts',
+  marks: '/src/world/stations/roadMarks.ts', rules: '/src/world/stations/roadMarkingRules.ts'
 }
 
 const TILE_M = 3_000
@@ -99,7 +100,8 @@ export async function openWorld() {
   // The house models of the US do not load without a browser. The houses are measured from the data.
   const { warn, error } = console
   for (const [name, log] of [['warn', warn], ['error', error]]) console[name] = (...a) => { if (!String(a[0]).includes('usUrbanKit')) log(...a) }
-  const { server, modules } = await loadSourceModules(Object.values(MODULES)), m = Object.fromEntries(Object.keys(MODULES).map((k, i) => [k, modules[i]]))
+  // An older commit that runLeg.mjs compares with has no module for what came later.
+  const known = Object.entries(MODULES).filter(([, path]) => existsSync(`.${path}`)), { server, modules } = await loadSourceModules(known.map((k) => k[1])), m = Object.fromEntries(known.map(([k], i) => [k, modules[i]]))
   const undelta = (text) => { let v = 0; return text.split(',').map((d) => (v += Number(d))) }
   for (const [id, l] of Object.entries(m.deltas.REAL_TRACK_LINE_DELTAS)) m.real.setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
   await m.scape.loadScapes()

@@ -93,6 +93,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     from: 'boston-south',
     towns: () => import('./towns/west').then(m => m.TOWNS),
     roads: () => import('./towns/westRoads').then(m => m.ROADS),
+    roadMarks: () => import('./towns/westMarks').then(m => m.MARKS),
     filterRoads(town, world) {
       const kept: typeof town.roads = []
       // Only the Pike runs on the floor of the cut.

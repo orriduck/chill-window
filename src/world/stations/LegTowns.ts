@@ -12,7 +12,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoad, layStreetSteps, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, layStreetSteps, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, streetY, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
@@ -22,7 +22,9 @@ import type { FootprintObb2D } from './usUrbanMatch'
 import type { UsTownLots } from './usTownLots'
 import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
-import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
+import { roadMarkRule, roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
+import { crossingLanes, planRoadMarks, withRoadMarks, type RoadMarkData } from './roadMarks'
+import { layRoadMarks } from './roadMarkMesh'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import { layCityHouses } from './cityHouses'
 import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
@@ -116,6 +118,8 @@ export interface TownLine {
   /** Dedicated per-leg landmark GLBs mounted in place of generic towns.ts boxes. */
   landmarks?: () => Promise<readonly LegLandmark[]>
   roadPaint?: RoadMarkingColours
+  /** Lanes, turns, crossings and signs of the map for the streets of `roads`. */
+  roadMarks?: () => Promise<RoadMarkData>
   /** Share [0..1] of brick/ashlar/clapboard facade detail on open-line buildings (defaults from `from` country). */
   brickShare?: number
   look?: TownLook
@@ -866,9 +870,10 @@ export class LegTowns {
       line.landmarks?.(),
       lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
       loadLegGroundPolys(line.id).catch(() => []),
-      line.land?.()
+      line.land?.(),
+      line.roadMarks?.()
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys, city, roadMarks]) => {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
@@ -879,6 +884,7 @@ export class LegTowns {
         // Only render positions are relative to the moving spline origin.
         const surveyWorld = this.world(baseS)
         this.roads = roads ? decodeRoads(roads, toGame) : null
+        if (this.roads && roads && roadMarks) this.roads = withRoadMarks(this.roads, roads, roadMarks, toGame)
         if (this.roads && line.filterRoads) {
           const decodedRoads = this.roads
           this.roads = runInLeg(() => line.filterRoads!(decodedRoads, surveyWorld))
@@ -888,6 +894,7 @@ export class LegTowns {
         this.mouths = mouthsOf(line.crossings)
         this.builder = builder ?? null
         if (this.roads) this.roads = giveWayToCrossings(this.roads, this.crossings)
+        if (this.roads) crossingLanes(this.crossings, this.roads.roads)
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
         let houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         if (lineCountry(line) === 'USA' && this.roads) {
@@ -1324,12 +1331,14 @@ export class LegTowns {
       ? (lx: number, lz: number) => excludeWorldLight(lx + anchor.x, lz + anchor.z)
       : undefined
     const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector(excludeLight) : undefined)
+    const plan = planRoadMarks(contextRoads, tileCrossings, this.roads.markNodes, world, roadMarkRule(lineCountry(this.line)))
+    yield
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
       if (road.from < from) continue
       const roadDryM = Math.max(dryM, lakeY(baseS + road.from))
       yield* layStreetSteps(road, world, ground, roadDryM, river, layout, onBed)
-      buildTownRoad(streets, road, world, ground, anchor, roadDryM, river, layout, onBed, furniture, this.roads.portals)
+      buildTownRoad(streets, road, world, ground, anchor, roadDryM, river, layout, onBed, furniture, this.roads.portals, plan.paint.get(road))
     }
     setRoadClearance(
       `${this.roadClearancePrefix}${k}`,
@@ -1366,6 +1375,8 @@ export class LegTowns {
       yield
       this.builder?.buildMouth(streets, m, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + m.past)) })
     }
+    const own = new Set<unknown>([...tileRoads.filter((r) => r.from >= from), ...this.crossings.filter((c) => c.points[c.mid].past >= from && c.points[c.mid].past < from + TILE_M)])
+    yield* layRoadMarks(streets, plan.marks.filter((m) => own.has(m.road)), anchor, (m) => 'mid' in m.road ? null : streetY(layout.laid.get(m.road), m.d))
     const areas = this.city?.lots.filter(({ past }) => past >= from && past < from + TILE_M) ?? []
     if (areas.length) {
       yield* layCityLots(streets, areas, offBed, anchor, tileDryM)

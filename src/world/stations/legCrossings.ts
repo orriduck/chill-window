@@ -1,5 +1,6 @@
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, decks, emitPortal, levelStreet, streetWall, type StreetRow } from './legRoads'
+import { laneTint } from './roadMarkingRules'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
@@ -957,7 +958,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       const mix = (u: number, v: number) => u + (v - u) * t
       const x = mix(acc.pos[3 * i], acc.pos[3 * to]), z = mix(acc.pos[3 * i + 2], acc.pos[3 * to + 2])
       const across = mix(acc.span[2 * i], acc.span[2 * to]), along = mix(acc.span[2 * i + 1], acc.span[2 * to + 1])
-      return pushVert(acc, x, mix(p.y, q.y), z, 0, 1, 0, [c.halfM / 16, c.oneway ? 1 : 0, 0], code, across, along)
+      return pushVert(acc, x, mix(p.y, q.y), z, 0, 1, 0, [c.halfM / 16, laneTint(c.oneway, c.lanes), 0], code, across, along)
     }
     const u = cut(j), v = cut(k)
     upTri(acc, i, u, v)
@@ -1013,7 +1014,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       const along = ((ex + at.anchor.x - rail.x) * dx + (ez + at.anchor.z - rail.z) * dz) / (dx * dx + dz * dz || 1)
       const apronY = at.railY(s.past + along) - at.anchor.y - PANEL_LOW_M - 0.01
       const erun = s.run + delta
-      const tint: Vec3 = [c.halfM / 16, c.oneway ? 1 : 0, 0]
+      const tint: Vec3 = [c.halfM / 16, laneTint(c.oneway, c.lanes), 0]
       const extIdx = pushVert(acc, ex, apronY, ez, 0, 1, 0, tint, code, sign * c.halfM, erun)
       // Ensure white edge lines at span.x = ±(halfM - 0.45) stay painted right up to the panel seam
       // instead of fading across the skew triangle via interpolated tint.b from the opposite corner.
@@ -1055,8 +1056,8 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     afterNull = false
     const plainL = inPanelLat(s.lat + s.sideLat * c.halfM, s.past)
     const plainR = inPanelLat(s.lat - s.sideLat * c.halfM, s.past)
-    const tintL: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plainL ? 1 : 0]
-    const tintR: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plainR ? 1 : 0]
+    const tintL: Vec3 = isPath ? PATH : [c.halfM / 16, laneTint(c.oneway, c.lanes), plainL ? 1 : 0]
+    const tintR: Vec3 = isPath ? PATH : [c.halfM / 16, laneTint(c.oneway, c.lanes), plainR ? 1 : 0]
     const pair: [number, number] = [
       pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tintL, code, c.halfM, s.run),
       pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tintR, code, -c.halfM, s.run)
@@ -1667,7 +1668,7 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
       return [w.x - anchor.x, at.railY(past) - anchor.y - PANEL_LOW_M, w.z - anchor.z]
     })
     if (paintedLevel(c, at)) {
-      quad(acc, ring, [0, 1, 0], [c.halfM / 16, c.oneway ? 1 : 0, 0], ROAD_MARK_CODE + c.cls,
+      quad(acc, ring, [0, 1, 0], [c.halfM / 16, laneTint(c.oneway, c.lanes), 0], ROAD_MARK_CODE + c.cls,
         ring.map(p => panelSpan(line, p)))
     } else {
       quad(acc, ring, [0, 1, 0], PANEL, SURF_PLAIN)

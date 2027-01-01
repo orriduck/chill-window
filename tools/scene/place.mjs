@@ -62,16 +62,16 @@ export function spotAt(scene, km, left = 0, standM = 0) {
   return { km, left, s, trainS, base: s - trainS, way: wayOf(leg), ride: savedRideAt(world, leg, trainS), rough: roughAt(scene, s, left) }
 }
 
-/** The place with its plan and the map laid over it. `reach` is half the width of the square, in metres. */
-export async function openPlace(scene, km, left, reach) {
+/** The place with its plan and the map laid over it. `reach` is half the width of the square, in metres. `map` answers in place of the map server. */
+export async function openPlace(scene, km, left, reach, map = mapAround) {
   const spot = spotAt(scene, km, left), { leg, world } = scene, laid = (scene.laid ??= await layOut(world, leg)), plan = drawn(scene, laid, spot, reach)
   let round = [], far = 0
   for (far of FIT_M) { round = drawn(scene, laid, spot, Math.max(far, reach)).streets.filter((s) => s.cls < PATH_CLASS); if (round.length >= FEW_STREETS) break }
   const k = Math.cos((spot.rough.lat * Math.PI) / 180) * M_PER_DEG, east = (p) => [(p.lon - spot.rough.lon) * k, (p.lat - spot.rough.lat) * M_PER_DEG]
-  const wide = await mapAround(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
+  const wide = await map(spot.rough, Math.max(reach, far) + Math.abs(left) + SEARCH_M, scene.countries, FIT_QUERY), ways = wide.elements.filter((w) => w.geometry).map((w) => ({ id: w.id, nodes: w.nodes, service: w.tags.service, rail: Boolean(w.tags.railway), points: w.geometry.map(east) }))
   const fit = fitMap(round.map((s) => s.points), ways.filter((w) => !w.rail).map((w) => w.points), tracksThrough(ways.filter((w) => w.rail), spot.rough))
   const toPlan = (p) => fit.toPlan(east(p)), toLatLon = (q) => { const [e, n] = fit.toEast(q); return { lat: spot.rough.lat + n / M_PER_DEG, lon: spot.rough.lon + e / k } }
-  const osm = await mapAround(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
+  const osm = await map(toLatLon([0, left]), reach * 1.5, scene.countries, MAP_QUERY), { alongM, asideM, medianM, share, streets, ok, bearing } = fit
   return {
     ...spot, leg, countries: scene.countries, reach, plan, osm, fit: { alongM, asideM, medianM, share, streets, ok }, bearing, toPlan, toLatLon,
     near: (pts, r = reach) => pts.some(([a, l]) => Math.abs(a) < r && Math.abs(l - left) < r)
@@ -88,7 +88,7 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
   const fromPicture = ([a, l]) => planOf(ox + fx * a + lx * l, oz + fz * a + lz * l)
   const near = (pts) => pts.some(([a, l]) => Math.abs(a) < reach && Math.abs(l - left) < reach), past = s - baseS, at = (p, right) => [(p - past) * way, -right * way]
   const streets = [], houses = [], add = (row) => { if (near(row.points)) streets.push(row) }
-  for (const r of towns.roads?.roads ?? []) if (r.to > past - reach && r.from < past + reach) add({ cls: r.cls, halfM: r.halfM, oneway: r.oneway, bridge: Boolean(r.bridge), kind: 'street', points: r.points.map(([p, right]) => at(p, right)) })
+  for (const r of towns.roads?.roads ?? []) if (r.to > past - reach && r.from < past + reach) add({ id: r.id, cls: r.cls, halfM: r.halfM, oneway: r.oneway, bridge: Boolean(r.bridge), kind: 'street', points: r.points.map(([p, right]) => at(p, right)) })
   for (const c of towns.crossings) add({ cls: c.cls, halfM: c.halfM, oneway: c.oneway, bridge: c.kind === 'over', kind: c.kind, points: c.points.map((p) => at(p.past, p.lat)) })
   for (const h of towns.houses) {
     if (Math.abs(h.past - past) > reach || !h.lengthM) continue
@@ -109,10 +109,10 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
   }
   const rail = []
   for (let a = -reach * 1.5; a <= reach * 1.5; a += RAIL_STEP_M) if (s + a * way >= leg.fromS && s + a * way <= leg.toS) rail.push([a, 0])
-  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, trees: [], toPicture, fromPicture }
+  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, trees: [], toPicture, fromPicture, ofWorld: planOf }
 }
 
-const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
+export const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
 const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'relation[natural=wood]', 'relation[landuse=forest]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
 const MAP_CACHE_VER = 'v2'
 

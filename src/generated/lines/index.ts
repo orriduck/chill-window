@@ -569,6 +569,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     alpine: true,
     towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS),
     looks: [[0,"zurichsee"]],
-    roads: () => import('./zurich-sargans/roads').then((m) => m.ROADS)
+    roads: () => import('./zurich-sargans/roads').then((m) => m.ROADS),
+    roadMarks: () => import('./zurich-sargans/marks').then((m) => m.MARKS)
   }
 ]

@@ -7,6 +7,7 @@ import { ROOT } from '../station-refs/lib/paths.mjs'
 import { openGame, VIEWS } from './game.mjs'
 import { marked, sheet, svg } from './picture.mjs'
 import { legName, openPlace, openScene, routeAt, spotAt } from './place.mjs'
+import { markLayer, marksOf } from './marks.mjs'
 import { buildingsOf, guides, junctionSurface, landOf, streetsOf, treesOf } from './plan.mjs'
 import { aerial, landHeights, streetPhotos } from './refs.mjs'
 
@@ -19,6 +20,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
   refs       aerial photo, height of the land and street photos, each with its source and licence
   guide      the game from above, the aerial photo and a plan, with guide lines: rail, chainage, clearance, streets, buildings
   roads      every real street: lanes, width, bridge, tunnel, level at the rail, junctions, and what the game does not draw
+  marks      the paint that the game plans for the streets, over the aerial photo and beside the game: lines, crossings, arrows
   buildings  every real building: name, use, height, look, photos of it, and what the game does not draw; also the open ground
   scan       pictures along the leg, with place and time on each
   shot       one picture from your own camera
@@ -50,7 +52,7 @@ const SIZE = 1_000, CELL = [480, 270]
 
 if (!command || flag('help')) { console.log(HELP); process.exit(0) }
 if (command === 'draw') { await draw(words.slice(1)); process.exit(0) }
-const COMMANDS = { where, refs, guide, roads, buildings, scan, shot, fps, all }
+const COMMANDS = { where, refs, guide, roads, marks, buildings, scan, shot, fps, all }
 if (!COMMANDS[command] || !name) { console.error(HELP); process.exit(1) }
 const scene = await openScene(name), half = number('half', 150), [km, left = 0] = option('at') ? numbers('at') : [Number(option('from', NaN))]
 if (!Number.isFinite(km)) throw new Error('Say the place: --at KM[,LEFT]')
@@ -146,6 +148,22 @@ async function guide() {
   await sheet(cells, 3, 640, 640, join(dir, `guide${look}.jpg`))
   console.log(`trees: real ${t.points.length} pts / ${t.woods.length} woods / ${t.rows.length} rows, game ${(p.plan.trees ?? []).length}`)
   console.log('guide lines: pink rail and clearance, cyan real building, green real wood/row/tree (dashed: scrub), lime dashed game tree, orange dashes game, red real but not drawn; white kerbs by street width')
+}
+
+/** The planned paint over the aerial photo, and the game from above beside it. */
+async function marks() {
+  const p = await at(), k = SIZE / 2 / half, straight = (q) => { const [a, l] = p.plan.toPicture(q); return [SIZE / 2 - l * k, SIZE / 2 - a * k] }, plan = marksOf(scene, p)
+  await where()
+  known.air ??= await aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), half, SIZE, flag('sharp'))
+  sources.push(known.air.source)
+  const look = known.air.source.mayPublish ? '' : '-LOOK-ONLY', layer = { input: svg(SIZE, SIZE, markLayer(plan, straight, k)) }, photo = { input: await sharp(known.air.image).composite([credit(known.air.source)]).png().toBuffer(), text: `aerial photo, ${known.air.source.name}` }
+  const over = { input: await sharp(known.air.image).modulate({ brightness: 0.55 }).composite([layer, credit(known.air.source)]).png().toBuffer(), text: 'planned marks' }, cells = [photo, over]
+  if (!flag('map-only')) { const g = await play(), top = await g.above(await g.stand(spotAt(scene, km, left)), half, left, SIZE); cells.push({ input: top, text: `game, km ${km}, ahead is up, ${2 * half} m wide` }) }
+  await sheet(cells, 3, 800, 800, join(dir, `marks${look}.jpg`))
+  save('marks.json', plan.marks.map(({ kind, at: q }) => ({ kind, at: q.map((v) => Number(v.toFixed(1))) })))
+  const count = {}
+  for (const m of plan.marks) count[m.kind] = (count[m.kind] ?? 0) + 1
+  console.log(`planned: ${Object.entries(count).map((e) => e.join(' ')).join(', ') || 'no mark at one place'}; ${plan.known} of ${plan.streets.length} streets have lanes from the map${plan.asked ? '' : '; this leg has no marks file, so the rule of the country decides (tools/station-refs/roadMarks.mjs)'}`)
 }
 
 async function roads() {

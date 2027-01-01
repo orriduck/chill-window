@@ -2,6 +2,7 @@ import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
 import { evaluateElevation } from './WorldSpline'
+import type { RoadLanes } from './stations/roadMarkingRules'
 import { sceneryFromGame, registerSceneryPoint, type SceneryRegistration } from './sceneryRegistration'
 
 /**
@@ -71,6 +72,8 @@ export interface Crossing {
   cls: number
   halfM: number
   oneway: boolean
+  /** Lanes of the street that goes on behind it. */
+  lanes?: RoadLanes
   /** Pavement on the side of the lower and of the higher distance. */
   pave: readonly [boolean, boolean]
   /** Stairs behind the first and the last point. */
