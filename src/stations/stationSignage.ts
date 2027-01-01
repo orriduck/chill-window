@@ -460,6 +460,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Proposed passenger pavilion on the SOPOR freight branch. Board based on Québec City.'
   },
+  'sept-iles': {
+    id: 'sept-iles',
+    style: 'via-rail-canada',
+    primary: 'Sept-Îles',
+    secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN',
+    trackTag: 'VOIE 1',
+    wayfinding: 'SORTIE · RUE RETTY',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Tshiuetin_at_Sept_Iles.jpg',
+    verified: 'estimated',
+    note: 'The departure photo shows the train and yard. The lettering and Canadian board layout are estimates.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',
