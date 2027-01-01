@@ -8,6 +8,8 @@
  *
  * LINE is a file of tools/station-refs/lines/. Its stations must be open on your branch (src/world/openStations.ts).
  * --base REF measures that commit too, with the checks of this one, and lists added, gone and worsened places.
+ * --levels DIR adds which way is on top at each crossing and what each piece of ground is, from a folder of
+ *   `npm run scene -- layers LEG --from KM --to KM --out DIR`; --levels-before DIR is the same for the base. Give DIR more than once with commas.
  * --look N takes pictures of the N worst faults and of N places without a P0 or P1, in DIR/look: look at both. It needs a fresh `npm run build`.
  * It ends with 1 when a current P0/P1 is left (including needs-review), a check fails, or a matched fault worsens.
  * Pass-1 windows always use a single full-leg scan, even with --from/--to. The report is DIR/report.md; rows are in DIR/faults.json.
@@ -16,7 +18,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FAULTS, LEVELS, blocksFinder, compareFaults, gradeRow, levelOfCheck } from './lib/faults.mjs'
+import { FAULTS, LEVELS, blocksFinder, compareFaults, gradeRow, layerRows, levelOfCheck } from './lib/faults.mjs'
 import { inspectLeg } from './lib/finder.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), args = process.argv.slice(2), line = args[0]
@@ -43,6 +45,8 @@ const base = option('base'), [{ checks, fullRows, rows }, heights, plans, old] =
   planCheck ? import(`./${planCheck}`).then((m) => m.planCheck()) : [],
   base ? atBase(base) : null
 ])
+const layersOf = (name) => (option(name) ?? '').split(',').filter(Boolean).flatMap((dir) => layerRows(JSON.parse(readFileSync(resolve(dir, 'layers.json'), 'utf8')))).filter((r) => r.km >= fromKm && r.km <= toKm)
+rows.push(...layersOf('levels')); old?.push(...layersOf('levels-before'))
 const failed = [...checks.failures.map((text) => ({ check: /^\[(.*?)\]/.exec(text)[1], text: text.replace(/^\[.*?\] /, '') })), ...heights, ...plans].map((f) => ({ ...f, level: levelOfCheck(f.check) }))
 const diff = old && compareFaults(rows, old), { added, gone, worsened } = diff ?? {}
 writeFileSync(resolve(out, 'full-leg-faults.json'), JSON.stringify(fullRows, null, 1))

@@ -36,7 +36,12 @@ export interface RoadData {
   /** Maximum length of an unsized bridge-to-fork connector in this bake. */
   matchBridgeApproachesM?: number
   wallColours?: readonly (readonly [fromM: number, toM: number, colour: number])[]
+  /** Measured bridges by `deckKey`: height over the rail in 0.1 m, at even steps from the first to the last point. */
+  decks?: Readonly<Record<string, readonly number[]>>
 }
+
+/** The two ends of a street in data metres. */
+export const deckKey = (points: TownRoad['points']): string => [points[0], points[points.length - 1]].map(p => p.map(v => v.toFixed(1)).join()).join(' ')
 
 export interface NoiseWall { highM: number; points: [past: number, lateralM: number][]; from: number }
 export interface ExitSign { past: number; lateralM: number; country: string; ref: string; name: string; aheadM: number }
@@ -50,6 +55,12 @@ export interface TownRoad {
   bridgeApproachM?: number
   /** True when the OSM way is tagged `bridge=yes` / `viaduct`. */
   bridge?: boolean
+  /** Height over the rail of the built deck that the start and the end of this bridge join. The bridges that go on from it pass over the streets. */
+  deckM?: readonly [start: number | null, end: number | null]
+  /** The measured deck of the whole bridge, also where this street is a part of it. */
+  measured?: { points: TownRoad['points']; overRailM: readonly number[] }
+  /** A measured approach to a bridge: a bank with walls, not a deck. */
+  fill?: boolean
   wallColour?: number
   halfM: number
   /** Metres along the line and metres right of it. */
@@ -74,7 +85,8 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
   const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), roads: TownRoad[] = []
   const signed = (v: number, bits: number) => (v << (32 - bits)) >> (32 - bits)
   const place = (past: number, right: number): [number, number] => { const p = registerSceneryPoint(d.registration, past, right); return [toGame(p.past), p.right] }
-  const add = (head: number, own: number, points: TownRoad['points']) => {
+  const add = (head: number, own: number, data: TownRoad['points']) => {
+    const points = data.map(([past, right]) => place(past, right)), deck = d.decks?.[deckKey(data)]
     const cls = head & 15, oneway = Boolean(head & 16), junction = Boolean(head & 32), bridge = Boolean(head & 128)
     const pasts = points.map(p => p[0]), from = Math.min(...pasts), to = Math.max(...pasts)
     const continuousGrade = d.continuousGradesM?.some(([a, b]) => to >= toGame(a) && from <= toGame(b))
@@ -82,6 +94,8 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     if (d.matchBridgeApproachesM && junction && !oneway && !bridge && own) road.bridgeApproachM = d.matchBridgeApproachesM
     const wallColour = d.wallColours?.find(([a, b]) => points.every(([past]) => past >= toGame(a) && past <= toGame(b)))?.[2]
     if (wallColour !== undefined) road.wallColour = wallColour
+    if (deck && !bridge) road.fill = true
+    if (deck) road.measured = { points, overRailM: deck.map((v) => v / 10) }
     roads.push(road)
   }
   let start = 0
@@ -91,15 +105,15 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     start += b[i + 2] | (b[i + 3] << 8)
     let along = start, side = signed(b[i + 4] | (b[i + 5] << 8), 16)
     i += 6
-    const points: TownRoad['points'] = [place(d.firstM + along * d.alongM, side * d.sideM)]
+    const points: TownRoad['points'] = [[d.firstM + along * d.alongM, side * d.sideM]]
     for (let k = 1; k < count; k++, i += 2) {
       along += signed(b[i], 8)
       side += signed(b[i + 1], 8)
-      points.push(place(d.firstM + along * d.alongM, side * d.sideM))
+      points.push([d.firstM + along * d.alongM, side * d.sideM])
     }
     add(head, own, points)
   }
-  for (const [head, width, ...coords] of d.direct ?? []) add(head, head & 64 ? width / 8 : 0, Array.from({ length: coords.length / 2 }, (_, i) => place(coords[2 * i], coords[2 * i + 1])))
+  for (const [head, width, ...coords] of d.direct ?? []) add(head, head & 64 ? width / 8 : 0, Array.from({ length: coords.length / 2 }, (_, i) => [coords[2 * i], coords[2 * i + 1]]))
   roads.sort((a, c) => a.from - c.from)
   return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame),
     portals: d.portals?.map(([along, side]) => place(along, side)),
@@ -506,6 +520,80 @@ function closestPointOnPolyline(pts: readonly { x: number; z: number }[], dists:
   return { dist: Math.sqrt(bestD2), along: bestAlong, qx: bqx, qz: bqz }
 }
 
+interface SolvedRoad { road: TownRoad; pts: { x: number; z: number }[]; dists: number[]; totalLen: number; startCl: number; endCl: number; minX: number; maxX: number; minZ: number; maxZ: number }
+/** A deck this little over the land ends there. From the asphalt of a street to that of the viaduct over it, and the steepest way up to that height and down from it. */
+const ON_LAND_M = 1.5, OTHER_DECK_M = 3, FILL_M = 15, SLIP_GAP_M = 11, VIADUCT_CLEAR_M = 5.6, VIADUCT_GRADE = 0.06, LANDING_GRADE = 0.09
+
+/** Bridges that go on from a built deck (`deckM`) start at its height and keep clear of each street under them. Gives the heights of one bridge. */
+function viaductOver(infos: readonly SolvedRoad[], { pinned, overConn, nodeY }: { pinned: Uint8Array; overConn: Uint8Array; nodeY: Float64Array }, railY: (past: number) => number, ground: (x: number, z: number) => number): ((info: SolvedRoad, dists: readonly number[], ys: number[]) => void) | undefined {
+  const chain = new Set(infos.filter((i) => i.road.deckM)), at = new Map<number, SolvedRoad[]>()
+  if (!chain.size) return undefined
+  for (const i of infos) if (i.road.bridge) for (const c of new Set([i.startCl, i.endCl])) at.set(c, [...(at.get(c) ?? []), i])
+  for (const { road, startCl, endCl } of chain) road.deckM!.forEach((h, k) => {
+    if (h === null) return
+    const c = k ? endCl : startCl
+    nodeY[c] = railY(road.points[k ? road.points.length - 1 : 0][0]) + h
+    pinned[c] = overConn[c] = 1
+  })
+  const street = (i: SolvedRoad) => i.road.cls >= 2 && !(i.road.cls === 5 && i.road.oneway), queue = [...chain]
+  // A slip road that starts in its own lane starts beside the joint.
+  const ends = [...at].map(([c, [i]]) => ({ c, p: i.startCl === c ? i.pts[0] : i.pts[i.pts.length - 1] })), beside = new Map(ends.map(({ c, p }) => [c, ends.filter((e) => e.c !== c && Math.hypot(e.p.x - p.x, e.p.z - p.z) < SLIP_GAP_M).map((e) => e.c)]))
+  const armsOf = (c: number) => [c, ...beside.get(c) ?? []].flatMap((e) => at.get(e) ?? [])
+  for (const i of queue) for (const c of [i.startCl, i.endCl]) for (const o of armsOf(c)) if (!chain.has(o) && !street(o)) { chain.add(o); queue.push(o) }
+  /** Metres along the chain from a set of places on it, for each joint. */
+  const reach = (from: readonly [number, number][]): Map<number, number> => {
+    const far = new Map(from), todo = from.map(([c]) => c)
+    const go = (o: number, d: number) => { if (d < (far.get(o) ?? Infinity)) { far.set(o, d); todo.push(o) } }
+    for (let c = todo.shift(); c !== undefined; c = todo.shift()) {
+      for (const o of beside.get(c) ?? []) go(o, far.get(c)!)
+      for (const i of at.get(c) ?? []) if (chain.has(i)) go(i.startCl === c ? i.endCl : i.startCl, far.get(c)! + i.totalLen)
+    }
+    return far
+  }
+  const needs: { info: SolvedRoad; d: number; halfM: number; y: number; far: Map<number, number> }[] = []
+  for (const info of chain) for (const under of infos) {
+    if (chain.has(under) || under.minX > info.maxX || under.maxX < info.minX || under.minZ > info.maxZ || under.maxZ < info.minZ || [under.startCl, under.endCl].some((c) => c === info.startCl || c === info.endCl)) continue
+    for (let i = 0; i + 1 < info.pts.length; i++) for (let j = 0; j + 1 < under.pts.length; j++) {
+      const a = info.pts[i], b = info.pts[i + 1], p = under.pts[j], q = under.pts[j + 1], hit = segIntersectXZ(a.x, a.z, b.x, b.z, p.x, p.z, q.x, q.z)
+      if (!hit) continue
+      const d = info.dists[i] + (info.dists[i + 1] - info.dists[i]) * hit.t, y = Math.max(...[p, hit, q].map(({ x, z }) => ground(x, z)))
+      if (Number.isFinite(y)) needs.push({ info, d, halfM: under.road.halfM, y: y + VIADUCT_CLEAR_M, far: reach([[info.startCl, d], [info.endCl, info.totalLen - d]]) })
+    }
+  }
+  const held = [...new Set([...chain].flatMap((i) => [i.startCl, i.endCl]))].filter((c) => pinned[c]).map((c) => ({ y: nodeY[c], far: reach([[c, 0]]) }))
+  const along = (far: Map<number, number>, info: SolvedRoad, d: number) => Math.min((far.get(info.startCl) ?? Infinity) + d, (far.get(info.endCl) ?? Infinity) + info.totalLen - d)
+  return (info, dists, ys) => {
+    if (!chain.has(info)) return
+    // Joints side by side have one height before the clearance counts.
+    const level = [info.startCl, info.endCl].map((c) => { const all = [c, ...beside.get(c) ?? []].filter((e) => [...at.get(e) ?? []].some((i) => chain.has(i)) && Number.isFinite(nodeY[e])), fixed = all.filter((e) => pinned[e]), list = fixed.length ? fixed : all; return list.reduce((s, e) => s + nodeY[e], 0) / list.length })
+    dists.forEach((d, k) => { ys[k] = level[0] + ((level[1] - level[0]) * d) / Math.max(1e-4, info.totalLen) })
+    dists.forEach((d, k) => {
+      let y = ys[k]
+      for (const n of needs) y = Math.max(y, n.y - VIADUCT_GRADE * Math.max(0, (n.info === info ? Math.min(Math.abs(d - n.d), along(n.far, info, d)) : along(n.far, info, d)) - n.halfM - 2))
+      for (const p of held) y = Math.min(y, p.y + LANDING_GRADE * along(p.far, info, d))
+      ys[k] = y
+    })
+  }
+}
+
+/** Place on a road by metres along it. */
+function alongRoad({ road: { points }, dists }: SolvedRoad, d: number): [past: number, lat: number] {
+  const i = Math.max(1, Math.min(points.length - 1, dists.findIndex((v) => v >= d))), t = (d - dists[i - 1]) / (dists[i] - dists[i - 1] || 1)
+  return [points[i - 1][0] + (points[i][0] - points[i - 1][0]) * t, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * t]
+}
+
+/** Height over the rail of a measured bridge at a place on it. */
+function measuredAt({ points, overRailM }: NonNullable<TownRoad['measured']>, [past, lat]: readonly [number, number]): number {
+  let run = 0, best = Infinity, at = 0
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), t = Math.max(0, Math.min(1, ((past - a[0]) * dx + (lat - a[1]) * dy) / (len * len || 1))), d = Math.hypot(past - a[0] - dx * t, lat - a[1] - dy * t)
+    if (d < best) { best = d; at = run + len * t }
+    run += len
+  }
+  const u = (at / (run || 1)) * (overRailM.length - 1), i = Math.min(overRailM.length - 2, Math.floor(u))
+  return overRailM[i] + (overRailM[i + 1] - overRailM[i]) * (u - i)
+}
+
 /**
  * Solves connected road bridge deck elevations (from OSM `bridge=yes` tags + carved crossing headroom)
  * and asymmetric split-carriageway width tapers for a tile and its 600 m boundary neighborhood.
@@ -668,7 +756,7 @@ export function prepareRoadTileLayout(
 
   // 1. Solve connected bridge elevation graph for explicit OSM bridge=yes roads & waterfront highway causeways.
   const bridges = new Map<TownRoad, RoadBridgeProfile>()
-  const isBridgeRoad = (r: TownRoad) => Boolean(r.bridge || waterBridgeRoads.has(r))
+  const isBridgeRoad = (r: TownRoad) => Boolean(r.bridge || r.fill || waterBridgeRoads.has(r))
   if (hasExplicitBridge) {
     const isBridgeCl = new Uint8Array(clusters.length)
     const pinned = new Uint8Array(clusters.length)
@@ -687,7 +775,7 @@ export function prepareRoadTileLayout(
       }
     }
 
-    const matchOverCrossingY = (x: number, z: number, minCls: number): number | null => {
+    const matchOverCrossingY = (x: number, z: number, minCls: number, realY: number): number | null => {
       if (overBridgeSegs.length === 0 || minCls > 5) return null
       let bestD = DECK_JOIN_M, bestY: number | null = null
       for (const cs of overBridgeSegs) {
@@ -695,15 +783,22 @@ export function prepareRoadTileLayout(
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
         const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
         const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
-        if (d < bestD) {
+        const y = cs.yA + (cs.yB - cs.yA) * t
+        // Of two decks one over the other, a measured street joins the one at its own height.
+        if (d < bestD && !(Math.abs(y - realY) > OTHER_DECK_M)) {
           bestD = d
-          bestY = cs.yA + (cs.yB - cs.yA) * t
+          bestY = y
         }
       }
       return bestY
     }
 
     const clusterGround = new Float64Array(clusters.length).fill(NaN)
+    /** Height of the measured decks that end at a junction, NaN without one. */
+    const measuredY = (ci: number): number => {
+      const ys = railY ? clusters[ci].arms.flatMap(({ info: { road }, atEnd }) => { const p = road.points[atEnd ? road.points.length - 1 : 0]; return road.measured ? [railY(p[0]) + measuredAt(road.measured, p)] : [] }) : []
+      return ys.reduce((a, b) => a + b, 0) / ys.length
+    }
     for (let ci = 0; ci < clusters.length; ci++) {
       if (!isBridgeCl[ci]) continue
       const cl = clusters[ci]
@@ -715,7 +810,7 @@ export function prepareRoadTileLayout(
       if (isDry) clusterGround[ci] = g
       // A street that comes from the land and passes under the middle of a deck does not join it.
       const joins = !hasLandArm || cl.arms.some((a) => a.info.road.bridge && a.info.road.cls === 5 && a.info.road.oneway) || overEnds.some((e) => Math.hypot(e.x - cl.x, e.z - cl.z) < DECK_JOIN_M)
-      const overY = joins ? matchOverCrossingY(cl.x, cl.z, minBridgeCls) : null
+      const overY = joins ? matchOverCrossingY(cl.x, cl.z, minBridgeCls, measuredY(ci)) : null
       if (overY !== null && (!isDry || overY > g + 0.6)) {
         pinned[ci] = 1
         overConn[ci] = 1
@@ -748,6 +843,19 @@ export function prepareRoadTileLayout(
         nodeY[ci] = g
       }
     }
+
+    // A measured deck keeps its height where it joins other decks, and comes down to the land of the game at its ends.
+    if (railY) for (let ci = 0; ci < clusters.length; ci++) {
+      if (!isBridgeCl[ci] || overConn[ci]) continue
+      const y = measuredY(ci), arms = clusters[ci].arms
+      if (!Number.isFinite(y)) continue
+      const lands = arms.some(a => !isBridgeRoad(a.info.road)) && Number.isFinite(clusterGround[ci])
+      if (lands && (arms.filter(a => isBridgeRoad(a.info.road)).length < 2 || y - clusterGround[ci] < ON_LAND_M)) continue
+      nodeY[ci] = y
+      pinned[ci] = 1
+    }
+
+    const viaduct = railY ? viaductOver(infos, { pinned, overConn, nodeY }, railY, ground) : undefined
 
     // Harmonic (inverse-length-weighted) relaxation over interior & open-water bridge junctions.
     for (let iter = 0; iter < 32; iter++) {
@@ -818,9 +926,15 @@ export function prepareRoadTileLayout(
           }
         }
       }
-      if (maxBoost > 0.05 && !grade) {
+      if (maxBoost > 0.05 && !grade && !info.road.measured) {
         applyGradeLimitedBridgeBoost(dists, ys, boostCenter, maxBoost)
       }
+      const { measured } = info.road
+      if (measured && railY) {
+        const real = dists.map((d) => { const p = alongRoad(info, d); return railY(p[0]) + measuredAt(measured, p) }), off = [y0 - real[0], y1 - real[real.length - 1]]
+        const ease = (o: number, d: number) => Math.sign(o) * Math.max(0, Math.abs(o) - LANDING_GRADE * d)
+        real.forEach((y, k) => { const u = dists[k] / Math.max(1e-4, totalLen); ys[k] = y + ease(off[0], dists[k]) * (1 - u) + ease(off[1], totalLen - dists[k]) * u })
+      } else viaduct?.(info, dists, ys)
       // Never dip below natural interior centerline terrain crests on any bridge span.
       // (Avoid lifting the whole span to an uphill cliff shoulder, which tents hillside ramps into sharp inverted-V peaks.)
       for (let k = 1; k + 1 < ys.length; k++) {
@@ -838,7 +952,7 @@ export function prepareRoadTileLayout(
 
       const startBridgeConn = clusters[info.startCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.startCl] === 1 || openWaterEnd[info.startCl] === 1
       const endBridgeConn = clusters[info.endCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.endCl] === 1 || openWaterEnd[info.endCl] === 1
-      bridges.set(info.road, { dists, ys, pts, totalLen, startBridgeConn, endBridgeConn })
+      bridges.set(info.road, { dists, ys, pts, totalLen, startBridgeConn, endBridgeConn, ...(info.road.fill ? { fillM: FILL_M } : {}) })
     }
   } else if (crossingSegs.length > 0) {
     // Fallback for un-rebaked lines without OSM bit-7 bridge tags: span motorways/ramps cleanly over deep carved crossing trenches.

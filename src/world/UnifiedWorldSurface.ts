@@ -39,6 +39,8 @@ export const WATER_LEVEL_Y = 0.0
 /** Water of the Charles at Boston, and the fall of its bank. */
 const CHARLES_Y = 5.142
 const BANK_SLOPE = 0.4
+/** The Charles has a steep edge above the water, or its bank would reach under the road beside it. */
+const CHARLES_EDGE_SLOPE = 0.8
 export const RING0_MAX_LATERAL_M = 220.0
 export const RING0_ROW_STEP_S_M = 6.0
 export const RING1_GRID_STEP_M = 32.0
@@ -373,7 +375,7 @@ export class UnifiedWorldSurface {
       // The river leaves the line between 4,700 m and the bend beyond Allston.
       // One even slope through the water line: a mesh of any cell size then crosses the water at the mapped bank.
       const depth = !route.coast && d >= 4_700 && d <= 7_200 ? legWaterDepth(wx, wz) : -Infinity
-      if (depth >= 0 || (depth > -BANK_REACH_M && Math.abs(lateralM) > 9)) return Math.min(surface, CHARLES_Y - Math.min(1.5, depth * BANK_SLOPE))
+      if (depth >= 0 || (depth > -BANK_REACH_M && Math.abs(lateralM) > 9)) return Math.min(surface, CHARLES_Y - Math.min(1.5, depth * (depth < 0 ? CHARLES_EDGE_SLOPE : BANK_SLOPE)))
       return surface
     }
     // Distances on the Portland branch overlap the measured line from Providence.

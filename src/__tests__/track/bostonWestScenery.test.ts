@@ -399,6 +399,8 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
     const slopedDecks = beams.filter(b => b[0] === asphalt && Math.abs(b[5] - b[6]) > 200 && b[7] >= 10000)
     for (const ab of abutments) {
       const cx = (ab[1] + ab[3]) / 2, cz = (ab[2] + ab[4]) / 2
+      // The Bowker Overpass goes on from here as the measured viaduct of the road data.
+      if (pack === 'r2-pike-3660' && cx < -200_000) continue
       const width = Math.hypot(ab[3] - ab[1], ab[4] - ab[2])
       const first = slopedDecks.find(d => Math.abs(d[7] - width) < 500 && Math.hypot(d[1] - cx, d[2] - cz) < 1000)
       expect(first, `${pack} abutment at ${Math.round(cx)},${Math.round(cz)} missing approach ramp`).toBeDefined()

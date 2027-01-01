@@ -137,6 +137,9 @@ for (const tile of plans) {
   const stone = tile.plan.colours.indexOf(STONE), cement = tile.plan.colours.indexOf('#a09e97')
   tile.plan.beams = tile.plan.beams.filter(b => !(b[0] === stone && b[7] === 450 && b[8] === 2800 || b[0] === cement && b[7] === 590 && b[8] === 180 && b[5] === 2550))
 }
+// Decks that the bridges of the map carry on from (CARRIED_DECKS in towns.ts): no ramp comes down there, and the parapet is open
+// where a slip road joins. [journey, lateral] of the top of the ramp, and of both ends of each opening.
+const CARRIED = [{ top: [3410, -57], open: [[[3418.5, -7], [3418.5, -31]], [[3401.7, -6], [3401.7, -43]]] }] // Bowker Overpass
 const ramps = [], quads = JSON.parse(readFileSync(join(ROOT, 'pikeRampsData.json')))
 for (const tile of plans) {
   const { beams } = tile.plan, asphalt = tile.plan.colours.indexOf(ASPHALT)
@@ -152,6 +155,7 @@ for (const tile of plans) {
     if (slab[0] !== asphalt || slab.length !== 13 || fill.length !== 14 || slab[5] < 5000 || slab[1] !== fill[1] || slab[2] !== fill[2]) continue
     const [, x, z, u, v, top] = slab, n = Math.hypot(u - x, v - z), dir = [(u - x) / n, (v - z) / n]
     const [ex, ez] = [slab[9] - x, slab[10] - z], m = value => Math.round(value) / 1000
+    if (CARRIED.some(({ top: at }) => { const [wx, wz] = world(x, z), [cx, cz] = beside(...at); return Math.hypot(wx - cx, wz - cz) < 4 })) { beams.splice(i, 4); i--; continue }
     const keep = () => ramps.push({ d: tile.d, yFootMm: slab[6], quad: [x - ex, z - ez, x + ex, z + ez, slab[3] + ex, slab[4] + ez, slab[3] - ex, slab[4] - ez].map(m) })
     if (landings.some(l => onLanding(l, u, v))) { keep(); continue }
     let length = 8, end
@@ -199,8 +203,6 @@ const JOINS = [
   { name: 'BU Bridge', deck: [5019.5, -31.5], street: [5032, -58], deckY: 7.98, width: 18.5, shift: 2.25, base: 4 },
   { name: 'Massachusetts Avenue, east deck', deck: [3022.5, 51], street: [3010.5, 65], deckY: 4.75, width: 12.4, shift: 0, plain: true },
   { name: 'Massachusetts Avenue, west deck', deck: [3008.7, 53], street: [3004.5, 66], deckY: 4.61, width: 12.4, shift: 0, plain: true },
-  { name: 'Charlesgate ramp', deck: [3414, -43], street: [3435.5, -74], deckY: 7.97, width: 4.4, shift: 0, base: 2 },
-  { name: 'Bowker Overpass, north end', deck: [3408, -145.5], street: [3409, -165], deckY: 0.71, width: 17.4, shift: 0, plain: true },
   { name: 'Massachusetts Avenue ramp to the Pike', deck: [3322, -29], street: [3236, -38], deckY: -0.33, width: 4.2, shift: 0, plain: true }
 ]
 const PARAPET = '#a09e97', RAIL_TOP = '#c4c0b6'
@@ -212,6 +214,10 @@ const DECKS = [
   { name: 'Dalton Street', width: 11, points: [[2834.5, 11, 7.15], [2840, -8, 7.2], [2845.5, -27, 6.8], [2850, -39, 6.15]], open: { left: [], right: [] } },
   { name: 'Saint Cecilia Street', width: 8, points: [[2940.5, 14.2, 5.25], [2944, 4, 5.9], [2947.5, -6, 6.3]], open: { left: [], right: [] } }
 ]
+for (const { open: gaps } of CARRIED) for (const [a, b] of gaps) {
+  const p = beside(...a), q = beside(...b), n = Math.hypot(q[0] - p[0], q[1] - p[1]), at = (x, z) => [((x - p[0]) * (q[0] - p[0]) + (z - p[1]) * (q[1] - p[1])) / n, ((x - p[0]) * (q[1] - p[1]) - (z - p[1]) * (q[0] - p[0])) / n]
+  for (const tile of plans) if (Math.abs(tile.d - a[0]) < 400) tile.plan.beams = tile.plan.beams.flatMap(row => row[7] === 1200 && row[8] === 880 ? open(tile, row, (x, z) => { const [along, across] = at(x, z); return along > 0 && along < n && Math.abs(across) < 1.5 }) : [row])
+}
 function deckOver(d, footY, width, at, from, to) {
   const home = plans.reduce((s, t) => Math.abs(t.d - d) < Math.abs(s.d - d) ? t : s)
   ramps.push({ d: home.d, yFootMm: Math.round(footY * 1000), deck: true, quad: [at(from, -width / 2), at(from, width / 2), at(to, width / 2), at(to, -width / 2)].flatMap(([x, z]) => { const dx = x - home.x, dz = z - home.z; return [dx * COS - dz * SIN, dx * SIN + dz * COS].map(v => Math.round(v * 1000) / 1000) }) })

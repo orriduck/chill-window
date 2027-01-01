@@ -24,8 +24,9 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
-import { layCityHouses } from './cityHouses'
-import { PAVED_KINDS, layCityLots, parkedCars, type CityLand } from './cityLots'
+import { layCityHouses, underOutline } from './cityHouses'
+import { laySideRails } from './sideRails'
+import { PAVED_KINDS, layCityLots, onDrives, parkedCars, type CityLand } from './cityLots'
 import type { StreetPropGeometries } from './streetPropGeometry'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
 import { nearStationKitTrack, setLegTreeWater, setLegTreesFor, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
@@ -33,6 +34,8 @@ import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
+/** Points of the line under the tracks beside it. */
+const LINE_STEP_M = 6
 const TILE_M = 3_000
 const SHOW_M = 5_000
 export const TOWN_REACH_M = 6_500
@@ -201,6 +204,13 @@ export function decodeTowns(d: TownData): TownHouse[] {
     return placed.map(({ house }) => ({ ...house, ...(house.wingOf === undefined ? {} : { wingOf: indices.get(house.wingOf) }) }))
   }
   return out
+}
+
+/** The houses that stay, with each wing on its own house again. A wing stands alone when its house is gone. */
+function withWings(all: readonly TownHouse[], kept: TownHouse[]): TownHouse[] {
+  if (kept.length === all.length) return kept
+  const at = new Map(kept.map((h, i) => [h, i]))
+  return kept.map((h) => h.wingOf === undefined ? h : { ...h, wingOf: at.get(all[h.wingOf]) })
 }
 
 function firstHouse(houses: TownHouse[], past: number): number {
@@ -893,11 +903,20 @@ export class LegTowns {
         if (lineCountry(line) === 'USA' && this.roads) {
           resolveHouseStreetOverlaps(houses, this.roads.roads, this.crossings)
         }
+        const all = houses
         if (line.filterHouses) {
           houses = runInLeg(() =>
             line.filterHouses!(houses, (h) => placeHouse(this.spline, baseS, h))
           )
         }
+        if (city) {
+          const outlined = underOutline(city.houses)
+          houses = runInLeg(() => houses.filter((h) => {
+            const { x, z } = placeHouse(this.spline, baseS, h)
+            return !outlined(h.past, x, z)
+          }))
+        }
+        houses = withWings(all, houses)
         this.houses = houses
         if (city) setLegTreesFor(this.treeKey, runInLeg(() => this.cityTrees(city.trees)))
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
@@ -1283,8 +1302,9 @@ export class LegTowns {
           sideH: lm.excludeSideHalfM
         }
       })
-    const excludePier = pierExcludes.length
-      ? (x: number, z: number) => pierExcludes.some((ex) => {
+    const drives = this.city && onDrives(this.city.lots.filter((l) => l.past >= from - 600 && l.past <= from + TILE_M + 600))
+    const excludePier = pierExcludes.length || drives
+      ? (x: number, z: number) => Boolean(drives?.(x, z)) || pierExcludes.some((ex) => {
           const dx = x - ex.cx, dz = z - ex.cz
           return Math.abs(dx * ex.tx + dz * ex.tz) <= ex.alongH && Math.abs(dx * ex.lx + dz * ex.lz) <= ex.sideH
         })
@@ -1371,6 +1391,17 @@ export class LegTowns {
       yield* layCityLots(streets, areas, offBed, anchor, tileDryM)
       const cars = this.cars?.()
       if (cars) for (const mesh of parkedCars(areas, ground, anchor, cars.geos, cars.material)) tile.group.add(mesh)
+    }
+    const inTile = ({ past }: { past: number }) => past >= from && past < from + TILE_M, beside = this.city?.rails.filter(inTile) ?? [], bridges = this.city?.decks.filter(inTile) ?? []
+    if (beside.length || bridges.length) {
+      const line = Array.from({ length: TILE_M / LINE_STEP_M + 1 }, (_, i): [number, number, number] => { const p = world(from + i * LINE_STEP_M, 0); return [p.x - anchor.x, railY(from + i * LINE_STEP_M) - anchor.y, p.z - anchor.z] })
+      const lineAt = (x: number, z: number) => { const { nearestS, lateralM } = this.surface.evaluateWorldSurface(x, z); return { y: railY(nearestS - baseS), asideM: Math.abs(lateralM) } }
+      const tracks = beside.length ? yield* laySideRails(`LegBeside_${k}_`, streets, beside, line, { ground, anchor, line: lineAt }) : null
+      for (const mesh of tracks ? [tracks.ballast, tracks.bed, tracks.rail, tracks.sleepers] : []) if (mesh) tile.group.add(mesh)
+      if (bridges.length) {
+        const railY = (x: number, z: number) => lineAt(x, z).y
+        yield* this.city!.layDecks(streets, bridges, [line, ...beside.map(({ points }) => points.map(([x, z, h]): [number, number, number] => [x - anchor.x, railY(x, z) + h - anchor.y, z - anchor.z]))], { ground, railY, anchor, free: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) })
+      }
     }
     if (streets.idx.length === 0) return
     yield

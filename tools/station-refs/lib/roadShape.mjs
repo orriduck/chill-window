@@ -8,7 +8,7 @@ const CELL = 12
 const SHOWN_M = 2
 const PAST_DECK_M = 3
 const LONG_M = 12
-/** With asphalt this far out on both sides it stands in a street. On one side only it is the wall beside the street. */
+/** With asphalt this far out on both sides it stands in a street. On one side only it is the wall beside the street. The pier of a viaduct may stand in a yard (an area without a width). */
 const LANE_M = 1.2
 const DECK_WIDTHS = 1.25
 /** From the asphalt of one street to the one above it. Less is no bridge, and more than a joint of two pieces is a fault. */
@@ -51,7 +51,7 @@ export function readRoads(mesh, anchor, geometry) {
     ring = []
     const cls = code(v[0]) - geometry.ROAD_MARK_CODE
     if (cls < 0 || cls > 11 || normal.getY(v[0]) < 0.9) continue
-    const p = v.map(at), xs = p.map((q) => q[0]), zs = p.map((q) => q[2]), way = { cls, oneway: tint.array[v[0] * 4 + 1] > 0, p }
+    const p = v.map(at), xs = p.map((q) => q[0]), zs = p.map((q) => q[2]), way = { cls, oneway: tint.array[v[0] * 4 + 1] > 0, yard: tint.array[v[0] * 4] === 0, p }
     for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
       const key = `${i},${j}`, list = cells.get(key)
       if (list) list.push(way)
@@ -73,11 +73,11 @@ export function readRoads(mesh, anchor, geometry) {
   /** The asphalt over and under a place. */
   const asphalt = (x, z) => {
     const out = []
-    for (const { cls, oneway, p: [a, b, c] } of cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+    for (const { cls, oneway, yard, p: [a, b, c] } of cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
       const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
       if (Math.abs(d) < 1e-6) continue
       const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d
-      if (u >= 0 && v >= 0 && u + v <= 1) out.push({ y: u * a[1] + v * b[1] + (1 - u - v) * c[1], cls, oneway })
+      if (u >= 0 && v >= 0 && u + v <= 1) out.push({ y: u * a[1] + v * b[1] + (1 - u - v) * c[1], cls, oneway, yard })
     }
     return out
   }
@@ -104,7 +104,7 @@ export function roadShape({ boxes, streets, asphalt }, ground, add) {
       const d = (k / n - 0.5) * long, x = mid[0] + axis[0] * d, z = mid[1] + axis[1] * d, land = ground(x, z)
       if (deckAt(x, z)) carries = true
       else if (y1 - land > SHOWN_M) past += long / (n + 1)
-      const under = (o) => asphalt(x - axis[1] * o, z + axis[0] * o).find((s) => s.y > land - 0.5 && s.y < y1 - PATH_CLEAR_M), out = Math.min(du, dv) / 2 + LANE_M
+      const under = (o) => asphalt(x - axis[1] * o, z + axis[0] * o).find((s) => !s.yard && s.y > land - 0.5 && s.y < y1 - PATH_CLEAR_M), out = Math.min(du, dv) / 2 + LANE_M
       if (!blocked && under(out) && under(-out)) blocked = under(0) ?? null
       // An end wall with a street on it, and the same street at its foot.
       for (const o of [out, -out]) {

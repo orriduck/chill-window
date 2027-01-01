@@ -163,3 +163,41 @@ The audit is issue [#881](https://github.com/orriduck/chill-window/issues/881). 
 - **Check.** `checkWest.mjs` stops a wall in a road, a ramp without a street, a street in the cut and a street that ends before the map does. The last one needs the map cache (`.cache/portland-towns/west-0.roads.json`). `runLeg.mjs boston-portland` runs it (`planCheck`).
 
 Still open: the Hynes Convention Center is not a building in the map extract. Some streets more than 120 m from the line end early (Charlesgate, Jersey Street, Munson Street). Streets step in width where the map changes the class of a way (km 8.5). The district has few kinds of façade.
+
+## Levels and ground of the first ten minutes, 2027-01-01
+
+PR #916 measures which way is on top at each crossing and what each piece of ground is (`npm run scene -- layers`), and repairs the causes. Boston South km 0–5.4 and the north leg km 5.8–12.4, 300 m on both sides:
+
+| | Right | Wrong | Not sure |
+| --- | ---: | ---: | ---: |
+| Crossings before | 328 | 264 | 17 |
+| Crossings now | 511 | 57 | 17 |
+
+Ground of a wrong type: 6.1 % before and 3.0 % now at Boston South, 13.3 % and 5.6 % on the north leg.
+
+The data runs in this order. Each step reads the files of the steps before it. `DIR` is a folder of `layers` from before the step's own data:
+
+```mermaid
+flowchart LR
+  G[ground.py] --> H[railHeights.mjs] --> D[roadDecks.mjs] --> R[sideRails.mjs] --> S[sideDecks.mjs] --> W[sideWater.mjs] --> L[cityLots.mjs] --> T[towns.mjs]
+```
+
+- **Rail at the Grand Junction.** The old profile was a mean over 225 m, so the line passed 0.4 m over Soldiers Field Road instead of 4.4 m. `railHeights.mjs` writes the measured climb.
+- **Bridges.** `roadDecks.mjs` measures each road bridge and the bank that it goes on to. The cloud takes some wide bridges for land (McGrath Highway): such land counts as a deck when it stands 2 m over its sides. `sideDecks.mjs` adds the bridges of the map that the town data does not have.
+- **Two decks of one road.** The cloud sees only the upper deck of I-93. `coverDeck` in `deckHeights.mjs` puts the lower one 7.5 m below it (an estimate), until the cloud sees it again.
+- **Railways.** `sideRails.mjs` adds 55 km of main line, yard and metro beside the line, and cuts the land where a bridge bank covers a track.
+- **Ground.** `cityLots.mjs` adds paths, yards, car parks and lawns; `sideWater.mjs` the river and docks out to 900 m; `cityHouses.py` the real outlines of 288 large buildings. A building beside the track ends 4.6 m from it. One that stands over the track, such as MIT building 46, leaves 7.2 m for the train.
+- **Two height datums.** The kits of the west cut stand on the rail of the game at 9.54 m, the land of the north arm on the survey. They differ by 1.46 m at the switch.
+
+Still wrong, 57 crossings:
+
+- The South Bay interchange and the bus ramps at km 0.3–0.8 (11): ramps stand at the wrong height.
+- Bridges over the Turnpike at km 1.8, 3.4, 4.6, 4.9 and 6.2 (7) stand about 2.3 m too high.
+- The Charlesgate ramps at km 3.1–3.4 (5): the street below is not drawn.
+- Boston University Bridge and Memorial Drive at km 5.1–6.3 (6): the paths on the bank, and the overpass at Reid Rotary.
+- Green Line and the Community Path at km 9.5–10.1 (4): one of the two bridges is missing.
+- McGrath Highway at km 9.6–9.7 (8): the second carriageway lies on the ground.
+- I-93 and the Leverett Circle Connector at km 10.9–11.5 (11): service roads, steps and paths below the decks are missing, or stand at the wrong height. At five of them (km 11.13, 11.36 and 11.37) the deck of the game matches the point cloud: there the check misreads the stack.
+- Rutherford Avenue at km 11.3–11.45 (5): its cutting, 270 m away, is missing.
+
+The Muddy River is also missing between the lanes of Charlesgate at km 3.3.

@@ -46,6 +46,10 @@ export const FAULTS = [
   { id: 'House in the air or in the water', kinds: ['house-in-air', 'house-in-water'], stop: 'gate', by: 'inspector', from: '#523 #614', metres: capped(10) },
   { id: 'House in a street', kinds: ['house-on-street'], stop: 'gate', by: 'inspector; legtowns.py moves it first', from: '#614 #642', metres: capped(3), most: 'P1' },
   { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), review: 'Check the building foundation and local ground.' },
+  { id: 'Wrong way on top, or a way that stops at a crossing', kinds: ['level-order', 'level-broken', 'level-not-drawn'], stop: 'gate', by: '`npm run scene -- layers`, runLeg.mjs --levels', from: '#916', metres: capped(8), most: 'P1' },
+  { id: 'Bridge that lies on the way under it', kinds: ['level-flat'], stop: 'gate', by: '`npm run scene -- layers`, runLeg.mjs --levels', from: '#916', metres: capped(8), most: 'P1' },
+  { id: 'Bridge at a wrong height', kinds: ['level-height'], stop: 'gate', by: '`npm run scene -- layers`, runLeg.mjs --levels', from: '#916', metres: capped(8), most: 'P1' },
+  { id: 'Ground of a wrong type', kinds: ['ground-blank', 'ground-grass-on-road', 'ground-paving-on-green', 'ground-wrong'], stop: 'gate', by: '`npm run scene -- layers`, runLeg.mjs --levels', from: '#916', metres: area(0.1), most: 'P2' },
   { id: 'Settings of an older line', check: 'Pre-bake config', stop: 'gate', by: 'verifyPass1.mjs', from: '#632 #634', always: 'P1' },
   { id: 'Model without its material', check: 'Hero GLB materials', stop: 'gate', by: 'verifyPass1.mjs', from: '#639 #667 #669', always: 'P0' },
   { id: 'City turned round its station', check: 'Station bearings', stop: 'gate', by: 'verifyPass1.mjs', from: '#649', always: 'P0' },
@@ -79,6 +83,16 @@ export function gradeRow(row) {
   const level = deg >= P0_DEG ? 'P0' : deg >= P1_DEG ? 'P1' : 'P2'
   const reviewReason = c.review ?? (c.places > row.count ? `Only ${row.count} sample(s); review this place before signoff.` : null)
   return { ...row, deg: Number(deg.toFixed(1)), level: c.most && c.most > level ? c.most : level, status: reviewReason ? 'needs-review' : 'detected', reviewReason }
+}
+
+const GROUND_KINDS = { blank: 'ground-blank', 'grass on road': 'ground-grass-on-road', 'paving on green land': 'ground-paving-on-green' }
+/** The rows of a `layers.json` (`npm run scene -- layers`): each wrong level and each wrong piece of ground. */
+export function layerRows({ levels, pieces }) {
+  const row = (r) => ({ km: r.km, right: Math.round(-r.left), lat: r.lat, lon: r.lon, seen: 'outside', count: 1 })
+  return [
+    ...levels.filter((r) => r.state === 'wrong').map((r) => ({ ...row(r), kind: `level-${r.fault.replace(' ', '-')}`, size: Number(Math.abs((r.realM ?? 6) - (r.gameM ?? 0)).toFixed(1)), what: `${r.upper} over ${r.lower}: ${r.why}` })),
+    ...pieces.map((r) => ({ ...row(r), kind: GROUND_KINDS[r.fault] ?? 'ground-wrong', size: Math.round(r.areaM2), what: `${Math.round(r.areaM2)} m2: ${r.fault}` }))
+  ].map(gradeRow)
 }
 
 /** Match each place once, then compare severity AND the original size (before angular caps). */

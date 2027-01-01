@@ -562,6 +562,8 @@ export interface ChillWindowEngineHandle {
   getStationStreetPropsForTest: () => Record<string, number>
   /** Read-only list of placed game trees (`ForestLodSystem`) in `[along, left, radiusM, speciesId]` around `(s0, left0)`. */
   getTreesForTest: (s0: number, way: number, left0?: number, reachM?: number) => [number, number, number, string][]
+  /** Every surface that the world draws in a square, from above, without the player's train and the trees. */
+  getSurfacesForTest: (grid: import('./surfacesForTest').SurfaceGrid) => Promise<import('./surfacesForTest').SurfaceHits>
   /** Visible world meshes per landscape layer: triangles, instancing and which texture maps their materials sample. */
   getLandscapeMaterialAuditForTest: () => MaterialAuditRow[]
   /** The same audit for the trains: the carriage the player sits in, the rest of the consist, the passing train. */
@@ -4586,6 +4588,10 @@ export class Engine {
           return names.sort()
         }
         return { player: parts(this.consist.group), passing: parts(this.passingTrain.group) }
+      },
+      getSurfacesForTest: async (grid) => {
+        const { surfacesBelow } = await import('./surfacesForTest')
+        return surfacesBelow(this.scene, [this.consist.group, this.passingTrain.group], grid, this.spline.originOffset)
       },
       captureClassMaskForTest: async (only) => {
         const { renderClassMask } = await import('./frameClassMask')

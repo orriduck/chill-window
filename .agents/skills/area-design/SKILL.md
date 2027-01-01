@@ -69,6 +69,10 @@ It bakes the leg if you give it the data, runs `verifyPass1.mjs`, the rail heigh
 - The line follows the real track. Never move a building to make room for the line: a building on the path is a track fault.
 - No leg opens on a made-up line or height.
 - Never lower the detail of anything near the camera. Save cost far away or out of view.
+- **Levels and ground type come first**, detail after: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md#levels-and-ground-first).
+- **Road markings are on hold** (owner, 2027-01-01). No agent draws or extends road markings until the owner starts that work again.
+- **One rule for detail in the whole game.** What is shown, and how finely, depends only on the distance from the active camera. It does not depend on the name of the view or on the position of the train. Check it from the seat, the chase view and the high view. The code does not follow this everywhere yet: the rails still have one rule for the window and one for outside (`RAIL_DISTANCE_WINDOW` and `RAIL_DISTANCE_OUTSIDE` in `src/world/trackBedPattern.ts`).
+- **Each scenery PR shows rider views** before and after: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md#rider-views-before-and-after).
 - A steady 45 fps on a named machine decides. Draw calls and triangles only help to find a cause.
 - The first 150 m beside the train need cover: grass, fields, trees, fences. True ground alone looks empty (#511).
 - One season model: date, latitude and height set leaves, grass and snow. No rule for one place.
@@ -125,9 +129,9 @@ It bakes the leg if you give it the data, runs `verifyPass1.mjs`, the rail heigh
 
 **Input:** a built package, photos, and a fresh `runLeg.mjs` / inspector list. **Tools:** [`scene-toolkit`](../scene-toolkit/SKILL.md) for each place you touch, `runLeg.mjs`, `suspects.mjs --line`, `probe-track-joins.mjs`, `probe-station-hero.mjs` ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
 
-1. **Ref first, then list:** Run `npm run scene -- all <leg> --at KM` **before** editing any road, highway, bridgehead, ramp, or interchange. Gather geometry faults from `runLeg.mjs` / inspector; use `npm run scene -- scan` for city ends (50 m to 11 km), tunnel mouths (5 m), open line (5 km), and viaduct street views, plus paused/muted cab-video stills.
+1. **[Levels and ground first](../../../docs/landscape/areas/CHECKS.md#levels-and-ground-first).** Then ref first, then list: run `npm run scene -- all <leg> --at KM` **before** editing any road, highway, bridgehead, ramp, or interchange. Gather geometry faults from `runLeg.mjs` / inspector; use `npm run scene -- scan` for city ends (50 m to 11 km), tunnel mouths (5 m), open line (5 km), and viaduct street views, plus paused/muted cab-video stills.
 2. **Sort by cause & fix root:** Train/rail blockers first, then largest visual share (height/openness → ground/tracks → edges → buildings → furniture). Fix shared builders across two other places; never hard-code one station or delete real objects.
-3. **Corridor detail & assets:** Refine the five detail bars in [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) §12 (bridge materials, road markings, outer-curb signals, interchange levels, building facades). Classify assets as **Shared** or **Leg** within [`ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md), preserving dwell/throat preload buffer.
+3. **Corridor detail & assets:** Refine the five detail bars in [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) §12 (bridge materials, outer-curb signals, interchange levels, building facades). Classify assets as **Shared** or **Leg** within [`ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md), preserving dwell/throat preload buffer.
 4. **Prove:** Recapture before/after with identical date, hour, and weather. For repeated types, test three samples beside photos before scaling.
 
 **Output:** before/after counts, pictures, top gap left, and pass count in chat and PR. **Stop when** `runLeg.mjs` has no worsened/blocking rows and no rider-visible sweep fault remains (or after 3 passes / 2 non-improving passes, leaving package open).

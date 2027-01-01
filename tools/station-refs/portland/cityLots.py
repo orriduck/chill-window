@@ -18,14 +18,21 @@ from shapely.geometry import LineString, Point, Polygon, box, shape
 
 LAT0, LON0, AZ = 42.3502374973, -71.0559364384, math.radians(20.321733)
 METRE = math.radians(6371008.8)
-WALK, DRIVE, LOT, SQUARE, TURF, COURT, YARD = range(7)
-NAMES = ['footway', 'drive', 'car park', 'square', 'pitch', 'court', 'yard']
+WALK, DRIVE, LOT, SQUARE, TURF, COURT, YARD, GRIT = range(8)
+NAMES = ['footway', 'drive', 'car park', 'square', 'pitch', 'court', 'yard', 'railway']
 # Streets with a footway on each side, by class: primary to residential. Boston asks for 2.1 m at least and has 2.4 to 3.7 m.
 WALK_M = {2: 3.2, 3: 3.0, 4: 2.7, 5: 2.4, 6: 2.4}
 RAIL_M, REACH_M, DRIVE_M, FINE_M = 7.5, 330, 2.9, .12
 # Two rows of stalls back to back with half an aisle on each side, as the lot material paints them; cars stand this near to a line.
 BAY_M, PITCH_M, CARS_M, FULL = 2.75, 16.5, 150, .58
-BRIDGE_SIDE_M, PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 6, 190, 12, 2_985, 170, 6.5, 2
+BRIDGE_SIDE_M, PAVE_M, RAILSIDE_M, PLAZA_M, TREES_M, TREE_STEP_M, LAWN_CELLS = 6, 330, 12, 2_985, 170, 6.5, 1
+# Stones lie this far from a track beside the line, and between tracks up to twice as far apart.
+STONES_M, SIDE_CLEAR_M = 6, 3
+GREENS = {
+    'landuse': {'grass', 'flowerbed', 'meadow', 'village_green', 'orchard', 'allotments', 'cemetery', 'forest', 'recreation_ground'},
+    'leisure': {'park', 'garden', 'playground', 'golf_course', 'dog_park', 'common'},
+    'natural': {'grassland', 'grass', 'wood', 'scrub', 'heath', 'shrubbery', 'wetland'}, 'amenity': {'grave_yard'}}
+PATHS = {'footway': 2, 'path': 2, 'steps': 2, 'cycleway': 3, 'pedestrian': 4}
 HARD = {'asphalt', 'concrete', 'paved', 'acrylic', 'clay', 'tartan', 'rubber'}
 
 
@@ -51,18 +58,23 @@ solid = unary_union([Polygon(q).buffer(.05) for q in d['solid']])
 streets, sides, raised = [], [], []
 for s in d['streets']:
     line = LineString(s['p'])
-    if not line.intersects(reach): continue
+    if not line.intersects(reach) or s['high']: continue
     streets.append(line.buffer(s['half'], cap_style='round', join_style='round'))
     if s['bridge']: raised.append(line.buffer(s['half'] + BRIDGE_SIDE_M))
     if not s['bridge'] and s['cls'] in WALK_M: sides.append(line.buffer(s['half'] + WALK_M[s['cls']], cap_style='flat', join_style='round'))
 road = unary_union(streets)
 
-areas = {k: [] for k in range(7)}
-water, green, trees = [], [], []
+areas, paths = {k: [] for k in range(8)}, []
+water, green, trees = [Polygon(r).buffer(0) for r in d['water']], [], []
 for text in Path(sys.argv[1]).open():
     f = json.loads(text.lstrip('\x1e'))
     p, g = f['properties'], shape(f['geometry'])
     if p.get('natural') == 'tree' and g.geom_type == 'Point': trees.append(local(g.x, g.y)); continue
+    if p.get('highway') in PATHS and g.geom_type == 'LineString':
+        if p.get('footway') in ('crossing', 'sidewalk') or p.get('tunnel', 'no') != 'no' or p.get('bridge', 'no') != 'no' or p.get('indoor') or p.get('covered', 'no') != 'no': continue
+        g = flat(g)
+        if g.intersects(reach): paths.append(g.buffer(PATHS[p['highway']] / 2, cap_style='flat', join_style='round'))
+        continue
     if 'highway' in p and g.geom_type == 'LineString':
         if p['highway'] == 'service' and p.get('tunnel', 'no') == 'no' and p.get('bridge', 'no') == 'no' and p.get('indoor') is None and int(p.get('layer', 0) or 0) == 0 and p.get('covered', 'no') == 'no':
             g = flat(g)
@@ -71,11 +83,18 @@ for text in Path(sys.argv[1]).open():
     if g.geom_type not in ('Polygon', 'MultiPolygon'): continue
     g = flat(g)
     if not g.intersects(reach): continue
-    if p.get('natural') == 'water' or p.get('landuse') == 'basin': water.append(g)
+    if p.get('landuse') == 'railway': areas[GRIT].append(g)
+    elif p.get('natural') == 'water' or p.get('landuse') == 'basin': water.append(g)
     elif p.get('amenity') == 'parking' and p.get('parking', 'surface') in ('surface', 'street_side', 'lane') and 'building' not in p and p.get('location') != 'underground': areas[LOT].append(g)
     elif p.get('leisure') == 'pitch': areas[COURT if p.get('surface') in HARD or p.get('sport') in ('tennis', 'basketball', 'pickleball', 'skateboard') else TURF].append(g)
-    elif p.get('place') == 'square' or p.get('highway') in ('pedestrian', 'footway'): areas[SQUARE].append(g)
-    elif p.get('landuse') == 'grass' or p.get('leisure') in ('park', 'garden', 'playground') or p.get('landuse') == 'flowerbed': green.append(g)
+    # A footway that ends where it starts goes round a lawn. It is a paved area only where the map says so.
+    elif p.get('place') == 'square' or p.get('highway') in ('pedestrian', 'footway') and (p.get('area') == 'yes' or p['@type'] == 'relation'): areas[SQUARE].append(g)
+    elif any(p.get(k) in v for k, v in GREENS.items()): green.append(g)
+
+
+side = [LineString(np.cumsum(np.array(r[2:]).reshape(-1, 3)[:, :2], axis=0) / 10) for rows in json.loads((Path(__file__).resolve().parents[3] / 'src/world/boston/portland/sideRails.json').read_text()).values() for r in rows]
+side = [l for l in side if l.intersects(reach)]
+areas[GRIT].append(unary_union([l.buffer(STONES_M, cap_style='flat') for l in side]).buffer(2).buffer(-2))
 
 
 def stalls(lot):
@@ -103,14 +122,25 @@ def stalls(lot):
     return (origin[0], origin[1], math.atan2(u[1], u[0])), cars
 
 
+# The photo says what the map leaves open: lawn or paving (cityGround.py).
+seen = np.load('.cache/boston-green/greenery.npz')
+CELL_M, gx, gz = int(seen['cell']), float(seen['x0']), float(seen['z0'])
+lawn = ndimage.binary_opening(seen['green'], iterations=LAWN_CELLS)
+x0, z0, x1, z1 = (round(v) for v in reach.bounds)
+cells = []
+for r in range(max(0, int((z0 - gz) // CELL_M)), min(len(lawn), int((z1 - gz) // CELL_M) + 1)):
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], lawn[r].astype(np.int8), [0]])))
+    cells += [box(gx + a * CELL_M, gz + r * CELL_M, gx + b * CELL_M, gz + (r + 1) * CELL_M) for a, b in zip(edge[::2], edge[1::2])]
+lawns = unary_union([*green, unary_union(cells).buffer(1.5).buffer(-1.5).simplify(1.5)])
+
 near_line = unary_union([l.buffer(CARS_M) for l in lines.values()])
 free = reach.difference(unary_union([bed, solid, *water]))
 taken = road
 out, count = [], {}
-grass = unary_union(green)
-for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE):
-    g = unary_union(sides if kind == WALK else areas[kind]).intersection(free).difference(taken)
+for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE, GRIT):
+    g = unary_union([*sides, *paths] if kind == WALK else areas[kind]).intersection(free).difference(taken)
     if kind == DRIVE: g = g.buffer(-.4).buffer(.4)
+    if kind == GRIT: g = g.difference(lawns).buffer(-.5).buffer(.5)
     # A gap or a tongue narrower than this is a fault of the data, not a thing of the street.
     if kind == WALK: g = g.buffer(-.45, join_style='mitre').buffer(.45, join_style='mitre')
     taken = unary_union([taken, g])
@@ -118,26 +148,17 @@ for kind in (WALK, COURT, TURF, LOT, DRIVE, SQUARE):
         if p.area < (4 if kind in (WALK, DRIVE) else 25): continue
         out.append((kind, p, *(stalls(p) if kind == LOT else (None, []))))
     count[NAMES[kind]] = round(g.area)
-# The photo says what the map leaves open: lawn or paving (cityGround.py).
-seen = np.load('.cache/boston-green/greenery.npz')
-CELL_M, gx, gz = int(seen['cell']), float(seen['x0']), float(seen['z0'])
-lawn = ndimage.binary_opening(seen['green'], iterations=LAWN_CELLS)
-x0, z0, x1, z1 = (round(v) for v in reach.bounds)
-cells = []
-for r in range(int((z0 - gz) // CELL_M), int((z1 - gz) // CELL_M) + 1):
-    edge = np.flatnonzero(np.diff(np.concatenate([[0], lawn[r].astype(np.int8), [0]])))
-    cells += [box(gx + a * CELL_M, gz + r * CELL_M, gx + b * CELL_M, gz + (r + 1) * CELL_M) for a, b in zip(edge[::2], edge[1::2])]
-lawns = unary_union([grass, unary_union(cells).buffer(1.5).buffer(-1.5).simplify(1.5)])
 plaza = LineString([q[1:] for q in d['legs']['west']['line'] if q[0] <= PLAZA_M]).buffer(PAVE_M, cap_style='flat')
 open_land = unary_union([l.buffer(PAVE_M, cap_style='flat') for l in lines.values()]).intersection(free).difference(unary_union([l.buffer(RAILSIDE_M) for l in lines.values()]))
 for p in polygons(open_land.difference(unary_union([taken, lawns, road.buffer(.8), *raised])).buffer(-.5).buffer(.5).simplify(.3)):
     # Over the cover of the Turnpike the land is plazas. Elsewhere it is yards, lanes and loading bays.
     if p.area > 12: out.append((SQUARE if p.intersects(plaza) else YARD, p, None, []))
 houses = []
-for _, low, _, _, _, steps, _ in json.loads((Path(__file__).resolve().parents[3] / 'src/world/boston/portland/cityHouses.json').read_text())['rows']:
+outlined = json.loads((Path(__file__).resolve().parents[3] / 'src/world/boston/portland/cityHouses.json').read_text())
+for _, low, _, _, _, steps, _ in outlined['west'] + outlined['north']:
     if low == 0: houses.append(Polygon(np.cumsum(np.array(steps).reshape(-1, 2), axis=0) / 10).buffer(1))
 # Trees: those on the map, then the crowns on the photo. A trunk stands this far from a kerb and from the wall of a cutting.
-on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), *(l.buffer(RAILSIDE_M) for l in lines.values()), solid.buffer(1.5), *houses, *water])
+on, blocked = unary_union([l.buffer(TREES_M) for l in lines.values()]), unary_union([road.buffer(.5), *(l.buffer(RAILSIDE_M) for l in lines.values()), solid.buffer(1.5), *(l.buffer(SIDE_CLEAR_M) for l in side), *houses, *water])
 sh.prepare(on), sh.prepare(blocked)
 wide = ndimage.distance_transform_edt(seen['crown']) * CELL_M
 peak = ndimage.gaussian_filter(wide, 1)
@@ -182,7 +203,7 @@ path = Path('src/world/boston/portland/cityLots.json')
 path.write_text(json.dumps(rows, separators=(',', ':')) + '\n')
 print(parked, 'cars', len(trees), 'trees', {k: len(v) for k, v in rows.items()}, count, path.stat().st_size // 1024, 'KB', len(zlib.compress(path.read_bytes())) // 1024, 'KB gzip')
 if len(sys.argv) > 2:
-    tint = ['#ccc', '#667', '#445', '#db9', '#4a4', '#48c', '#778']
+    tint = ['#ccc', '#667', '#445', '#db9', '#4a4', '#48c', '#778', '#a86']
     x0, z0, x1, z1 = reach.bounds
     svg = ''.join(f'<path d="{"".join("M" + "L".join(f"{-x:.1f},{-z:.1f}" for x, z in r.coords) + "Z" for r in [p.exterior, *p.interiors])}" fill="{tint[k]}" fill-rule="evenodd"/>' for k, p, *_ in pieces)
     Path(sys.argv[2]).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-x1} {-z1} {x1 - x0} {z1 - z0}">{svg}</svg>')

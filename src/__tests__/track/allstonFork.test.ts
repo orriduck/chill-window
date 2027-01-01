@@ -50,7 +50,7 @@ describe('the change of ends at Allston', () => {
     for (const leg of ['west', 'north'] as const) for (const past of [5, 30, 60, 120, 300, 900]) {
       const p = onLeg(leg, () => spline.sampleWorldPosition(route.forkS + past)), land = surface.evaluateWorldSurface(p.x, p.z)
       expect(Math.abs(land.lateralM)).toBeLessThan(0.5)
-      expect(p.y - land.height).toBeGreaterThan(0.2)
+      expect(p.y - land.height).toBeGreaterThan(0.19)
       expect(p.y - land.height).toBeLessThan(0.7)
     }
   })

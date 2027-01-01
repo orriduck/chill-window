@@ -1,27 +1,33 @@
 import * as THREE from 'three/webgpu'
 import { LOT_ASPHALT, PAVING, PITCH_TURF, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pick, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { CityHouse } from './cityHouses'
+import type { SideDeck, laySideDecks } from './sideDecks'
+import type { SideRail } from './sideRails'
 import { streetPropColourHex, type StreetPropGeometries } from './streetPropGeometry'
 
-const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5, YARD = 6
+const WALK = 0, DRIVE = 1, LOT = 2, SQUARE = 3, TURF = 4, COURT = 5, YARD = 6, GRIT = 7
 /** Street trees stand on these. */
-export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD])
+export const PAVED_KINDS: ReadonlySet<number> = new Set([WALK, SQUARE, YARD, GRIT])
 /** [kind, metres from the start of the leg, rings of steps in decimetres, frame of the stalls, parked cars as x, z, heading]. */
 export type CityLotRow = readonly [kind: number, at: number, rings: readonly (readonly number[])[], frame?: readonly number[], cars?: readonly number[]]
 /** Footways, car parks, drives and pitches, the large buildings in their real outlines, and the trees as x, z in the world and the radius of the crown. */
-export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[] }
+export interface CityLand { lots: CityLot[]; houses: CityHouse[]; trees: number[]; rails: SideRail[]; decks: SideDeck[]; layDecks: typeof laySideDecks }
 export interface CityLot { kind: number; past: number; rings: THREE.Vector2[][]; frame?: readonly number[]; cars?: readonly number[] }
 
 /** Street class of a drive: plain asphalt without marks. */
 const DRIVE_CLS = 9
 const KERB_M = 0.11, SKIRT_M = 0.4
 const LIFT_M: Record<number, number> = { [WALK]: roadLiftM(6) + KERB_M, [DRIVE]: 0.21, [LOT]: 0.18, [COURT]: 0.21, [YARD]: 0.23 }
+/** Railway land: stones between the tracks. */
+const STONES = [0x5c5852, 0x5a5650, 0x5e5a53]
 const LIFT_ELSE_M = 0.11
 const KERB = rgb(0xa09c94), FLAGS = [0x9a968d, 0x928e86, 0xa19c92]
 /** Longer edges are split, so that an area follows the ground. */
 const EDGE_M = 9, FINE_EDGE_M = 4
 /** Steeper land is a bank or the foot of a wall, and no one paves it. */
 const STEEPEST = 0.28
+/** With more of it than this on a bank, an area is left out: the rest would lie there in splinters. */
+const BANK_SHARE = 0.3
 /** The lot material reads the frame of the stalls from the span of a corner beyond this number. */
 export const STALL_SPAN_M = 2_013
 const LOTS_PER_CLOCK_CHECK = 24
@@ -45,6 +51,14 @@ export function decodeCityLots(rows: readonly CityLotRow[], pastOf: (d: number) 
   }))
 }
 
+const DRIVE_SIDE_M = 1
+/** Whether a place lies on a drive or just beside it. */
+export function onDrives(lots: readonly CityLot[]): (x: number, z: number) => boolean {
+  const drives = lots.filter((l) => l.kind === DRIVE).map(({ rings }) => ({ rings, box: new THREE.Box2().setFromPoints(rings[0]).expandByScalar(DRIVE_SIDE_M) })), p = new THREE.Vector2()
+  const inRing = (r: readonly THREE.Vector2[], x: number, z: number) => r.reduce((odd, a, i) => { const b = r[(i || r.length) - 1]; return (a.y > z) !== (b.y > z) && x < ((b.x - a.x) * (z - a.y)) / (b.y - a.y) + a.x ? !odd : odd }, false)
+  return (x, z) => drives.some(({ rings, box }) => box.containsPoint(p.set(x, z)) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => rings.filter((r) => inRing(r, x + i * DRIVE_SIDE_M, z + j * DRIVE_SIDE_M)).length % 2 === 1))
+}
+
 /** Footways with kerbs, drives, car parks and pitches on the land beside the line, in the mesh of the streets. */
 export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number): Generator<void, void, void> {
   for (const [n, { kind, rings, frame }] of lots.entries()) {
@@ -53,7 +67,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
     const key = (p: THREE.Vector2) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
     const y = (p: THREE.Vector2) => { const k = key(p); let h = heights.get(k); if (h === undefined) heights.set(k, h = ground(p.x, p.y)); return h }
     const drive = kind === DRIVE || kind === COURT || kind === YARD
-    const tint: [number, number, number] = drive ? [3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : PAVING, n * 23 + 5))
+    const tint: [number, number, number] = drive ? [kind === YARD ? 0 : 3.5 / 16, 0, 1] : rgb(pick(kind === WALK ? FLAGS : kind === LOT ? LOT_ASPHALT : kind === TURF ? PITCH_TURF : kind === GRIT ? STONES : PAVING, n * 23 + 5))
     const surf = drive ? ROAD_MARK_CODE + DRIVE_CLS : SURF_PLAIN, [fx, fz, turn] = frame ?? [0, 0, 0], c = Math.cos(turn), s = Math.sin(turn)
     const vert = (p: THREE.Vector2) => {
       const k = key(p)
@@ -76,10 +90,19 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
       else if (ab) { lay(a, ab, e); lay(ab, b, e) }
       else if (be) { lay(b, be, a); lay(be, e, a) }
       else if (ea) { lay(e, ea, b); lay(ea, a, b) }
-      else if ([a, b, e].every((p) => y(p) >= dryM) && slope(a, b, e) < STEEPEST) upTri(acc, vert(a), vert(b), vert(e))
+      else {
+        const area = Math.abs((b.x - a.x) * (e.y - a.y) - (b.y - a.y) * (e.x - a.x))
+        whole += area
+        if ([a, b, e].every((p) => y(p) >= dryM) && slope(a, b, e) < STEEPEST) tris.push([a, b, e])
+        else bank += area
+      }
     }
+    const tris: [THREE.Vector2, THREE.Vector2, THREE.Vector2][] = []
+    let whole = 0, bank = 0
     const flat = rings.flat()
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) lay(flat[i], flat[j], flat[k])
+    if (bank > whole * BANK_SHARE) continue
+    for (const [a, b, e] of tris) upTri(acc, vert(a), vert(b), vert(e))
     if (kind !== WALK) continue
     for (const [r, ring] of rings.entries()) {
       const way = THREE.ShapeUtils.isClockWise(ring) === (r === 0) ? 1 : -1
@@ -87,7 +110,7 @@ export function* layCityLots(acc: Acc, lots: readonly CityLot[], ground: (x: num
         const m = half(a, b)
         if (m) { edge(a, m); edge(m, b); return }
         const l = a.distanceTo(b)
-        if (l < 0.02 || y(a) < dryM || y(b) < dryM) return
+        if (l < 0.02 || !seen.has(key(a)) || !seen.has(key(b))) return
         const ox = -(b.y - a.y) / l * way, oz = (b.x - a.x) / l * way
         const [p, q, u, v] = ([[a, 0], [b, 0], [b, SKIRT_M], [a, SKIRT_M]] as const).map(([at, down]) => pushVert(acc, at.x - anchor.x, y(at) + lift - down - anchor.y, at.y - anchor.z, ox, 0, oz, KERB, SURF_PLAIN, 0, 0))
         orientTri(acc, p, q, u, [ox, 0, oz])

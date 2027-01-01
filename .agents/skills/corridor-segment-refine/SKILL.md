@@ -51,6 +51,8 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 
 ## 3. Six-Lens Audit & Fix Checklist
 
+**Before the lenses:** get [levels and ground type](../../../docs/landscape/areas/CHECKS.md#levels-and-ground-first) right. Road markings are on hold, and detail has one distance rule: [fixed decisions](../area-design/SKILL.md#fixed-decisions-of-the-owner). The PR shows [rider views](../../../docs/landscape/areas/CHECKS.md#rider-views-before-and-after).
+
 **First pass: the settings of the leg, not single places.** An older leg lacks what the newer legs take from the map, and one rebake then clears more rows than a day of single fixes (Zürich `s01`: 362 to 249). Compare `tools/station-refs/lines/<line>.json` with a newer leg before you open one sheet:
 
 - `roads.widths: "mapped"` and `roads.tracksM`: street widths, bridge flags and farm tracks.

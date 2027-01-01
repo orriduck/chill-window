@@ -6,6 +6,8 @@ description: Author, upgrade, and verify the 10 km surroundings of any Chill Win
 # Station Surroundings (0–10 km)
 
 > Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+>
+> [Levels and ground type](../../../docs/landscape/areas/CHECKS.md#levels-and-ground-first) come before detail. Road markings are on hold: [fixed decisions](../area-design/SKILL.md#fixed-decisions-of-the-owner).
 
 This skill governs everything **outside the station building/platforms** within `10 km` of a station stop: OSM building rings (`A/B/C/D` + `2–10 km` corridor), road networks (`Road Stages A1–B2`), water & `natural=coastline`, `terrain.bin` DEM grounding, seasonal snowline/apron shading, and Pack v2 streaming.
 

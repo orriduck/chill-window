@@ -2,6 +2,7 @@
 /** One set of tools to look at, measure and draw a place beside any open line. `npm run scene -- --help`; the steps: .agents/skills/scene-toolkit. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { ROOT } from '../station-refs/lib/paths.mjs'
 import { openGame, VIEWS } from './game.mjs'
@@ -9,6 +10,8 @@ import { marked, sheet, svg } from './picture.mjs'
 import { legName, openPlace, openScene, routeAt, spotAt } from './place.mjs'
 import { buildingsOf, greensOf, guides, junctionSurface, landOf, streetsOf, treesOf } from './plan.mjs'
 import { aerial, landHeights, streetPhotos } from './refs.mjs'
+import { greenness, pointCloud } from './ground.mjs'
+import { compareGround, compareLevels, faultMarks, gameLayers, groundPicture, places, realGround, realLevels } from './layers.mjs'
 
 const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 
@@ -20,6 +23,7 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
   guide      the game from above, the aerial photo and a plan, with guide lines: rail, chainage, clearance, streets, buildings
   roads      every real street: lanes, width, bridge, tunnel, level at the rail, junctions, and what the game does not draw
   buildings  every real building: name, use, height, look, photos of it, and what the game does not draw; also the open ground
+  layers     which way is over which one at each crossing, and what each piece of ground is: the game against the real place
   scan       pictures along the leg, with place and time on each
   shot       one picture from your own camera
   fps        rides on and measures the frame rate, from the seat and from outside
@@ -31,11 +35,12 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 --map-only       guide without the game
 --no-trees       omit real and game tree overlays from guide
 --sharp          a sharper aerial photo for your eye only, where the open one is coarse (the USA has 1 m)
---from KM --to KM --step M   the stretch of a scan (250 m)
+--from KM --to KM --step M   the stretch of a scan (250 m) or of layers (squares of --half 300, side by side)
 --views LIST     ${Object.keys(VIEWS).join(', ')} (left,right,chase,ground,high)
 --hours LIST     local solar time (13)
 --weather NAME   clear
---jobs N         browsers at the same time (2)
+--again          layers: judge what the last run drew, without the game
+--jobs N         browsers at the same time (2, for layers 3)
 --eye A,L,UP --look A,L,UP --fov DEG --train   the camera of a shot, in metres ahead, left and up from the rail
 --seconds N      length of each fps ride (30); --views seat,chase,high (seat,chase)
 --url URL        a preview that runs already; else the tool serves dist: run npm run build first
@@ -44,13 +49,15 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 Example:  npm run scene -- all zurich-sargans --at 30.0`
 
 const argv = process.argv.slice(2), flag = (name) => argv.includes(`--${name}`), option = (name, or) => { const i = argv.indexOf(`--${name}`); return i < 0 ? or : argv[i + 1] }
-const BARE = ['map-only', 'no-trees', 'sharp', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
+const BARE = ['again', 'map-only', 'no-trees', 'sharp', 'train', 'help'], words = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1]?.startsWith('--') && !BARE.includes(argv[i - 1].slice(2))))
 const [command, name] = words, number = (key, or) => { const v = Number(option(key, or)); if (!Number.isFinite(v)) throw new Error(`--${key} needs a number`); return v }, numbers = (key, or) => String(option(key, or)).split(',').map(Number)
 const SIZE = 1_000, CELL = [480, 270]
+/** A square that is turned against the map needs this much of it. */
+const REACH = 1.45
 
 if (!command || flag('help')) { console.log(HELP); process.exit(0) }
 if (command === 'draw') { await draw(words.slice(1)); process.exit(0) }
-const COMMANDS = { where, refs, guide, roads, buildings, scan, shot, fps, all }
+const COMMANDS = { where, refs, guide, roads, buildings, layers, scan, shot, fps, all }
 if (!COMMANDS[command] || !name) { console.error(HELP); process.exit(1) }
 const scene = await openScene(name), half = number('half', 150), [km, left = 0] = option('at') ? numbers('at') : [Number(option('from', NaN))]
 if (!Number.isFinite(km)) throw new Error('Say the place: --at KM[,LEFT]')
@@ -169,6 +176,58 @@ async function buildings() {
   if (land.length) console.table(land.slice(0, 15).map((l) => ({ ground: l.use, name: l.name ?? '', km: l.km, left: l.left, m2: l.areaM2 })))
   const count = (k) => b.rows.filter((r) => r.drawn === k).length
   console.log(`${b.rows.length} buildings: ${count('yes')} drawn, ${count('moved')} in another place, ${count('no')} not drawn; ${b.extra.length} houses of the game are not on the map`)
+}
+
+/** Squares along the leg, each one real and in the game. */
+async function layers() {
+  const wide = number('half', 300), last = number('to', km), spots = []
+  for (let d = km; d <= last + 1e-9; d += (2 * wide) / 1_000) spots.push(Number(d.toFixed(3)))
+  const crossings = [], pieces = [], area = { right: 0, wrong: 0, 'not sure': 0 }, rows = [], source = (o) => { if (o && !sources.some((n) => n.name === o.name)) sources.push(o) }
+  const real = async (at) => {
+    const p = await openPlace(scene, at, left, wide), middle = p.toLatLon([0, left]), [cloud, green, air] = await Promise.all([pointCloud(middle, wide * REACH), greenness(scene.countries, middle, wide * REACH).catch((e) => { notes.push(`km ${at}: ${e.message}`); return null }), aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), wide, SIZE)])
+    for (const o of [cloud?.source, green?.source, air.source]) source(o)
+    if (!p.fit.ok) notes.push(`km ${at}: the map fits only ${Math.round(p.fit.share * 100)} % of the streets of the game`)
+    return { air, levels: realLevels(p, wide, cloud), ground: realGround(p, wide, cloud, green), onMap: (r) => { const { lat, lon } = p.toLatLon(p.plan.fromPicture(r.at)); return { ...r, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) } } }
+  }
+  // What the game drew stays in the folder: --again judges it without the game.
+  const draw = async (g, at) => {
+    const file = (n) => join(dir, `layers-${at.toFixed(3)}-${n}`)
+    if (!g) return { top: readFileSync(file('plain.jpg')), bare: readFileSync(file('bare.png')), seen: JSON.parse(gunzipSync(readFileSync(file('surfaces.json.gz')))) }
+    const spot = await g.stand(spotAt(scene, at, left)), top = await g.above(spot, wide, left, SIZE), bare = await g.above(spot, wide, left, SIZE, { bare: true }), seen = await g.surfaces(spot, wide, left)
+    await sharp(top).jpeg({ quality: 92 }).toFile(file('plain.jpg'))
+    writeFileSync(file('bare.png'), bare)
+    writeFileSync(file('surfaces.json.gz'), gzipSync(JSON.stringify(seen), { level: 1 }))
+    return { top, bare, seen }
+  }
+  const judge = async (g, i) => {
+    const at = spots[i], known = real(at), { top, bare, seen } = await draw(g, at), drawn = await gameLayers(seen, bare), { air, levels, ground, onMap } = await known
+    const ups = compareLevels(levels, drawn, at), land = compareGround(ground, drawn, at), marks = faultMarks(land, ups, SIZE), file = (n) => `layers-${at.toFixed(3)}-${n}.jpg`, look = air.source.mayPublish ? '' : '-LOOK-ONLY'
+    crossings.push(...places(ups).map(onMap)); pieces.push(...land.pieces.map(onMap))
+    for (const k of Object.keys(area)) area[k] += land.count[k]
+    for (const [n, image, kinds] of [[`real${look}`, air.image, ground.map], ['game', top, land.drawn]]) await sharp(image).composite([{ input: await groundPicture(ground.side, kinds, SIZE) }, { input: marks }]).jpeg({ quality: 86 }).toFile(join(dir, file(n)))
+    rows[i] = [{ input: join(dir, file(`real${look}`)), text: `km ${at.toFixed(2)}  real: map, point cloud and photo` }, { input: join(dir, file('game')), text: `km ${at.toFixed(2)}  game` }]
+  }
+  const pairs = spots.flatMap((_, i) => (i % 2 ? [] : [[i, i + 1].filter((n) => n < spots.length)])), jobs = Math.min(number('jobs', 3), pairs.length), first = flag('again') ? null : await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => first && openGame({ url: first.url }))))]
+  try {
+    await Promise.all(games.map(async (g) => {
+      for (let pair = pairs.shift(); pair; pair = pairs.shift()) {
+        // Two squares from one stop of the train, which stands between them: a start of the game takes the longest.
+        if (g && pair.length > 1) await g.stand(spotAt(scene, spots[pair[0]] + wide / 1_000))
+        for (const i of pair) await judge(g, i)
+      }
+    }))
+  } finally { await Promise.all(games.slice(1).map((g) => g?.close())) }
+  crossings.sort((a, b) => a.km - b.km)
+  pieces.sort((a, b) => b.areaM2 - a.areaM2)
+  await sheet(rows.flat(), 2, 900, 900, join(dir, 'layers.jpg'))
+  const count = (list) => Object.fromEntries(['right', 'wrong', 'not sure', 'hidden'].map((k) => [k, list.filter((c) => c.state === k).length])), total = Object.values(area).reduce((a, b) => a + b, 0)
+  save('layers.json', { leg: legName(scene.leg), fromKm: km, toKm: last, half: wide, crossings: count(crossings), groundShare: Object.fromEntries(Object.entries(area).map(([k, v]) => [k, Number((v / total).toFixed(4))])), levels: crossings, pieces })
+  console.log(`crossings: ${Object.entries(count(crossings)).map(([k, v]) => `${v} ${k}`).join(', ')}`)
+  console.table(crossings.filter((c) => c.state === 'wrong').slice(0, 60).map((c) => ({ km: c.km.toFixed(2), left: Math.round(c.left), fault: c.fault, over: c.upper.slice(0, 34), under: c.lower.slice(0, 34), 'real m': c.realM?.toFixed(1) ?? '', 'game m': c.gameM?.toFixed(1) ?? '' })))
+  console.log(`ground: ${Object.entries(area).map(([k, v]) => `${Math.round((v / total) * 100)} % ${k}`).join(', ')}; ${pieces.length} wrong pieces`)
+  const faults = {}
+  for (const q of pieces) { const f = (faults[q.fault] ??= { pieces: 0, m2: 0 }); f.pieces++; f.m2 += q.areaM2 }
+  console.table(faults)
 }
 
 async function scan() {

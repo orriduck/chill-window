@@ -18,6 +18,7 @@ import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
 import coastFeatures from './coastFeatures.json'
 import charlesRiver from './charlesRiver.json'
 import northFeatures from './northFeatures.json'
+import sideWater from './sideWater.json'
 import westCorridor from './westCorridor.json'
 
 /** Side tracks of a station model, as x, z points in its frame. */
@@ -56,7 +57,9 @@ const upperCharles = (at: number): LineFeature => {
 const works = [
   ...coastFeatures.map((feature, i) => ({ leg: 'north', coast: true, pack: 'coast-' + i, d: portlandGeometry.junction - feature.at, feature })),
   ...northFeatures.map((feature, i) => ({ leg: 'north', coast: false, pack: 'north-' + i, d: portlandGeometry.toe - feature.at, feature })),
-  { leg: 'north', coast: false, pack: 'charles-2', d: portlandGeometry.toe - 0.5, feature: upperCharles(0.5) }
+  { leg: 'north', coast: false, pack: 'charles-2', d: portlandGeometry.toe - 0.5, feature: upperCharles(0.5) },
+  // The same rivers farther from the line (sideWater.mjs).
+  ...sideWater.map(({ leg, d, ...water }, i) => ({ leg, coast: false, pack: `water-${i}`, d, feature: { at: portlandGeometry.toe - d, ...water } as LineFeature }))
 ]
 /** `at` is the x and z of a model that keeps its surveyed place beside another track. */
 type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack' | 'coast'> & { feature?: LineFeature; at?: number[] }

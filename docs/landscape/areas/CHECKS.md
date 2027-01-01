@@ -8,6 +8,8 @@ How to look, how to find suspicious places and how to check them: the commands o
 | --- | --- | --- |
 | **All checks of a leg: `node tools/station-refs/runLeg.mjs <west>-<east> [--base REF]`**, 10 s to 1 min | Every PR that adds or changes a leg, land, streets, bridges, rivers or houses | One report: settings, hero materials, bearings, tunnel covers, height data, imports (`verifyPass1.mjs`), rail heights and the inspector. Each fault has a level, P0 to P2 ([`faults.mjs`](../../../tools/station-refs/lib/faults.mjs)) |
 | **4-Quadrant Full-Frame Visual Gate (dep/arr 2-min + landmark `±1 km` + `cls <= 1` + moving `INTERIOR`)** | Every leg/corridor initial implementation, refinement, and verification PR | Verify real-world satellite/aerial + photo ref **before** editing roads/interchanges; capture bird's-eye + road-level close-ups + tri-light + moving `INTERIOR`/`WINDOW`, scanning all 4 quadrants with **no "better than before" PASS**. Full rules: [Before you trust a picture](#before-you-trust-a-picture) |
+| **Levels and ground type: `npm run scene -- layers`, then `runLeg.mjs --levels`** | First on each stretch, before any detail, and again before the PR | [Levels and ground first](#levels-and-ground-first) |
+| **Rider views: seat, chase and high, before and after** | Each scenery PR | [Rider views before and after](#rider-views-before-and-after) |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. At the end of a package the city end of the leg, tunnel mouths, covers and one place each 5 km. For geometry of the open line take the sheets of the inspector | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
 | **The inspector of the open line**, 50 s for all legs, 5 to 20 s for one | Each PR that changes land, streets, bridges, rivers, houses, a kit or a line: before the first change, after each package and pass, and on the last commit. Not for models, trees, signals or paint: it does not see them | A bridge wall stood across the rails between Boston and Portland, and nobody had looked there (#596) |
 | Real side, order and level of roads, decks and water, against map, photo and LiDAR | End of round 2 (packages C and E), before round 3 | The inspector compares the game with its own data only |
@@ -43,6 +45,23 @@ These end with an error on `main` too (`audit:loop` seen 2026-12-25, the others 
 
 So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 
+## Levels and ground first
+
+A stretch first gets two basics right. Detail comes after.
+
+1. **Levels:** where roads, rails, ramps and paths cross, which one is on top and by how much.
+2. **Ground:** what each piece of land is: road, other paved ground, green land, water or a building plot.
+
+```sh
+npm run build
+npm run scene -- layers <leg> --from KM --to KM --out DIR        # the game against the map, the measured heights and the open photo
+node tools/station-refs/runLeg.mjs <west>-<east> --levels DIR    # each wrong place with its km, in the report of the leg
+```
+
+- List each place as right, wrong or **not sure**. It is not sure when the sources do not agree. Do not guess it.
+- Put the three counts, before and after, in the PR.
+- How the check reads a place, and where it has measured heights: [`scene-toolkit`](../../../.agents/skills/scene-toolkit/SKILL.md#levels-and-ground).
+
 ## One sheet of views
 
 ```sh
@@ -66,6 +85,12 @@ Run `node tools/station-packs/bake.mjs` after each change of a kit or a pack too
 ```
 
 Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. The camera stays outside. Look from the seat in the game as well.
+
+### Rider views before and after
+
+Each scenery PR shows the changed places as a rider sees them: **seat (left and right), chase and high view**, main beside the PR, same date, hour and weather. A map from above alone is not enough. In PR #916 the counts were good, but the seat view still showed a second deck under a bridge and a loose piece of wall.
+
+Take the pictures with `npm run scene -- scan <leg> --from KM --to KM --views left,right,chase,high`, and for main from a second worktree. Link them in the PR; do not commit them to `main`.
 
 ### Before you trust a picture
 
@@ -321,7 +346,7 @@ First used from Providence to Boston (#581), then on Innsbruck – Salzburg (#58
   - *Bridge materials:* match structural class and colour tone (concrete, painted/weathering steel, masonry arch, cable-stayed/truss) plus matching parapets and underside shading; verify from below as well as from the seat (check 8).
   - *Road width:* take it before the paint. Order: mapped `width`, then `lanes` × the lane width of the class + the paved edge, then an estimate. A motorway carriageway has a hard shoulder outside its lanes. With one width per class, the A12 beside Innsbruck – Salzburg had five lanes each way instead of two, and no median (#580).
   - *Farm and forest tracks:* draw `highway=track` in the near band: gravel, earth or paved, from `surface` and `tracktype`. In Europe they are as long there as the residential streets (114 km against 106 km between Innsbruck and Salzburg).
-  - *Road markings:* follow real `lanes`/`oneway`/`surface` and country paint rules where mapped (estimated from width otherwise); keep stripe quads inside lane triangles; clear lane dashes inside junction polygons; place stop lines and arrows only inside `0–600 m`; add subtle wear. `lane_markings=no` means no paint. The dashes of a motorway have their own length (`motorwayPitch` in `roadMarkingRules.ts`): in Europe 6 m and a gap of 12 m.
+  - *Road markings:* **on hold**, see the [fixed decisions](../../../.agents/skills/area-design/SKILL.md#fixed-decisions-of-the-owner). When the work starts again: follow real `lanes`/`oneway`/`surface` and country paint rules where mapped (estimated from width otherwise); keep stripe quads inside lane triangles; clear lane dashes inside junction polygons; place stop lines and arrows only inside `0–600 m`; add subtle wear. `lane_markings=no` means no paint. The dashes of a motorway have their own length (`motorwayPitch` in `roadMarkingRules.ts`): in Europe 6 m and a gap of 12 m.
   - *Intersection signals:* pole vs mast-arm/gantry follows road width and country rule, placed behind the stop line facing oncoming traffic, with simple shader-driven red/amber/green phase cycling and **no extra runtime `PointLight`**.
   - *Interchange levels:* **before** editing or rebaking any road, highway, bridgehead, ramp, or complex interchange during refinement, verify real-world **satellite/aerial layout and photo references** (e.g. flat traffic circle vs grade-separated deck vs retaining wall — never guess or patch blind from `suspects` numbers alone). Keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), no step `> 0.2 m` in a street, piers clear of lanes, and one deck for ramps of one height, without a parapet between them. With LiDAR heights: `node tools/station-refs/corridorCheck.mjs --levels <id>`. Boston South has 0 steps and 0 low crossings since #584: keep it so. On the open line: the inspector.
   - *Building facades:* match regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated colour palettes within the window corridor. Take the wall material from a tag or from the region, never from the wall colour: a test on the colour alone (red − blue ≥ 0.06) also takes 8 of the 12 plaster colours of the Alpine kits. `kitBrickShare` of a mesh turns the brick on, by country.

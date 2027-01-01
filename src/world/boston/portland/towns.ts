@@ -4,6 +4,7 @@ import type { CityLotRow } from '../../stations/cityLots'
 import type { ProfiledCrossing } from '../../stations/legCrossings'
 import type { PortlandRoute } from './route'
 import type { Leg } from './track'
+import type { TownRoad } from '../../stations/legRoads'
 import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } from '../../crossings'
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
@@ -28,6 +29,8 @@ interface BostonBridgeData extends CrossingData {
   singleSpans?: readonly number[]
   /** Crossing centre, two bearing offsets, rise and remaining approach piers, in metres. */
   throughArches?: readonly (readonly number[])[]
+  /** Centre marks of bridges whose street goes on over a measured bank from the first (0) or the last (1) point. */
+  banks?: readonly (readonly [number, number])[]
 }
 
 const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBridgeData>) => () => loader().then(d => {
@@ -44,6 +47,11 @@ const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBr
     if (!c) throw new Error(`Missing arch bridge at ${m}`)
     c.arch = { start, end, rise }
     c.legs = [start, end, ...approaches]
+  }
+  for (const [m, end] of d.banks ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing banked bridge at ${m}`)
+    c.banked = [end === 0 || !!c.banked?.[0], end === 1 || !!c.banked?.[1]]
   }
   // Both directions of Soldiers Field Road share the same graded cut.
   for (const m of d.gradedCuts ?? []) {
@@ -62,17 +70,56 @@ const roadPaint = roadMarkingColours('USA')
 // flat roads and B26's floating stone-walled asphalt ramp under B25).
 const BAKED_WEST_BRIDGE_BANDS: readonly (readonly [fromD: number, toD: number])[] = [
   [2935, 3045], // B15 parallel green-girder overpasses (r2-pike-3080)
-  [3350, 3435], // B17 overpass (r2-pike-3660)
   [4610, 4635], // B22 overpass (r2-pike-4820)
   [4845, 4875], // B24 skew bridge (r2-pike-4820)
   [4935, 5050], // B25/B26 Commonwealth Ave + Essex St skew bridge (r2-pike-4820)
 ]
 
-const land = (leg: Leg) => async () => {
-  const [lots, houses, { decodeCityLots, decodeTrees }, { decodeCityHouses }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('../../stations/cityLots'), import('../../stations/cityHouses')])
-  const pastOf = (d: number) => LEAD_M - d
-  return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: leg === 'west' ? decodeCityHouses(houses.default.rows as unknown as CityHouseRow[], pastOf) : [], trees: decodeTrees(lots.default.trees[leg]) }
+// The flat part of a baked deck that the bridges of the map carry on from: its sides, its ends and its road over the rail.
+const RAMP_GAP_M = 5
+const CARRIED_DECKS = [{ fromD: 3402.5, toD: 3417.5, left: -56.5, right: 65, topM: 8.19 }] // Bowker Overpass (r2-pike-3660)
+
+/** A bridge without the part that lies on the baked deck, or null where it does not touch one. */
+function beyondDeck(road: TownRoad): TownRoad[] | null {
+  const deck = CARRIED_DECKS.find(k => LEAD_M - road.to < k.toD + RAMP_GAP_M && LEAD_M - road.from > k.fromD - RAMP_GAP_M && road.points.some(([p, l]) => LEAD_M - p > k.fromD - 15 && LEAD_M - p < k.toD + 15 && l > k.left - 1 && l < k.right))
+  if (!deck) return null
+  const inside = ([p, l]: readonly [number, number], rimM: number) => LEAD_M - p > deck.fromD - rimM && LEAD_M - p < deck.toD + rimM && l > deck.left - rimM && l < deck.right, on = (q: readonly [number, number]) => inside(q, 0)
+  /** A slip road that ends just beside the deck goes on to it. */
+  const reach = (road: TownRoad): TownRoad => {
+    const points = road.points.map(([p, l]): [number, number] => [p, l]), onto = ([p, l]: [number, number]): [number, number] => [Math.min(LEAD_M - deck.fromD - 0.1, Math.max(LEAD_M - deck.toD + 0.1, p)), Math.max(deck.left + 0.1, l)]
+    for (const end of [0, 1]) { const q = end ? points.at(-1)! : points[0]; if (!on(q) && inside(q, RAMP_GAP_M)) points.splice(end ? points.length : 0, 0, onto(q)) }
+    return { ...road, points }
+  }
+  road = reach(road)
+  const out: TownRoad[] = []
+  let run: [number, number][] = [], start: number | null = null
+  const close = (end: number | null) => {
+    if (run.length > 1) out.push({ ...road, points: run, from: Math.min(...run.map(q => q[0])), to: Math.max(...run.map(q => q[0])), deckM: [start, end] })
+    run = []; start = null
+  }
+  for (let i = 1; i < road.points.length; i++) {
+    const a = road.points[i - 1], b = road.points[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2))
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const q: [number, number] = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]
+      if (!on(q)) { if (k === 0 || k === n || !run.length) run.push(q) }
+      else if (run.length) { run.push(q); close(deck.topM) }
+      else if (k < n || i < road.points.length - 1) { const next: [number, number] = [a[0] + (b[0] - a[0]) * Math.min(n, k + 1) / n, a[1] + (b[1] - a[1]) * Math.min(n, k + 1) / n]; if (!on(next)) { run = [q]; start = deck.topM } }
+    }
+  }
+  close(null)
+  if (!out.some(r => r.deckM?.some(h => h !== null)) && !road.points.some(on)) return null
+  return out.filter(r => r.points.some(([, l]) => l < -25))
 }
+
+const land = (leg: Leg) => async () => {
+  const [lots, houses, rails, decks, { decodeCityLots, decodeTrees }, { decodeCityHouses }, { decodeSideRails }, { decodeSideDecks, laySideDecks }] = await Promise.all([import('./cityLots.json'), import('./cityHouses.json'), import('./sideRails.json'), import('./sideDecks.json'), import('../../stations/cityLots'), import('../../stations/cityHouses'), import('../../stations/sideRails'), import('../../stations/sideDecks')])
+  const pastOf = (d: number) => LEAD_M - d
+  return { lots: decodeCityLots(lots.default[leg] as unknown as CityLotRow[], pastOf), houses: decodeCityHouses(houses.default[leg] as unknown as CityHouseRow[], pastOf), trees: decodeTrees(lots.default.trees[leg]), rails: decodeSideRails(rails.default[leg], pastOf), decks: decodeSideDecks(decks.default[leg], pastOf), layDecks: laySideDecks }
+}
+/** Streets at Commonwealth Avenue (north data, metres past and right) that the model r2-pike-4820 of the west cut draws already. */
+const onWestModel = (r: TownRoad) => r.points.every(([p, l]) => p - LEAD_M >= -5160 && p - LEAD_M < -5092 && l > 108 && l < 207)
+/** A ramp of the older data from the street up to I-93 at Sullivan Square. The map has no such ramp. */
+const notOnMap = (r: TownRoad) => Boolean(r.bridge) && r.cls === 5 && r.points.length === 3 && Math.hypot(r.points[0][0] + 14.5 - LEAD_M, r.points[0][1] - 44) < 1
 const LINES: Record<Leg | 'coast', TownLine> = {
   coast: {
     from: 'boston-south',
@@ -92,7 +139,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
   west: {
     from: 'boston-south',
     towns: () => import('./towns/west').then(m => m.TOWNS),
-    roads: () => import('./towns/westRoads').then(m => m.ROADS),
+    roads: () => Promise.all([import('./towns/westRoads'), import('./towns/westDecks')]).then(([m, k]) => ({ ...m.ROADS, decks: k.DECKS })),
     filterRoads(town, world) {
       const kept: typeof town.roads = []
       // Only the Pike runs on the floor of the cut.
@@ -143,6 +190,8 @@ const LINES: Record<Leg | 'coast', TownLine> = {
           kept.push(road)
           continue
         }
+        const carried = beyondDeck(road)
+        if (carried) { kept.push(...carried); continue }
         const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
         const overlapsBand = BAKED_WEST_BRIDGE_BANDS.some(([a, b]) => toD >= a && fromD <= b)
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
@@ -174,21 +223,9 @@ const LINES: Record<Leg | 'coast', TownLine> = {
   north: {
     from: 'boston-south',
     towns: () => import('./towns/north').then(m => m.TOWNS),
-    roads: () => import('./towns/northRoads').then(m => m.ROADS),
+    roads: () => Promise.all([import('./towns/northRoads'), import('./towns/northDecks')]).then(([m, k]) => ({ ...m.ROADS, decks: k.DECKS })),
+    filterRoads: (town) => ({ ...town, roads: town.roads.filter((r) => !notOnMap(r) && !onWestModel(r)) }),
     registeredCrossings: () => portlandCrossingsOf('north'),
-    fitBridges(bridges) {
-      // Memorial Drive crosses both arms of the BU rotary. Bare earth has
-      // no deck there. Preserve the two measured tie-ins and estimate the
-      // vertical curve between them from a 5.5 m lift over the rotary.
-      for (const [road, { dists, totalLen, ys }] of bridges) {
-        if (road.cls !== 1 || !road.bridge || Math.abs(road.from - toGame(-4892)) > 2 || Math.abs(road.points[0][1] + 250) > 2) continue
-        for (let i = 1; i < ys.length - 1; i++) {
-          const approach = Math.min(dists[i], totalLen - dists[i])
-          const y = ys[i]
-          if (y !== null) ys[i] = y + 5.5 * Math.sin(Math.min(1, approach / 81) * Math.PI / 2)
-        }
-      }
-    },
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,

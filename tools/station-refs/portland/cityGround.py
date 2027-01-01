@@ -29,13 +29,13 @@ from shapely.geometry import shape
 LAT0, LON0, AZ = 42.3502374973, -71.0559364384, math.radians(20.321733)
 METRE = math.radians(6371008.8)
 CELL = 8
-BOX = (42.334, -71.136, 42.392, -71.052)
+BOX = (42.334, -71.136, 42.4036, -71.052)
 GREEN = {'landuse': {'grass', 'recreation_ground', 'village_green', 'cemetery', 'forest', 'meadow', 'allotments', 'flowerbed', 'orchard'},
          'leisure': {'park', 'garden', 'pitch', 'common', 'golf_course', 'nature_reserve', 'dog_park', 'playground'},
          'natural': {'wood', 'scrub', 'wetland', 'grassland', 'water', 'sand', 'beach', 'heath'}}
 HARD = {'asphalt', 'concrete', 'paved', 'paving_stones', 'clay'}
 NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage'
-CACHE, TILES, TILE, FINE, GREEN_FROM, ROUGH_FROM = Path('.cache/boston-green'), 5, (700, 650), 2, .1, 14
+CACHE, TILES, TILE, FINE, GREEN_FROM, ROUGH_FROM = Path('.cache/boston-green'), (5, 6), (700, 650), 2, .1, 14
 
 
 def local(lon, lat):
@@ -66,7 +66,7 @@ for dx in (-.33, 0, .33):
 def photo(i, j):
     path = CACHE / f'naip-{i}-{j}.tif'
     lat0, lon0, lat1, lon1 = BOX
-    w, h = (lon1 - lon0) / TILES, (lat1 - lat0) / TILES
+    w, h = (lon1 - lon0) / TILES[0], (lat1 - lat0) / TILES[1]
     box = f'{lon0 + w * i},{lat0 + h * j},{lon0 + w * (i + 1)},{lat0 + h * (j + 1)}'
     for _ in range(4):
         if path.exists() and path.stat().st_size > 1e5: break
@@ -75,9 +75,9 @@ def photo(i, j):
 
 
 CACHE.mkdir(parents=True, exist_ok=True)
-with ThreadPoolExecutor(6) as pool: tiles = list(pool.map(lambda k: photo(*k), [(i, j) for i in range(TILES) for j in range(TILES)]))
-whole = np.zeros((TILE[1] * TILES, TILE[0] * TILES, 2), np.float32)
-for i, j, t in tiles: whole[(TILES - 1 - j) * TILE[1]:(TILES - j) * TILE[1], i * TILE[0]:(i + 1) * TILE[0]] = t
+with ThreadPoolExecutor(6) as pool: tiles = list(pool.map(lambda k: photo(*k), [(i, j) for i in range(TILES[0]) for j in range(TILES[1])]))
+whole = np.zeros((TILE[1] * TILES[1], TILE[0] * TILES[0], 2), np.float32)
+for i, j, t in tiles: whole[(TILES[1] - 1 - j) * TILE[1]:(TILES[1] - j) * TILE[1], i * TILE[0]:(i + 1) * TILE[0]] = t
 ndvi = (whole[..., 0] - whole[..., 1]) / (whole.sum(2) + 1)
 mean = ndimage.uniform_filter(whole[..., 0], 5)
 rough = np.sqrt(np.maximum(0, ndimage.uniform_filter(whole[..., 0] ** 2, 5) - mean ** 2))
