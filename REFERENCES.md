@@ -161,6 +161,8 @@ The [route notes](docs/landscape/areas/quebec-city-la-malbaie.md) distinguish th
 
 The [design study](docs/landscape/greenland-elevated-station.md) records the Shanghai Line 17 and Ørestad elevated stations, Erlenbach timber shelters, Sisimiut house colours and Ilulissat Icefjord Centre references for the original Blender kit in [#611](https://github.com/orriduck/chill-window/issues/611).
 
+The [Ørestad project photograph](https://cdn.sanity.io/images/3sapw1k4/production/6644a30096acecb1a6a46c1fe32bffd126331a7f-1920x1524.jpg) from [PLH](https://www.plh.dk/projects/metro-stations-orestad) informed the contrast between transparent lit rooms, dark framing and rough concrete in the Greenland finish study. The embedded maps are procedural.
+
 ### Proposed Tadoussac stop and Saguenay crossing (2027-01-01)
 
 [Alignment and sources](docs/landscape/areas/la-malbaie-tadoussac.md) combine [Québec OSM data](https://download.geofabrik.de/north-america/canada/quebec.html) (© OpenStreetMap contributors, ODbL 1.0) with [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The coastal timber pavilion and bore are original designs for issue #611. The board uses [Gare du Palais](https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG) as a style reference only. The loading portrait adapts [Chapelle et Hôtel de Tadoussac](https://commons.wikimedia.org/wiki/File:Chapelle_et_H%C3%B4tel_de_Tadoussac.JPG) by Nowisaod. The source and adaptation share the [CC BY-SA 3.0 licence](https://creativecommons.org/licenses/by-sa/3.0/).

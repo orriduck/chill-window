@@ -1,7 +1,7 @@
 """Issue 611. Metres, Z up, approach from -Y. See docs/landscape/polar-crossing-kit.md."""
 
 import sys
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, cos, pi, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
@@ -54,6 +54,26 @@ def flush(name, pivot=(0, 0, 0)):
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     obj.location = pivot
+    # Finish each surface before batching. Keep the two flags as single coloured meshes.
+    for i, (finish, color) in enumerate(zip(finishes, colors)):
+        if finish != "Paint":
+            continue
+        if name.endswith("Flag"):
+            finishes[i] = "Weave"
+        elif color == rgb(asphalt):
+            finishes[i] = "Roadbed"
+        elif color in (rgb(oak), rgb("766453")):
+            finishes[i] = "Larch"
+        elif name in ("BorderPlatforms", "QuayPaving"):
+            finishes[i] = "Paving"
+        elif name in ("MarinePiers", "IceCollars", "IceDeflector", "PortalVault", "DescendingRamp") and color in (
+            rgb(zinc), rgb(shell), rgb("7e9097"), rgb(night)
+        ):
+            finishes[i] = "Formwork"
+        elif name == "ArmoredSkirt" and color in (rgb(zinc), rgb(shell), rgb(steel)):
+            finishes[i] = "Formwork"
+        elif name == "SegmentalLining":
+            finishes[i] = "Alloy"
     slots = sorted(set(finishes))
     for slot in slots:
         mesh.materials.append(bpy.data.materials[slot])
@@ -61,13 +81,33 @@ def flush(name, pivot=(0, 0, 0)):
     uv = mesh.uv_layers.new(name="Metres")
     for poly, color, finish in zip(mesh.polygons, colors, finishes):
         poly.material_index = slots.index(finish)
-        normal = poly.normal
-        a = normal.orthogonal().normalized()
-        b = normal.cross(a)
+        drop = max(range(3), key=lambda i: abs(poly.normal[i]))
+        a, b = ((1, 2), (0, 2), (0, 1))[drop]
         for k in poly.loop_indices:
-            tint.data[k].color = (*color, 1)
-            v = mesh.vertices[mesh.loops[k].vertex_index].co
-            uv.data[k].uv = (v.dot(a), v.dot(b))
+            x, y, z = verts[mesh.loops[k].vertex_index]
+            if name in ("QuayPaving", "DescendingRamp", "ArmoredSkirt", "PortalVault", "RampRails", "PatrolPath"):
+                y *= LONGITUDINAL
+            if name in ("SegmentalLining", "RecessedLED", "NeutralSeam"):
+                x *= 1.25
+            tone = 1
+            if name in ("MarinePiers", "IceCollars", "IceDeflector", "ArmoredSkirt"):
+                tone = min(1, max(0.27, 0.32 + z * 0.17))
+            tint.data[k].color = (*(c * tone for c in color), 1)
+            if name in ("IceCollars", "MarinePiers") and finish == "Formwork" and abs(poly.normal.z) < 0.9:
+                # Unroll around each shaft. Keep the wrap on one edge of the polygon.
+                cx = 4.52 if poly.center.x > 0 else -4.52
+                mid = atan2(poly.center.y, poly.center.x - cx) / tau
+                angle = atan2(y, x - cx) / tau
+                repeats = 5 if name == "IceCollars" else 3
+                phase = 1 if cx < 0 else 0
+                uv.data[k].uv = ((angle + round(mid - angle)) * repeats * 4 + phase, z)
+            elif finish == "Ceramic":
+                # Each tessera has a recessed matte joint and a rolled glaze edge,
+                # including the half-pitch pieces in the two emblems.
+                uv.data[k].uv = ((0, 1), (0, 0), (1, 0), (1, 1))[k - poly.loop_start]
+            else:
+                point = x, y, z
+                uv.data[k].uv = (point[a], point[b])
     for values in (verts, faces, colors, finishes):
         values.clear()
     return obj
@@ -1083,7 +1123,9 @@ def reset():
     material("Go", 0.3, 0, 2)
     material("Stop", 0.3, 0, 2)
     material("Glaze", 0.13, 0.56)
-    material("Ceramic", 0.24, 0.18)
+    material("Ceramic", 0.24, 0)
+    for finish in ("Weave", "Roadbed", "Larch", "Paving", "Formwork"):
+        material(finish, 0.7, 0)
     material("Amber", 0.22, 0, 5)
     material("LED", 0.22, 0, 4)
 
@@ -1098,7 +1140,7 @@ if __name__ == "__main__":
             export_format="GLB",
             export_yup=True,
             export_vertex_color="ACTIVE",
-            export_texcoords=False,
+            export_texcoords=True,
             export_normals=True,
             export_extras=True,
         )

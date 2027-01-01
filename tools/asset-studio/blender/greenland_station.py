@@ -62,6 +62,7 @@ class Part:
     def __init__(self, parent, name, mat):
         parts.append(self)
         self.smooth = set()
+        self.barrels = {}
         self.parent, self.name, self.mat = parent, name, mat
         self.verts, self.faces, self.colors = [], [], []
 
@@ -110,6 +111,10 @@ class Part:
         a, b = ring(bottom, radius), ring(top, radius * flare)
         self.face(a[::-1], color)
         self.face(b, color)
+        # Unwrap the full circumference with a single seam at the back.
+        offset = (round(x * 2) + round(y / 24)) % 4
+        for i in range(count):
+            self.barrels[len(self.faces) + i] = (offset + 4 * i / count, offset + 4 * (i + 1) / count)
         self.surface(
             a + b, [(i, (i + 1) % count, (i + 1) % count + count, i + count) for i in range(count)], color
         )
@@ -122,12 +127,25 @@ class Part:
         tint = mesh.color_attributes.new(name='Color', type='BYTE_COLOR', domain='CORNER')
         for face, color in zip(mesh.polygons, self.colors):
             face.use_smooth = face.index in self.smooth
-            axes = sorted(range(3), key=lambda i: abs(face.normal[i]))[:2]
-            origin = self.verts[mesh.loops[face.loop_start].vertex_index]
+            drop = max(range(3), key=lambda i: abs(face.normal[i]))
+            a, b = ((1, 2), (0, 2), (0, 1))[drop]
             for j in face.loop_indices:
-                tint.data[j].color = color
                 xyz = self.verts[mesh.loops[j].vertex_index]
-                uv.data[j].uv = [round(xyz[i] - origin[i], 3) for i in axes]
+                x, y, z = xyz
+                u, v = xyz[a], xyz[b]
+                tone = 1
+                if face.index in self.barrels:
+                    left, right = self.barrels[face.index]
+                    u = left if j - face.loop_start in (0, 3) else right
+                    tone = min(1, max(0.54, 0.57 + (z + 9) * 0.087))
+                elif self.name in ('PloughedBanks', 'PierDrifts', 'EntranceDrifts'):
+                    u, v = x, y
+                elif self.mat == enamel:
+                    # Lighten the foot of the coated panels at snow and platform level.
+                    frost_line = z < -9.2 or 0.86 < z < 1.05
+                    tone = 0.89 if not frost_line else 1
+                tint.data[j].color = tuple(c * tone for c in color[:3]) + (1,)
+                uv.data[j].uv = (u, v)
         mesh.materials.append(self.mat)
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
@@ -392,7 +410,7 @@ lamps = Part(lot, 'BollardLighting', light)
 banks = Part(lot, 'PloughedBanks', stone)
 drifts = Part(station, 'EntranceDrifts', stone)
 span_snow = Part(span, 'PierDrifts', stone)
-ink, blue, mint, frost = '11212e', '1269ac', '4ba598', 'edf6ff'
+ink, blue, mint, frost = '071320', '1269ac', '4ba598', 'edf6ff'
 
 
 class Panel:
@@ -447,7 +465,7 @@ def display(x, y, z, track, header=False):
         else:
             panel.print(led, '2', -1.17, -0.167, 0, 0.31, 0.51)
         panel.print(led, 'SISIMIUT' if track == 1 else 'PAAMIUT', -0.03, -0.144, 0.13, 1.32, 0.222)
-        panel.print(boards, '08:40' if track == 1 else '09:15', 1.09, -0.15, 0.13, 0.73, 0.205)
+        panel.print(led, '08:40' if track == 1 else '09:15', 1.09, -0.15, 0.13, 0.73, 0.205)
         for i, w in enumerate([0.33, 0.38, 0.28, 0.19, 0.42]):
             panel.box(led, -0.53 + i * 0.446, -0.145, -0.161, w, 0.022, 0.044)
         panel.box(boards, 0.39, -0.136, -0.291, 2.14, 0.012, 0.025, steel)
@@ -783,7 +801,7 @@ forecourt()
 for part in parts:
     part.build()
 
-# Reuse the station optimizer for 16-bit positions and preserve explicit normals.
+# Both detached kits share the same metric texture bake and 16-bit Meshopt export.
 with TemporaryDirectory() as scratch:
     raw = Path(scratch) / 'coastal.glb'
     bpy.ops.export_scene.gltf(
@@ -799,9 +817,9 @@ with TemporaryDirectory() as scratch:
             '--input-type=module',
             '-e',
             """
-        import { optimizeHeroGlb } from './tools/asset-studio/build-station-hero.mjs'
+        import { bakePolarKit } from './tools/asset-studio/polar-materials.mjs'
         import { generateAssetHashesFile } from './scripts/generate-asset-hashes.mjs'
-        await optimizeHeroGlb(process.argv[1], 'public/models/world/greenland_station_kit.glb')
+        await bakePolarKit(process.argv[1], 'public/models/world/greenland_station_kit.glb')
         generateAssetHashesFile(process.cwd())
     """,
             str(raw),

@@ -41,6 +41,8 @@ Clone only the **CoastalEnamel** material per instance and set its sRGB base col
 
 Run `blender -b -t 2 --python-exit-code 1 -P tools/asset-studio/blender/greenland_station.py` with project dependencies installed. This updates the [world kit](../../public/models/world/greenland_station_kit.glb) and asset hashes. The lazy manifest key `greenland-station-kit` reserves the kit for explicit use. No station or route loads it yet. The snowfield, mountains, rails and studio lights appear only in the offline previews.
 
+The [shared finish bake](../../tools/asset-studio/polar-materials.mjs) embeds WebP maps in the 1,084,816-byte GLB. It uses a 4 m repeat for cast concrete, 6 m for platform paving, 3 m for snow, 2 m for the painted shell and 1 m for larch. The pile UVs wrap once around each barrel. The red enamel remains tintable, and the lettering uses the existing LED finish for departure times.
+
 ## Proposed access roads
 
 [Open the nine mapped approaches](greenland-station-access.geojson) for stops 22–30 of the [#611 corridor plan](https://gist.githubusercontent.com/orriduck/4d3b308f5a6106e486ae1fd0f9214111/raw/30d550e4f036a70df645a6745f1bf3c20d866541/north-atlantic-corridor.geojson). Each `station_access_road` runs from an illustrative forecourt to the target below. Coordinates are WGS84 longitude, latitude. The original point stays in `corridorAnchor`. No rail alignment or live route changes.

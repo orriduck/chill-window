@@ -1,3 +1,4 @@
+import { expectEmbeddedFinish } from '../support/embeddedWebp'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -80,8 +81,18 @@ describe('Polar crossing modules', () => {
     expect(ASSET_HASHES[path]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8))
     expect(ASSET_MANIFEST[key].url).toContain(path + '?h=' + ASSET_HASHES[path])
     expect(json.extensionsRequired).toContain('EXT_meshopt_compression')
-    expect(json.images ?? []).toEqual([])
-    expect(json.textures ?? []).toEqual([])
+    expect(json.extensionsRequired).toContain('EXT_texture_webp')
+    for (const image of json.images) {
+      expect(image.mimeType).toBe('image/webp')
+      expect(image.bufferView).toBeDefined()
+      expect(image.uri).toBeUndefined()
+    }
+    const surface = {
+      'polar-checkpoint': 'PassportControl', 'polar-perimeter': 'OutboundMesh',
+      'polar-viaduct': 'MarinePiers', 'polar-island': 'QuayPaving', 'polar-border': 'AuroraTransition',
+      'polar-lining': 'SeaMosaic', 'polar-lining-b': 'SeaMosaic'
+    }[key]
+    expectEmbeddedFinish(scene, surface)
     for (const mat of json.materials) expect(mat.pbrMetallicRoughness).toBeDefined()
     expect(json.materials.some((m: { emissiveFactor?: number[] }) => m.emissiveFactor?.some(v => v > 0))).toBe(true)
     for (const name of parts[key].split(' ')) {
