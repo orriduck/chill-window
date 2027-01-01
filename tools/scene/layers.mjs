@@ -80,14 +80,14 @@ export function realLevels(place, half, cloud) {
     if (!cloud) return { ...c, sure: true, gapM: null, why: 'no point cloud here' }
     const rank = [...tiers].sort((a, b) => b - a), heights = low === null ? [deck, land] : [deck, low, land], at = (w) => (rank.length === heights.length ? heights[rank.indexOf(w.level)] : w === c.upper ? deck : low ?? land)
     // The cloud sees the top deck, one thing under it and the land. With more levels than that only the map tells the order.
-    if (rank.length > heights.length && (c.lower.level > rank.at(-1) || c.upper.level < rank[0])) return { ...c, sure: c.upper.bridge, gapM: null, stacked: true, why: 'more levels than the point cloud shows' }
+    if (rank.length > heights.length && (c.lower.level > rank.at(-1) || c.upper.level < rank[0])) return { ...c, sure: c.upper.bridge, gapM: null, stacked: true, ends: [rank[0], rank.at(-1)], why: 'more levels than the point cloud shows' }
     // More decks than levels on the map: each pair of them can be this crossing.
     const pairs = heights.length > rank.length ? heights.flatMap((h, i) => heights.slice(i + 1).map((l) => h - l)).filter((v) => v >= DECK_M) : []
     let gapM = at(c.upper) === null || at(c.lower) === null ? null : at(c.upper) - at(c.lower)
     if (!(gapM >= DECK_M)) {
       const over = quantile(roundabout(c.upper, c.at, NEAR_DECK_M, cloud, latLon), 0.75), under = roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon).filter((y) => y < over - DECK_M)
       // Under a wide deck the cloud does not see the lower way: then only the order is sure.
-      if (land === null && under.length < SEEN_LEAST && c.upper.bridge) return { ...c, sure: true, gapM: null, stacked: true }
+      if (land === null && under.length < SEEN_LEAST && c.upper.bridge) return { ...c, sure: true, gapM: null, stacked: true, ends: [rank[0], rank.at(-1)] }
       gapM = over - quantile(roundabout(c.lower, c.at, NEAR_LAND_M, cloud, latLon), 0.25)
     }
     const near = (y) => (Number.isFinite(y - railM) ? y - railM : null)
@@ -179,13 +179,16 @@ export async function gameLayers({ side, surfaces, hits, railY }, bare) {
   return { side, half, cells, at: ([a, l]) => { const x = Math.floor((half - l) / STEP_M), y = Math.floor((half - a) / STEP_M); return x < 0 || y < 0 || x >= side || y >= side ? null : cells[y * side + x] } }
 }
 
+const TOP = 'top', BOTTOM = 'bottom'
 /** Height of a way of the game along its real line: the smoothest thread through what is drawn there, in a stack the one nearest to its real height (`wish`). Null where nothing is. */
 function heightsAlong(path, game, wanted, wish) {
   const rows = path.map((p, i) => {
     const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], n = hypot(a, b) || 1, u = [-(b[1] - a[1]) / n, (b[0] - a[0]) / n], ys = []
     for (let t = -ASIDE_M; t <= ASIDE_M; t += STEP_M) for (const [y, kind] of game.at([p[0] + u[0] * t, p[1] + u[1] * t]) ?? []) if (wanted.has(kind)) { const same = ys.find((o) => Math.abs(o.y - y) < 0.5); if (same) same.cost = Math.min(same.cost, Math.abs(t) * 0.08); else ys.push({ y, cost: Math.abs(t) * 0.08 }) }
-    if (wish !== null && Math.abs(i - path.length / 2) < WISH_NEAR) for (const o of ys) o.cost += Math.min(1, Math.abs(o.y - wish) * 0.1)
-    return [...ys, { y: null, cost: GAP_COST + (wish === null ? 0 : 1) }]
+    // Without a measured height the map's order tells which one of a stack it is.
+    if (wish === TOP || wish === BOTTOM) { const order = [...ys].sort((p, q) => (wish === TOP ? q.y - p.y : p.y - q.y)); order.forEach((o, k) => { o.cost += Math.min(1, k * 0.5) }) }
+    else if (wish !== null && Math.abs(i - path.length / 2) < WISH_NEAR) for (const o of ys) o.cost += Math.min(1, Math.abs(o.y - wish) * 0.1)
+    return [...ys, { y: null, cost: GAP_COST + (wish === null || wish === BOTTOM ? 0 : 1) }]
   })
   const cost = [], from = []
   rows.forEach((row, i) => {
@@ -207,7 +210,7 @@ const ROADS = new Set(['road', 'paved']), BED = new Set(['rail'])
 export function compareLevels({ ways, rows }, game, km) {
   const long = longer(ways)
   return rows.map((c) => {
-    const [up, down] = [c.upper, c.lower].map((w, side) => { const path = trail(long(w), c.at, TRACE_M), ys = heightsAlong(path, game, w.rail ? BED : ROADS, c.overRail?.[side] ?? null), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0); return { ys, mid, drawn: ys.filter((y) => y !== null).length / ys.length, y: nearY(ys, mid, 3) } })
+    const [up, down] = [c.upper, c.lower].map((w, side) => { const path = trail(long(w), c.at, TRACE_M), ys = heightsAlong(path, game, w.rail ? BED : ROADS, c.overRail?.[side] ?? (c.stacked && w.level === c.ends[side] ? [TOP, BOTTOM][side] : null)), mid = path.reduce((b, p, i) => (hypot(p, c.at) < hypot(path[b], c.at) ? i : b), 0); return { ys, mid, drawn: ys.filter((y) => y !== null).length / ys.length, y: nearY(ys, mid, 3) } })
     const where = { km: km + c.at[0] / 1_000, left: c.at[1], at: c.at, upper: label(c.upper), lower: label(c.lower), realM: c.gapM, gameM: up.y !== null && down.y !== null ? up.y - down.y : null }
     if (!c.sure) return { ...where, state: 'not sure', why: c.why }
     if (c.buried) return { ...where, state: 'hidden' }
