@@ -1,0 +1,27 @@
+{
+ "added": [],
+ "fresh": [],
+ "gone": [
+  {
+   "leg": "brunswick – waterville-me",
+   "km": 71.959,
+   "right": 17,
+   "routeM": 36004228,
+   "kind": "street-too-steep",
+   "size": 3.3237714767456055,
+   "what": "a street of class 6 climbs 58 %",
+   "last": 36004230.82202491,
+   "worst": 3.3237714767456055,
+   "count": 2,
+   "score": 13.0188990950447,
+   "seen": "seat",
+   "lat": 44.46857425161807,
+   "lon": -69.68244652551053,
+   "deg": 10,
+   "level": "P0",
+   "status": "detected",
+   "reviewReason": null
+  }
+ ],
+ "worsened": []
+}
