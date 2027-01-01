@@ -139,11 +139,12 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     const pasts = points.map((p) => p.past)
     const lats = points.map((p) => p.lat)
     const degeneratePath = cls === PATH_CLS && kind !== 'water' && Math.max(...lats) - Math.min(...lats) < 0.5
+    const reach = kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     out.push({
       kind, cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs, low,
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
       crossesRail: degeneratePath ? false : undefined,
-      reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
+      reachM: reach + (kind === 'under' ? CUT_FADE_M : 0)
     })
   }
   for (const [m, half, a, b] of d.stationJoins ?? []) {
@@ -283,6 +284,8 @@ const FADE_M = 45
 /** The ground under a bridge of the line goes on behind the front of the abutment, out of sight. */
 const BEHIND_FRONT_M = 4
 const CELL_M = 64
+// Two terrain rows beyond the graded road. Include them in the spatial index.
+const CUT_FADE_M = 12
 const REACH_M = 34
 const DEEP_REACH_M = 75
 
@@ -474,7 +477,16 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     const mid = p[c.mid].run, left = run < mid ? run : end - run
     const arm = c.kind === 'over' ? (run < mid ? p[c.lo].run : end - p[c.hi].run) : (run < mid ? mid : end - mid)
     const w = ease(left / Math.min(FADE_M, Math.max(1, arm * 0.7))), level = y + (railY + h - deep - y) * w
-    const bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE
+    let bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE
+    // Preserve the approach on low ground. Where the cliff rises faster
+    // than the bank can climb, start returning to it a fade width earlier.
+    if (c.kind === 'under' && best > c.reachM - 2 * CUT_FADE_M) {
+      const reach = c.reachM - CUT_FADE_M
+      const cliff = ease((y - railY) / (reach * BANK_GRADE) - 1)
+      const residual = Math.abs(y - level) - bank
+      if (residual <= 0) continue
+      bank += residual * ease(cliff + (best - reach) / CUT_FADE_M)
+    }
     if (!deep) low = Math.max(low, level - bank)
     high = Math.min(high, level + bank)
   }
