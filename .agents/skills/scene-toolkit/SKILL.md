@@ -28,7 +28,7 @@ flowchart LR
 | 5 | `buildings` | Each real building: name, use, outline, floors or height, material, roof, photos that look at it. Then the open ground: car park, park, pitch | Which building stands there, and what an empty area is for |
 | 6 | `scan` | `left`, `right`, `chase`, `ground`, `high` pictures with leg, kilometre, view and hour on each | Whether a rider sees it right. Use 13 h and low sun (`--hours 13,17.8`) |
 
-Guide lines: pink is the rail, the chainage and the clearance. Cyan is a real building. Orange dashes are what the game draws. Red is real and not drawn. Lines on both sides of a street are its edges.
+Guide lines: pink is the rail, the chainage and the clearance. Cyan is a real building. Green translucent fill is a real wood/forest (dashed outline: scrub), green dotted line is a real tree row, and green circles are mapped single trees. Bright lime dashed circles are game-placed trees (`ForestLodSystem`, saved in `trees.json`). Orange dashes are game-drawn streets and houses. Red is real and not drawn. Lines on both sides of a street are its edges. Pass `--no-trees` to hide tree overlays on `guide`.
 
 Other commands: `shot` takes one picture from your own camera, `fps` measures a ride from the seat and from outside, `draw mark` puts red boxes on a picture, `draw pair` puts before and after side by side, `draw sheet` makes a contact sheet.
 

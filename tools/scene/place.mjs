@@ -109,15 +109,16 @@ function drawn({ world: { m }, leg }, { spline, surface, towns, baseS, goTo }, {
   }
   const rail = []
   for (let a = -reach * 1.5; a <= reach * 1.5; a += RAIL_STEP_M) if (s + a * way >= leg.fromS && s + a * way <= leg.toS) rail.push([a, 0])
-  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, toPicture, fromPicture }
+  return { rail, track2: leg.branch ? 0 : -(m.second.secondTrackAt(spline, s)?.m ?? 0) * way, streets, houses, trees: [], toPicture, fromPicture }
 }
 
 const FIT_QUERY = ['way[railway~"^(rail|light_rail|narrow_gauge)$"]', 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway)(_link)?$"]']
-const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
+const MAP_QUERY = ['highway', 'railway', 'building', '"building:part"', 'landuse', 'leisure', 'amenity', 'parking', '"area:highway"', 'barrier', 'waterway', 'natural=water', 'natural=wood', 'natural=tree_row', 'natural=scrub', 'man_made=bridge'].map((t) => `way[${t}]`).concat('relation[building]', 'relation[leisure=park]', 'relation[natural=water]', 'relation[natural=wood]', 'relation[landuse=forest]', 'node[highway~"^(traffic_signals|crossing|stop)$"]', 'node[natural=tree]')
+const MAP_CACHE_VER = 'v2'
 
 /** Parts of OpenStreetMap round a point, kept in the cache outside the repository. A national server has no map past its border. */
 async function mapAround({ lat, lon }, reach, countries, parts) {
-  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path)
+  const r = Math.ceil(reach), at = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})`, path = cachePath('scene-map', `${MAP_CACHE_VER},${lat.toFixed(5)},${lon.toFixed(5)},${r},${parts.join()}`), kept = readCache(path)
   if (kept) return kept
   const { json, endpoint } = await overpass(`[out:json][timeout:120];(${parts.map((p) => `${p}${at};`).join('')});out body geom;`, countries.length > 1 ? null : countries[0])
   if (!json.elements.length) throw new Error(`${endpoint} has no map of this place`)

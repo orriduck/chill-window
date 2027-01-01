@@ -22,6 +22,7 @@ const STEP_M = 5
 const LAND = ['parking', 'amenity', 'leisure', 'landuse', 'natural', 'man_made']
 const LAND_M2 = 250
 const HOUSE_M2 = 40
+const DEFAULT_TREE_RADIUS_M = 3.5
 const PHOTO_M = 150
 const PHOTO_DEG = 30
 
@@ -130,15 +131,65 @@ export function landOf({ osm, toPlan, near, km }) {
   }).sort((a, b) => a.areaM2 - b.areaM2)
 }
 
+/** Real woods, forest, scrub, tree rows and individual mapped trees inside or touching the guide window. */
+export function treesOf(place) {
+  const { osm, toPlan, near, km, reach, left } = place
+  const r = reach, l0 = left ?? 0
+  const corners = [[-r, l0 - r], [r, l0 - r], [r, l0 + r], [-r, l0 + r]]
+  const touches = (pts, closed) => {
+    if (near(pts)) return true
+    if (closed && corners.some((c) => inside(c, pts))) return true
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i]
+      if (Math.max(ax, bx) >= -r && Math.min(ax, bx) <= r && Math.max(ay, by) >= l0 - r && Math.min(ay, by) <= l0 + r) return true
+    }
+    return false
+  }
+  const woods = [], rows = [], points = []
+  for (const e of osm.elements) {
+    const t = e.tags ?? {}
+    const use = t.natural === 'wood' ? 'natural=wood' : t.landuse === 'forest' ? 'landuse=forest' : t.natural === 'scrub' ? 'natural=scrub' : null
+    if (use && (e.type === 'way' || e.type === 'relation')) {
+      for (const ring of rings(e, toPlan)) {
+        const area = areaOf(ring)
+        if (area <= 0 || !touches(ring, true)) continue
+        const mid = middle(ring)
+        woods.push({ id: `${e.type}/${e.id}`, use, name: t.name ?? null, leafType: t.leaf_type ?? null, km: round(km + mid[0] / 1_000, 3), left: round(mid[1], 1), areaM2: Math.round(area), ring })
+      }
+    } else if (t.natural === 'tree_row' && e.type === 'way' && e.geometry?.length >= 2) {
+      const pts = e.geometry.map(toPlan)
+      if (touches(pts, false)) rows.push({ id: `way/${e.id}`, species: t.species ?? t['species:en'] ?? null, leafType: t.leaf_type ?? null, points: pts })
+    } else if (t.natural === 'tree' && e.type === 'node' && Number.isFinite(e.lat) && Number.isFinite(e.lon)) {
+      const [a, l] = toPlan(e)
+      if (!near([[a, l]])) continue
+      const crown = parseFloat(t.diameter_crown), circ = parseFloat(t.circumference)
+      const [radiusM, radiusFrom] = crown > 0 && crown < 80
+        ? [Math.max(0.5, crown / 2), 'diameter_crown']
+        : circ > 0 && circ < 20
+          ? [Math.min(12, Math.max(1.5, circ * 2)), 'circumference']
+          : [DEFAULT_TREE_RADIUS_M, 'default']
+      points.push({ id: `node/${e.id}`, at: [round(a), round(l)], km: round(km + a / 1_000, 3), left: round(l, 1), radiusM: round(radiusM), radiusFrom, species: t.species ?? t['species:en'] ?? null, leafType: t.leaf_type ?? null })
+    }
+  }
+  woods.sort((a, b) => b.areaM2 - a.areaM2)
+  return { woods, rows, points }
+}
+
 const REAL = { motorway: '#ff4d4d', trunk: '#ff8a3d', primary: '#ffc21a', secondary: '#ffe45c', tertiary: '#c8f060', service: '#7fc4ff', foot: '#ff8df0' }
 const strokeOf = (r) => REAL[r.foot ? 'foot' : r.cls.replace('_link', '')] ?? '#ffffff'
 
 /** Guide lines over a picture. `px` takes a point of the plan to the picture, `k` is pixels a metre. */
-export function guides(place, { streets, buildings, surfaces = [] }, px, k, size, { game = true, fill = false } = {}) {
+export function guides(place, { streets, buildings, trees = null, surfaces = [] }, px, k, size, { game = true, fill = false } = {}) {
   const pts = (p) => p.map((q) => px(q).map((v) => v.toFixed(1)).join()).join(' '), out = [], names = []
   const line = (p, c, w, more = '') => out.push(`<polyline points="${pts(p)}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`)
   const text = (p, t, c, s = 11) => { const [x, y] = px(p); if (x > 4 && y > 26 && x < size - 20 && y < size - 24 && !names.some(([u, v]) => Math.abs(u - x) < 90 && Math.abs(v - y) < 12)) { names.push([x, y]); out.push(`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="${s}" fill="${c}" stroke="#000" stroke-width="2.4" paint-order="stroke">${esc(t)}</text>`) } }
   const edge = (p, off) => p.map(([a, l], i) => { const [x0, y0] = p[Math.max(0, i - 1)], [x1, y1] = p[Math.min(p.length - 1, i + 1)], n = Math.hypot(x1 - x0, y1 - y0) || 1; return [a - ((y1 - y0) / n) * off, l + ((x1 - x0) / n) * off] })
+  if (trees) {
+    for (const w of trees.woods) {
+      const scrub = w.use === 'natural=scrub'
+      out.push(`<polygon data-layer="wood" points="${pts(w.ring)}" fill="#2ecc71" fill-opacity="${scrub ? '.10' : '.16'}" stroke="#2ecc71" stroke-width="1.1"${scrub ? ' stroke-dasharray="5 4"' : ''}/>`)
+    }
+  }
   for (const b of buildings.rows) out.push(`<polygon points="${pts(b.ring)}" fill="${fill ? '#2b6f73' : 'none'}" fill-opacity=".55" stroke="${b.drawn === 'no' ? '#ff3b3b' : '#35e0e0'}" stroke-width="1.6"/>`)
   if (game) for (const h of place.plan.houses) out.push(`<polygon points="${pts(h.ring)}" fill="none" stroke="#ff9d1c" stroke-width="1" stroke-dasharray="4 3"/>`)
   for (const s of surfaces) for (const [key, c] of [['footway', '#b9b2a4'], ['kerb', '#fff'], ['road', '#5b6066']]) for (const q of s[key]) out.push(`<polygon points="${pts(q)}" fill="${c}" fill-opacity=".6"/>`)
@@ -149,6 +200,19 @@ export function guides(place, { streets, buildings, surfaces = [] }, px, k, size
     for (const side of [-1, 1]) line(edge(r.points, (side * r.widthM) / 2), r.drawn === 'no' ? '#ff3b3b' : strokeOf(r), 1.3, dash)
   }
   if (game) for (const s of place.plan.streets) line(s.points, '#ff9d1c', 1, 'stroke-dasharray="4 3"')
+  if (trees) {
+    for (const row of trees.rows) line(row.points, '#38e86c', 1.6, 'data-layer="tree_row" stroke-dasharray="2 3" stroke-linecap="round"')
+    for (const t of trees.points) {
+      const [cx, cy] = px(t.at), rad = Math.max(2, Math.min(20, t.radiusM * k))
+      out.push(`<circle data-layer="tree" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="none" stroke="#38e86c" stroke-width="1.2"/>`)
+    }
+  }
+  if (game && trees && place.plan.trees?.length) {
+    for (const [a, l, radiusM = DEFAULT_TREE_RADIUS_M] of place.plan.trees) {
+      const [cx, cy] = px([a, l]), rad = Math.max(1.8, Math.min(18, radiusM * k))
+      out.push(`<circle data-layer="game_tree" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="none" stroke="#d4ff2a" stroke-opacity=".85" stroke-width="1" stroke-dasharray="2 2"/>`)
+    }
+  }
   const rail = place.plan.rail, two = place.plan.track2
   for (const at of two ? [0, two] : [0]) { line(rail.map(([a]) => [a, at]), '#ff2bd6', 1.8); for (const side of [-1, 1]) line(rail.map(([a]) => [a, at + side * CLEARANCE_HALF_M]), '#ff2bd6', 0.7, 'stroke-dasharray="3 3"') }
   const step = place.reach > 200 ? 100 : place.reach > 80 ? 50 : 10, zero = place.km * 1_000
