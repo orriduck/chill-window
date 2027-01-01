@@ -222,15 +222,19 @@ function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: reado
   for (let k = 0; k <= n; k++) {
     const t = k / n, at = (i: 0 | 1 | 2) => a[i] + (b[i] - a[i]) * t, ox = outA[0] + (outB[0] - outA[0]) * t, oz = outA[1] + (outB[1] - outA[1]) * t
     const wide = 1 + (roll(at(0), at(2)) - 0.5) * 2 * BANK_UNEVEN
+    // Carry a high landward edge over the crest, then slope down to the
+    // fixed waterline. The ungraded profile is for low natural banks.
+    const grade = bankGrade?.(at(0), at(2))
+    const rise = grade === undefined ? 0 : grade - at(1)
     const row = BANK_M.map(([into, up], i) => {
       const d = into <= 0 ? into : into * wide
       const x = at(0) - ox * d, z = at(2) - oz * d
-      // A level river can lie well below its bank. Tie the landward lip
-      // to the bank without lifting the water or filling the bridge opening.
-      const grade = i === 0 ? bankGrade?.(x, z) : undefined
-      return pushVert(acc, x, (grade ?? at(1)) + up, z, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
+      const lift = rise * Math.max(0, 1 - Math.max(0, into) / BANK_M[3][0])
+      return pushVert(acc, x, at(1) + lift + up, z, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
     })
-    if (k < n) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
+    // ShoreDressing roots shrubs at most 1.1 m above water. Steep banks
+    // would bury their crowns in the terrain.
+    if (k < n && (grade === undefined || rise + QUAY_DROP_M <= 2.2)) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
     if (before) for (let i = 0; i + 1 < row.length; i++) {
       upTri(acc, before[i], row[i], row[i + 1])
       upTri(acc, before[i], row[i + 1], before[i + 1])

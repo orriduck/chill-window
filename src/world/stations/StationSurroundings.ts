@@ -1676,16 +1676,22 @@ export class StationSurroundingsSystem {
     const bChunks = new Map<string, Acc>()
     const urbanSlots: UsUrbanSlot[] | undefined = kit.country === 'USA' ? [] : undefined
     const homes = yield* this.startHomes(kit, data, graph, placer)
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots, homes?.take)
+    // State Street's mapped entrance and platform canopy are also recorded
+    // as buildings. Reserve the street landing for the modelled lift and roof.
+    // Both building LODs must also leave the 64 m Quinnipiac reach open.
+    const buildingEx = kit.id === 'new-haven-union' ? {
+      ...ex,
+      boxes: [
+        ...ex.boxes,
+        { along0: 943, along1: 959, left0: 18, left1: 28 },
+        { along0: 4240, along1: 4304, left0: -58, left1: 50 }
+      ]
+    } : ex
+    yield* buildRingB(data, placer, buildingEx, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots, homes?.take)
     kit.progress = 0.8
     this.addRooftopProps(kit, rooftops)
-    // Both building LODs project riverside footprints onto the short Quinnipiac
-    // reach. Keep the 64 m bridge opening clear out to the end of each bank.
-    const corridorEx = kit.id === 'new-haven-union'
-      ? { ...ex, boxes: [...ex.boxes, { along0: 4240, along1: 4304, left0: -58, left1: 50 }] }
-      : ex
     const corridorNear = new Map<string, Acc>()
-    if (data.e?.length) yield* buildRingB(data, placer, corridorEx, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots, homes?.take)
+    if (data.e?.length) yield* buildRingB(data, placer, buildingEx, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots, homes?.take)
     if (data.ha?.length) {
       const a = newAcc()
       yield* buildRingA({ ...data, a: data.ha, station: null }, placer, ex, a, kit.placements, { stationBuilding: false, country: kit.country, rooftops, homes: homes?.take })
@@ -1710,9 +1716,9 @@ export class StationSurroundingsSystem {
         }, (err) => { console.warn('[StationSurroundings] usUrbanKit failed:', err) })
     }
     const farChunks = new Map<string, Acc>()
-    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
+    yield* buildRingBFar(data, placer, buildingEx, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
     const corridorFar = new Map<string, Acc>()
-    if (data.ef?.length) yield* buildRingBFar(data, placer, corridorEx, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e, kit.country)
+    if (data.ef?.length) yield* buildRingBFar(data, placer, buildingEx, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e, kit.country)
     appendAll(accs.B, bChunks.values())
     appendAll(accs.B, corridorNear.values())
     appendAll(accs.Bfar, farChunks.values())
