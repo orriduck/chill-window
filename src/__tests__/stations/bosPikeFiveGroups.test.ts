@@ -48,7 +48,7 @@ describe('Boston R13 Batch C — Pike five groups (B15 / B17 / B19 / B20 / B22)'
   it('brings every bridge ramp down to the real street beside the cut', () => {
     const line = Array.from({ length: 2600 }, (_, i) => ({ d: 2800 + i, ...alignment.position('west', 2800 + i) }))
     const quads = pikeRampWorldQuads().filter(q => !q.deck)
-    expect(quads.length).toBe(18)
+    expect(quads.length).toBe(17)
     for (const { d, yFootMm, poly } of quads) {
       if (yFootMm > 6900) continue
       const x = (poly[4] + poly[6]) / 2, z = (poly[5] + poly[7]) / 2

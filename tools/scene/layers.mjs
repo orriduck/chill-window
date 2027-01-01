@@ -151,9 +151,10 @@ const KINDS = [
   ['thing', /Cars_|Vehicles|Highway[A-Z]|Props|Crags|Tree|Hedge|Signals|Lamp|wires|Mast/],
   ['building', /Facade|UsUrban|Houses|Homes|Landmark|houses and yards|roof|brick|siding|glass|window|Annex/i]
 ]
-const GRASS_MORE = 1
+/** Of 15: the lawns of the streets, and the olive land of an interchange. */
+const GRASS_MORE = 1, OLIVE_MORE = 2
 export function kindOf({ mesh, material, surf, rgb }) {
-  const [r, g, b] = rgb.split(',').map(Number), turf = rgb && g - Math.max(r, b) >= GRASS_MORE
+  const [r, g, b] = rgb.split(',').map(Number), turf = rgb && (g - Math.max(r, b) >= GRASS_MORE || (g >= r && r - b >= OLIVE_MORE))
   if (/^StationKitRoad/.test(material)) return surf >= ROAD_CODE ? 'road' : turf ? 'green' : 'paved'
   if (/StationHero.*_paint$/.test(mesh)) return Math.max(r, g, b) <= 1 ? 'road' : /^(4|5),(4|5),(3|4|5)$/.test(rgb) ? 'paved' : 'thing'
   return KINDS.find(([, re]) => re.test(`${mesh.replace('WorldStreamer/', '')} ${material}`))?.[0] ?? 'thing'

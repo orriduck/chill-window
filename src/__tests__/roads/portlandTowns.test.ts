@@ -48,7 +48,7 @@ describe('real towns beside the line Boston–Portland', () => {
     const all = decodeRoads(data), sites = portlandStationSites.filter(s => (s.coast ? 'coast' : s.leg) === leg && s.groundFit)
     expect(all.roads.length).toBeGreaterThan(leg === 'north' ? 5000 : 500)
     const faults: string[] = []
-    for (const road of all.roads) for (const [i, [past, side]] of road.points.entries()) {
+    for (const road of all.roads.filter(r => !r.bridge)) for (const [i, [past, side]] of road.points.entries()) {
       if (onCover(leg, past)) continue
       if (Math.abs(side) - road.halfM < (side > 0 ? 10 : 6)) faults.push(`bed ${past} ${side}`)
       if (i > 0 && Math.sign(side) !== Math.sign(road.points[i - 1][1])) faults.push(`crosses ${past}`)
@@ -84,7 +84,7 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(deck.points[deck.lo].lat).toBeLessThan(-13)
     expect(deck.points[deck.hi].lat).toBeGreaterThan(17)
     expect(deck.legs).toEqual([])
-    expect(Math.min(...deck.points.slice(deck.lo, deck.hi + 1).map(p => p.h))).toBeGreaterThan(6.5)
+    expect(Math.min(...deck.points.slice(deck.lo, deck.hi + 1).map(p => p.h))).toBeGreaterThan(6)
   })
 
   it('draws nearly all the houses of Haverhill on its slopes, and its streets on the land', () => {

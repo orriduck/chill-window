@@ -184,7 +184,7 @@ async function layers() {
     const p = await openPlace(scene, at, left, wide), middle = p.toLatLon([0, left]), [cloud, green, air] = await Promise.all([pointCloud(middle, wide * REACH), greenness(scene.countries, middle, wide * REACH).catch((e) => { notes.push(`km ${at}: ${e.message}`); return null }), aerial(scene.countries, (q) => p.toLatLon(p.plan.fromPicture(q)), wide, SIZE)])
     for (const o of [cloud?.source, green?.source, air.source]) source(o)
     if (!p.fit.ok) notes.push(`km ${at}: the map fits only ${Math.round(p.fit.share * 100)} % of the streets of the game`)
-    return { air, levels: realLevels(p, wide, cloud), ground: realGround(p, wide, cloud, green) }
+    return { air, levels: realLevels(p, wide, cloud), ground: realGround(p, wide, cloud, green), onMap: (r) => { const { lat, lon } = p.toLatLon(p.plan.fromPicture(r.at)); return { ...r, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) } } }
   }
   // What the game drew stays in the folder: --again judges it without the game.
   const draw = async (g, at) => {
@@ -197,9 +197,9 @@ async function layers() {
     return { top, bare, seen }
   }
   const judge = async (g, i) => {
-    const at = spots[i], known = real(at), { top, bare, seen } = await draw(g, at), drawn = await gameLayers(seen, bare), { air, levels, ground } = await known
+    const at = spots[i], known = real(at), { top, bare, seen } = await draw(g, at), drawn = await gameLayers(seen, bare), { air, levels, ground, onMap } = await known
     const ups = compareLevels(levels, drawn, at), land = compareGround(ground, drawn, at), marks = faultMarks(land, ups, SIZE), file = (n) => `layers-${at.toFixed(3)}-${n}.jpg`, look = air.source.mayPublish ? '' : '-LOOK-ONLY'
-    crossings.push(...places(ups)); pieces.push(...land.pieces)
+    crossings.push(...places(ups).map(onMap)); pieces.push(...land.pieces.map(onMap))
     for (const k of Object.keys(area)) area[k] += land.count[k]
     for (const [n, image, kinds] of [[`real${look}`, air.image, ground.map], ['game', top, land.drawn]]) await sharp(image).composite([{ input: await groundPicture(ground.side, kinds, SIZE) }, { input: marks }]).jpeg({ quality: 86 }).toFile(join(dir, file(n)))
     rows[i] = [{ input: join(dir, file(`real${look}`)), text: `km ${at.toFixed(2)}  real: map, point cloud and photo` }, { input: join(dir, file('game')), text: `km ${at.toFixed(2)}  game` }]
