@@ -589,8 +589,11 @@ export function railDecksOf(osm) {
   const len = (l) => l.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0)
   // The two UP ways cross the Missouri at layer 1. Their approaches
   // share the same ramp and abutment solver as the elevated yard bridges.
+  // RTD B/G and N flyovers are layer 1 above the Platte trail and yard access roads.
+  const denver = new Set(['way/299077635', 'way/299265842', 'way/598219234', 'way/686444199'])
   const deck = (r) => r.bridge && r.bridge !== 'no' && (Number(r.layer) >= 2 ||
     (osm.id === 'cleveland' && (r.id === 'way/55552327' || r.id === 'way/364393860')) ||
+    (osm.id === 'denver-union' && denver.has(r.id)) ||
     (osm.id === 'omaha' && (r.id === 'way/128385036' || r.id === 'way/128385042')))
   const nodes = new Map()
   const node = (p) => nodes.get(key(p)) ?? nodes.set(key(p), { p, ways: [], ground: false }).get(key(p))
