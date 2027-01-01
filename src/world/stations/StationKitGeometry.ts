@@ -2738,18 +2738,28 @@ export function smoothLockedVerticalProfile(
       if (floorY && notch && i >= end) {
         const start = i - 1
         end = start
-        hillside = true
+        let continuous = true, bank = start, sustained = false
         // A flat summit or a second bank can hide a long climb in the
         // endpoint average. Measure the extra fill the grade clamp itself
-        // would introduce, relative to the already eased road. Only release
-        // that clamp when the eased profile is drivable throughout the span.
+        // would introduce, relative to the already eased road.
         let fill = 0, steepest = 0
         do {
           end++
           const run = along[end] - along[end - 1]
           fill = Math.max(fill, (fwd[end] + bwd[end]) * 0.5 - y[end])
           steepest = Math.max(steepest, Math.abs(y[end] - y[end - 1]) / run)
-          if (Math.abs(floorY[end] - floorY[end - 1]) > 0.7 * run) hillside = false
+          // A cliff ends this climb, but cannot veto a separate sustained
+          // bank between the same locks. Never count the step as bank rise.
+          const step = floorY[end] - floorY[end - 1]
+          const cliff = Math.abs(step) > 0.7 * run
+          if (cliff) continuous = false
+          if (cliff || Math.abs(step) <= maxGrade * run) bank = end
+          else {
+            if (step * (floorY[end - 1] - floorY[bank]) < 0) bank = end - 1
+            const distance = along[end] - along[bank]
+            const bankExcess = Math.abs(floorY[end] - floorY[bank]) - maxGrade * distance
+            if (distance > 2 * notch.reachM && bankExcess > 2 * notch.raiseM) sustained = true
+          }
         } while (end < n - 1 && !locked[end])
         const rise = Math.abs(floorY[end] - floorY[start])
         const length = along[end] - along[start]
@@ -2757,7 +2767,11 @@ export function smoothLockedVerticalProfile(
         // Allow one notch of rise over an approach in addition to the
         // ordinary grade. Leave short trenches and cliff faces alone.
         const localClimb = fill > notch.raiseM / 2 && steepest <= maxGrade + notch.raiseM / notch.reachM
-        hillside &&= length > 2 * notch.reachM && Number.isFinite(excess) && (excess * 0.5 > notch.raiseM || localClimb)
+        // A discontinuous span also needs a net climb beyond the grade
+        // budget. A bank beside a deep notch on a level road is not enough.
+        const mixedClimb = sustained && excess > 0 && fill > notch.raiseM
+        hillside = length > 2 * notch.reachM && Number.isFinite(excess) &&
+          (continuous ? excess * 0.5 > notch.raiseM || localClimb : mixedClimb)
       }
       let next = (fwd[i] + bwd[i]) * 0.5
       if (floorY && Number.isFinite(floorY[i])) {
