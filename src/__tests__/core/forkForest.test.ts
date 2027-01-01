@@ -29,7 +29,7 @@ function rideFrom(d: number) {
   }
 }
 
-describe('the woods on the way into Portland', () => {
+describe('the woods at the switches of the Portland line', () => {
   it('stay when the train comes within reach of the Portland switch', () => {
     const changeD = rail.junction + 2 * FORK_REACH_M, ride = rideFrom(changeD + 50), before = ride.trees()
     expect(before).toBeGreaterThan(1_000)
@@ -42,5 +42,17 @@ describe('the woods on the way into Portland', () => {
     expect(near.trees()).toBeGreaterThan(far.trees() * 0.8)
     far.dispose()
     near.dispose()
+  }, 60_000)
+
+  it('beside the other arm thin out bit by bit behind the switch at Allston', () => {
+    const ride = rideFrom(rail.toe - 1_170)
+    let before = ride.trees(), least = 1
+    for (let past = 1_200; past < 1_800; past += 60) {
+      const now = ride.goTo(rail.toe - past)
+      least = Math.min(least, now / before)
+      before = now
+    }
+    expect(least).toBeGreaterThan(0.8)
+    ride.dispose()
   }, 60_000)
 })
