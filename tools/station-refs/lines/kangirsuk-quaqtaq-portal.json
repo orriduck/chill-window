@@ -1,0 +1,144 @@
+{
+  "from": "kangirsuk",
+  "to": "quaqtaq-portal",
+  "epsg": 32619,
+  "heightDatum": "Copernicus GLO-30 DSM, design rail 45 and 32 m above project sea zero",
+  "railCredit": "Fictional #611 Ungava Peninsula alignment, Copernicus GLO-30 DSM/WBM and © OpenStreetMap contributors (ODbL)",
+  "openSide": 0,
+  "leadM": 0,
+  "fieldFence": false,
+  "trace": {
+    "stop": "kangirsuk",
+    "source": "quaqtaq",
+    "maxGrade": 18,
+    "stopElevationsM": [45,32],
+    "bearingsDeg": [10,356],
+    "via": [
+      [60.0244,-70.042],
+      [60.077,-70.0315],
+      [60.13,-70.01],
+      [60.1814,-69.9879],
+      [60.234,-69.9606],
+      [60.286,-69.9223],
+      [60.339,-69.8894],
+      [60.391,-69.86],
+      [60.47,-69.8257],
+      [60.522,-69.8106],
+      [60.548,-69.7985],
+      [60.6,-69.7651],
+      [60.653,-69.7353],
+      [60.705,-69.6925],
+      [60.7314,-69.6766],
+      [60.7575,-69.6808],
+      [60.7836,-69.6795],
+      [60.836,-69.6567],
+      [60.862,-69.6462],
+      [60.8882,-69.6301],
+      [60.94,-69.622],
+      [60.9927,-69.6045],
+      [61.0188,-69.5994],
+      [61.071,-69.594]
+    ],
+    "boreUnderLakesM": 7200
+  },
+  "legM": 119781,
+  "startLiftM": 33.2,
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "Kangirsuk across the Ungava tundra to Quaqtaq Portal (proposed)",
+    "reachM": 119781,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 65
+  },
+  "arrive": {
+    "surveyM": 119781,
+    "fitM": [10000,109781],
+    "easeOutM": 10000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 0,
+    "toM": 119700,
+    "stepM": 100,
+    "box": [433000,6646000,478000,6780000],
+    "lakes": [
+      {
+        "fromM": 56570,
+        "toM": 58020,
+        "overStopM": -45.0
+      },
+      {
+        "fromM": 74280,
+        "toM": 76400,
+        "overStopM": 2.4
+      },
+      {
+        "fromM": 116281,
+        "toM": 119781,
+        "overStopM": -45
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 118281,
+    "farLeftM": 2500,
+    "farRightM": 2500,
+    "buildingTags": true,
+    "looks": [
+      [
+        0,
+        "ungava"
+      ]
+    ],
+    "rivers": {},
+    "riversFromM": 1500,
+    "riversToM": 118281
+  },
+  "crossings": {
+    "source": "quaqtaq",
+    "groundCredit": "Copernicus GLO-30 DSM",
+    "over": [
+      [400,119381]
+    ],
+    "under": [
+      [400,119381]
+    ],
+    "relativeLevelRanges": [
+      [400,119381]
+    ],
+    "inferredLevelRanges": [
+      [400,119381]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2,
+    "polygonOpenings": [8530,11100,11320,13810,27860,57295,66895,70060,75340,76125,92610,99805,103655],
+    "tidalOpenings": [57295],
+    "waterLevels": [[57295,-30.97]]
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 118281,
+    "reachM": [
+      [0,1600],
+      [10000,850],
+      [119781,850]
+    ],
+    "tracksM": 1250,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true
+  }
+}

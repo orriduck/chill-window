@@ -1,4 +1,10 @@
 {
+  "quaqtaq-portal": {
+    "lat": 61.071,
+    "lon": -69.594,
+    "travelBearingDeg": 356,
+    "note": "Proposed #611 stop on rock east of the airstrip, facing the Hudson Strait ridge. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

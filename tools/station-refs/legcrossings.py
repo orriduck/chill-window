@@ -432,6 +432,9 @@ def kit_outlines(line):
             edges.append(np.hstack([p[:-1], p[1:]]))
             rings.append(np.full(len(p) - 1, len(rings)))
             tracks.append(np.full(len(p) - 1, n >= len(rows) - len(kit.get("rails", []))))
+    # Remote halts can have neither mapped buildings nor yard tracks.
+    if not edges:
+        return np.empty((0, 4)), np.empty(0, int), np.empty(0, bool)
     return np.vstack(edges), np.concatenate(rings), np.concatenate(tracks)
 
 
@@ -449,6 +452,8 @@ def yard_sides(line, s, kits):
 def track_gap(q, kits):
     """Metres from each map point to the middle of the nearest kit track."""
     edges = kits[0][kits[2]]
+    if not len(edges):
+        return np.full(len(q), np.inf)
     a, d = edges[:, :2], edges[:, 2:] - edges[:, :2]
     size = np.maximum((d**2).sum(1), 1e-9)
     return np.array([np.hypot(*(a + d * np.clip(((p - a) * d).sum(1) / size, 0, 1)[:, None] - p).T).min() for p in q])

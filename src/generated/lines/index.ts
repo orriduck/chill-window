@@ -274,6 +274,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
+    id: 'kangirsuk-quaqtaq-portal',
+    from: 'kangirsuk',
+    to: 'quaqtaq-portal',
+    openSide: 0,
+    leadM: 0,
+    legM: 119781,
+    startLiftM: 33.2,
+    loadProfile: () => import('./kangirsuk-quaqtaq-portal/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./kangirsuk-quaqtaq-portal/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 119781, fitM: [10000,109781], easeOutM: 10000 },
+    scapeToM: 119700,
+    loadScape: () => import('./kangirsuk-quaqtaq-portal/scape').then((m) => ({ ...m.SCAPE, lakes: [[56570,58020,-45],[74280,76400,2.4],[116281,119781,-45]] })),
+    loadCrossings: () => import('./kangirsuk-quaqtaq-portal/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./kangirsuk-quaqtaq-portal/towns').then((m) => m.TOWNS),
+    looks: [[0,"ungava"]],
+    roads: () => import('./kangirsuk-quaqtaq-portal/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'la-malbaie-tadoussac',
     from: 'la-malbaie',
     to: 'tadoussac',
