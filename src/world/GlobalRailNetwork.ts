@@ -1373,7 +1373,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     iana: 'America/Toronto',
     elevM: 7.3,
     profile: 'maritime-atlantic',
-    tier: 'regional',
+    tier: 'halt',
     operator: 'Train de Charlevoix',
     trunk: 'Charlevoix',
     hasPier: true,
