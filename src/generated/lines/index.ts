@@ -116,6 +116,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 125564,
     startLiftM: 1565.3266,
     loadProfile: () => import('./denver-union-fort-morgan/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./denver-union-fort-morgan/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 125564, fitM: [10000,115000], easeOutM: 0 },
     scapeToM: 123900,
     loadScape: () => import('./denver-union-fort-morgan/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),

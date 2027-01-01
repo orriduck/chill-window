@@ -101,4 +101,35 @@ describe('denver-union-fort-morgan P1 data fixes', () => {
     // km 22.76: C#37/C#38 north embankment supports the deck (previously 5.0 m in air)
     expect(sample(22761.0, 82.5)).toBeGreaterThan(6.0)
   }, 60_000)
+
+  it('loads measured curvature bends and avoids hairpin terrain seams at km 61.7-67.5 and 86.5-92.7', async () => {
+    const { baseS, line } = await loadDenverFortMorgan(64_500)
+    expect(line.bends).toBeDefined()
+    expect(line.bends!.stepM).toBe(20)
+    expect(line.bends!.values.length).toBeGreaterThan(6000)
+
+    const spline = new WorldSpline(baseS + 64_500)
+    const surface = new UnifiedWorldSurface(spline)
+    for (const km of [66.7, 67.38, 67.44, 67.5, 67.54, 92.11, 92.43, 92.53, 92.59, 92.66]) {
+      const s = baseS + km * 1000
+      spline.recenterOriginImmediate(s)
+      surface.ensureCacheAround(s)
+      const p = spline.sampleLocal(s)
+      for (const side of [-1, 1]) {
+        let prev: ReturnType<typeof surface.evaluateWorldSurface> | null = null
+        for (let lat = 120; lat <= 600; lat += 16) {
+          const hit = surface.evaluateWorldSurface(
+            p.worldPos.x - p.flatLeft.x * lat * side,
+            p.worldPos.z - p.flatLeft.z * lat * side
+          )
+          // Previously nearestS jumped ~5.15 km across a synthetic hairpin loop, creating 21-32 m cliffs.
+          expect(Math.abs(hit.nearestS - s), `km ${km} lat ${lat * side}`).toBeLessThan(1000)
+          if (prev) {
+            expect(Math.abs(hit.height - prev.height), `jump at km ${km} lat ${lat * side}`).toBeLessThan(6.0)
+          }
+          prev = hit
+        }
+      }
+    }
+  }, 30_000)
 })
