@@ -381,7 +381,8 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const full = bend ? SPREAD_FULL_M + (bend.fullM - SPREAD_FULL_M) * mix : SPREAD_FULL_M
   const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (full - SPREAD_FROM_M))
   const h = scape.l.line.steepForest ? layBack(measured, lat - bed) : measured
-  const crag = Math.min(CRAG_MAX_M, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
+  const cragMax = scape.l.line.id === 'iqaluit-pangnirtung' || scape.l.line.id === 'pangnirtung-qikiqtarjuaq' ? 10 : CRAG_MAX_M
+  const crag = Math.min(cragMax, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
   const rough = crag > 0
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
     : 0

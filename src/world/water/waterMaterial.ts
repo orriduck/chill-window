@@ -314,6 +314,7 @@ type WaterUniformKey =
   | 'uCapillary'
   | 'uQuay'
   | 'uLaid'
+  | 'uNoCut'
   | 'uReveal'
 
 function perWater(fallback: WaterLook): Record<WaterUniformKey, Node> {
@@ -335,6 +336,7 @@ function perWater(fallback: WaterLook): Record<WaterUniformKey, Node> {
     uCapillary: bind(uniform(0), (u, l) => { u.value = l.capillary }),
     uQuay: bind(uniform(0), (u, _, o) => { u.value = o?.userData.quay ? 1 : 0 }),
     uLaid: bind(uniform(0), (u, _, o) => { u.value = o?.userData.laid ? 1 : 0 }),
+    uNoCut: bind(uniform(0), (u, _, o) => { u.value = o?.userData.noLandCut ? 1 : 0 }),
     uReveal: bind(uniform(1), (u, _, o) => { u.value = (o?.userData.kitReveal as number | undefined) ?? 1 })
   }
 }
@@ -467,7 +469,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     // Mapped tidal sheets cross terrain tiles cut away at the waterline.
     // Their bed is discontinuous, so use the water body for all transmitted
     // light instead of blending with either bare terrain or an empty cut.
-    const tidalSheet = u.uLaid.mul(smoothstep(0.35, 0.9, u.uSwell)).toVar()
+    const tidalSheet = u.uLaid.mul(float(1).sub(u.uNoCut)).mul(smoothstep(0.35, 0.9, u.uSwell)).toVar()
     const through = exp(path.mul(u.uMurk).negate()).mul(float(1).sub(tidalSheet)).toVar()
 
     // Light & biome-specific water body scattering

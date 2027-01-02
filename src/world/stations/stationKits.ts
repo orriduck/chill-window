@@ -633,6 +633,13 @@ export function denver20thTerrainDrop(along: number, left: number): number | nul
   return (-DENVER_20TH_UNDERPASS_DROP_M * t - 0.65 * lPadWeight) * aWeight
 }
 
+/** Compact station-pad flattening radii for steep coastal Baffin stops so fjord/bay shores and mountain walls keep real topography. */
+const COASTAL_POLAR_FLAT_RADII: Readonly<Record<string, readonly [number, number]>> = {
+  iqaluit: [130, 310],
+  pangnirtung: [70, 155],
+  qikiqtarjuaq: [95, 210]
+}
+
 export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos, foot?: LineFoot): number {
   // A point 9.5 km from Zurich HB can project to route km 19.7 after the turn.
   // Search the streamed window, then clip against the actual station disk.
@@ -675,7 +682,8 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     datum *= radial
     y += (target - y) * w * radial
   }
-  const [flatIn, flatOut] = measured ? [MEASURED_FLAT_INNER_M, MEASURED_FLAT_OUTER_M] : terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
+  const polarFlat = COASTAL_POLAR_FLAT_RADII[k.id]
+  const [flatIn, flatOut] = polarFlat ?? (measured ? [MEASURED_FLAT_INNER_M, MEASURED_FLAT_OUTER_M] : terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M])
   if (r < flatOut) {
     const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
     const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)

@@ -16,6 +16,14 @@ export const TOWN_LOOKS = {
     roofs: photo(0x747e86, 0x454f58, 0x567789, 0x984839, 0xbcbdb6),
     hipped: 0.03, flat: 0.12, flatRoofs: GRAVEL, timber: TIMBER
   },
+  /** Nunavut / Baffin coastal communities (Iqaluit, Pangnirtung, Qikiqtarjuaq): vibrant Arctic siding over raised permafrost pilings and standing-seam metal roofs. */
+  nunavut: {
+    walls: photo(0xc43b2c, 0xe4a330, 0x2c64a0, 0x2f725a, 0xeae3d4, 0x4f7889, 0xb54b38, 0xd6b05c),
+    clapboardWalls: photo(0xc43b2c, 0xe4a330, 0x2c64a0, 0x2f725a, 0xeae3d4, 0x4f7889),
+    industrialWalls: photo(0x88939c, 0xb8b8b0, 0x526474, 0xa86442),
+    roofs: photo(0x3a434c, 0x525c66, 0x2d3c4a, 0x62352e, 0x454a4f),
+    hipped: 0.04, flat: 0.18, flatRoofs: photo(0x525860, 0x646a70, 0x454b52), timber: TIMBER
+  },
   /** Of the tagged roofs 47 % are gables, 33 % flat, most in the city blocks, and 8 % hipped. Most are grey. */
   tirol: {
     walls: photo(0xf3f0e6, 0xf0e8d2, 0xefe2b8, 0xe9dcc0, 0xf5f2ea, 0xe4dccb, 0xdcc8a2),

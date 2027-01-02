@@ -2960,8 +2960,9 @@ export class StationManager {
     smokeGroup.name = 'StationChimneySmoke'
     group.add(smokeGroup)
 
+    const isArcticStation = desc.settlementScale === 'arctic-hub' || desc.stationId === 'iqaluit' || desc.stationId === 'pangnirtung'
     const styleModels =
-      desc.settlementScale === 'arctic-hub'
+      isArcticStation
         ? { house: 'station-arctic-modern' as ModelKey, canopy: 'canopy-arctic-modern' as ModelKey }
         : (STATION_STYLE_MODELS[desc.stationStyle] ?? STATION_STYLE_MODELS['alpine-halt'])
     const canopyKey: ModelKey =
@@ -3333,7 +3334,7 @@ export class StationManager {
         group.add(sigGroup)
       }
 
-      if (usesStreetStation(desc.stationId)) {
+      if (usesStreetStation(desc.stationId) && desc.stationId !== 'iqaluit' && desc.stationId !== 'pangnirtung') {
         // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
         const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
         const roadX = yardLayout.houseLocalX + hSign * 8.2
@@ -3586,7 +3587,7 @@ export class StationManager {
         group.add(holder)
       }
 
-      if (usesStreetStation(desc.stationId)) {
+      if (usesStreetStation(desc.stationId) && desc.stationId !== 'iqaluit' && desc.stationId !== 'pangnirtung') {
         const houseX = yardLayout.houseLocalX
         const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
         const houseAnchor = new THREE.Group()
