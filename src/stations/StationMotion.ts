@@ -9,6 +9,7 @@ import {
 import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATION_COUNT,
+  STATION_ZONE_LINE_KMH,
   findNextStationIndexAtS,
   getNearestStationAtDistance,
   stationZoneCapAtS
@@ -16,12 +17,15 @@ import {
 import {
   computeTunnelFactor,
   computeViaductFactor,
+  createSubseaTunnelBounds,
   evaluateCurvature,
-  evaluateElevation
+  evaluateElevation,
+  sampleSubseaTunnelBounds
 } from '../world/WorldSpline'
 import { headingFrom } from '../world/openStations'
 import { terminusDepartureS, terminusFoldForStop, terminusFoldNear } from '../world/terminus'
 import {
+  DEFAULT_BORDER_DECEL_MPS2,
   DEFAULT_BORDER_TARGET_KMH,
   createBorderCrossingSample,
   sampleBorderCrossingAtS,
@@ -29,6 +33,8 @@ import {
 } from '../world/borderCrossing'
 import { DEPARTURE_CALL_LEAD_SEC, DOORS_CLOSE_LEAD_SEC } from './departureTimes'
 import { inPhaseBreak } from '../world/phaseBreaks'
+import { DEFAULT_PLAYER_TRAIN_ID, getTrainDesignTopSpeedKmh } from '../rolling-stock/TrainModelRegistry'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 
 export const DEFAULT_CRUISE_KMH = 192
 export const MIN_CRUISE_KMH = 60
@@ -45,6 +51,16 @@ export const LEG_WAIT_COUNT_SEC = 7
 /** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
 const THROAT_BUFFER_M = 400
 const COMFORT_BRAKE_MPS2 = 0.52
+/** Smooth kinematic deceleration (m/s^2) when stepping down from subsea design top speed before exiting a portal. */
+const SUBSEA_EXIT_DECEL_MPS2 = 0.50
+/** Margin before the exit portal (m) where the train finishes settling to exterior line speed. */
+const SUBSEA_EXIT_MARGIN_M = 260
+/** Smooth kinematic deceleration (m/s^2) from subsea design top speed into the 1,800 m border approach zone. */
+const SUBSEA_BORDER_PRE_DECEL_MPS2 = 0.52
+/** Entry ramp distance (m) inside a subsea portal across which target speed blends to train design top speed. */
+const SUBSEA_ENTRY_RAMP_M = 180
+/** High-speed aerodynamic taper threshold (200 km/h) preserving legacy drag verbatim below 200 km/h. */
+const HIGH_SPEED_AERO_KNEE_MS = 200 / 3.6
 
 export interface StationMotionEvents {
   arrivedAtStation?: StationDescriptor
@@ -102,17 +118,22 @@ export function computeDavisDragMps2(speedMs: number, tunnelFactor = 0): number 
   const v = Math.max(0, speedMs)
   if (v < 0.01) return 0
   const tunnelAeroScale = 1 + clamp(tunnelFactor, 0, 1) * 0.24
-  return 0.014 + 0.00028 * v + 0.000068 * tunnelAeroScale * v * v
+  const v0 = HIGH_SPEED_AERO_KNEE_MS
+  const aeroV2 = v <= v0 ? v * v : v0 * v0 + 0.30 * (v * v - v0 * v0)
+  return 0.014 + 0.00028 * v + 0.000068 * tunnelAeroScale * aeroV2
 }
 
 /**
  * Maximum available electric EMU traction acceleration (m/s^2) as a function of speed:
- * gentle passenger-comfort launch off the platform transitioning into a high-speed constant-power curve.
+ * gentle passenger-comfort launch off the platform transitioning into a high-speed constant-power curve
+ * scaled to the active train's design top speed above 162 km/h.
  */
-function computeMaxTractionAccelMps2(speedMs: number): number {
+function computeMaxTractionAccelMps2(speedMs: number, designTopSpeedKmh = MAX_CRUISE_KMH): number {
   const v = Math.max(0, speedMs)
   const launchEnvelope = 0.56 + 0.44 * smoothstep(0, 10, v)
-  const powerTaper = 1.14 / (1 + Math.pow(v / 62, 1.15))
+  const highSpeedBlend = smoothstep(45, 55, v)
+  const kneeScale = 1 + (Math.max(1, designTopSpeedKmh / 185) - 1) * highSpeedBlend
+  const powerTaper = 1.14 / (1 + Math.pow(v / (62 * kneeScale), 1.15))
   return powerTaper * launchEnvelope
 }
 
@@ -140,6 +161,7 @@ export class StationMotion {
   public nextStationIndex = 1
   public targetCruiseKmh = DEFAULT_CRUISE_KMH
   public dwellDurationSec = DEFAULT_DWELL_SEC
+  public trainModelId: FleetModelId = DEFAULT_PLAYER_TRAIN_ID
 
   /** False while the files of the next leg still download. */
   public legReady = true
@@ -157,6 +179,7 @@ export class StationMotion {
   private departedFromS: number | null = null
   private readonly localStations = new Map<number, StationDescriptor>()
   private readonly borderScratch = createBorderCrossingSample()
+  private readonly subseaScratch = createSubseaTunnelBounds()
 
   public startBoston(saved?: BostonProgress): void {
     this.bostonDeparture = true
@@ -289,6 +312,7 @@ export class StationMotion {
     grade: number
     tunnelFactor: number
     viaductFactor: number
+    inSubseaTunnel: boolean
     localTargetKmh: number
     borderPhase: BorderCrossingPhase
     neutralEntryM: number
@@ -299,6 +323,7 @@ export class StationMotion {
   } {
     if (this.bostonDeparture) return {
       grade: 0, tunnelFactor: bostonTunnel(atS), viaductFactor: 0,
+      inSubseaTunnel: false,
       localTargetKmh: this.departureLimitKmh(atS),
       borderPhase: 'none',
       neutralEntryM: Infinity,
@@ -324,14 +349,16 @@ export class StationMotion {
       computeTunnelFactor(atS),
       computeTunnelFactor(atS + ahead * 320) * 0.90
     )
+    const subsea = sampleSubseaTunnelBounds(atS, ahead, this.subseaScratch)
 
     // Open valley / straight mainline cruise targets 185–200 km/h (centered on user's targetCruiseKmh,
     // breathing naturally up to 198 km/h on straight open stretches when set near default 192 km/h).
     const openBonus = this.targetCruiseKmh >= 184 ? Math.min(6, MAX_CRUISE_KMH - this.targetCruiseKmh) : 0
     const straightFactor = 1.0 - smoothstep(0.00055, 0.00175, absCurv)
+    const openMaxKmh = Math.min(MAX_CRUISE_KMH, this.targetCruiseKmh + openBonus)
     let envKmh = this.targetCruiseKmh + openBonus * straightFactor
 
-    // Moderate curves smoothly trim target into ~156–170 km/h
+    // Moderate curves smoothly trim open-line target into ~156–170 km/h
     const curveSlow = smoothstep(0.00075, 0.00192, absCurv)
     const curveLimitKmh = 196 - curveSlow * 34 // 196 -> 162 km/h
     envKmh = Math.min(envKmh, curveLimitKmh)
@@ -341,18 +368,56 @@ export class StationMotion {
       const viaductLimitKmh = 196 - smoothstep(0.02, 0.55, viaductFactor) * 30 // -> 166 km/h
       envKmh = Math.min(envKmh, viaductLimitKmh)
     }
-    if (tunnelFactor > 0.02) {
-      const tunnelLimitKmh = 196 - smoothstep(0.02, 0.45, tunnelFactor) * 42 // -> 154 km/h
-      envKmh = Math.min(envKmh, tunnelLimitKmh)
+
+    const border = sampleBorderCrossingAtS(atS, this.heading, this.borderScratch)
+    let localTargetKmh: number
+
+    if (subsea.inSubsea) {
+      // Dedicated subsea tunnel: ramp smoothly to the active selected train's real design top speed,
+      // while decelerating gracefully ahead of the exit portal, border approach, tight curves, and station zones.
+      const designTopKmh = getTrainDesignTopSpeedKmh(this.trainModelId)
+      const entryBlend = smoothstep(0, SUBSEA_ENTRY_RAMP_M, subsea.distFromEntryM)
+      const entryBaseKmh = clamp(Math.min(envKmh, openMaxKmh), MIN_CRUISE_KMH, MAX_CRUISE_KMH)
+      let subseaTargetKmh = entryBaseKmh + (designTopKmh - entryBaseKmh) * entryBlend
+
+      // Preserve curve safety if a subsea tunnel ever includes a tight turn/switch.
+      if (curveSlow > 0) {
+        subseaTargetKmh = Math.min(subseaTargetKmh, designTopKmh - curveSlow * Math.max(34, designTopKmh - 162))
+      }
+
+      // Smooth pre-exit deceleration back to exterior approach speed before leaving the subsea portal.
+      const exitTargetKmh = clamp(Math.min(166, openMaxKmh), MIN_CRUISE_KMH, MAX_CRUISE_KMH)
+      if (subseaTargetKmh > exitTargetKmh) {
+        const exitDistM = Math.max(0, subsea.distToExitM - SUBSEA_EXIT_MARGIN_M)
+        const vExitMs = exitTargetKmh / 3.6
+        const exitEnvKmh = Math.sqrt(vExitMs * vExitMs + 2 * SUBSEA_EXIT_DECEL_MPS2 * exitDistM) * 3.6
+        subseaTargetKmh = Math.min(subseaTargetKmh, exitEnvKmh)
+      }
+
+      // Smooth pre-border step-down from design top speed into the 1,800 m border approach zone so
+      // 250–320 km/h trains hand off seamlessly to the 0.42 m/s^2 approach and 45 km/h neutral coast.
+      if (border.crossing && border.crossing.neutralSection && border.distanceToBorderM > border.crossing.neutralHalfSpanM) {
+        const approachOuterM = border.crossing.neutralHalfSpanM + border.crossing.approachLeadM
+        const preDistM = border.distanceToBorderM - approachOuterM
+        if (preDistM > 0) {
+          const vBorderMs = border.crossing.targetSpeedKmh / 3.6
+          const vApproachEntrySq = vBorderMs * vBorderMs + 2 * DEFAULT_BORDER_DECEL_MPS2 * border.crossing.approachLeadM
+          const preEnvKmh = Math.sqrt(vApproachEntrySq + 2 * SUBSEA_BORDER_PRE_DECEL_MPS2 * preDistM) * 3.6
+          subseaTargetKmh = Math.min(subseaTargetKmh, preEnvKmh)
+        }
+      }
+
+      const zoneCeilingKmh = Math.max(STATION_ZONE_LINE_KMH, designTopKmh)
+      subseaTargetKmh = Math.min(subseaTargetKmh, stationZoneCapAtS(atS, zoneCeilingKmh))
+      localTargetKmh = clamp(subseaTargetKmh, MIN_CRUISE_KMH, Math.max(MAX_CRUISE_KMH, designTopKmh))
+    } else {
+      if (tunnelFactor > 0.02) {
+        const tunnelLimitKmh = 196 - smoothstep(0.02, 0.45, tunnelFactor) * 42 // -> 154 km/h
+        envKmh = Math.min(envKmh, tunnelLimitKmh)
+      }
+      envKmh = Math.min(envKmh, stationZoneCapAtS(atS))
+      localTargetKmh = clamp(Math.min(envKmh, openMaxKmh), MIN_CRUISE_KMH, MAX_CRUISE_KMH)
     }
-
-    envKmh = Math.min(envKmh, stationZoneCapAtS(atS))
-
-    const localTargetKmh = clamp(
-      Math.min(envKmh, Math.min(MAX_CRUISE_KMH, this.targetCruiseKmh + openBonus)),
-      MIN_CRUISE_KMH,
-      MAX_CRUISE_KMH
-    )
 
     const south = atS % GLOBAL_LOOP_LENGTH_M
     let cappedTargetKmh =
@@ -361,7 +426,6 @@ export class StationMotion {
         : localTargetKmh
 
     // Apply border crossing speed cap (40–50 km/h, default 45) AFTER the MIN_CRUISE_KMH (60) clamp.
-    const border = sampleBorderCrossingAtS(atS, this.heading, this.borderScratch)
     if (border.speedCapKmh < cappedTargetKmh) {
       cappedTargetKmh = border.speedCapKmh
     }
@@ -372,6 +436,7 @@ export class StationMotion {
       grade,
       tunnelFactor,
       viaductFactor,
+      inSubseaTunnel: subsea.inSubsea,
       localTargetKmh: cappedTargetKmh,
       borderPhase: border.phase,
       neutralEntryM: border.distanceToBorderM - (border.crossing?.neutralHalfSpanM ?? 0),
@@ -417,6 +482,16 @@ export class StationMotion {
 
   public setTargetCruiseKmh(kmh: number): void {
     this.targetCruiseKmh = clamp(kmh, MIN_CRUISE_KMH, MAX_CRUISE_KMH)
+  }
+
+  public setTrainModelId(id: FleetModelId): void {
+    if (this.trainModelId === id) return
+    this.trainModelId = id
+    this.refreshTrackTelemetry()
+  }
+
+  public getTrainDesignTopSpeedKmh(): number {
+    return getTrainDesignTopSpeedKmh(this.trainModelId)
   }
 
   public setHold(hold: boolean): void {
@@ -637,7 +712,8 @@ export class StationMotion {
       return
     }
     const ctx = this.sampleTrackContext(this.s)
-    this.speedMs = Math.min(this.targetCruiseKmh, ctx.localTargetKmh) / 3.6
+    const startKmh = ctx.inSubseaTunnel ? ctx.localTargetKmh : Math.min(this.targetCruiseKmh, ctx.localTargetKmh)
+    this.speedMs = startKmh / 3.6
     this.accelerationMs2 = 0
     this.tractionEffort = ctx.inNeutralSection ? 0 : 0.25
     this.isCoasting = ctx.inNeutralSection
@@ -734,9 +810,11 @@ export class StationMotion {
       return events
     }
 
+    const designTopKmh = getTrainDesignTopSpeedKmh(this.trainModelId)
+
     if (this.phase === 'departing') {
       // Progressive electric EMU launch curve with a gentle 0-400 m throat-exit ramp for preload/compile buffer.
-      const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+      const maxTraction = computeMaxTractionAccelMps2(this.speedMs, designTopKmh)
       const departRunM = this.departedFromS === null ? THROAT_BUFFER_M : Math.abs(this.s - this.departedFromS)
       const throatBlend = smoothstep(0, THROAT_BUFFER_M, departRunM)
       const throatCapMs = (35 / 3.6) + (localTargetMs * 0.88 - 35 / 3.6) * throatBlend
@@ -801,7 +879,7 @@ export class StationMotion {
           this.isCoasting = false
         }
 
-        const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+        const maxTraction = computeMaxTractionAccelMps2(this.speedMs, designTopKmh)
         const maxRegenDecel = inBorderApproach ? 0.98 : 0.82
         const overspeedMarginMs = inBorderApproach ? 0 : 2.4 / 3.6
         const borderApproachEffort = (overspeed: number): number => {
@@ -817,9 +895,9 @@ export class StationMotion {
             overspeedMs > 0
               ? inBorderApproach
                 ? borderApproachEffort(overspeedMs)
-                : -clamp(0.10 + overspeedMs * 0.075, 0.10, 0.42)
+                : -clamp(0.10 + overspeedMs * 0.10, 0.10, 0.78)
               : 0
-          const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.78)
+          const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.88)
           const driveAccel = effort >= 0 ? effort * maxTraction : effort * maxRegenDecel
           const netAccel = driveAccel - dragMps2 - gradeMps2
           this.speedMs = Math.max(rollMs, this.speedMs + netAccel * dt)
@@ -830,14 +908,16 @@ export class StationMotion {
             this.isCoasting = true
             const desiredEffort = inBorderApproach
               ? borderApproachEffort(-deficitMs)
-              : -clamp(0.12 + (-deficitMs) * 0.065, 0.12, 0.45)
-            const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.72)
+              : -clamp(0.12 + (-deficitMs) * 0.10, 0.12, 0.78)
+            const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.85)
             const netAccel = effort * maxRegenDecel - dragMps2 - gradeMps2
             this.speedMs = Math.max(rollMs, this.speedMs + netAccel * dt)
           } else {
-            // Smooth electric traction pull to climb back up toward upper coast threshold
+            // Smooth electric traction pull with drag+grade feedforward to climb cleanly up to localTargetMs
             const gradeComp = Math.max(0, ctx.grade) * 22
-            const desiredEffort = clamp(0.42 + Math.max(0, deficitMs) * 0.095 + gradeComp, 0.36, 0.95)
+            const cruiseHoldEffort = (dragMps2 + Math.max(0, gradeMps2)) / Math.max(0.25, maxTraction)
+            const baseEffort = Math.max(0.42, cruiseHoldEffort + 0.08)
+            const desiredEffort = clamp(baseEffort + Math.max(0, deficitMs) * 0.095 + gradeComp * 0.5, 0.36, 0.98)
             const effort = this.slewEffort(desiredEffort, dt, 0.62)
             const netAccel = effort * maxTraction - dragMps2 - gradeMps2
             this.speedMs = Math.max(rollMs, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
@@ -875,7 +955,7 @@ export class StationMotion {
         this.isCoasting = false
         const desiredEffort = clamp(diff * 0.18, 0.12, 0.55)
         const effort = this.slewEffort(desiredEffort, dt, 0.7)
-        const pullAccel = effort * computeMaxTractionAccelMps2(this.speedMs) - dragMps2 - gradeMps2
+        const pullAccel = effort * computeMaxTractionAccelMps2(this.speedMs, designTopKmh) - dragMps2 - gradeMps2
         this.speedMs = Math.min(targetV, Math.max(glideMs, this.speedMs + pullAccel * dt))
       }
       this.advance(this.speedMs * dt)

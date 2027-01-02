@@ -871,7 +871,9 @@ export class Engine {
 
   /** A ride without a save starts on the Boston line, which knows its own stops only: a test jump leaves it as boarding does. */
   private jumpToCruisingForTest(targetS: number): void {
-    if (this.portlandMotion && !retiredBostonDistance(targetS)) this.stationMotion = new StationMotion(targetS, useTrainStore.getState().targetCruiseKmh)
+    const store = useTrainStore.getState()
+    if (this.portlandMotion && !retiredBostonDistance(targetS)) this.stationMotion = new StationMotion(targetS, store.targetCruiseKmh)
+    this.stationMotion.setTrainModelId(store.playerTrain)
     this.stationMotion.jumpToCruisingS(targetS)
   }
 
@@ -939,6 +941,8 @@ export class Engine {
     const departure = snap.currentStation ?? snap.nextStation
     const landform = sampleLandformWeights(snap.s, -35)
     const climate = this.climateClock.step(0, loc, landform)
+    const resolvedTrain = stationTrain({ id: departure.stationId, country: departure.country })
+    this.stationMotion.setTrainModelId(resolvedTrain)
     useTrainStore.setState({
       ...(this.stationMotion.bostonDeparture ? {} : { latitudeDeg: loc.lat, longitudeDeg: loc.lon, currentLegIndex: loc.currentLeg }),
       distanceM: Math.round(snap.s),
@@ -952,7 +956,7 @@ export class Engine {
       activeLandformLabel: formatActiveLandformLabel(landform),
       bootStationName: snap.nextStation.name,
       entryKnown: true,
-      playerTrain: stationTrain({ id: departure.stationId, country: departure.country }),
+      playerTrain: resolvedTrain,
       stationPhase: snap.phase,
       currentStationName: snap.currentStation?.name ?? null,
       nextStationName: snap.nextStation.name,
@@ -2604,6 +2608,7 @@ export class Engine {
       this.syncSeatMetadata(state.activeCarriage, state.activeSeatIndex)
       this.applyAtomicViewpointSwitch(this.activeViewpointProfileId, { renderNow: false })
     }
+    this.stationMotion?.setTrainModelId(state.playerTrain)
     this.returnTrain = undefined
   }
 
@@ -2715,6 +2720,7 @@ export class Engine {
       this.stationMotion = this.portlandMotionClass?.serves(targetS) && isStationOpen(PORTLAND - 1)
         ? new this.portlandMotionClass(targetS, store.targetCruiseKmh)
         : new StationMotion(targetS, store.targetCruiseKmh)
+      this.stationMotion.setTrainModelId(useTrainStore.getState().playerTrain)
       const st = this.stationMotion.startFromStation(stationZeroIndex, heading)
       this.initialStartS += this.stationMotion.s - jump.origin.s - 2 * jump.origin.backM
       this.syncAfterJump(true, true)
@@ -2887,6 +2893,9 @@ export class Engine {
       }
       if (state.targetCruiseKmh !== prev.targetCruiseKmh) {
         this.stationMotion.setTargetCruiseKmh(state.targetCruiseKmh)
+      }
+      if (state.playerTrain !== prev.playerTrain) {
+        this.stationMotion.setTrainModelId(state.playerTrain)
       }
       if (state.renderQuality !== prev.renderQuality) {
         this.applyDisplayResolution()
@@ -3171,6 +3180,9 @@ export class Engine {
     if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
+    if (this.stationMotion.trainModelId !== store.playerTrain) {
+      this.stationMotion.setTrainModelId(store.playerTrain)
+    }
     this.stationMotion.setFixedKmh(store.fixedSpeedKmh)
     this.updateLegDownload()
     const visited = (stationId: string) => store.recordVisitedStation(stationId)
@@ -3319,6 +3331,9 @@ export class Engine {
 
     if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
+    }
+    if (this.stationMotion.trainModelId !== store.playerTrain) {
+      this.stationMotion.setTrainModelId(store.playerTrain)
     }
     this.stationMotion.setFixedKmh(store.fixedSpeedKmh)
 
@@ -4711,14 +4726,18 @@ export class Engine {
         return out
       },
       jumpToStationApproach: (stationIndex?: number) => {
-        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, useTrainStore.getState().targetCruiseKmh)
+        const store = useTrainStore.getState()
+        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, store.targetCruiseKmh)
+        this.stationMotion.setTrainModelId(store.playerTrain)
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()
       },
       jumpToStationDwell: (stationIndex?: number) => {
-        useTrainStore.getState().showToast(null)
-        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, useTrainStore.getState().targetCruiseKmh)
+        const store = useTrainStore.getState()
+        store.showToast(null)
+        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, store.targetCruiseKmh)
+        this.stationMotion.setTrainModelId(store.playerTrain)
         this.stationMotion.jumpToStationDwell(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()

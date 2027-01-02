@@ -329,6 +329,67 @@ function legTunnelFactor(s: number): number {
   return enter * exit
 }
 
+export interface SubseaTunnelBounds {
+  inSubsea: boolean
+  /** Metres inside the active subsea bore from the entry portal in the current travel direction. */
+  distFromEntryM: number
+  /** Metres remaining to the exit portal of the active subsea bore in the current travel direction. */
+  distToExitM: number
+  /** Total enclosed subsea bore length (m). */
+  lengthM: number
+}
+
+export function createSubseaTunnelBounds(): SubseaTunnelBounds {
+  return { inSubsea: false, distFromEntryM: 0, distToExitM: Infinity, lengthM: 0 }
+}
+
+/**
+ * Zero-GC query returning whether `s` lies inside a dedicated subsea tunnel segment (excluding
+ * mountain/rock bores on the same leg) along with entry/exit distances in travel direction `heading`.
+ */
+export function sampleSubseaTunnelBounds(
+  s: number,
+  heading: 1 | -1 = 1,
+  out?: SubseaTunnelBounds
+): SubseaTunnelBounds {
+  const dst = out ?? createSubseaTunnelBounds()
+  const { leg, localS } = getLegAtDistance(s)
+  let startM = -1
+  let endM = -1
+  if (leg.segments.length > 0) {
+    for (const seg of leg.segments) {
+      if (seg.kind === 'subsea' && localS >= seg.startM && localS <= seg.endM) {
+        startM = seg.startM
+        endM = seg.endM
+        break
+      }
+    }
+  } else if (leg.tunnelStyle === 'subsea' && leg.tunnelRangeInLeg) {
+    const [t0, t1] = leg.tunnelRangeInLeg
+    if (localS >= t0 && localS <= t1) {
+      startM = t0
+      endM = t1
+    }
+  }
+  if (startM < 0 || endM <= startM) {
+    dst.inSubsea = false
+    dst.distFromEntryM = 0
+    dst.distToExitM = Infinity
+    dst.lengthM = 0
+    return dst
+  }
+  dst.inSubsea = true
+  dst.lengthM = endM - startM
+  if (heading >= 0) {
+    dst.distFromEntryM = localS - startM
+    dst.distToExitM = endM - localS
+  } else {
+    dst.distFromEntryM = endM - localS
+    dst.distToExitM = localS - startM
+  }
+  return dst
+}
+
 /**
  * Return the tunnel architecture style (`'mountain' | 'subsea'`) for the leg containing `s`,
  * or `null` if the leg has no tunnel.

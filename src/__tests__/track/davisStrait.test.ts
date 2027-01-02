@@ -5,6 +5,7 @@ import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, sampleGlobalLocation } from '../../w
 import { sampleBorderCrossingAtS } from '../../world/borderCrossing'
 import { isStationOpen } from '../../world/openStations'
 import { crossingMatrices, vaultCollar } from '../../world/polar/DavisCrossing'
+import { DAVIS_DIVE_PLAN, ISLAND, VAULT, davisHalfBore } from '../../world/polar/davisDesign'
 import { computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, WorldSpline } from '../../world/WorldSpline'
 
 const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'qikiqtarjuaq')!
@@ -45,9 +46,15 @@ it('changes country and opens the breaker at the silver joint between the two gl
   }
 })
 
-it('meets the curved island decks at both ends and keeps the bore under the sea', () => {
+it('dives early after brief coastal bridges, meets both curved island decks, and keeps the bore under the sea', () => {
+  expect(DAVIS_DIVE_PLAN.westTipM).toBe(10_000)
+  expect(DAVIS_DIVE_PLAN.westPortalM).toBe(11_260)
+  expect(leg.tunnelRangeInLeg).toEqual([DAVIS_DIVE_PLAN.westPortalM, DAVIS_DIVE_PLAN.eastPortalM])
+  expect(leg.lengthM - DAVIS_DIVE_PLAN.eastPortalM).toBeLessThan(12_000)
+
   for (const side of [-1, 1]) {
-    const tip = seam + side * (9996 + 1950)
+    const halfBore = davisHalfBore(side)
+    const tip = seam + side * (halfBore + ISLAND)
     const line = new WorldSpline(leg.startS + tip)
     const island = crossingMatrices(line, leg.startS, tip).get('island')![0]
     let worst = 0
@@ -62,21 +69,30 @@ it('meets the curved island decks at both ends and keeps the bore under the sea'
     expect(worst).toBeLessThan(0.25)
   }
   let grade = 0
-  for (let m = seam - 14000; m <= seam + 14000; m += 4) {
+  for (let m = 0; m < leg.lengthM; m += 20) {
     const s = leg.startS + m
-    grade = Math.max(grade, Math.abs(evaluateElevation(s + 4) - evaluateElevation(s)) / 4)
-    if (Math.abs(m - seam) <= 9996) {
-      expect(computeTunnelStyle(s)).toBe('subsea')
-      expect(evaluateElevation(s)).toBeLessThan(-8.5)
+    grade = Math.max(grade, Math.abs(evaluateElevation(s + 20) - evaluateElevation(s)) / 20)
+  }
+  for (const mouth of [DAVIS_DIVE_PLAN.westMouthM, DAVIS_DIVE_PLAN.eastMouthM]) {
+    for (let m = mouth - 2500; m <= mouth + 2500; m += 4) {
+      const s = leg.startS + m
+      grade = Math.max(grade, Math.abs(evaluateElevation(s + 4) - evaluateElevation(s)) / 4)
     }
   }
+  for (const m of [DAVIS_DIVE_PLAN.westMouthM + 50, DAVIS_DIVE_PLAN.westMouthM + 10_000, seam, DAVIS_DIVE_PLAN.eastMouthM - 10_000, DAVIS_DIVE_PLAN.eastMouthM - 50]) {
+    const s = leg.startS + m
+    expect(computeTunnelStyle(s)).toBe('subsea')
+    expect(evaluateElevation(s)).toBeLessThan(-8.5)
+  }
+  expect(evaluateElevation(leg.startS + seam)).toBeCloseTo(-80.57, 2)
+  expect(DAVIS_DIVE_PLAN.westMouthM - DAVIS_DIVE_PLAN.westPortalM).toBe(VAULT)
   expect(grade).toBeLessThan(0.01401)
 })
 
 it('seals both vault crowns without cutting into either train envelope', () => {
   const collar = new Mesh(vaultCollar(), new MeshBasicMaterial({ side: DoubleSide }))
   for (const side of [-1, 1]) {
-    const mouth = seam + side * 9996
+    const mouth = seam + side * davisHalfBore(side)
     const frame = map(mouth).get('collar')![0]
     const through = (x: number, height: number) => {
       const start = at(frame, x, height, side * 2)

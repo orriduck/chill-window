@@ -1,12 +1,12 @@
 import { MEASURED_LINES } from '../../generated/lines'
 import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
-import { ease, STATION_CENTRE } from './davisDesign'
+import { DAVIS_BORDER, ease, STATION_CENTRE } from './davisDesign'
 
 const crossing = GLOBAL_LEGS.find(leg => leg.fromStationId === 'qikiqtarjuaq')!
 const tundraEnd = GLOBAL_LEGS.find(leg => leg.fromStationId === 'tasiilaq')!.startS - crossing.startS
 const tundraStart = GLOBAL_LEGS.find(leg => leg.fromStationId === 'kangirsuk')!.startS - crossing.startS
 export const lengthM = crossing.lengthM
-export const borderM = (crossing.tunnelRangeInLeg![0] + crossing.tunnelRangeInLeg![1]) / 2
+export const borderM = DAVIS_BORDER
 
 /** Include the two yards when entering from either neighbouring leg, on any lap. */
 export function davisMetres(s: number): number {

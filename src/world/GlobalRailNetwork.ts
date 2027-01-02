@@ -1,4 +1,5 @@
 import { DAVIS_WAY, DAVIS_BORDER, DAVIS_LENGTH, WEST_RAIL, EAST_RAIL, davisLocation, davisStructures } from './polar/davisDesign'
+import { planGenericOceanCrossing } from './oceanCrossingPacing'
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
@@ -1897,18 +1898,16 @@ function buildLegStructures(
 
   const vStart = Math.max(safePad, Math.round(lengthM * 0.28))
   const vLen = Math.min(820, Math.max(460, Math.round(lengthM * 0.006)))
-  const viaductRangeInLeg: [number, number] = [vStart, vStart + vLen]
+  let viaductRangeInLeg: [number, number] = [vStart, vStart + vLen]
 
   let tunnelRangeInLeg: [number, number] | null = null
   let tunnelStyle: TunnelStyle | null = null
   let snowShedRangeInLeg: [number, number] | null = null
 
   if (legKind === 'subsea-tunnel') {
-    const boreLen = Math.max(2200, Math.min(6000, Math.round(lengthM * 0.06)))
-    const tMid = Math.round(lengthM * 0.5)
-    const t0 = Math.max(safePad + 1600, tMid - Math.round(boreLen * 0.5))
-    const t1 = Math.min(lengthM - safePad - 1600, t0 + boreLen)
-    tunnelRangeInLeg = [t0, Math.max(t0 + 1800, t1)]
+    const plan = planGenericOceanCrossing(lengthM, safePad)
+    viaductRangeInLeg = plan.viaductRangeInLeg
+    tunnelRangeInLeg = plan.tunnelRangeInLeg
     tunnelStyle = 'subsea'
   } else if (profile.mountainTunnel && lengthM >= 18000) {
     const boreLen = Math.min(1100, Math.max(680, Math.round(lengthM * 0.008)))
@@ -2283,17 +2282,21 @@ export function aboveTreeLine({ leg, localS }: LegDistanceLookup): boolean {
 }
 
 /** Speed limit (km/h) of the station zone, `distBehindM` after the last stop and `distAheadM` before the next one. */
-export function stationZoneCapKmh(distBehindM: number, distAheadM: number): number {
+export function stationZoneCapKmh(
+  distBehindM: number,
+  distAheadM: number,
+  lineSpeedKmh = STATION_ZONE_LINE_KMH
+): number {
   const d = Math.min(distBehindM, distAheadM - STATION_ZONE_LEAD_M)
   const t = smoothstep(STATION_ZONE_INNER_M, STATION_ZONE_OUTER_M, d)
   const v0 = STATION_ZONE_KMH
-  const v1 = STATION_ZONE_LINE_KMH
+  const v1 = Math.max(v0, lineSpeedKmh)
   return Math.sqrt(v0 * v0 + (v1 * v1 - v0 * v0) * t)
 }
 
-export function stationZoneCapAtS(s: number): number {
+export function stationZoneCapAtS(s: number, lineSpeedKmh = STATION_ZONE_LINE_KMH): number {
   const { leg, localS } = getLegAtDistance(s)
-  return stationZoneCapKmh(localS, leg.lengthM - localS)
+  return stationZoneCapKmh(localS, leg.lengthM - localS, lineSpeedKmh)
 }
 
 /** Seconds to run leg-local metres `fromM..toM` of a `lengthM` leg at `cruiseKmh`, slowed by the station zones at both ends (stop and launch not included). */
