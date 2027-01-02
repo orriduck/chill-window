@@ -61,10 +61,10 @@ export interface ViewpointLodHints {
   readonly cameraNearMinM: number
   /** Maximum camera near-clip plane (m) for this viewpoint. */
   readonly cameraNearMaxM: number
-  /** Base 3-cascade CSM split distances (m) before far-zoom extension. */
+  /** Ends of the three shadow ranges (m) while the nearest thing in view is close to the camera. */
   readonly shadowSplitsM: readonly [number, number, number]
-  /** Maximum CSM reach (m) when zoomed out in this viewpoint. */
-  readonly shadowMaxFarM: number
+  /** Fade (m) from the first range to the second, from the second to the third, and at the end of the third. */
+  readonly shadowBlendM: readonly [number, number, number]
   /** Frames between CSM cascade updates `[near, mid, far]`. */
   readonly shadowUpdateEvery: readonly [number, number, number]
   /** Structure shadow caster reach behind trainS (m). */
@@ -127,8 +127,8 @@ export const VIEWPOINT_PROFILES: Readonly<Record<ViewpointProfileId, ViewpointPr
       cameraNearMinM: 0.09,
       cameraNearMaxM: 0.12,
       shadowSplitsM: [35, 120, 300] as const,
-      shadowMaxFarM: 300,
-      shadowUpdateEvery: [1, 2, 4] as const,
+      shadowBlendM: [8, 24, 42] as const,
+      shadowUpdateEvery: [1, 4, 8] as const,
       structureShadowBackM: 150,
       structureShadowAheadM: 150,
       farGroundingStrength: 0.08,
@@ -159,7 +159,7 @@ export const VIEWPOINT_PROFILES: Readonly<Record<ViewpointProfileId, ViewpointPr
       cameraNearMinM: 0.12,
       cameraNearMaxM: 2.8,
       shadowSplitsM: [35, 120, 300] as const,
-      shadowMaxFarM: 420,
+      shadowBlendM: [8, 24, 42] as const,
       shadowUpdateEvery: [1, 1, 2] as const,
       structureShadowBackM: 325,
       structureShadowAheadM: 185,
@@ -191,7 +191,7 @@ export const VIEWPOINT_PROFILES: Readonly<Record<ViewpointProfileId, ViewpointPr
       cameraNearMinM: 0.1,
       cameraNearMaxM: 0.35,
       shadowSplitsM: [35, 110, 260] as const,
-      shadowMaxFarM: 280,
+      shadowBlendM: [8, 22, 38] as const,
       shadowUpdateEvery: [1, 2, 4] as const,
       structureShadowBackM: 240,
       structureShadowAheadM: 200,

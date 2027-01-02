@@ -72,3 +72,28 @@ export function computeIblBlendState(params: {
     dominant: blend >= 0.5 ? 'golden' : 'noon'
   }
 }
+
+/** The environment light never changes faster than this share of a map in a second. */
+export const IBL_SHARE_PER_SEC = 0.12
+
+/**
+ * The next environment light on the way to `target`. The materials read only two maps, and the weather and the hour can ask
+ * for another pair. So the light first goes to the map that both pairs share, and then the other map changes while it is unseen.
+ */
+export function easeIbl(shown: IblBlendState, target: IblBlendState, dt: number): IblBlendState {
+  const share = (s: IblBlendState, id: IblPresetId) => (s.primary === id ? 1 - s.blend : s.secondary === id ? s.blend : 0)
+  const pair = (s: IblBlendState) => [s.primary, s.secondary]
+  const as = (primary: IblPresetId, secondary: IblPresetId, blend: number): IblBlendState => ({ primary, secondary, blend, dominant: blend >= 0.5 ? secondary : primary })
+  const step = IBL_SHARE_PER_SEC * Math.max(0, dt)
+  if (pair(target).every((id) => pair(shown).includes(id))) {
+    const goal = share(target, target.secondary), now = share(shown, target.secondary)
+    return { ...target, blend: now + clamp(goal - now, -step, step) }
+  }
+  const common = pair(shown).filter((id) => pair(target).includes(id))
+  const keep = common[0] ?? (shown.blend >= 0.5 ? shown.secondary : shown.primary)
+  const left = 1 - share(shown, keep)
+  const other = keep === shown.primary ? shown.secondary : shown.primary
+  if (left > step) return as(keep, other, left - step)
+  const next = common.length ? pair(target).find((id) => id !== keep)! : target.blend >= 0.5 ? target.secondary : target.primary
+  return as(keep, next, 0)
+}

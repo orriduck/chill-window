@@ -23,6 +23,7 @@ This skill governs everything the passenger sees **between stations** on the who
 | **Regions & Regional Art** | `src/world/regions/RegionRegistry.ts`, `RegionSampler.ts`, `RegionAssetStreamer.ts`, `jiangnan/WaterTownKit.ts`, `RegionPlain.ts` | `25` regions (`jiangnan` pilot `art: true`; `hokkaido` and Wave 2–5 regions planned), `check:regions` lazy-budget gate, `verify:regions` 12-shot baseline pack. |
 | **Water & Shores** | `src/world/water/`, `src/world/rivers.ts` | One material (`waterMaterial.ts`) for all water: `WATER_LOOKS` holds the kinds. `ShoreMap.ts` draws land and water from above; water depth, foam, mirrored banks, wet sand and stones all read it. Rules: "Water and shores" below. |
 | **Viewpoint Profiles & Fade** | `src/core/viewpointProfiles.ts`, `src/core/Engine.ts` | `window` / `exterior` / `platform` profiles; cross-mode fade `105 + 18 + 115 = 238 ms` (`0 ms` when `prefers-reduced-motion`). **Single-Source-of-Truth Invariant:** profiles ONLY change visibility, LOD, and shadow hints — NEVER alter position, rotation, scale, footprint, or seed! |
+| **Shadow ranges** | `src/engine/RenderFoundation.ts`, `src/atmosphere/RailCSMShadowNode.ts`, `castFromAbove.ts` | One rule for all cameras: the three ranges start at `35 / 120 / 300 m` and move out with the nearest thing in view (`nearestInViewM`). From a seat or a platform that distance is 0, and nothing changes. Rules: "Shadows from above" below. |
 
 ---
 
@@ -69,6 +70,18 @@ npm run verify:route-stability
 **Trailing windows (2026-12-22).** At Hefei South S 12405850 the lounge eye trails the train reference by 284 m. In `WorldStreamer`, check the camera against the chunk midpoint in world coordinates before culling rear settlements, including on incremental loads and rebuilds.
 
 **Late track loading (2026-12-21).** A station jump can replace the route curve with the anchor unchanged. In `UnifiedWorldSurface.ensureCacheAround` and `StationSurroundings.withCacheFocus`, compare both anchor and spline generation before reusing a projection. Check foundation corners against the rendered triangle at identical coordinates with the line preloaded and late. See `stationKitTerrain.test.ts`. Reusing a stale projection can make a whole hillside appear to float.
+
+**Shadows from above (2027-01-01).** The chase camera is 240 m up, and the nearest ground in its picture is about 250 m away. Fixed ranges of 78 and 215 m ended before the picture began, so two of the three maps were empty.
+
+- Do not add a shadow range for one camera. Change `nearestInViewM` or the reach per metre.
+- Houses and trees that only a high camera needs as casters go on `CSM_FROM_ABOVE_LAYER`. The shadow cameras draw that layer only from above, so the seat view pays nothing. For a mesh use `castFromAbove(mesh)`.
+- Never let the simple far copy of a building cast while the detailed one shows. The copy is a little higher, and its shadow turns the whole roof dark. The far blocks of a station (`Bfar`) start at 1,300 m, where the ranges end, so they do not cast.
+- A caster needs the fade-in of its building. Without it the shadow of a house lies on the grass before the house is there.
+- The shadow pass ignores `opacityNode`. Give a leaf card its alpha in `colorNode`, and never the screen dither. `cameraPosition` is the light there, so turn a card with the sun direction.
+- Longer ranges need a larger `normalBias` and a deeper light box (`fitMapsToRanges`).
+- From above, the second and the third map redraw on different frames (`[1, 2, 4]`).
+
+**Light must glide (2027-01-01).** `dominantWeather` flips in one frame, halfway through a change of weather. The environment light read it and jumped from a noon map to an overcast or a golden one. Light and colour read the eased mix in `Atmosphere`, and the environment maps go through `easeIbl`. Use `dominantWeather` for labels and for targets that are eased afterwards.
 
 1. **`@casmo/tree.js` 4,096/variant cliff & crown radius (`ForestFraming.ts` / `TreeJsForestLayer.ts`):** Spruce has `crownRadiusM = 7.72 m` (`heightM = 14.95 m`) at `scale = 1.0`, and tree.js scales LOD distance by `dist / scale` while doubling GPU storage buffers past `4,096` trees/variant. Always check `isTreeClearOfCorridor` with scaled crown radius, keep native biome conifers for tall framing, and use shadow-free far impostors past `175 m` instead of crossing `4,096`/variant.
 2. **Unique placeholder textures on `HorizonBandSystem` (`Band`):** Sharing one `new THREE.Texture()` placeholder between `albedoNode` and `emissiveNode` caused Three.js WebGPU to merge them into one binding. Always allocate distinct `placeholderAlbedo` and `placeholderEmissive` instances per `Band`.

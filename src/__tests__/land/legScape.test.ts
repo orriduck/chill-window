@@ -86,7 +86,7 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     ;Object.assign(towns, { line: legLineAt(at, 0)!.line, houses: houses.filter((h) => h.past > 12_000 && h.past < 13_000) })
     towns.update(at, 1, 60_000)
     const meshes: THREE.Mesh[] = []
-    group.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })
+    group.traverse((o) => { if (o instanceof THREE.Mesh && o.layers.isEnabled(0)) meshes.push(o) })
     expect(meshes).toHaveLength(1)
     expect(meshes[0].geometry.getAttribute('position').count).toBeGreaterThan(5_000)
     const m = meshes[0].geometry.boundingBox!, y = meshes[0].parent!.position.y + spline.originOffset.y - spline.sampleLocal(at).worldPos.y
@@ -104,7 +104,7 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     towns.update(at, 1, 60_000)
     let corners = 0, wet = 0
     towns.group.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return
+      if (!(o instanceof THREE.Mesh) || !o.layers.isEnabled(0)) return
       const p = o.geometry.getAttribute('position'), base = o.parent!.position
       for (let i = 0; i < p.count; i += 5) {
         corners++
