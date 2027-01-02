@@ -420,6 +420,8 @@ export type ModelKey =
   | 'tunnel-portal'
   | 'level-crossing'
   | 'greenland-station-kit'
+  | 'reykjavik-station-hero'
+  | 'hofn-station-halt'
   | 'thurso-station-hero'
   | 'torshavn-station-hero'
   | 'northeast-kit'
@@ -540,6 +542,8 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   observatory: { url: withAssetVersion('/models/world/observatory.glb'), wave: 2, category: 'world' },
   'tunnel-portal': { url: withAssetVersion('/models/world/tunnel-portal.glb'), wave: 2, category: 'world' },
   'greenland-station-kit': { url: withAssetVersion('/models/world/greenland_station_kit.glb'), wave: 'region', region: 'greenland', category: 'world' },
+  'reykjavik-station-hero': { url: withAssetVersion('/models/world/reykjavik_station_hero.glb'), wave: 'region', region: 'north-atlantic', category: 'world' },
+  'hofn-station-halt': { url: withAssetVersion('/models/world/hofn_station_halt.glb'), wave: 'region', region: 'north-atlantic', category: 'world' },
   'thurso-station-hero': { url: withAssetVersion('/models/world/thurso_station_hero.glb'), wave: 'region', region: 'britain', category: 'world' },
   'torshavn-station-hero': { url: withAssetVersion('/models/world/torshavn_station_hero.glb'), wave: 'region', region: 'north-atlantic', category: 'world' },
   'northeast-kit': { url: withAssetVersion('/models/world/northeast.glb'), wave: 'region', region: 'us-northeast', category: 'world' },
