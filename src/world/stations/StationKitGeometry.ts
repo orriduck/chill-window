@@ -986,8 +986,34 @@ function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean 
 /** A kiosk, a shaft or a vent. With storeys and a shop window drawn on it, it reads as a toy house. */
 const HOUSE_MIN_M2 = 10
 
+const EMERIL_LANE_LEFT_M = -19
+
+/** Estimated equipment huts, set back from the island and the diverging ore line. */
+function emerilSheds(placer: KitPlacer, acc: Acc) {
+  for (const [a, l, side] of [[8, -25, 1], [-73, 19, -1]]) {
+    const cx = placer.fx * a + placer.lx * l, cz = placer.fz * a + placer.lz * l
+    const { low, high } = placer.ground(cx, cz)
+    const part = (along: number, left: number, length: number, width: number, bottom: number, top: number, colour: number) =>
+      box(acc, cx + placer.fx * along + placer.lx * left * side, cz + placer.fz * along + placer.lz * left * side,
+        placer.fx, placer.fz, length / 2, width / 2, high + bottom, high + top, rgb(colour), SURF_PLAIN)
+    part(0, 0, 7.2, 4.2, low - high - 1.5, .25, 0x655f57)
+    part(0, 0, 7, 4, .25, 3.15, 0x9eaaa9)
+    part(0, 0, 7.5, 4.5, 3.15, 3.39, 0x384453)
+    part(0, 0, 7.04, 4.04, 2.78, 3.1, 0x923c28)
+    part(-1.9, 2.04, 1.25, .12, .24, 2.5, 0x87382b)
+    part(-1.9, 2.29, 1.65, .55, -.8, .22, 0x797468)
+    for (const z of [.3, 1.65]) {
+      part(z, 2.03, 1.3, .12, 1.18, 2.47, 0xd5d1bd)
+      part(z, 2.1, 1.1, .05, 1.28, 2.37, 0x364756)
+    }
+    part(1.9, -.65, .36, .36, 3.38, 4.32, 0x48525b)
+    part(1.9, -.65, .53, .53, 4.32, 4.43, 0x29333a)
+  }
+}
+
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, ringAcc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
+  if (kit.id === 'emeril-junction') emerilSheds(placer, ringAcc)
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
   const water = kitWater(kit)
   for (let i = 0; i < kit.a.length; i++) {
@@ -6286,6 +6312,16 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     // edge stays 14.5 m from the main line, beyond the mapped boarding track.
     yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
   }
+  if (kit.id === 'emeril-junction') {
+    // Approximate the forest approach from the east. Stop on the yard side
+    // of the island so the access lane never crosses an active track.
+    const pts: [number, number][] = [[160, -160], [133, -142], [84, -125], [21, -102], [-20, -77],
+      [-47, -46], [-54, -31], [-54, EMERIL_LANE_LEFT_M]]
+    const lane: [number, number][] = [[-109, -24], [-96, EMERIL_LANE_LEFT_M], [25, EMERIL_LANE_LEFT_M], [34, -26]]
+    const bands = [{ half: 3, colour: rgb(0x827563), lift: FOOTWAY_LIFT_M },
+      { half: 2.25, colour: rgb(0xab9e88), lift: FOOTWAY_LIFT_M + .025 }]
+    yield* ribbons(placer, ex, acc, [pts, lane].map(pts => ({ pts, bands, noBallastCut: true })), maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (rg.paths) {
@@ -6359,6 +6395,9 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
     for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'emeril-junction') {
+    // Mark both shoulders where the forest access bends into the yard.
+    for (const side of [-1, 1]) bollard(-50.5 + side * 2.4, -38.5 + side * 1.12, FOOTWAY_LIFT_M)
   }
   const rg = opts?.roadGraph ? prepareStationRoadGraph(opts.roadGraph,kit,placer) : null
   // Tree synthesis follows this pass in the bake. Keep its exact junctions

@@ -492,6 +492,13 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     }
     wayLength.set(wi, s)
     for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : !guide.length && onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) && (!above(S[i]) || runsAlong(S[i].ga, S[i].gl, alongSlope(S, i))) && !((deckAt(wi, S[i].s)?.rise ?? 0) > SURVEYED_ABOVE_M) ? 'cover' : 'draw'
+    // A mapped turnout may share the main ballast all the way to the switch.
+    // Preserve only its connected taper, still checking the rest for overlaps.
+    for (const side of [0, 1] as const) {
+      if (guide.length || !joins.has(`${wi},${side}`)) continue
+      const end = side ? S.length - 1 : 0
+      for (let i = end; S[i]?.state === 'cover' && Math.abs(S[i].s - S[end].s) <= TURNOUT_MAX_M; i += side ? -1 : 1) S[i].state = 'draw'
+    }
     for (let i = 0; i < S.length; ) {
       if (S[i].state !== 'draw') {
         i++
@@ -516,7 +523,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const [e0, n0] = endKind(0)
       const [e1, n1] = endKind(1)
       const piece: Piece = { way: wi, S: S.slice(i0, i1 + 1), ends: [e0, e1], next: [n0, n1], link: [null, null] }
-      if(guide.length) piece.sourceJoins=[i0===0&&joins.has(`${wi},0`),i1===S.length-1&&joins.has(`${wi},1`)]
+      if (joins.size) piece.sourceJoins = [i0===0&&joins.has(`${wi},0`),i1===S.length-1&&joins.has(`${wi},1`)]
       // Beside a surveyed line the mapped track itself runs on to the switch.
       for (const side of [0, 1] as const) {
         if (piece.ends[side] !== 'turnout' || !piece.next[side]) continue

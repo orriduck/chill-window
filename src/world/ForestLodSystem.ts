@@ -1962,7 +1962,8 @@ export class ForestLodSystem {
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
     const citySpruceIdx = this.speciesIndexById.get('nordic-spruce') ?? cityIdx
     const cityPineIdx = this.speciesIndexById.get('scots-pine') ?? cityIdx
-    const boreal = usesKit && this.kitTreesBySlice.has(sl) && nearestStationKit(sMid, 700)?.id === 'oreway'
+    const treeStation = usesKit && this.kitTreesBySlice.has(sl) ? nearestStationKit(sMid, 700)?.id : undefined
+    const boreal = treeStation === 'oreway' || treeStation === 'emeril-junction'
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)

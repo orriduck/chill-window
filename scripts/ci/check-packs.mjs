@@ -29,7 +29,7 @@ export function parseRealTrackLines(source) {
 }
 
 /** Parses the JSON chunk of a GLB binary and validates header & meshopt / GPU-instancing extensions. */
-export function inspectPackGlb(buf, { nearRingEmpty = false } = {}) {
+export function inspectPackGlb(buf) {
   if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
     return { ok: false, reason: 'invalid GLB v2 header' }
   }
@@ -46,8 +46,8 @@ export function inspectPackGlb(buf, { nearRingEmpty = false } = {}) {
   const hasInstancing = used.has('EXT_mesh_gpu_instancing') && instNodes.length > 0
   const rings = new Set((json.nodes ?? []).map((n) => n.extras?.ring).filter(Boolean))
   if (!hasMeshopt) return { ok: false, reason: 'missing EXT_meshopt_compression' }
-  if (!hasInstancing && !nearRingEmpty) return { ok: false, reason: 'missing EXT_mesh_gpu_instancing nodes' }
-  if ((!rings.has('A') && !nearRingEmpty) || !rings.has('roads')) return { ok: false, reason: `missing baked rings (got ${[...rings].join(',')})` }
+  if (!hasInstancing) return { ok: false, reason: 'missing EXT_mesh_gpu_instancing nodes' }
+  if (!rings.has('A') || !rings.has('roads')) return { ok: false, reason: `missing baked rings (got ${[...rings].join(',')})` }
   return { ok: true, meshes: json.meshes?.length ?? 0, instNodes: instNodes.length, rings: [...rings] }
 }
 
@@ -123,11 +123,7 @@ export function evaluatePacks(rootDir = process.cwd()) {
       if (buf.length !== f.bytes || sha(buf) !== f.hash) fileBad.push(`${p.id}/${f.file} size or hash`)
       gz += gzipSync(buf, { level: 6 }).length
       if (role === 'scene') {
-        // A rural junction can have no mapped near buildings or street props.
-        // Its streamed hero supplies the platform; do not require dummy instances.
-        const sourceKit = JSON.parse(readFileSync(join(stationsDir, `${p.id}.json`), 'utf8'))
-        const nearRingEmpty = Boolean(p.files.hero) && (sourceKit.a?.length ?? 0) === 0 && !sourceKit.station
-        const g = inspectPackGlb(buf, { nearRingEmpty })
+        const g = inspectPackGlb(buf)
         if (!g.ok) glbBad.push(`${p.id}/${f.file}: ${g.reason}`)
         else instTotal += g.instNodes
       } else if (role === 'roads') {

@@ -50,49 +50,19 @@
     ],
     "lakes": [
       {
-        "names": [
-          "Nowell Lake"
-        ],
+        "names": ["Nowell Lake"],
         "levelM": 530,
         "overStopM": -5,
-        "fromM": 200,
-        "toM": 61539
+        "fromM": 9500,
+        "toM": 20950
       },
       {
-        "names": [
-          "Racey Lake"
-        ],
-        "levelM": 545,
-        "overStopM": 10,
-        "fromM": 200,
-        "toM": 61539
-      },
-      {
-        "names": [
-          "Lac Jourdain"
-        ],
-        "levelM": 541,
-        "overStopM": 6,
-        "fromM": 200,
-        "toM": 61539
-      },
-      {
-        "names": [
-          "Lac à la Fringue"
-        ],
-        "levelM": 539,
-        "overStopM": 4,
-        "fromM": 200,
-        "toM": 61539
-      },
-      {
-        "names": [
-          "Ashuanipi River"
-        ],
-        "levelM": 521,
-        "overStopM": -14,
-        "fromM": 200,
-        "toM": 61539
+        "names": [],
+        "relations": [2377868],
+        "levelM": 530,
+        "overStopM": -5,
+        "fromM": 30500,
+        "toM": 33200
       }
     ]
   },
@@ -113,6 +83,7 @@
     "rivers": {}
   },
   "crossings": {
+    "polygonOpenings": [31919, 53967],
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, estimated relative relief",
     "over": [

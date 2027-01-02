@@ -106,7 +106,8 @@ if (missing.length) {
   await run('extract', 'osmium', 'extract', '-b', legBox, '-s', strategy, extract, '-o', file('leg', 'osm.pbf'), '-O', '--no-progress')
   await Promise.all(missing.map(async ([name, [filter, types]]) => {
     await run(name, 'osmium', 'tags-filter', file('leg', 'osm.pbf'), ...filter, '-o', file(name, 'osm.pbf'), '-O', '--no-progress')
-    const attrs = name === 'buildings' && buildingsSupplement === 'overture' ? ['-a', 'type,id'] : []
+    const ids = (name === 'buildings' && buildingsSupplement === 'overture') || (name === 'cover' && config.scape.lakes?.some(lake => lake.relations?.length))
+    const attrs = ids ? ['-a', 'type,id'] : []
     await run(name, 'osmium', 'export', file(name, 'osm.pbf'), `--geometry-types=${types}`, ...attrs, '-f', 'geojsonseq', '-O', '-o', file(name), '--no-progress')
   }))
 }

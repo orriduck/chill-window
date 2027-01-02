@@ -328,7 +328,7 @@ describe('Downeaster', () => {
     const coastS = getStationStopS(getStationIndexById('la-malbaie'))
     expect(PortlandMotion.serves(coastS)).toBe(true)
     expect(PortlandMotion.serves(coastS + 10)).toBe(true)
-    const portStopS = getStationStopS(getStationIndexById('oreway'))
+    const portStopS = getStationStopS(getStationIndexById('emeril-junction'))
     expect(PortlandMotion.serves(portStopS)).toBe(true)
     expect(PortlandMotion.serves(portStopS + 10)).toBe(false)
 
@@ -341,13 +341,13 @@ describe('Downeaster', () => {
     expect(fwd.getNextStation().stationId).toBe('waterville-me')
 
     // Arriving at Brunswick from Freeport hands off to mainline heading north to Waterville, Jackman & Saint-Georges,
-    // and returning from Oreway hands off back to the Portland branch heading south to Freeport.
+    // and returning from Emeril Junction hands off back to the Portland branch heading south to Freeport.
     const m = new PortlandMotion(FREEPORT_S, 192)
     const calls: string[] = []
-    for (let i = 0; i < 22000 && calls.length < 22; i++) {
+    for (let i = 0; i < 22000 && calls.length < 24; i++) {
       advanceMotionInBackground(m, 10, (id) => calls.push(id))
     }
-    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
+    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
   })
 
   it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
@@ -373,7 +373,7 @@ describe('Downeaster', () => {
       if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
       last = snap.distanceToNextStationM
     }
-    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
+    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
     expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
     expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')

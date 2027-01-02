@@ -378,7 +378,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadBends: () => import('./oreway-emeril-junction/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 61739, fitM: [8000,53739], easeOutM: 8000 },
     scapeToM: 61480,
-    loadScape: () => import('./oreway-emeril-junction/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,61539,-5],[200,61539,10],[200,61539,6],[200,61539,4],[200,61539,-14]] })),
+    loadScape: () => import('./oreway-emeril-junction/scape').then((m) => ({ ...m.SCAPE, lakes: [[9500,20950,-5],[30500,33200,-5]] })),
     loadCrossings: () => import('./oreway-emeril-junction/crossings').then((m) => m.CROSSINGS),
     towns: () => import('./oreway-emeril-junction/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"]],
