@@ -61,6 +61,7 @@ import {
   RenderFoundation,
   type RenderFoundationDiagnostics
 } from '../engine/RenderFoundation'
+import { useReachLights } from '../engine/reachLights'
 import {
   queryRendererMaxAnisotropy,
   type AssetLayerStats
@@ -1023,6 +1024,7 @@ export class Engine {
     if (this.disposed) return
 
     const initViewport = resolveViewportSize()
+    useReachLights()
     const createRenderer = (forceWebGL: boolean) => {
       const r = new THREE.WebGPURenderer({
         canvas: this.canvas,

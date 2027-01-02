@@ -33,6 +33,7 @@ Steps 1 and 2 of the [handbook](TRAIN_HANDBOOK.md): pictures, their list in `doc
 - **WebGPU/TSL Only**: Import exclusively from `three/webgpu` and `three/tsl`. Never introduce legacy GLSL `ShaderMaterial` or `RawShaderMaterial`.
 - **Glazing Contrast**: Keep the central interior glazing optically clear with Fresnel sky reflection and corner-only frost, paired with warm dusk/night exterior contrast.
 - **Zero Runtime Shader Recompiles**: Drive interior lighting strictly through the permanently mounted, floor-cleared `PointLight` rig (`lightY - distance > 0`) modulated by `intensity` and emissive uniforms only — zero runtime `scene.add` / `scene.remove` or light visibility toggling.
+- **A lamp costs only where it shines**: `src/engine/reachLights.ts` replaces three's point and spot light nodes. A pixel outside `distance` skips the lamp, and a lamp at intensity 0 is skipped everywhere. So give every lamp a `distance`, and switch it off with intensity 0. Do not sort materials into indoor and outdoor light lists: the light that falls through a window onto the track comes from the same cabin lamps.
 
 ## Stage 4 — Evaluate Spatial Layout & Author Blender Sockets
 
