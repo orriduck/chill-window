@@ -6,7 +6,9 @@
     "note": "Tshiuetin main track 189707451 beside the north end of platform 868490025, projected from stop_position 8095309375. Dam approximately 2 km farther north."
   },
   "schefferville": {
-    "lat": 54.8152016, "lon": -66.8352623, "travelBearingDeg": 323.47,
+    "lat": 54.8152016,
+    "lon": -66.8352623,
+    "travelBearingDeg": 323.47,
     "note": "Named stop node 7172889783 on main way 409613031 at mapped platform 409613004; station building 1524136341, 850 Chemin de la Gare; elevation 521 m is a design anchor. Passenger-service terminus; mapped rails continue into the freight yard."
   },
   "pangnirtung": {
@@ -41,7 +43,7 @@
   "yozgat": {
     "lat": 39.758201,
     "lon": 34.840114,
-    "note": "Yozgat YHT Garı (node/10820058344, Q43401044, way/934295389) lies 5.45 km NE of the rounded route-table point (39.72, 34.80), beyond the 4.5 km auto-resolve radius."
+    "note": "Yozgat YHT Gar\u0131 (node/10820058344, Q43401044, way/934295389) lies 5.45 km NE of the rounded route-table point (39.72, 34.80), beyond the 4.5 km auto-resolve radius."
   },
   "akhalkalaki": {
     "lat": 41.322844,
@@ -59,7 +61,7 @@
     "note": "Historic Maine Central Railroad Waterville Station / College Avenue site along the active Waterville Subdivision main line, immediately north of the East Augusta Industrial Track junction from the Kennebec River Ticonic Bridge."
   },
   "jackman-me": {
-    "lat": 45.625070,
+    "lat": 45.62507,
     "lon": -70.246487,
     "note": "Historic Canadian Pacific / Central Maine & Quebec Moosehead Subdivision station and passing siding yard in Jackman, Maine, centered on the 720 m straight tangent immediately east of the US-201 Main Street crossing."
   },
@@ -69,8 +71,8 @@
     "note": "Proposed passenger stop on the Cartier main line (way 73905790), on the tangent beside Boulevard du Portage-des-Mousses."
   },
   "saint-georges-qc": {
-    "lat": 46.109120,
-    "lon": -70.667860,
+    "lat": 46.10912,
+    "lon": -70.66786,
     "note": "Gare de Saint-Georges Beauce regional station site on the flat west-bank Chaudiere River terrace in Saint-Georges, Quebec (191.5 m elev, 21.7 m above the Chaudiere River, bearing 356.7 deg), immediately north of the Chaudiere River railway bridge."
   },
   "emeril-junction": {
@@ -113,5 +115,17 @@
     "lon": -53.6769466,
     "travelBearingDeg": 80,
     "note": "Proposed elevated stop south of the harbour, 94 m beyond the centre of the hall."
+  },
+  "paamiut": {
+    "lat": 61.994161,
+    "lon": -49.651396,
+    "travelBearingDeg": 145.0,
+    "note": "Issue 611 SW Greenland elevated station on dry granite terrace east of Paamiut town beside Qipoqqaq Aqq. (OSM way/182082469), 716 m from coast, 2.13 km from Mittarfik Paamiut (BGPT). Pad +22 m MSL, rail datum +32 m MSL."
+  },
+  "skjoldungen-halt": {
+    "lat": 63.22,
+    "lon": -41.4,
+    "travelBearingDeg": 45.0,
+    "note": "Verified dry-land Saqqisikuik south coastal terrace on Skjoldungen Island (177 m inland, ice-free, 60.1 m pad / 70.1 m rail, 97.2 m clear of mapped ruins). Issue #611 anchor (63.2333, -41.4833) sits 567 m offshore in fjord water."
   }
 }

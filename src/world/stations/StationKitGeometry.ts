@@ -1,4 +1,5 @@
 import { finishSteps, type Steps } from '../../core/slicedWork'
+import { GREENLAND_CLAPBOARD_HEX, buildPaamiutAccessRoadLocal } from '../greenland/GreenlandStationMount'
 import { LANGSTRASSE, LANGSTRASSE_ROOF } from './langstrasse'
 import {
   DENVER_20TH_TERRAIN_MARGIN_A_M,
@@ -288,9 +289,11 @@ const ROOF_TILE = photo(0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33)
 const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 /** North American dark asphalt shingle & slate roofs in linear light (matching townLooks photo-calibrated shingles). */
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
+const ROOF_GREENLAND_METAL = photo(0x2f343a, 0x3b4148, 0x454c54, 0x5c342e, 0x262b30)
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
 const treelessStations = new Set(GLOBAL_STATIONS.filter(st => st.treeDensity === 0).map(st => st.id))
+const isGreenland = (country?: string) => country === 'Greenland'
 const stationCountryById = new Map<string, string>(GLOBAL_STATIONS.map((s) => [s.id, s.country]))
 /** Minimum building height (m) that receives procedural facade windows/courses instead of blank `SURF_PLAIN`. */
 export const FACADE_WALL_MIN_H_M = 2.6
@@ -348,10 +351,12 @@ function kitHasGraySkewedPalette(kit: StationKitData): boolean {
   return v
 }
 
-/** Wall colours for untagged buildings: the kit's measured palette (weighted by share), else the Swiss pack. */
+/** Wall colours for untagged buildings: the kit's measured palette (weighted by share), Greenland Nordic clapboard, else the Swiss pack. */
 function plasterOf(kit: StationKitData): readonly number[] {
   const pal = kit.pal
-  if (!pal || pal.length < 2) return SWISS_PLASTER
+  if (!pal || pal.length < 2) {
+    return isGreenland(stationCountryById.get(kit.id)) ? GREENLAND_CLAPBOARD_HEX : SWISS_PLASTER
+  }
   let list = plasterCache.get(kit)
   if (!list) {
     const out: number[] = []
@@ -362,6 +367,9 @@ function plasterOf(kit: StationKitData): readonly number[] {
 }
 
 function untaggedWallHex(kit: StationKitData, seed: number, na: boolean, h: number, kind = 0): number {
+  if (isGreenland(stationCountryById.get(kit.id))) {
+    return pick(GREENLAND_CLAPBOARD_HEX, seed * 13 + 7)
+  }
   if (na && kind === 0 && h <= 11.5 && kitHasGraySkewedPalette(kit) && hash(seed * 5.13 + 0.7) < 0.58) {
     return pick(US_RESIDENTIAL_WARM_WALLS, seed * 11 + 5)
   }
@@ -1106,8 +1114,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) {
-      const roofHex = na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
-      pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
+      const gl = isGreenland(opts.country)
+      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      pitchedRoof(acc, ob, eave, eave + roofH, gl ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
@@ -1507,9 +1516,9 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top) / 3.0))) : 0
     const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, isGreenland(country) ? false : hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(isGreenland(country) ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(!na && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(!na && !isGreenland(country) && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
         emitFlatRoofProps(p.xs, p.zs, ob ?? orientedBox(p.xs, p.zs), eave, h, country, i * 29 + 11, rooftops)
       }
@@ -1660,7 +1669,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     if (tooSteep(placer, g, p.radius)) continue
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
-    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(!na && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(!na && !isGreenland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
   }
 }
 
@@ -6404,6 +6413,15 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
       { half: 2.25, colour: rgb(0xab9e88), lift: FOOTWAY_LIFT_M + .025 }]
     yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
   }
+  if (kit.id === 'paamiut') {
+    // Paved connector from PolarForecourt exit (-26.32, -35.9) directly into Qipoqqaq Aqq. (OSM way/182082469).
+    const pts = buildPaamiutAccessRoadLocal()
+    const bands = [
+      { half: 4.0, colour: rgb(0x52565a), lift: FOOTWAY_LIFT_M },
+      { half: 3.1, colour: rgb(0x3f4348), lift: FOOTWAY_LIFT_M + 0.025 }
+    ]
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'omaha') yield* omahaAccess(placer, ex, acc, maxDistM)
   yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (rg.paths) {
@@ -8587,7 +8605,9 @@ export function* buildSurfacePads(
   const parking = kit.parking ?? []
   const green = kit.green ?? []
   const greenClasses = kit.greenClasses ?? []
-  const hasAccentGreen = greenClasses.some((c) => c === GREEN_CLASS_PITCH || c === GREEN_CLASS_PLAYGROUND)
+  const kitId = (kit as Partial<Pick<StationKitData, 'id'>>).id
+  const hasAccentGreen = !isGreenland(kitId ? stationCountryById.get(kitId) : undefined) &&
+    greenClasses.some((c) => c === GREEN_CLASS_PITCH || c === GREEN_CLASS_PLAYGROUND)
   if (!parking.length && !hasAccentGreen) return
 
   const parkingBounds = parking.map((flat) => {

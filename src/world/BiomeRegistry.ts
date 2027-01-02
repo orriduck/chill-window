@@ -66,6 +66,7 @@ function stationToLegacyBiomeId(st: GlobalStationSpec): BiomeId {
 }
 
 function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
+  const isGreenland = st.country === 'Greenland'
   const waterAffinity = Math.min(
     1,
     st.landformAffinity.coast * 1.45 +
@@ -81,11 +82,11 @@ function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
     regionSubtitle: st.corridorSubtitle,
     stationName: st.name,
     stationSubtitle: `${st.continentBand} · ${st.elevationDisplayM.toLocaleString('en-US')} m`,
-    snowCover: st.climate.snowTendency,
+    snowCover: isGreenland ? Math.max(st.climate.snowTendency, 0.88) : st.climate.snowTendency,
     fjordWater: waterAffinity,
-    autumnWeight: st.climate.autumnWeight,
+    autumnWeight: isGreenland ? 0.02 : st.climate.autumnWeight,
     auroraBoost: st.climate.auroraFactor,
-    frozenLake: st.climate.frozenWater,
+    frozenLake: isGreenland ? Math.max(st.climate.frozenWater, 0.72) : st.climate.frozenWater,
     baseTrackElevationM: st.baseTrackElevationM,
     hillAmplitudeM: st.hillAmplitudeM,
     bridgeVariant: st.bridgeVariant,
@@ -95,8 +96,9 @@ function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
     snowShedRangeInSegment: st.snowShedRangeInLeg,
     levelCrossingLocalS: st.levelCrossingLocalS,
     legKind: st.legKind,
-    treeSpecies: st.treeSpecies,
-    treeDensity: st.treeDensity,
+    // SW Greenland coast is treeless high-Arctic granite scree & tundra (no broadleaf trees or lush woodland).
+    treeSpecies: isGreenland ? [['tundra-pine', 1]] : st.treeSpecies,
+    treeDensity: isGreenland ? 0 : st.treeDensity,
     stationHouseColorHex: st.houseColorHex,
     stationTier: st.stationTier,
     settlementScale: st.settlementScale,

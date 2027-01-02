@@ -3,7 +3,7 @@ import { Fn, If, attribute, modelWorldMatrix, texture, uniform, vec3, vec4 } fro
 import { liveMs } from '../core/slicedWork'
 import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
-import { aboveTreeLine, getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { aboveTreeLine, countryAtS, getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS, terminusFoldNear } from './terminus'
 import { BEACH_M, legScapeCover, legScapeShare, legWaterY } from './legScape'
@@ -934,7 +934,7 @@ export class BladeGrassField {
   ): number {
     const s = proj.s
     const lateral = proj.lateralM
-    if (isTerminusReturnS(s)) return 0
+    if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland') return 0
     const absLat = Math.abs(lateral)
     if (proj.viaductFactor > 0.22 && absLat < 32) return 0
     if (proj.tunnelFactor > 0.14 && absLat < 22) return 0
