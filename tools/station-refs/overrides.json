@@ -5,6 +5,18 @@
     "travelBearingDeg": 328.6,
     "note": "Tshiuetin main track 189707451 beside the north end of platform 868490025, projected from stop_position 8095309375. Dam approximately 2 km farther north."
   },
+  "pangnirtung": {
+    "lat": 66.1573,
+    "lon": -65.6635,
+    "travelBearingDeg": 55,
+    "note": "Proposed #611 through halt on the rock shelf northeast of Pangnirtung Airport. No mapped railway."
+  },
+  "qikiqtarjuaq": {
+    "lat": 67.56518,
+    "lon": -64.0173261,
+    "travelBearingDeg": 0,
+    "note": "Proposed customs stop north of town, heading into the channel west of the ridge."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

@@ -3,7 +3,7 @@ import { Fn, If, attribute, modelWorldMatrix, texture, uniform, vec3, vec4 } fro
 import { liveMs } from '../core/slicedWork'
 import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
-import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { aboveTreeLine, getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS, terminusFoldNear } from './terminus'
 import { BEACH_M, legScapeCover, legScapeShare, legWaterY } from './legScape'
@@ -944,7 +944,9 @@ export class BladeGrassField {
       const platLat = lateral * -getStationPlatformSideAtS(s)
       if (absLat < 44 || (platLat > -42 && platLat < 78)) return 0
     }
-    const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
+    const location = getLegAtDistance(s)
+    if (aboveTreeLine(location)) return 0
+    const crS = getSegmentLevelCrossingS(location.segIndex)
     if (crS !== null && Math.abs(s - crS) < 12 && absLat < 56) return 0
     if (slope > 0.78 || y < Math.max(0.04, legWaterY(s) + BEACH_M) || legScapeCover(s, lateral)?.lake) return 0
     if (y < 1.4) {

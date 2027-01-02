@@ -366,7 +366,11 @@ def main(name, profile, roads, windows=None):
     te, tn = te / norm, tn / norm
     stops = []
     for stop in (line["from"], line["to"]):
-        lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{stop}.json").read_text())["frame"]["origin"]
+        frame = ROOT / f"docs/landscape/stations/osm/{stop}.json"
+        # A proposed approach can precede its station kit on a closed line.
+        if not frame.exists():
+            frame = frame.with_suffix(".line.json")
+        lat, lon = json.loads(frame.read_text())["frame"]["origin"]
         stops.append(to_map(lon, lat))
     text = output(name, "profile").read_text()
     spans = {k: json.loads(text.split(f"export const {k}")[1].split("=", 1)[1].split("\n")[0]) for k in ("TUNNELS", "BRIDGES")}

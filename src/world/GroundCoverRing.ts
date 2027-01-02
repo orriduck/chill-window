@@ -25,7 +25,7 @@ import { tslNoise2D } from '../core/tslNoise'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
-import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
+import { aboveTreeLine, getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { fieldGrass, openFieldShare } from './openFields'
 import {
@@ -776,10 +776,12 @@ export class GroundCoverRing {
     const ground = legGroundNear(s0, s0 + RING_STEP_M)
     // Reuse exact Ring 0 vertex heights only within this step. Later builds may see new terrain.
     const heights = new Map<number, number>()
-    const grassPerStep = 480
-    const nearPerStep = 640
-    const shrubPerStep = 68
-    const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
+    const location = getLegAtDistance(s0 + RING_STEP_M * 0.5)
+    const tundra = aboveTreeLine(location)
+    const grassPerStep = tundra ? 0 : 480
+    const nearPerStep = tundra ? 0 : 640
+    const shrubPerStep = tundra ? 14 : 68
+    const segIdx = location.segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
     const route = this.spline.portland
     const usesKit = !route || (route.leg === 'west' && nearestStationKit(s0 + RING_STEP_M * 0.5, STATION_KIT_LOAD_M)?.id === 'boston-south')
@@ -911,7 +913,7 @@ export class GroundCoverRing {
         const reedBoost = isWetlandEdge && y < 2.4 && !isShrub ? 1.85 : 1.0
         const tussock = isNear && r4 > 0.72
         const scale = isShrub
-          ? 0.58 + r4 * 0.88
+          ? (tundra ? 0.22 + r4 * 0.31 : 0.58 + r4 * 0.88)
           : isNear
             ? (tussock ? 1.35 + r1 * 0.75 : 0.85 + Math.pow(r4, 1.2) * 0.7)
             : 0.48 + Math.pow(r4, 1.35) * 0.92
@@ -977,8 +979,9 @@ export class GroundCoverRing {
     const s0 = fst * FAR_STEP_M, seed = sceneryIndex(fst, FAR_STEP_M)
     const ground = legGroundNear(s0, s0 + FAR_STEP_M)
     const heights = new Map<number, number>()
-    const farCount = 192
-    const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
+    const location = getLegAtDistance(s0 + FAR_STEP_M * 0.5)
+    const farCount = aboveTreeLine(location) ? 0 : 192
+    const segIdx = location.segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
     const route = this.spline.portland
     const usesKit = !route || (route.leg === 'west' && nearestStationKit(s0 + FAR_STEP_M * 0.5, STATION_KIT_LOAD_M)?.id === 'boston-south')
