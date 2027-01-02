@@ -117,6 +117,7 @@
       8000,
       38863
     ],
-    "easeOutM": 56000
+    "easeOutM": 56000,
+    "railLevelM": 521
   }
 }

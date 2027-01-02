@@ -1214,7 +1214,7 @@ export const CROSSINGS = {{
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const
 """
-    for field in ("riverBankPaths", "waterLevels", "waterBanks"):
+    for field in ("riverBankPaths", "waterLevels", "waterBanks", "valleyBanks"):
         if field in line.cfg["crossings"]:
             ts = ts.replace("export const CROSSINGS = {\n", f"export const CROSSINGS = {{\n  {field}: {json.dumps(line.cfg['crossings'][field], separators=(',', ':'))},\n")
     path = output(name, "crossings")

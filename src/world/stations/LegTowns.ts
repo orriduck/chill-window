@@ -1400,7 +1400,8 @@ export class LegTowns {
       // The Baffin spans use the same 32 m screened box girders across
       // braided channels. A transverse stream per deck slice would repeat
       // across the bay and overwrite the continuous kit water.
-      const baffin = this.line?.id === 'pangnirtung-qikiqtarjuaq'
+      const baffin = this.line?.id === 'quaqtaq-portal-kimmirut' || this.line?.id === 'kimmirut-iqaluit' ||
+        this.line?.id === 'iqaluit-pangnirtung' || this.line?.id === 'pangnirtung-qikiqtarjuaq'
       const kitChannel = c.kind === 'water' && (baffin ||
         (this.line?.id === 'penn-new-haven' && Math.abs(past - 119183.5) < 2) ||
         (this.line?.id === 'new-haven-providence' && Math.abs(past - 2510.5) < 2))

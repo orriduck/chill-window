@@ -732,6 +732,8 @@ def main(name, profile, roads, windows=None):
     raw = bytearray()
     for head, pts in parts:
         gap = pts[0][0] - last
+        # Settlements can be more than 65535 half-metres apart. The direct
+        # format preserves the next road without adding dummy segments.
         if gap > 65535:
             direct.append([head & 255, head >> 8, *[v * UNIT_M for p in pts for v in p]])
             continue

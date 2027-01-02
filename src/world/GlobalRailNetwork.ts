@@ -1,3 +1,4 @@
+import { DAVIS_WAY, DAVIS_BORDER, DAVIS_LENGTH, WEST_RAIL, EAST_RAIL, davisLocation, davisStructures } from './polar/davisDesign'
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
@@ -206,8 +207,10 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   if (COMPACT_STATIONS[safe - 1].id === 'emeril-junction') return -1
   // The Chemin de la Gare passenger hall stands east (right) of the inbound railway.
   if (COMPACT_STATIONS[safe - 1].id === 'schefferville') return -1
-  // Both closed Baffin stops use left platforms in the northbound frame.
-  if (['pangnirtung', 'qikiqtarjuaq'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
+  // Use the platform side in each polar station’s survey frame.
+  if (['quaqtaq-portal', 'kimmirut', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
+  if (['kangirsuk', 'iqaluit'].includes(COMPACT_STATIONS[safe - 1].id)) return -1
+  if (COMPACT_STATIONS[safe - 1].id === 'kuujjuaq') return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -258,6 +261,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'nunavik'
   | 'baffin-island'
   | 'north-atlantic'
   | 'scotland-uk'
@@ -968,13 +972,39 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  // Estimated subarctic transition to the exposed heath along the Koksoak.
+  'nunavik': {
+    region: 'north-atlantic',
+    operator: 'Nunavik (proposed)',
+    trunkName: 'Schefferville – Kuujjuaq',
+    climateZone: 'Subarctic',
+    regionName: 'Nunavik',
+    corridorSubtitle: 'Labrador Trough · Koksoak estuary',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.49, marsh: 0.04, riverForest: 0, steppe: 0.09, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -23, julMeanC: 12, normalsElevM: 39,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   // Estimated colder Baffin coast, using the treeless ground treatment from #974.
   'baffin-island': {
     region: 'north-atlantic',
-    operator: 'Baffin Island Rail (proposed)',
-    trunkName: 'Pangnirtung – Qikiqtarjuaq',
+    operator: 'Polar Corridor (proposed)',
+    trunkName: 'Kangirsuk – Qikiqtarjuaq',
     climateZone: 'Polar Tundra',
-    regionName: 'Nunavut',
+    regionName: 'Nunavik · Nunavut',
     corridorSubtitle: 'Akshayuk Pass · North Pangnirtung Fiord · Broughton Island',
     continentBand: 'North America',
     stationStyle: 'alpine-halt',
@@ -1506,13 +1536,46 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     inKind: 'wilderness-overland'
   },
   {
-    id: 'schefferville', name: 'Schefferville', country: 'Canada', reversal: 'through-reverse',
+    id: 'schefferville', name: 'Schefferville', country: 'Canada',
     lat: 54.8152016, lon: -66.8352623, elevM: 521,
     tz: -5, iana: 'America/Toronto', profile: 'maritime-atlantic', region: 'maritimes',
     tier: 'regional', operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
     inKind: 'real-osm'
   },
-  // Closed #611 stops between the provisional links to Schefferville and Nuuk.
+  {
+    id: 'kuujjuaq', name: 'Kuujjuaq', country: 'Canada',
+    lat: 58.1163, lon: -68.3696, elevM: 39,
+    tz: -5, iana: 'America/Toronto', profile: 'nunavik',
+    tier: 'regional', operator: 'Nunavik (proposed)', trunk: 'Schefferville – Kuujjuaq',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'kangirsuk', name: 'Kangirsuk', country: 'Canada',
+    lat: 60.0244, lon: -70.042, elevM: 45,
+    tz: -5, iana: 'America/Toronto', profile: 'baffin-island',
+    tier: 'halt',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'quaqtaq-portal', name: 'Quaqtaq Portal', country: 'Canada',
+    lat: 61.071, lon: -69.594, elevM: 32,
+    tz: -5, iana: 'America/Toronto', profile: 'baffin-island',
+    tier: 'halt',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'kimmirut', name: 'Kimmirut', country: 'Canada',
+    lat: 62.8495, lon: -69.855, elevM: 35,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'halt',
+    inKind: 'subsea-tunnel', specialLink: 'Hudson Strait Tunnel',
+    arrivalBore: { exitBeforeStopM: 149453, subseaBoreKm: 16, bathymetryDepthM: 360 }
+  },
+  {
+    id: 'iqaluit', name: 'Iqaluit', localName: 'ᐃᖃᓗᐃᑦ', country: 'Canada',
+    lat: 63.7645, lon: -68.601, elevM: 34,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'hub',
+    inKind: 'wilderness-overland'
+  },
   {
     id: 'pangnirtung', name: 'Pangnirtung', localName: 'ᐸᖕᓂᖅᑑᖅ', country: 'Canada',
     lat: 66.1573, lon: -65.6635, elevM: 25,
@@ -1521,11 +1584,18 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   },
   {
     id: 'qikiqtarjuaq', name: 'Qikiqtarjuaq', country: 'Canada',
-    lat: 67.56518, lon: -64.0173261, elevM: 12,
+    lat: DAVIS_WAY[0][1], lon: DAVIS_WAY[0][2], elevM: WEST_RAIL,
     tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'regional',
     inKind: 'wilderness-overland'
   },
-  { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
+  {
+    id: 'sisimiut', name: 'Sisimiut', country: 'Greenland',
+    lat: DAVIS_WAY[7][1], lon: DAVIS_WAY[7][2], elevM: EAST_RAIL,
+    tz: -2, iana: 'America/Nuuk', profile: 'north-atlantic', region: 'north-atlantic',
+    tier: 'regional', inKind: 'subsea-tunnel', operator: 'Polar Corridor (proposed)',
+    specialLink: 'Davis Strait Crossing'
+  },
+  { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'wilderness-overland', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
   { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
@@ -1839,7 +1909,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const sceneryM = fromRow.id === 'boston-south' ? 176435
       : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
-    const legM = measuredLegM(fromRow.id, toRow.id)
+    const davis = fromRow.id === 'qikiqtarjuaq' && toRow.id === 'sisimiut'
+    const legM = davis ? DAVIS_LENGTH : measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M
     const startS = cumulativeDistancesM[i]
     const endS = startS + lengthM
@@ -1848,7 +1919,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
     const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal, toRow.inSegments)
     // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
-    const structs = hasDepartureProfile(fromRow.id)
+    const structs = davis ? davisStructures(lengthM, DAVIS_BORDER) : hasDepartureProfile(fromRow.id)
       ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, segments: [] as readonly LegSegmentSpec[], snowShedRangeInLeg: null, levelCrossingLocalS: null }
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }
@@ -2342,8 +2413,9 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
   const prevStation = GLOBAL_STATIONS[leg.fromStationIndex]
   const nextStation = GLOBAL_STATIONS[leg.toStationIndex]
 
-  const lat = lerp(prevStation.latDeg, nextStation.latDeg, legProgress)
-  const lon = interpolateLongitude(prevStation.lonDeg, nextStation.lonDeg, legProgress)
+  const point = leg.fromStationId === 'qikiqtarjuaq' ? davisLocation(localS, leg.lengthM) : null
+  const lat = point?.lat ?? lerp(prevStation.latDeg, nextStation.latDeg, legProgress)
+  const lon = point?.lon ?? interpolateLongitude(prevStation.lonDeg, nextStation.lonDeg, legProgress)
 
   const distToPrev = localS
   const distToNext = leg.lengthM - localS

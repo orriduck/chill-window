@@ -6,7 +6,8 @@ import {
 } from '../world/GlobalRailNetwork'
 import { computeEquationOfTimeMinutes, getUtcDayOfYear } from './atmosphereOptics'
 import { seasonAt, type Season } from './season'
-import { seasonalSnowLineM } from './seasonalSnow'
+import { davisTundra } from '../world/polar/davisRoute'
+import { lyingSnowFraction, seasonalSnowLineM } from './seasonalSnow'
 
 export const WEATHER_TRANSITION_DURATION_SEC = 16.0
 
@@ -373,6 +374,14 @@ export class GlobalClimateClock {
     const { utcHours: realUtcHour, dayOfYear } = getRealUtcTimeInfo(nowMs)
     this.lastDayOfYear = dayOfYear
     const season = seasonAt({ latDeg: loc.lat, elevationM: loc.elevationM, normals: loc.corridorClimate }, dayOfYear)
+    // The fictional crossing has persistent snow drifts, even in July.
+    // Keep the terrain and kit snow in step without changing weather or temperature.
+    const tundra = davisTundra(loc.s)
+    if (tundra > 0) {
+      season.snowLineM += tundra * Math.min(0, -55 - season.snowLineM)
+      season.lyingSnow = lyingSnowFraction(loc.elevationM, season.snowLineM)
+      season.grassDormant = Math.max(season.grassDormant, tundra)
+    }
     const { snowLineM, lyingSnow: seasonSnow } = season
     const firstStep = !this.primed
     if (firstStep) {

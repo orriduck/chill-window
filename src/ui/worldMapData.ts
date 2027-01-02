@@ -133,8 +133,8 @@ const M_PER_DEG = 111_195
 export function realPart(legIndex: number): { metres: number; share: number } {
   const leg = GLOBAL_LEGS[legIndex]
   const line = MEASURED_LINES.find((l) => l.from === leg.fromStationId && l.to === leg.toStationId)
-  // The legs from Boston to Brunswick have their own plan from the map, outside the global scape format.
-  if (line?.arrive || ['boston-portland', 'portland-freeport', 'freeport-brunswick'].includes(line?.id ?? '')) return { metres: Infinity, share: 1 }
+  // These legs follow dedicated alignments outside the global scape format.
+  if (line?.arrive || ['boston-portland', 'portland-freeport', 'freeport-brunswick', 'qikiqtarjuaq-sisimiut'].includes(line?.id ?? '')) return { metres: Infinity, share: 1 }
   const metres = line?.scapeToM ?? 0
   return { metres, share: Math.min(1, metres / leg.lengthM) }
 }

@@ -61,7 +61,7 @@ export interface StationSignageConfig {
 }
 
 /**
- * Photo-verified signage specifications for ALL 17 currently open stations in `src/world/openStations.ts`.
+ * Photo references and explicitly marked design estimates for open stations in `src/world/openStations.ts`.
  */
 export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>> = {
   'zurich-hb': {
@@ -412,9 +412,9 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     secondary: 'CÔTE-NORD',
     trackTag: 'VOIE 1 / TRACK 1',
     wayfinding: 'PASSERELLE / FOOTBRIDGE',
-    photoRef: '',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Port_Cartier_2.jpg',
     verified: 'estimated',
-    note: 'Proposed passenger stop on the Cartier freight line. Bilingual Canadian layout adapted for the game.'
+    note: 'The local landscape reference shows the setting. The passenger stop and bilingual board are proposed.'
   },
   'quebec-city': {
     id: 'quebec-city',
@@ -481,6 +481,62 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     photoRef: 'https://nlhydro.com/good-to-know/menihek-hydroelectric-generating-station-marks-70-years/',
     verified: 'estimated',
     note: 'Site aerial only. Nameplate, shelters and island boarding layout are game adaptations pending platform photographs.'
+  },
+  kuujjuaq: {
+    id: 'kuujjuaq', style: 'via-rail-canada', primary: 'Kuujjuaq, QC',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kuujjuaq_vue_generale.jpg',
+    verified: 'estimated',
+    note: 'Proposed stop. The village panorama informs the palette. The platform board is a design estimate.'
+  },
+  'kangirsuk': {
+    id: 'kangirsuk', style: 'via-rail-canada', primary: 'Kangirsuk',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kangirsuk_at_dawn_or_dusk_-b.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The inlet faces the village side of the platform.'
+  },
+  'quaqtaq-portal': {
+    id: 'quaqtaq-portal', style: 'via-rail-canada', primary: 'Quaqtaq Portal',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Quaqtaq001.JPG',
+    verified: 'estimated',
+    note: 'Proposed station. A low board marks the approach to Hudson Strait.'
+  },
+  'kimmirut': {
+    id: 'kimmirut', style: 'alpine-halt', primary: 'Kimmirut',
+    secondary: 'NUNAVUT', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kimmirut-2006.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board faces the harbour settlement.'
+  },
+  'iqaluit': {
+    id: 'iqaluit', style: 'alpine-halt', primary: 'Iqaluit',
+    secondary: 'ᐃᖃᓗᐃᑦ', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Iqlauit_waterfront.JPG',
+    verified: 'estimated',
+    note: 'Proposed station. The hub uses the waterfront town name in both scripts.'
+  },
+  'pangnirtung': {
+    id: 'pangnirtung', style: 'alpine-halt', primary: 'Pangnirtung',
+    secondary: 'ᐸᖕᓂᖅᑑᖅ', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Pangnirtung_Nu_1.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The halt takes its name from the settlement beside the fjord.'
+  },
+  'qikiqtarjuaq': {
+    id: 'qikiqtarjuaq', style: 'alpine-halt', primary: 'Qikiqtarjuaq',
+    secondary: 'NUNAVUT', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Qikiqtarjuaq_aka_Broughton_Island.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board identifies the Canadian customs stop.'
+  },
+  'sisimiut': {
+    id: 'sisimiut', style: 'granite-terminal', primary: 'Sisimiut',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Sisimiut_panorama_in_summer_2010_(1).jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board identifies the elevated Greenland terminal.'
   },
   schefferville: {
     id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',

@@ -1,6 +1,6 @@
 import { finishSteps, type Steps } from '../../core/slicedWork'
 import type { StationKitData } from './StationKitGeometry'
-import { stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
+import { sampleStationKitTerrain, stationTerrainRadius, STATION_KIT_FLAT_OUTER_M, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
 
 type PanoramaCanvas = HTMLCanvasElement | OffscreenCanvas
 const terrainLayers = new WeakMap<PanoramaCanvas, PanoramaCanvas>()
@@ -184,11 +184,11 @@ export function terrainBaseRgb(elevM: number, elevFrac: number, x: number, y: nu
  * Computes effective ridge crest distance (m) per panorama column from the station's DEM terrain grid
  * so CityRing can map elevation angle back to real elevation (m ASL) for accurate snow line alignment.
  */
-function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: PanoramaFrame, terrain: Float32Array): Float32Array {
+function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: PanoramaFrame, terrain: Float32Array, distantOnly: boolean): Float32Array {
   const out = new Float32Array(PANORAMA_WIDTH).fill(DEFAULT_RIDGE_DIST_M)
   if (!dem || dem.n < 3 || dem.cellM <= 0 || dem.h.length < dem.n * dem.n) return out
-  // Only full-disk DEMs can replace the reference silhouette in every direction.
-  const useDemProfile = stationTerrainRadius(dem) === STATION_KIT_TERRAIN_OUTER_M
+  const minDistM = distantOnly ? STATION_KIT_FLAT_OUTER_M : 500
+  const maxDistM = distantOnly ? stationTerrainRadius(dem) : 10_000
   const c = (dem.n - 1) / 2
   const bestAng = new Float32Array(TERRAIN_BIN_COUNT).fill(-90)
   const bestDist = new Float32Array(TERRAIN_BIN_COUNT).fill(DEFAULT_RIDGE_DIST_M)
@@ -198,7 +198,7 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
     for (let j = 0; j < dem.n; j++) {
       const left = (j - c) * dem.cellM
       const d = Math.hypot(along, left)
-      if (d < 500 || d > 10_000) continue
+      if (d < minDistM || d > maxDistM) continue
       const elev = dem.h[i * dem.n + j] / 10
       const ang = (Math.atan2(elev - PANORAMA_EYE_M, d) * 180) / Math.PI
       const b = Math.floor((bearingOf(f, along, left) / TAU) * TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT
@@ -209,9 +209,20 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
       }
     }
   }
+  // At Kuujjuaq the source skyline includes a nearby rock cut. Keep that
+  // foreground off the distant ring. Average adjacent bearings across north
+  // to resolve the 150 m DEM cells straddling the 2° bins.
+  const smooth = distantOnly && hasBin.every(Boolean)
+  const useDemProfile = smooth || stationTerrainRadius(dem) === STATION_KIT_TERRAIN_OUTER_M
+  const sample = (v: Float32Array, b: number) => {
+    if (!smooth) return v[b]
+    const at = (offset: number) => v[(b + offset + TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT]
+    return (at(-2) + 2 * at(-1) + 3 * at(0) + 2 * at(1) + at(2)) / 9
+  }
   const dBins: { c: number; d: number; angle: number }[] = []
   for (let b = 0; b < TERRAIN_BIN_COUNT; b++) {
-    if (hasBin[b]) dBins.push({ c: ((b + 0.5) / TERRAIN_BIN_COUNT) * PANORAMA_WIDTH, d: bestDist[b], angle: bestAng[b] })
+    if (!hasBin[b]) continue
+    dBins.push({ c: ((b + 0.5) / TERRAIN_BIN_COUNT) * PANORAMA_WIDTH, d: sample(bestDist, b), angle: sample(bestAng, b) })
   }
   if (!dBins.length) return out
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
@@ -289,9 +300,25 @@ export function* panoramaShapeSteps(kit: StationKitData, f: PanoramaFrame, demTe
   yield
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
-  silhouetteColumns(kit.skyline?.terrain, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
+  // Sisimiut's survey includes the hillside replaced by the graded pad.
+  // Trace each bearing through the DEM beyond the site. Assigning nearby
+  // grid corners to individual 2° bins produces isolated spires.
+  let ridges = kit.skyline?.terrain
+  if (kit.id === 'sisimiut' && demTerrain) {
+    const radius = stationTerrainRadius(demTerrain)
+    ridges = Array.from({ length: TERRAIN_BIN_COUNT }, (_, i) => {
+      const az = ((i + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * Math.PI / 180
+      const along = Math.cos(az), left = -Math.sin(az)
+      let slope = 0
+      for (let d = 500; d <= radius; d += demTerrain.cellM / 2) {
+        slope = Math.max(slope, (sampleStationKitTerrain(demTerrain, along * d, left * d) - PANORAMA_EYE_M) / d)
+      }
+      return Math.atan(slope) * 180 / Math.PI
+    })
+  }
+  silhouetteColumns(ridges, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
   yield
-  const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain)
+  const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain, kit.id === 'kuujjuaq')
   yield
   silhouetteColumns(kit.skyline?.mountains, f, (x, deg) => {
     if (deg <= terrain[x]) return

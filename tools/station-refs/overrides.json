@@ -21,6 +21,12 @@
     "travelBearingDeg": 0,
     "note": "Proposed customs stop north of town, heading into the channel west of the ridge."
   },
+  "kuujjuaq": {
+    "lat": 58.1163,
+    "lon": -68.3696,
+    "travelBearingDeg": 350,
+    "note": "Proposed #611 through stop on the west bank of the Koksoak, east of way 1561751093. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,
@@ -77,5 +83,35 @@
     "lon": -65.8803277,
     "travelBearingDeg": 320.6,
     "note": "OSM main-line node 1869232493 on QNSL Wacouna way 868466977 beside the Oreway locality."
+  },
+  "kangirsuk": {
+    "lat": 60.0244,
+    "lon": -70.042,
+    "travelBearingDeg": 10,
+    "note": "Proposed #611 stop west of the village on the north shore of the Arnaud estuary. No mapped railway."
+  },
+  "quaqtaq-portal": {
+    "lat": 61.071,
+    "lon": -69.594,
+    "travelBearingDeg": 356,
+    "note": "Proposed #611 stop on rock east of the airstrip, facing the Hudson Strait ridge. No mapped railway."
+  },
+  "kimmirut": {
+    "lat": 62.8495,
+    "lon": -69.855,
+    "travelBearingDeg": 20,
+    "note": "Proposed #611 halt on the rock shelf across the inlet east of Kimmirut. No mapped railway."
+  },
+  "iqaluit": {
+    "lat": 63.7645,
+    "lon": -68.601,
+    "travelBearingDeg": 25,
+    "note": "Proposed #611 through station west of Iqaluit Airport above the tidal shore. No mapped railway."
+  },
+  "sisimiut": {
+    "lat": 66.9366488,
+    "lon": -53.6769466,
+    "travelBearingDeg": 80,
+    "note": "Proposed elevated stop south of the harbour, 94 m beyond the centre of the hall."
   }
 }

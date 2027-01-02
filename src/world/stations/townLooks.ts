@@ -9,6 +9,13 @@ const GRAVEL = photo(0x8c8a85, 0x7d7b77, 0x969590), TIMBER = photo(0x6b4d33, 0x7
  * colours follow the tags of OpenStreetMap within 600 m of Innsbruck–Salzburg. Eaves, timber gables and balconies are estimated.
  */
 export const TOWN_LOOKS = {
+  /** Ungava Bay. Estimated painted siding and metal roofs on the exposed coast. */
+  ungava: {
+    walls: photo(0xa45242, 0xb08953, 0xd2cdc0, 0x688391, 0x8a9691, 0xcbba8a),
+    industrialWalls: photo(0xa5adae, 0xb9b9ad, 0x73828c),
+    roofs: photo(0x747e86, 0x454f58, 0x567789, 0x984839, 0xbcbdb6),
+    hipped: 0.03, flat: 0.12, flatRoofs: GRAVEL, timber: TIMBER
+  },
   /** Of the tagged roofs 47 % are gables, 33 % flat, most in the city blocks, and 8 % hipped. Most are grey. */
   tirol: {
     walls: photo(0xf3f0e6, 0xf0e8d2, 0xefe2b8, 0xe9dcc0, 0xf5f2ea, 0xe4dccb, 0xdcc8a2),

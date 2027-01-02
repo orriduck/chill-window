@@ -215,6 +215,11 @@ def drawn_streets(name):
         if half:
             ways.append((np.cumsum(np.vstack([[start, side], steps]), axis=0) * ROAD_UNIT_M + [first, 0], half))
         i += 6 + 2 * (n - 1)
+    # Direct rows use absolute metres and the same width byte as packed roads.
+    if "  direct: " in text:
+        for head, width, *coords in json.loads(text.split("  direct: ")[1].splitlines()[0].rstrip(",")):
+            if head & 64 and width:
+                ways.append((np.array(coords).reshape(-1, 2), width / 8))
     ways += [(p, half) for p, half in held(name, True)]
     out = []
     for p, half in ways:
@@ -394,14 +399,18 @@ def main(name, profile, buildings, rivers=None, *, buildings_supplement=None, ov
             rows.append((along, lat, turn, lu, lv, tall, flags | (WING if drawn else 0)))
             drawn += 1
         extra += max(0, drawn - 1)
-    a = np.array(sorted(rows))
-    first = a[0, 0]
+    # In sparsely mapped corridors the two kits can own every building.
+    # A zero-count table still loads the leg's roads without an invented house.
+    if not rows and not cfg.get("allowEmpty"):
+        raise ValueError(f"{name}: no buildings outside the kits, verify the extract")
+    a = np.array(sorted(rows)).reshape(-1, 7)
+    first = a[0, 0] if rows else 0
     small = lambda v, unit: np.clip(np.round(v / unit), 1, 255).astype("u1")
     step = np.diff(np.round((a[:, 0] - first) / ALONG_M), prepend=0).astype(int)
     # A gap too long for one byte, as over a tunnel, takes rows without a house.
     fill = (step - 1).clip(0) // 255
     where = np.cumsum(fill + 1) - 1
-    steps = np.full(where[-1] + 1, 255)
+    steps = np.full(where[-1] + 1 if rows else 0, 255)
     steps[where] = step - 255 * fill
     spread = lambda v: np.bincount(where, v, len(steps)).astype(v.dtype)
     parts = [steps.astype("u1"), spread(np.round(a[:, 1] / SIDE_M).astype("<i2")).view("u1").reshape(-1, 2).T.ravel(),

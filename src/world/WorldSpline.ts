@@ -1,3 +1,5 @@
+import { davisBend, davisRail, ease } from './polar/davisDesign'
+import { borderM, davisMetres, lengthM as davisLength } from './polar/davisRoute'
 import { TERRAIN_LATERAL_OFFSETS } from './terrainColumns'
 import * as THREE from 'three/webgpu'
 import { advanceApproach, approachBend, approachHeight } from './boston/ProvidenceApproach'
@@ -49,7 +51,7 @@ export const STATION_STRAIGHT_HALF_M = 340
 export const FLOATING_ORIGIN_THRESHOLD_M = 400
 
 /** The two lines of a reversing station share one height, then part, within this distance past the fold. */
-const FOLD_HEIGHT_REACH_M = 14_000
+const FOLD_HEIGHT_REACH_M = 3_000
 const CITY_COVER_REACH_M = 13_000
 
 const STEP_M = 4.0 // RK4 + cubic Hermite at 4.0m on R >= 480m has <0.01mm error and 2x faster coverage across 420 km!
@@ -495,9 +497,13 @@ function softBoundCurvature(raw: number): number {
  * own, with a bias that bends it away from the inbound line.
  */
 function evaluateLineCurvature(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -340 && m <= davisLength + 340) return davisBend(m, borderM)
   const g = approachBend(s % GLOBAL_LOOP_LENGTH_M) ?? evaluateBaseCurvature(s)
   const real = realTrackCurvatureAt(s)
-  return real ? g + (real.k - g) * real.w : g
+  const curve = real ? g + (real.k - g) * real.w : g
+  // Ease the inbound island curve into the straight customs platform.
+  return m < -340 && m > -500 ? curve * ease(340, 500, -m) : curve
 }
 
 export function evaluateCurvature(s: number): number {
@@ -535,21 +541,23 @@ export function evaluateSurveyLift(s: number): number {
 
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -300 && m <= davisLength + 320) return davisRail(m, davisLength, borderM)
+  if (m > -3500 && m < davisLength + 3500) {
+    const w = ease(320, 3500, Math.max(-m, m - davisLength))
+    // The western ramp meets the Akshayuk survey, the eastern ramp the unsurveyed line.
+    const approach = m < 0 ? surveyedElevation(s, evaluateBaseElevation) : evaluateBaseElevation(s)
+    return davisRail(m, davisLength, borderM) * (1 - w) + approach * w
+  }
   const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)
   const own = () => approachHeight(s % GLOBAL_LOOP_LENGTH_M, surveyedElevation(s, evaluateBaseElevation))
   if (!f) return own()
   const profile = foldProfile(f)
-  // The passenger return stays on the same surveyed grade throughout the
-  // 10 km Schefferville yard. Release it only after the tracks diverge.
-  const retrace = !profile && GLOBAL_STATIONS[f.stationIndex1Based - 1].id === 'schefferville'
-  const shared = retrace ? 10_000 : profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
-  const part = retrace ? 4_000 : profile?.partM ?? TERMINUS_HEIGHT_PART_M
+  const shared = profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
+  const part = profile?.partM ?? TERMINUS_HEIGHT_PART_M
   const d = s - f.foldS
   if (d >= shared + part) return own()
-  // A reversing platform reached by survey can be hundreds of metres above the procedural line.
-  const mirrorS = 2 * f.foldS - s
-  const mirrored = retrace
-    ? surveyedElevation(mirrorS, evaluateBaseElevation) : evaluateBaseElevation(mirrorS)
+  const mirrored = evaluateBaseElevation(2 * f.foldS - s)
   const w = smootherstep(shared, shared + part, d)
   return w > 0 ? mirrored * (1 - w) + own() * w : mirrored
 }

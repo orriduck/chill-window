@@ -42,6 +42,8 @@ export interface MeasuredLine {
     fitM: readonly [number, number]
     /** After the stop the rail returns to the general line over this distance. */
     easeOutM: number
+    /** Absolute design rail level where a following line needs a tidal datum. */
+    railLevelM?: number
     /** Ground beside the line, in metres along from the stop. */
     trackside?: { fromM: number; toM: number }
   }

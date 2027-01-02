@@ -21,7 +21,7 @@ import {
 const TREE_SPECIES = ['nordic-spruce', 'scots-pine', 'autumn-maple', 'silver-birch', 'tundra-pine', 'riparian-willow', 'weeping-willow', 'street-linden']
 
 const PLAN_TABLE: Record<RegionId, string> = {
-  alps: '1-4, 199',
+  alps: '1-4, 205',
   danube: '5-8',
   balkans: '9-15',
   anatolia: '16-22',
@@ -43,9 +43,9 @@ const PLAN_TABLE: Record<RegionId, string> = {
   'great-lakes': '150-158',
   'us-northeast': '159-163',
   maritimes: '164-179',
-  'north-atlantic': '180-186',
-  britain: '187-193',
-  france: '194-198'
+  'north-atlantic': '180-192',
+  britain: '193-199',
+  france: '200-204'
 }
 
 const SPEC_KEYS: (keyof RegionSpec)[] = [
@@ -146,7 +146,7 @@ describe('region contract: blending', () => {
 describe('region contract: seeded discrete pick', () => {
   it('gives the same pick for the same seed and position', () => {
     const w = { a: 'central-china' as RegionId, b: 'jiangnan' as RegionId, weightB: 0.37, hard: false }
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 205; i++) {
       const x = i * 13.7 - 900
       const z = i * -7.3 + 41
       const u1 = regionPlacementU(20261213, x, z, 3)

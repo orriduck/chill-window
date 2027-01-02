@@ -581,6 +581,40 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (low > lakeClamp.thresh) return undefined
     return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
+  // Keep the Arnaud estuary on the same sea plane as the surveyed deck.
+  // The inland ponds retain their own levels.
+  if (id === 'kangirsuk') placer.waterLevel = w =>
+    geomMod.ringContains(w.rings[0], -2500, 0) ? -45 : undefined
+  // The inlet beyond the Quaqtaq ridge is at sea zero, 32 m below the stop.
+  if (id === 'quaqtaq-portal') placer.waterLevel = w =>
+    geomMod.ringContains(w.rings[0], 1600, 0) ? -32 : undefined
+  // Kimmirut's three coastal polygons share sea zero. The inland lake
+  // (OSM 22175653) sits on a separate 45.1 m shelf above the halt.
+  if (id === 'kimmirut') placer.waterLevel = w => {
+    if (geomMod.ringContains(w.rings[0], -8918, 2103) ||
+        geomMod.ringContains(w.rings[0], -8704, -2564) ||
+        geomMod.ringContains(w.rings[0], -900, 0)) return -35
+    // Pond 1582220546 below the northern approach deck.
+    if (geomMod.ringContains(w.rings[0], -7707, -1007)) return 33.1 - 35
+    if (geomMod.ringContains(w.rings[0], 2700, 0)) return 45.1 - 35
+    return undefined
+  }
+  // The bay and its tidal pool meet the same sea plane. The two approach
+  // ponds are separate basins on the shelf above it (GLO-30, project metres).
+  if (id === 'iqaluit') placer.waterLevel = w => {
+    if (geomMod.ringContains(w.rings[0], -5923, -1248) ||
+        geomMod.ringContains(w.rings[0], -1452, 163)) return -34
+    if (geomMod.ringContains(w.rings[0], -401, 251)) return 26.9 - 34
+    if (geomMod.ringContains(w.rings[0], -377, -123)) return 26.5 - 34
+    return undefined
+  }
+  // The large coastal rings and the small southeast inlet at Sisimiut share
+  // the Davis Strait sea plane. Inland ponds still follow their local banks.
+  if (id === 'sisimiut' || id === 'qikiqtarjuaq') {
+    const tide = -net.GLOBAL_STATIONS[stationIdx - 1].elevationM
+    placer.waterLevel = w => w.a1 - w.a0 > 4000 ||
+      (id === 'sisimiut' && w.l1 < -2100) ? tide : undefined
+  }
   // Keep Pangnirtung Fjord at project sea zero below the +25 m halt.
   if (id === 'pangnirtung') placer.waterLevel = w => w.a1 - w.a0 > 10_000 ? -25 : undefined
   // The Saguenay and St Lawrence share a tide datum. Lac de l’Anse à l’Eau
@@ -595,6 +629,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // Both channels of the tidal Koksoak share the line's sea-level datum.
+  // Inland ponds on the plateau still take their own local terrain levels.
+  if (id === 'kuujjuaq') placer.waterLevel = w =>
+    geomMod.ringContains(w.rings[0], -2500, 0) ? -39 : undefined
   // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
   // Its sea level is independent of the inland lakes on the mill plateau.
   if (id === 'baie-comeau') placer.waterLevel = w =>

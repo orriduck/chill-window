@@ -81,12 +81,19 @@ export const STATION_KIT_IDS: readonly string[] = [
   'emeril-junction',
   'menihek',
   'schefferville',
+  'kuujjuaq',
+  'qikiqtarjuaq',
+  'sisimiut',
   'denver-union'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
 // carry the station envelope in the baked scene, without a separate hero GLB.
 export const STATION_DISTRICT_IDS: readonly string[] = [
+  'kangirsuk',
+  'quaqtaq-portal',
+  'kimmirut',
+  'iqaluit',
   'pangnirtung',
   'paris-gare-de-lyon', 'boston-south', 'new-york-penn', 'shanghai-hongqiao', 'beijing-south', 'suzhou-north'
 ]
