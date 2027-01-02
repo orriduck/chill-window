@@ -261,8 +261,19 @@ function nearestOnPolyline(p: [number, number], pts: [number, number][]): { d: n
   return best
 }
 
+const boxOf = (w: readonly [number, number][]): [number, number, number, number] => {
+  const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity]
+  for (const [a, l] of w) {
+    box[0] = Math.min(box[0], a)
+    box[1] = Math.max(box[1], a)
+    box[2] = Math.min(box[2], l)
+    box[3] = Math.max(box[3], l)
+  }
+  return box
+}
+
 /** Decode kit rail rows (decimetre [along, left] pairs) and snap way ends onto other ways. */
-function stitch(rows: readonly number[][], sourceNodes: boolean, high: ReadonlySet<number>): { ways: [number, number][][]; endDegree: number[][]; snapped: number } {
+function* stitch(rows: readonly number[][], sourceNodes: boolean, high: ReadonlySet<number>): Steps<{ ways: [number, number][][]; endDegree: number[][]; snapped: number }> {
   const ways = rows.map((r) => {
     const out: [number, number][] = []
     for (let i = 0; i + 1 < r.length; i += 2) out.push([r[i] / 10, r[i + 1] / 10])
@@ -271,18 +282,23 @@ function stitch(rows: readonly number[][], sourceNodes: boolean, high: ReadonlyS
   const key = (p: [number, number]) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`
   const degree = new Map<string, number>()
   for (const w of ways) w.forEach((p, i) => degree.set(key(p), (degree.get(key(p)) ?? 0) + (i === 0 || i === w.length - 1 ? 1 : 2)))
-  let snapped = 0
+  yield
+  const boxes = ways.map(boxOf)
+  let snapped = 0, looked = 0
   const endDegree: number[][] = ways.map(() => [0, 0])
-  ways.forEach((w, wi) => {
+  for (const [wi, w] of ways.entries()) {
     for (const side of [0, 1] as const) {
       const i = side === 0 ? 0 : w.length - 1
       const deg = degree.get(key(w[i])) ?? 1
       endDegree[wi][side] = deg
       if (sourceNodes) continue
       if (deg !== 1) continue
+      if (++looked % 32 === 0) yield
       let best = { d: Infinity, q: w[i] }
+      const [a, l] = w[i]
       ways.forEach((v, vi) => {
-        if (vi === wi) return
+        const box = boxes[vi]
+        if (vi === wi || a < box[0] - SNAP_M || a > box[1] + SNAP_M || l < box[2] - SNAP_M || l > box[3] + SNAP_M) return
         const n = nearestOnPolyline(w[i], v)
         if (n.d < best.d && high.has(vi) === high.has(wi)) best = n
       })
@@ -299,10 +315,11 @@ function stitch(rows: readonly number[][], sourceNodes: boolean, high: ReadonlyS
         if (f <= 0) break
         w[j] = [w[j][0] + dx * f, w[j][1] + dy * f]
       }
+      boxes[wi] = boxOf(w)
       endDegree[wi][side] = 2
       snapped++
     }
-  })
+  }
   return { ways, endDegree, snapped }
 }
 
@@ -466,7 +483,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   const atEdge = (p: Sample) => Math.hypot(p.a, p.l) > maxDistM - EDGE_TOL_M
   // A siding ending under a flyover must not snap to the track overhead.
   const high = new Set(decks.filter((d) => Math.min(d[1], d[2]) * DECK_GRADE >= SURVEYED_ABOVE_M).map((d) => d[0]))
-  const { ways, endDegree, snapped } = stitch(rows, guide.length > 0, high)
+  const { ways, endDegree, snapped } = yield* stitch(rows, guide.length > 0, high)
   stats.snapped = snapped
   let work = 0
 
@@ -924,6 +941,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     yield
     const twins: { p: KitTrackPoint; a: KitTrackPoint; b: KitTrackPoint; t: number }[] = []
     for (const pc of graded) for (const p of pc.run!) {
+      if (++work % 128 === 0) yield
       if (p.rise || Math.abs(p.gl) > GRADED_BESIDE_M) continue
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const { a, b, pts } of segs.get(`${cell(p.x) + i},${cell(p.z) + j}`) ?? []) {
         if (pts === pc.run) continue
@@ -968,6 +986,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         pts[k].y = Math.max(floor, Math.min(pts[k].y, pts[from].y + Math.abs(pts[k].along - pts[from].along) * STEEPEST))
       }
       if (!top.some(Number.isFinite)) continue
+      yield
       for (let k = 1; k < pts.length; k++) ease(k, k - 1)
       for (let k = pts.length - 2; k >= 0; k--) ease(k, k + 1)
       const roof = pts.map((p) => (overBore(p) ? p.y : -Infinity))
@@ -978,24 +997,31 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       for (let k = 1; k < pts.length; k++) lift(k, k - 1)
       for (let k = pts.length - 2; k >= 0; k--) lift(k, k + 1)
     }
-    for (const [pc, was] of from) pc.run!.forEach((p, k) => {
-      if (Number.isFinite(deckBed(p))) p.toe = DECK_TOE_M
-      else if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k]
-    })
+    for (const [pc, was] of from) {
+      yield
+      pc.run!.forEach((p, k) => {
+        if (Number.isFinite(deckBed(p))) p.toe = DECK_TOE_M
+        else if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k]
+      })
+    }
     // The roof carries the ballast. Down to the ground beside the headwall it would hang in the mouth of the bore.
-    for (const [pc] of from) for (const p of pc.run!) if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
-    for (const [pc] of from) pc.run!.forEach((p, k, pts) => {
-      const t = nearestTrack(p.ga, p.gl), v = surveyed(p.x, p.z)
-      if (p.span || p.rise || t === null || !v || Math.abs(p.gl - t) > WALL_REACH_M || p.y - v.railY < WALL_RISE_M) return
-      if (v.cover) { p.toe = Math.max(p.toe, DECK_TOE_M); return }
+    for (const [pc] of from) for (const p of pc.run!) {
+      if (++work % 32 === 0) yield
+      if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
+    }
+    for (const [pc] of from) for (const [k, p] of pc.run!.entries()) {
+      if (++work % 16 === 0) yield
+      const pts = pc.run!, t = nearestTrack(p.ga, p.gl), v = surveyed(p.x, p.z)
+      if (p.span || p.rise || t === null || !v || Math.abs(p.gl - t) > WALL_REACH_M || p.y - v.railY < WALL_RISE_M) continue
+      if (v.cover) { p.toe = Math.max(p.toe, DECK_TOE_M); continue }
       const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
       const edge = (f: number) => ({ x: p.x + ((b.z - a.z) / l) * f * WALL_EDGE_M, z: p.z - ((b.x - a.x) / l) * f * WALL_EDGE_M })
       const f = ([1, -1] as const).reduce((m, n) => { const off = (q: { x: number; z: number }) => Math.abs(placer.track(q.x, q.z)[1] - t); return off(edge(n)) < off(edge(m)) ? n : m }), q = edge(f)
       const [ga, gl] = placer.track(q.x, q.z)
-      if (p.y - placer.ground(q.x, q.z).low < WALL_GROUND_M || gameTracks(ga).some((m) => Math.abs(gl - m) < WALL_LINE_M)) return
+      if (p.y - placer.ground(q.x, q.z).low < WALL_GROUND_M || gameTracks(ga).some((m) => Math.abs(gl - m) < WALL_LINE_M)) continue
       p.wall = f
       p.toe = Math.max(p.toe, DECK_TOE_M)
-    })
+    }
   }
 
   // Under a surveyed span the ground samples can plunge into the cut between
@@ -1006,6 +1032,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     for (const pc of pieces) {
       const pts = pc.run!
       if (spanBed.has(pc.way) || pts.length < 3) continue
+      yield
       const under = (p: KitTrackPoint) => spans.find(q => q.y - p.y > UNDER_SPAN_BED_GAP_M && Math.hypot(p.x - q.x, p.z - q.z) < KIT_TRACK_STEP_M)
       for (let k = 1; k < pts.length - 1; k++) {
         const deck = under(pts[k])
@@ -1054,6 +1081,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   }
   const mouthRise = (e: KitTrackEndPoint) => Math.max(...MOUTH_LOOK_M.map((m) => placer.ground(e.x + e.dx * m, e.z + e.dz * m).high)) - e.y
   for (const pc of pieces) {
+    yield
     const pts = pc.run!
     const ends = pc.ends
     const total = pts[pts.length - 1].along

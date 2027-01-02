@@ -41,6 +41,7 @@ import {
   buildSurfacePads,
   groundClasses,
   railYardAt,
+  railYardSteps,
   emitBufferStops,
   kitTrackInput,
   pieceGeometry,
@@ -52,8 +53,8 @@ import {
   type StreetProps,
   type RooftopProps,
   newRooftopProps,
-  extractBakedFlatRoofProps,
-  extractParkingLotCars,
+  bakedRoofPropSteps,
+  parkingLotCarSteps,
   buildTrackside,
   buildWater,
   collectStreetTrees,
@@ -106,7 +107,7 @@ import {
   lampFurniture,
   streetPropColourHex
 } from './streetPropGeometry'
-import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
+import { PANORAMA_WIDTH, paintStationPanorama, panoramaShapeSteps } from './StationPanorama'
 import { evaluateElevation, evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { legLakeOverStop, legScapeCover, legScapeShare, legScapeStopS } from '../legScape'
 import { secondTrackAt, type LinePoints } from '../secondTrack'
@@ -117,11 +118,11 @@ import { MEASURED_KIT_RELEASE_M, STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
-import { liveMs, LOADING_SLICE_MS } from '../../core/slicedWork'
+import { finishSteps, liveMs, LOADING_SLICE_MS, type Steps } from '../../core/slicedWork'
 import { stationSourceMapping } from './kitSourceMapping'
 import { setStationTerrainSourceMapping } from './kitSourceCoordinates'
 import { yardGrassOf } from './yardGrass'
-import { OVERPASS_RAY_LENGTH_Y, OVERPASS_RAY_START_OFFSET_Y, getOverpassSpatialGrid, type OverpassSpatialGrid } from './overpassGrid'
+import { OVERPASS_RAY_LENGTH_Y, OVERPASS_RAY_START_OFFSET_Y, overpassGridSteps, type OverpassSpatialGrid } from './overpassGrid'
 
 type Node = any
 
@@ -141,6 +142,7 @@ function getKitGltfParser() {
 }
 
 export const BUILD_BUDGET_MS = 3
+const KIT_LEAST_MS = 0.5
 export const JUMP_CURTAIN_BUILD_BUDGET_MS = LOADING_SLICE_MS
 export const BOOT_BUILD_BUDGET_MS = LOADING_SLICE_MS
 const REVEAL_SECONDS = 2.5
@@ -381,7 +383,9 @@ const PATH_COARSE_STRIDE = 8
  * kit reach (inbound, and for a terminus the departure line past the throat) whatever the train's position,
  * unlike the terrain cache, which only covers a window around the train.
  */
-export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M, branches: 'both' | 'inbound' = 'both'): (x: number, z: number) => { s: number; left: number; distance:number; otherS?: number } {
+export const kitGamePath = (...on: Parameters<typeof kitGamePathSteps>) => finishSteps(kitGamePathSteps(...on))
+
+function* kitGamePathSteps(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M, branches: 'both' | 'inbound' = 'both'): Steps<(x: number, z: number) => { s: number; left: number; distance:number; otherS?: number }> {
   const foldAlong = reversalFoldAlong(stopS)
   const ranges: [number, number][] = Number.isFinite(foldAlong)
     ? [[stopS - PATH_REACH_M, stopS + foldAlong], ...(branches === 'both' ? [[stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + departureM] as [number, number]] : [])]
@@ -389,6 +393,7 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
   const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
   for (const [s0, s1] of ranges) {
     for (let s = s0; s <= s1 + 1e-6; s += PATH_STEP_M) {
+      if (xs.length % 64 === 63) yield
       const p = spline.sampleLocal(s).worldPos
       xs.push(p.x - anchor.x)
       zs.push(p.z - anchor.z)
@@ -476,10 +481,12 @@ const SURVEYED_CELL_INDEX_M = 48
 const SURVEYED_END_M = 400
 
 /** Nearest point of the surveyed line within 48 m, by the distances of its measured ground. */
-function departureIndex(spline: StationSplineLike, startS: number, anchor: THREE.Vector3, side: Trackside, reversal: boolean): (x: number, z: number) => { past: number; left: number; railY: number } | null {
+function* departureIndex(spline: StationSplineLike, startS: number, anchor: THREE.Vector3, side: Trackside, reversal: boolean): Steps<(x: number, z: number) => { past: number; left: number; railY: number } | null> {
   const cells = new Map<string, { x: number; z: number; lx: number; lz: number; y: number; past: number }[]>()
+  let rows = 0
   for (let past = side.startM; past <= side.startM + (side.rows - 1) * side.stepM; past += SURVEYED_ROW_M) {
     if (reversal && past < TERMINUS_STUB_M) continue
+    if (++rows % 32 === 0) yield
     const p = spline.sampleLocal(startS + past), row = { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y, past }
     const key = `${Math.floor(row.x / SURVEYED_CELL_INDEX_M)},${Math.floor(row.z / SURVEYED_CELL_INDEX_M)}`
     const list = cells.get(key)
@@ -503,7 +510,9 @@ function departureIndex(spline: StationSplineLike, startS: number, anchor: THREE
 const SURVEYED_CELL_M = 75
 
 /** Placer for a kit anchored at the stop's world position (geometry is built relative to it). */
-export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
+export const makePlacer = (...on: Parameters<typeof placerSteps>): KitPlacer => finishSteps(placerSteps(...on))
+
+function* placerSteps(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): Steps<KitPlacer> {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
   const foldAlong = reversalFoldAlong(stopS)
@@ -512,10 +521,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const terrain = stationKitTerrain(stationId), sourceYard = stationId === 'quebec-city'
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const side = terrain?.trackside, surveyedM = side ? side.startM + (side.rows - 1) * side.stepM : 0
-  const nearestPath = kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM), sourceYard ? 'inbound' : 'both')
+  const nearestPath = yield* kitGamePathSteps(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM), sourceYard ? 'inbound' : 'both')
   // Source rail offsets and switch nodes stay in the inbound survey frame.
   // Steel and sleepers must also be visible from the departing train.
-  const sightLine = sourceYard ? kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM)) : null
+  const sightLine = sourceYard ? yield* kitGamePathSteps(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM)) : null
   let pathX=NaN,pathZ=NaN,pathValue:ReturnType<typeof nearestPath>
   const path=(x:number,z:number)=>{
     if(x!==pathX||z!==pathZ) {pathX=x;pathZ=z;pathValue=nearestPath(x,z)}
@@ -584,7 +593,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   }
   const corners: ({ x: number; z: number; y: ReturnType<KitPlacer['ground']> } | undefined)[] = new Array(4096)
   let cornersVersion = stationKitTerrainVersion()
-  const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
+  const surveyedRow = side ? yield* departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
   const placer: KitPlacer = {
     stationId,
     fx,
@@ -990,6 +999,7 @@ export class StationSurroundingsSystem {
     // The cover waits for all of it: first the stations, then the houses of the line, in one budget.
     const covered = this.booting || this.isCurtainActive()
     const townMs = this.held || (covered && [...this.kits.values()].some((k) => k.state === 'building')) ? 0 : this.getBuildBudgetMs()
+    const t0 = performance.now()
     this.towns.update(trainS, dt, townMs)
     this.northTowns.update(trainS, dt, covered && this.towns.pending ? 0 : townMs)
 
@@ -1001,8 +1011,8 @@ export class StationSurroundingsSystem {
     }
 
     const ordered = this.orderedKits(trainS)
-    // Share ONE per-frame build budget across all building kits, nearest kit first.
-    let remainingMs = this.held ? 0 : this.getBuildBudgetMs()
+    // One budget for the towns of the line and all building kits, nearest kit first. A kit always gets a step.
+    let remainingMs = this.held ? 0 : Math.max(KIT_LEAST_MS, this.getBuildBudgetMs() - (covered ? 0 : performance.now() - t0))
     for (const k of ordered) {
       if (k.state === 'building' && k.job && remainingMs > 0) {
         remainingMs -= this.stepBuild(k, remainingMs)
@@ -1661,7 +1671,7 @@ export class StationSurroundingsSystem {
   private *buildJob(kit: ActiveKit): Generator<boolean | void, void, void> {
     const data = kit.data!
     const baked = new Set(data.bakedRings ?? [])
-    const placer = makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)
+    const placer = yield* placerSteps(this.spline, this.surface, kit.stopS, kit.anchor)
     const ex = stationExclusion(kit.id, kit.stopS, this.spline)
     // The worker lays the tracks while the rest of the kit is built.
     const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }, joins = new LineJoins()
@@ -1678,7 +1688,7 @@ export class StationSurroundingsSystem {
     } else {
       for (const m of kit.ringMeshes.A) {
         const mat = m.parent === kit.bakedRoot ? kit.bakedRoot.matrix.clone().multiply(m.matrix) : m.matrix
-        extractBakedFlatRoofProps(m, mat, placer, kit.country, rooftops)
+        yield* bakedRoofPropSteps(m, mat, placer, kit.country, rooftops)
       }
     }
     if (kit.id === 'new-york-penn' && baked.has('A')) accs.A.push(yield* pennWestGallery(placer))
@@ -1832,8 +1842,9 @@ export class StationSurroundingsSystem {
       add('roads', pieceGeometry(rails), this.mats.road, `rails3d_${i}`, KIT_RAIL_3D_CULL_M)
       yield
     }
-    this.addParkingLotCars(kit, data, graph, placer, ex)
+    yield* this.addParkingLotCars(kit, data, graph, placer, ex)
     yield
+    yield* this.overpassSteps(kit)
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
   }
 
@@ -1893,7 +1904,7 @@ export class StationSurroundingsSystem {
     const extraBesideRuns = kit.id === 'boston-south'
       ? terminalTracks.map((path) => path.map(([x, , z]) => ({ x: placer.fx * z + placer.lx * x, z: placer.fz * z + placer.lz * x })))
       : undefined
-    const overpassHit = this.registerOverpasses(kit)
+    const overpassHit = yield* this.overpassSteps(kit)
     yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns, overpassHit ? (x, z, y) => overpassHit(kit.anchor.x + x, kit.anchor.z + z, kit.anchor.y + y) : undefined, hasOverheadLine(kit.stopS))
     setYardGantries(kit.key, portals)
     setBesideTracks(kit.key, beside)
@@ -1993,25 +2004,26 @@ export class StationSurroundingsSystem {
     if (this.booting || this.isCurtainActive()) kit.reveal = 1
     this.syncKitReveal(kit)
     this.bindTrains(kit)
-    this.registerOverpasses(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
     this.applyRingVisibility(kit)
   }
 
-  private registerOverpasses(kit: ActiveKit): ((wx: number, wz: number, railY: number) => boolean) | null {
-    const prevPos = kit.group.position.clone()
-    kit.group.position.set(0, 0, 0)
-    kit.group.updateMatrixWorld(true)
+  private *overpassSteps(kit: ActiveKit): Steps<((wx: number, wz: number, railY: number) => boolean) | null> {
     const grids: OverpassSpatialGrid[] = []
     for (const m of kit.ringMeshes.roads) {
       if (m instanceof THREE.InstancedMesh || m.material !== this.mats.road) continue
-      const grid = getOverpassSpatialGrid(m)
-      if (grid.triangleCount > 0) grids.push(grid)
+      const prevPos = kit.group.position.clone()
+      kit.group.position.set(0, 0, 0)
+      m.updateWorldMatrix(true, false)
+      const steps = overpassGridSteps(m)
+      let step = steps.next()
+      kit.group.position.copy(prevPos)
+      m.updateWorldMatrix(true, false)
+      for (; !step.done; step = steps.next()) yield
+      if (step.value.triangleCount > 0) grids.push(step.value)
     }
-    kit.group.position.copy(prevPos)
-    kit.group.updateMatrixWorld(true)
     if (grids.length === 0) return null
     const anchorX = kit.anchor.x, anchorY = kit.anchor.y, anchorZ = kit.anchor.z
     const hitFn = (wx: number, wz: number, railY: number): boolean => {
@@ -2210,7 +2222,7 @@ export class StationSurroundingsSystem {
     }
   }
 
-  private addParkingLotCars(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
+  private *addParkingLotCars(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): Steps {
     kit.group.updateMatrixWorld(true)
     const invGroup = kit.group.matrixWorld.clone().invert()
     const toGroup = (obj: THREE.Object3D) => invGroup.clone().multiply(obj.matrixWorld)
@@ -2253,14 +2265,15 @@ export class StationSurroundingsSystem {
     const railPolylines = graph.runs.map((run) => run.pts.map(({ x, z }) => [x, z] as const))
     const o = this.spline.originOffset
     const wrap = (x: number) => ((x % WORLD_ANCHOR_PERIOD_M) + WORLD_ANCHOR_PERIOD_M) % WORLD_ANCHOR_PERIOD_M
-    const lot = extractParkingLotCars({
+    const railYard = yield* railYardSteps(data, placer)
+    const lot = yield* parkingLotCarSteps({
       roadMeshes,
       buildingMeshes,
       ringBPlacements: kit.placements.filter((pl) => pl.ring === 'B'),
       waters: kit.waters,
       existingPropPositions,
       railPolylines,
-      railYard: railYardAt(data, placer),
+      railYard,
       placer,
       ex,
       worldAnchorBaseX: kit.anchor.x - o.x + wrap(o.x),
@@ -2577,7 +2590,7 @@ export class StationSurroundingsSystem {
     const smp = this.spline.sampleLocal(kit.stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const dem = stationKitTerrain(kit.id)
-    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg }, dem)
+    const shapes = yield* panoramaShapeSteps(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg }, dem)
     const h = shapes.height
     const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, h) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: h }) : null)
     const albedo = make()

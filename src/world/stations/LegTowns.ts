@@ -13,7 +13,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoadSteps, layStreetSteps, buildTownRoadJunctionsSteps, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayoutSteps, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoadSteps, layStreetSteps, buildTownRoadJunctionsSteps, decodeRoads, roadFenceSteps, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayoutSteps, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
@@ -1366,7 +1366,7 @@ export class LegTowns {
     yield
     setRoadClearance(
       `${this.roadClearancePrefix}${k}`,
-      extractRoadFenceSegments(tileRoads, from, world, ground, layout)
+      yield* roadFenceSteps(tileRoads, from, world, ground, layout)
     )
     yield
     yield* buildTownRoadJunctionsSteps(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
