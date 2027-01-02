@@ -56,6 +56,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'SBB CFF FFS / ÖBB',
     country: 'Switzerland',
     carCount: 16,
+    designTopSpeedKmh: 250,
     exteriorLivery: {
       bodyHex: '#eef2f6',
       accentStripeHex: '#df001b',
@@ -80,6 +81,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'China Railway',
     country: 'China',
     carCount: 16,
+    designTopSpeedKmh: 250,
     exteriorLivery: {
       bodyHex: '#f3f5f7', accentStripeHex: '#185389', windowBandHex: '#19212b',
       roofHex: '#b8bdc3', bodyMetalness: .12
@@ -98,6 +100,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'JR West / JR Central',
     country: 'Japan',
     carCount: 7,
+    designTopSpeedKmh: 130,
     exteriorLivery: {
       bodyHex: '#edd8b7', accentStripeHex: '#a62346', windowBandHex: '#292527',
       roofHex: '#686360', bodyMetalness: .04
@@ -116,6 +119,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'SNCF / SBB',
     country: 'France',
     carCount: 10,
+    designTopSpeedKmh: 320,
     exteriorLivery: {
       bodyHex: '#a9aeb4',
       accentStripeHex: '#cf1f35',
@@ -141,6 +145,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'Amtrak',
     country: 'USA',
     carCount: 8,
+    designTopSpeedKmh: 266,
     exteriorLivery: {
       bodyHex: '#a2a9b0',
       accentStripeHex: '#1f4f9e',
@@ -166,6 +171,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'China Railway',
     country: 'China',
     carCount: 9,
+    designTopSpeedKmh: 200,
     exteriorLivery: {
       bodyHex: '#eef1f3',
       accentStripeHex: '#0fa9cf',
@@ -190,6 +196,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'Amtrak',
     country: 'USA',
     carCount: 11,
+    designTopSpeedKmh: 300,
     exteriorLivery: {
       bodyHex: '#e9ecef',
       accentStripeHex: '#1b5f9e',
@@ -213,6 +220,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'SNCF Voyageurs',
     country: 'France',
     carCount: 9,
+    designTopSpeedKmh: 320,
     exteriorLivery: {
       bodyHex: '#eceef0',
       accentStripeHex: '#a31540',
@@ -247,6 +255,10 @@ export const TRAIN_MODEL_LIST: readonly TrainModelSpec[] = [
 
 export function getTrainModelSpec(id: FleetModelId): TrainModelSpec {
   return TRAIN_MODEL_REGISTRY[id]
+}
+
+export function getTrainDesignTopSpeedKmh(id: FleetModelId): number {
+  return (TRAIN_MODEL_REGISTRY[id] ?? TRAIN_MODEL_REGISTRY[DEFAULT_PLAYER_TRAIN_ID]).designTopSpeedKmh
 }
 
 export function getPlayerFlagshipSpec(): TrainModelSpec {

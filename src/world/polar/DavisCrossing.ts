@@ -4,8 +4,8 @@ import type { WorldSpline } from '../WorldSpline'
 import { DOUBLE_TRACK_CENTER_LAT_M } from '../GlobalRailNetwork'
 import { borderM, davisMetres, greenlandStop, lengthM } from './davisRoute'
 import {
-  EAST_DECK, HALF_BORE, ISLAND, ISLAND_SCALE, MARINE_RAIL, RINGS_PER_SIDE,
-  STATION_CENTRE, WEST_DECK
+  EAST_DECK, ISLAND, ISLAND_SCALE, MARINE_RAIL,
+  STATION_CENTRE, WEST_DECK, davisHalfBore, davisRings
 } from './davisDesign'
 
 const parts = {
@@ -61,7 +61,9 @@ export function crossingMatrices(line: Sample, start: number, at: number) {
   }
   if (stop) return out
   for (const side of [-1, 1]) {
-    const joint = borderM + side * HALF_BORE
+    const halfBore = davisHalfBore(side)
+    const rings = davisRings(side)
+    const joint = borderM + side * halfBore
     const tip = joint + side * ISLAND
     const a = side < 0 ? WEST_DECK : tip
     const b = side < 0 ? tip : lengthM + EAST_DECK
@@ -81,7 +83,7 @@ export function crossingMatrices(line: Sample, start: number, at: number) {
     }
     if (Math.abs(at - joint) < 1800) put('collar', fit(joint - 0.5, joint + 0.5, 1, 0.58))
     const d = side * (at - borderM)
-    for (let i = Math.max(0, Math.floor((d - 520) / 6)); i < RINGS_PER_SIDE && 6 * i < d + 520; i++) {
+    for (let i = Math.max(0, Math.floor((d - 520) / 6)); i < rings && 6 * i < d + 520; i++) {
       const m = borderM + side * (15 + 6 * i)
       put(side < 0 ? 'maple' : 'sun', fit(m - 3, m + 3, 6, 0.58))
     }

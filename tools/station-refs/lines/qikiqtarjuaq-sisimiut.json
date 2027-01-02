@@ -23,8 +23,8 @@
   "profile": {
     "path": "Qikiqtarjuaq to Sisimiut via Davis Strait (proposed)",
     "reachM": 464647,
-    "tunnels": [[265300,286672]],
-    "bridges": [[68,264040],[287932,464157]],
+    "tunnels": [[11260,453385]],
+    "bridges": [[68,10000],[454645,464157]],
     "lazy": true,
     "sharedM": 0,
     "partM": 0,

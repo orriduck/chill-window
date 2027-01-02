@@ -1,6 +1,6 @@
 import { DavisCrossing } from './polar/DavisCrossing'
 import { borderM, davisMetres, davisTundra, lengthM as davisLength } from './polar/davisRoute'
-import { HALF_BORE, VAULT } from './polar/davisDesign'
+import { VAULT, davisHalfBore } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
 import { highView } from '../atmosphere/castFromAbove'
@@ -1368,8 +1368,8 @@ export class WorldStreamer {
 
   /** Clip the open sheet inside the two armoured trenches without changing the shared water shader. */
   private updateTrench(s: number, m: number): void {
-    const side = Math.sign(m - borderM)
-    const mouth = borderM + side * HALF_BORE
+    const side = m < borderM ? -1 : 1
+    const mouth = borderM + side * davisHalfBore(side)
     const portal = mouth + side * VAULT
     if (Math.abs(m - portal) > 4000) {
       if (this.openWater) this.waterMesh.material = this.openWater

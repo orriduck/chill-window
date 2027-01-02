@@ -5,6 +5,7 @@ import {
   countryAtS as networkCountryAtS,
   getLegAtDistance
 } from './GlobalRailNetwork'
+import { DAVIS_BORDER } from './polar/davisDesign'
 
 export type BorderCrossingStyle =
   | 'forest-slash'
@@ -134,6 +135,10 @@ const BORDER_PAIR_OVERRIDES: Readonly<Record<string, BorderPairOverride>> = {
   'london-st-pancras->calais-frethun': {
     id: 'uk-fr-channel-tunnel',
     style: 'subsea-tunnel'
+  },
+  'qikiqtarjuaq->sisimiut': {
+    style: 'subsea-tunnel',
+    borderLocalS: DAVIS_BORDER
   }
 }
 

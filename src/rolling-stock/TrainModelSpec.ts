@@ -58,6 +58,8 @@ export interface TrainModelSpec {
   operator: string
   country: string
   carCount: number
+  /** Manufacturer design maximum speed (km/h), targeted inside dedicated subsea tunnels. */
+  designTopSpeedKmh: number
   exteriorLivery: ExteriorLiveryPalette
   interiorPalette: InteriorPaletteSpec
   articulatedJacobs: boolean
