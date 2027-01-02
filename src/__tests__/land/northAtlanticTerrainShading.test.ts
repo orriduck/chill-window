@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { WorldSpline } from '../../world/WorldSpline'
 import { WorldStreamer } from '../../world/WorldStreamer'
-import { northAtlanticBiomeWeights } from '../../world/northAtlanticTerrainShading'
+import { northAtlanticBiomeWeights, ukScottishMoorlandWeight } from '../../world/northAtlanticTerrainShading'
 import { TUNNELS as REYKJAVIK_HOFN_TUNNELS } from '../../generated/lines/reykjavik-hofn/profile'
 
 describe('North Atlantic & UK first-landing polish invariants', () => {
@@ -34,6 +34,16 @@ describe('North Atlantic & UK first-landing polish invariants', () => {
       'zurich-hb'
     ]) {
       expect(northAtlanticBiomeWeights(id, id, 0)).toEqual({ iceland: 0, moorland: 0 })
+    }
+
+    // UK Scottish moorland branch applies strictly to Lerwick & Thurso without touching Iceland or Faroe
+    expect(ukScottishMoorlandWeight('lerwick', 'lerwick', 0)).toBe(1)
+    expect(ukScottishMoorlandWeight('thurso', 'thurso', 0)).toBe(1)
+    expect(ukScottishMoorlandWeight('lerwick', 'thurso', 0.5)).toBe(1)
+    expect(ukScottishMoorlandWeight('torshavn', 'lerwick', 0)).toBe(0)
+    expect(ukScottishMoorlandWeight('torshavn', 'lerwick', 0.5)).toBe(0.5)
+    for (const id of ['reykjavik', 'hofn', 'torshavn', 'tasiilaq', 'boston-south', 'zurich-hb']) {
+      expect(ukScottishMoorlandWeight(id, id, 0)).toBe(0)
     }
   })
 

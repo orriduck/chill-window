@@ -50,7 +50,7 @@ try {
   doc.createExtension(EXTTextureWebP).setRequired(true)
 
   // Convert the crisp signage/clock atlas to compact embedded WebP so regional budget stays <= 6.00 MB
-  const atlasWebp = await sharp(atlasPng).webp({ quality: 68, effort: 6, smartSubsample: true }).toBuffer()
+  const atlasWebp = await sharp(atlasPng).webp({ quality: 62, effort: 6, smartSubsample: true }).toBuffer()
   for (const tex of doc.getRoot().listTextures()) {
     tex.setMimeType('image/webp').setImage(atlasWebp)
   }

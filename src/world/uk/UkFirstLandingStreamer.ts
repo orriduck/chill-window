@@ -8,7 +8,17 @@ import {
   getStationStopS
 } from '../GlobalRailNetwork'
 import { STATION_CENTRE } from '../polar/davisDesign'
-import { LERWICK_BORDER_ATLAS_SPEC, LERWICK_FLAG_SPECS } from './lerwickBorderSpec'
+import { LERWICK_FLAG_SPECS } from './lerwickBorderSpec'
+
+import type { UkEnvUniforms, UkUpgradeBundle } from './ukRealisticUpgrades'
+
+type UkUpgradesModule = typeof import('./ukRealisticUpgrades')
+
+export interface UkStreamerEnv {
+  daylight: number
+  wetness: number
+  elapsed: number
+}
 
 const REACH_M = 5_000
 const PLACE_M = 2_200
@@ -80,38 +90,6 @@ function paintFlagCanvas(kind: 'faroe-merkid' | 'uk-paired'): THREE.CanvasTextur
   return tex
 }
 
-function paintPlaqueCanvas(replacesPart: 'BorderNames' | 'CustomsGantry'): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null
-  const cell = LERWICK_BORDER_ATLAS_SPEC.cells.find((item) => item.replacesPart === replacesPart)
-  if (!cell) return null
-  const c = document.createElement('canvas')
-  c.width = 1024
-  c.height = 256
-  const ctx = c.getContext('2d')
-  if (!ctx) return null
-  ctx.fillStyle = cell.backgroundHex
-  ctx.fillRect(0, 0, 1024, 256)
-  ctx.fillStyle = cell.accentHex
-  ctx.fillRect(0, 0, 1024, 18)
-  ctx.fillRect(0, 238, 1024, 18)
-  ctx.strokeStyle = cell.borderHex
-  ctx.lineWidth = 6
-  ctx.strokeRect(10, 26, 1004, 204)
-  ctx.fillStyle = cell.textHex
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = '700 44px "Helvetica Neue", Helvetica, Arial, sans-serif'
-  ctx.fillText(cell.primaryText, 512, 106, 960)
-  ctx.font = '600 24px "Helvetica Neue", Helvetica, Arial, sans-serif'
-  ctx.fillStyle = '#D8E4F0'
-  ctx.fillText(cell.secondaryText, 512, 172, 960)
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.flipY = false
-  tex.needsUpdate = true
-  return tex
-}
-
 const url = (key: ModelKey) => ASSET_MANIFEST[key].url
 
 /**
@@ -128,12 +106,31 @@ export class UkFirstLandingStreamer {
   private readonly ownedMaterials: THREE.Material[] = []
   private lerwickNode: THREE.Group | null = null
   private thursoNode: THREE.Group | null = null
+  private upgradesMod: UkUpgradesModule | null = null
+  private upgradesLoading = false
+  private envUniforms: UkEnvUniforms | null = null
+  private lerwickBundle: UkUpgradeBundle | null = null
+  private thursoBundle: UkUpgradeBundle | null = null
   private rebase = -1
   private lastS = NaN
   private readonly origin = new THREE.Vector3()
+  private readonly thursoWorldPos = new THREE.Vector3()
 
   constructor(private readonly assets: AssetRegistry) {
     this.group.name = 'UkFirstLanding'
+  }
+
+  private ensureUpgradesModule(): void {
+    if (this.upgradesMod || this.upgradesLoading) return
+    this.upgradesLoading = true
+    void import('./ukRealisticUpgrades').then((mod) => {
+      this.upgradesMod = mod
+      this.envUniforms = mod.createUkEnvUniforms()
+      this.lastS = NaN
+    }).catch((err) => {
+      this.upgradesLoading = false
+      console.warn('UK realistic upgrades unavailable', err)
+    })
   }
 
   private request(key: ModelKey): void {
@@ -157,16 +154,14 @@ export class UkFirstLandingStreamer {
 
   private buildLerwick(): THREE.Group | null {
     const cpTemplate = this.assets.getRegionTemplate(url('polar-checkpoint'))
-    if (!cpTemplate) return null
+    if (!cpTemplate || !this.upgradesMod || !this.envUniforms) return null
     const root = new THREE.Group()
     root.name = 'LerwickCustomsCheckpoint'
     const cp = cpTemplate.clone(true)
 
     const foTex = paintFlagCanvas('faroe-merkid')
     const ukTex = paintFlagCanvas('uk-paired')
-    const namesTex = paintPlaqueCanvas('BorderNames')
-    const gantryTex = paintPlaqueCanvas('CustomsGantry')
-    for (const t of [foTex, ukTex, namesTex, gantryTex]) {
+    for (const t of [foTex, ukTex]) {
       if (t) this.ownedTextures.push(t)
     }
 
@@ -187,9 +182,7 @@ export class UkFirstLandingStreamer {
 
     const swaps: Record<string, THREE.MeshStandardNodeMaterial | null> = {
       CanadaFlag: makeOverlayMat(foTex, 0.36),
-      GreenlandFlag: makeOverlayMat(ukTex, 0.36),
-      BorderNames: makeOverlayMat(namesTex, 0.42),
-      CustomsGantry: makeOverlayMat(gantryTex, 0.44)
+      GreenlandFlag: makeOverlayMat(ukTex, 0.36)
     }
 
     cp.traverse((obj) => {
@@ -199,6 +192,10 @@ export class UkFirstLandingStreamer {
       if (swap) obj.material = swap
     })
     root.add(cp)
+
+    this.lerwickBundle?.dispose()
+    this.lerwickBundle = this.upgradesMod.upgradeLerwickCheckpoint(cp, this.envUniforms)
+    root.add(this.lerwickBundle.group)
 
     const perimTemplate = this.assets.getRegionTemplate(url('polar-perimeter'))
     if (perimTemplate) {
@@ -217,7 +214,7 @@ export class UkFirstLandingStreamer {
 
   private buildThurso(): THREE.Group | null {
     const heroTemplate = this.assets.getRegionTemplate(url('thurso-station-hero'))
-    if (!heroTemplate) return null
+    if (!heroTemplate || !this.upgradesMod || !this.envUniforms) return null
     const root = new THREE.Group()
     root.name = 'ThursoGroundHero'
     const hero = heroTemplate.clone(true)
@@ -226,12 +223,16 @@ export class UkFirstLandingStreamer {
       obj.receiveShadow = true
       obj.castShadow = true
     })
+    this.thursoBundle?.dispose()
+    this.thursoBundle = this.upgradesMod.buildThursoSurroundingsUpgrade(this.envUniforms)
+    this.upgradesMod.upgradeThursoHeroMaterials(hero, this.envUniforms, this.thursoBundle)
     root.add(hero)
+    root.add(this.thursoBundle.group)
     this.group.add(root)
     return root
   }
 
-  update(line: WorldSpline, s: number): void {
+  update(line: WorldSpline, s: number, env?: UkStreamerEnv): void {
     const dLerwick = wrapDelta(s, this.lerwickStopS)
     const dThurso = wrapDelta(s, this.thursoStopS)
     const nearLerwick = Math.abs(dLerwick) <= REACH_M
@@ -242,12 +243,32 @@ export class UkFirstLandingStreamer {
       return
     }
 
+    this.ensureUpgradesModule()
+    if (this.envUniforms && env) {
+      this.envUniforms.uDaylight.value = env.daylight
+      this.envUniforms.uWetness.value = env.wetness
+      this.envUniforms.uClock.value = env.elapsed
+    }
+
     if (nearLerwick) {
       this.request('polar-checkpoint')
       this.request('polar-perimeter')
     }
     if (nearThurso) {
       this.request('thurso-station-hero')
+    }
+
+    // Keep town slate roofs diversified & blocky foreground kit cars suppressed at Thurso
+    if (this.upgradesMod && this.group.parent) {
+      const rootScene = this.group.parent
+      if (Math.abs(dLerwick) <= PLACE_M) {
+        this.upgradesMod.enhanceUkStationKitInScene(rootScene, 'lerwick')
+      }
+      if (Math.abs(dThurso) <= PLACE_M && this.thursoNode) {
+        this.thursoNode.updateMatrixWorld(true)
+        this.thursoWorldPos.setFromMatrixPosition(this.thursoNode.matrixWorld)
+        this.upgradesMod.enhanceUkStationKitInScene(rootScene, 'thurso', this.thursoWorldPos)
+      }
     }
 
     this.group.position.subVectors(this.origin, line.originOffset)
@@ -298,6 +319,10 @@ export class UkFirstLandingStreamer {
     this.group.clear()
     this.lerwickNode = null
     this.thursoNode = null
+    this.lerwickBundle?.dispose()
+    this.lerwickBundle = null
+    this.thursoBundle?.dispose()
+    this.thursoBundle = null
     for (const m of this.ownedMaterials) m.dispose()
     this.ownedMaterials.length = 0
     for (const t of this.ownedTextures) t.dispose()

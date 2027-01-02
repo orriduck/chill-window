@@ -177,7 +177,8 @@ import {
 import {
   buildNorthAtlanticTerrainColor,
   buildNorthAtlanticTerrainRoughness,
-  northAtlanticBiomeWeights
+  northAtlanticBiomeWeights,
+  ukScottishMoorlandWeight
 } from './northAtlanticTerrainShading'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -527,6 +528,7 @@ export class WorldStreamer {
   private readonly uTundra = uniform(0)
   private readonly uIcelandVolcanic = uniform(0)
   private readonly uAtlanticMoorland = uniform(0)
+  private readonly uUkMoorland = uniform(0)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
@@ -1075,7 +1077,7 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
     // Shared once-per-fragment Arctic geological & sastrugi cache (reused across color, normal & roughness!)
     const arcticWShared = this.uDavisTundra.max(this.uTundra).clamp(0.0, 1.0)
-    const northAtlanticWShared = this.uIcelandVolcanic.add(this.uAtlanticMoorland).clamp(0.0, 1.0)
+    const northAtlanticWShared = this.uIcelandVolcanic.add(this.uAtlanticMoorland).max(this.uUkMoorland).clamp(0.0, 1.0)
     const arcticCache = createArcticSharedCache({
       slope,
       worldY,
@@ -1312,6 +1314,7 @@ export class WorldStreamer {
       const naSurface = buildNorthAtlanticTerrainColor({
         uIcelandVolcanic: this.uIcelandVolcanic,
         uAtlanticMoorland: this.uAtlanticMoorland,
+        uUkMoorland: this.uUkMoorland,
         slope,
         worldY,
         camDist,
@@ -1494,6 +1497,7 @@ export class WorldStreamer {
       const naRough = buildNorthAtlanticTerrainRoughness({
         uIcelandVolcanic: this.uIcelandVolcanic,
         uAtlanticMoorland: this.uAtlanticMoorland,
+        uUkMoorland: this.uUkMoorland,
         slope,
         worldY,
         detailN: detailNoise,
@@ -2122,6 +2126,7 @@ export class WorldStreamer {
     const naWeights = northAtlanticBiomeWeights(biomeNow.primary.stationId, biomeNow.secondary.stationId, biomeNow.blend)
     this.uIcelandVolcanic.value = naWeights.iceland
     this.uAtlanticMoorland.value = naWeights.moorland
+    this.uUkMoorland.value = ukScottishMoorlandWeight(biomeNow.primary.stationId, biomeNow.secondary.stationId, biomeNow.blend)
     // Seasonally modulate sea/river ice from live temperature so summer Arctic waterways
     // (Koksoak, Ungava Bay, Hudson Strait, Baffin fjords) render as open pelagic water
     // instead of static ice camo, while freezing naturally in winter.
@@ -2134,7 +2139,11 @@ export class WorldStreamer {
     this.regionAssets?.update(trainS)
     this.davis?.update(this.spline, trainS)
     this.updateNorthAtlanticStations(trainS, atmosphereInfo.daylightFactor)
-    this.ukLanding?.update(this.spline, trainS)
+    this.ukLanding?.update(this.spline, trainS, {
+      daylight: atmosphereInfo.daylightFactor,
+      wetness: liveWetness,
+      elapsed
+    })
     if (this.assets && this.regionAssets && (!Number.isFinite(this.lastRegionModelCheckS) || Math.abs(trainS - this.lastRegionModelCheckS) >= 500)) {
       this.lastRegionModelCheckS = trainS
       for (const regionId of this.regionAssets.getStats().wantedRegions) {

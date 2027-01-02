@@ -116,10 +116,24 @@ class MeshBucket:
             f = self.bm.faces.new(verts)
         except ValueError:
             return None
+        auto_uvs = uvs
+        if auto_uvs is None and len(pts_gltf) >= 3:
+            p0, p1, p2 = pts_gltf[0], pts_gltf[1], pts_gltf[2]
+            ax, ay, az = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+            bx, by, bz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+            nx = abs(ay * bz - az * by)
+            ny = abs(az * bx - ax * bz)
+            nz = abs(ax * by - ay * bx)
+            if ny >= nx and ny >= nz:
+                auto_uvs = [(p[0], p[2]) for p in pts_gltf]
+            elif nx >= nz:
+                auto_uvs = [(p[2], p[1]) for p in pts_gltf]
+            else:
+                auto_uvs = [(p[0], p[1]) for p in pts_gltf]
         for i, loop in enumerate(f.loops):
             loop[self.col_layer] = color
-            if uvs is not None:
-                loop[self.uv_layer].uv = uvs[i]
+            if auto_uvs is not None:
+                loop[self.uv_layer].uv = auto_uvs[i]
         return f
 
     def quad(self, p0, p1, p2, p3, color, uvs=None):
@@ -127,8 +141,7 @@ class MeshBucket:
 
     def box(self, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float,
             color: tuple[float, float, float, float], bottom: bool = False):
-        # Outward CCW faces in glTF (+X right, +Y up, +Z forward); Blender swap handles winding cleanly
-        # via recalculate_face_normals? Better: build exact oriented quads per face!
+        # Watertight 6-face closed manifold so bmesh.ops.recalc_face_normals ALWAYS orients every face outward!
         v000 = (x0, y0, z0)
         v100 = (x1, y0, z0)
         v110 = (x1, y1, z0)
@@ -147,13 +160,17 @@ class MeshBucket:
 
     def gable_prism_z(self, x0: float, x1: float, y_eave: float, y_ridge: float,
                       z0: float, z1: float, color_wall, color_gable_end=None):
-        """Triangular gable infill walls running along Z (ridge parallel to Z)."""
+        """Closed 3D triangular gable prism running along Z so outward normals never invert."""
         xm = 0.5 * (x0 + x1)
         c_end = color_gable_end if color_gable_end is not None else color_wall
         # South gable (+Z)
         self.face([(x0, y_eave, z1), (x1, y_eave, z1), (xm, y_ridge, z1)], c_end)
         # North gable (-Z)
         self.face([(x1, y_eave, z0), (x0, y_eave, z0), (xm, y_ridge, z0)], c_end)
+        # Close the prism along bottom and sloped sides so recalc_face_normals sees a solid manifold
+        self.quad((x0, y_eave, z0), (x1, y_eave, z0), (x1, y_eave, z1), (x0, y_eave, z1), color_wall)
+        self.quad((x0, y_eave, z0), (x0, y_eave, z1), (xm, y_ridge, z1), (xm, y_ridge, z0), color_wall)
+        self.quad((x1, y_eave, z1), (x1, y_eave, z0), (xm, y_ridge, z0), (xm, y_ridge, z1), color_wall)
 
     def pitched_roof_z(self, x0: float, x1: float, y_eave: float, y_ridge: float,
                        z0: float, z1: float, overhang_x: float, overhang_z: float,
@@ -182,7 +199,9 @@ class MeshBucket:
         q_bl1 = (xe0 + nx, ye + ny, ze1)
         q_tl0 = (xm + nx, y_ridge + ny, ze0)
         q_tl1 = (xm + nx, y_ridge + ny, ze1)
-        self.quad(q_bl0, q_bl1, q_tl1, q_tl0, color_top)
+        slope_run = math.hypot(xm - xe0, y_ridge - ye)
+        uv_l = [(ze0, 0.0), (ze1, 0.0), (ze1, slope_run), (ze0, slope_run)]
+        self.quad(q_bl0, q_bl1, q_tl1, q_tl0, color_top, uvs=uv_l)
         self.quad(p_bl1, p_bl0, p_tl0, p_tl1, color_edge)
         self.quad(p_bl0, p_bl1, q_bl1, q_bl0, color_edge)
         self.quad(p_bl1, p_tl1, q_tl1, q_bl1, color_edge)
@@ -197,13 +216,18 @@ class MeshBucket:
         q_br1 = (xe1 + rx, ye + ry, ze1)
         q_tr0 = (xm + rx, y_ridge + ry, ze0)
         q_tr1 = (xm + rx, y_ridge + ry, ze1)
-        self.quad(q_tr0, q_tr1, q_br1, q_br0, color_top)
+        uv_r = [(ze0, slope_run), (ze1, slope_run), (ze1, 0.0), (ze0, 0.0)]
+        self.quad(q_tr0, q_tr1, q_br1, q_br0, color_top, uvs=uv_r)
         self.quad(p_tl0, p_br0, p_br1, p_tl1, color_edge)
         self.quad(p_br1, p_br0, q_br0, q_br1, color_edge)
         self.quad(p_tl1, p_br1, q_br1, q_tr1, color_edge)
         self.quad(p_br0, p_tl0, q_tr0, q_br0, color_edge)
-        # Ridge cap bar
-        self.box(xm - 0.14, xm + 0.14, y_ridge + t * 0.65, y_ridge + t * 1.45, ze0, ze1, color_edge, bottom=True)
+        # Beveled Scottish clay/slate ridge tile cap
+        ry0 = y_ridge + t * 0.72
+        ry1 = y_ridge + t * 1.18
+        ry2 = y_ridge + t * 1.62
+        self.box(xm - 0.16, xm + 0.16, ry0, ry1, ze0, ze1, color_edge, bottom=True)
+        self.box(xm - 0.09, xm + 0.09, ry1, ry2, ze0, ze1, color_edge, bottom=False)
 
     def cylinder_y(self, cx: float, cz: float, y0: float, y1: float, r0: float, r1: float,
                    segs: int, color):
@@ -341,14 +365,8 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     C_GRASS = srgb("#3F5432")
 
     def wall_stone(x0, x1, y0, y1, z0, z1, base_hex="#8C877E", courses=1):
-        """Slightly coursed Caithness flagstone wall with subtle horizontal band variation."""
-        if courses <= 1:
-            stone.box(x0, x1, y0, y1, z0, z1, srgb(base_hex, 0.025, rng))
-            return
-        dy = (y1 - y0) / courses
-        for i in range(courses):
-            tone = srgb(base_hex, 0.032, rng)
-            stone.box(x0, x1, y0 + i * dy, y0 + (i + 1) * dy, z0, z1, tone)
+        """Continuous watertight Caithness flagstone wall with closed bottom so normals never invert."""
+        stone.box(x0, x1, y0, y1, z0, z1, srgb(base_hex, 0.012, rng), bottom=True)
 
     def add_quoins(x: float, z: float, y0: float, y1: float, sx: float, sz: float):
         """Alternating dressed sandstone ashlar corner quoins."""
@@ -466,7 +484,7 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     H_EAVE, H_RIDGE = 6.95, 11.15
 
     # Deep foundation plinth plunging below railhead (-1.25 m)
-    stone.box(HX0 - 0.14, HX1 + 0.14, PLINTH_BOT_Y, 0.50, HZ0 - 0.14, HZ1 + 0.14, C_PLINTH)
+    stone.box(HX0 - 0.14, HX1 + 0.14, PLINTH_BOT_Y, 0.50, HZ0 - 0.14, HZ1 + 0.14, C_PLINTH, bottom=True)
     # Main coursed Caithness flagstone body
     wall_stone(HX0, HX1, 0.50, H_EAVE, HZ0, HZ1, "#746F66", courses=9)
     # Moulded sandstone stringcourse between ground & upper floor + eaves cornice
@@ -571,7 +589,7 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     # ════════════════════════════════════════════════════════════════════════
     CZ0, CZ1 = 16.2, 19.6
     CC_EAVE, CC_RIDGE = 5.85, 8.85
-    stone.box(HX0 - 0.12, HX1 + 0.12, PLINTH_BOT_Y, 0.50, CZ0, CZ1 + 0.10, C_PLINTH)
+    stone.box(HX0 - 0.12, HX1 + 0.12, PLINTH_BOT_Y, 0.50, CZ0, CZ1 + 0.10, C_PLINTH, bottom=True)
     wall_stone(HX0, HX1, 0.50, CC_EAVE, CZ0, CZ1, "#746F66", courses=6)
     stone.box(HX0 - 0.14, HX1 + 0.14, CC_EAVE - 0.20, CC_EAVE + 0.04, CZ0, CZ1 + 0.14, C_ASHLAR_TRIM)
     stone.gable_prism_z(HX0, HX1, CC_EAVE - 0.04, CC_RIDGE + 0.22, CZ0, CZ1, srgb("#6F6A62"))
@@ -581,14 +599,24 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     add_window_z(CZ1, 1, 0.0, 2.25, 3.60, 2.40)
     add_window_z(CZ1, 1, -6.4, 2.25, 3.20, 2.40)
     add_window_z(CZ1, 1, 3.4, 2.25, 2.10, 2.40)
-    # Main South Gable THURSO Signboard (facing +Z down Platform 1 & approach)
-    iron.box(-6.90, 1.70, 5.20, 6.68, CZ1 + 0.04, CZ1 + 0.14, C_IRON)
-    signs.sign_quad((-6.80, 5.28, CZ1 + 0.16), (1.60, 5.28, CZ1 + 0.16),
-                    (1.60, 6.60, CZ1 + 0.16), (-6.80, 6.60, CZ1 + 0.16), 0, 0, 1024, 160)
+    # Main South Gable THURSO Signboard (facing +Z down Platform 1 & approach, shifted clear of wing roofline)
+    iron.box(-6.10, 2.30, 5.26, 6.72, CZ1 + 0.04, CZ1 + 0.14, C_IRON)
+    signs.sign_quad((-6.00, 5.34, CZ1 + 0.16), (2.20, 5.34, CZ1 + 0.16),
+                    (2.20, 6.64, CZ1 + 0.16), (-6.00, 6.64, CZ1 + 0.16), 0, 0, 1024, 160)
+    # Crisp cast-iron overhead trough light bar illuminating THURSO signboard at twilight
+    iron.box(-6.12, 2.32, 6.76, 6.88, CZ1 + 0.06, CZ1 + 0.44, C_IRON)
+    for bx in (-5.6, -2.0, 1.8):
+        iron.box(bx - 0.04, bx + 0.04, 6.70, 6.80, CZ1 + 0.04, CZ1 + 0.36, C_IRON)
+    glow.quad((-5.96, 6.75, CZ1 + 0.40), (2.16, 6.75, CZ1 + 0.40),
+              (2.16, 6.75, CZ1 + 0.16), (-5.96, 6.75, CZ1 + 0.16), C_WARM)
     # Victorian Station Clock centered in the south gable above the fascia!
-    iron.cylinder_z(-2.6, 7.62, CZ1 + 0.02, CZ1 + 0.22, 0.88, 20, C_IRON)
-    signs.sign_quad((-3.38, 6.84, CZ1 + 0.24), (-1.82, 6.84, CZ1 + 0.24),
-                    (-1.82, 8.40, CZ1 + 0.24), (-3.38, 8.40, CZ1 + 0.24), 512, 320, 704, 512)
+    iron.cylinder_z(-2.6, 7.72, CZ1 + 0.02, CZ1 + 0.22, 0.88, 20, C_IRON)
+    signs.sign_quad((-3.38, 6.94, CZ1 + 0.24), (-1.82, 6.94, CZ1 + 0.24),
+                    (-1.82, 8.50, CZ1 + 0.24), (-3.38, 8.50, CZ1 + 0.24), 512, 320, 704, 512)
+    # Cross-concourse eaves gutters & downpipes
+    for gx in (HX0 - 0.54, HX1 + 0.54):
+        iron.cylinder_z(gx, CC_EAVE - 0.24, CZ0, CZ1 + 0.48, 0.08, 6, C_IRON)
+    iron.cylinder_y(HX1 + 0.08, CZ1 - 0.35, GROUND_Y, CC_EAVE - 0.24, 0.055, 0.055, 6, C_IRON)
     # Gable finial
     iron.cylinder_y(-2.6, CZ1 + 0.40, CC_RIDGE, CC_RIDGE + 1.05, 0.045, 0.015, 6, C_IRON)
 
@@ -597,13 +625,22 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     # ════════════════════════════════════════════════════════════════════════
     RX0, RX1 = -10.6, -5.6
     RZ0, RZ1 = 21.4, 47.0
-    stone.box(RX0 - 0.10, RX1 + 0.10, PLINTH_BOT_Y, PLATFORM_TOP_Y + 0.18, RZ0, RZ1 + 0.10, C_PLINTH)
-    wall_stone(RX0, RX1, PLATFORM_TOP_Y + 0.18, 4.45, RZ0, RZ1, "#89837A", courses=4)
-    stone.gable_prism_z(RX0, RX1, 4.45, 6.05, RZ0, RZ1, srgb("#878178"))
+    # Solid foundation plinth plunging well below ground (-1.45 m) through platform level (+1.10 m)
+    stone.box(RX0 - 0.12, RX1 + 0.12, PLINTH_BOT_Y - 0.20, PLATFORM_TOP_Y + 0.18, RZ0, RZ1 + 0.12, C_PLINTH, bottom=True)
+    # Continuous closed stone annex body seated solidly onto the plinth + dressed sandstone stringcourse
+    wall_stone(RX0, RX1, PLATFORM_TOP_Y + 0.16, 4.45, RZ0, RZ1, "#8A847B", courses=1)
+    stone.box(RX0 - 0.12, RX1 + 0.12, 4.24, 4.48, RZ0, RZ1 + 0.12, C_ASHLAR_TRIM, bottom=True)
+    # Closed triangular gable end prism tucked snugly beneath the slate roof ridge
+    stone.gable_prism_z(RX0, RX1, 4.44, 6.12, RZ0, RZ1, srgb("#868077"))
     roofs.pitched_roof_z(RX0, RX1, 4.45, 6.05, RZ0, RZ1, overhang_x=0.35, overhang_z=0.35,
                          thickness=0.16, color_top=C_SLATE_MID, color_edge=C_RIDGE)
     add_quoins(RX0, RZ1, GROUND_Y, 4.45, 1, -1)
-    add_chimney(-8.1, RZ1 - 0.8, 5.7, 7.65, w=0.80, d=1.10, pots=2)
+    # Tucked onto outer west shoulder (Z=29.0) so south gable "THURSO" signboard is 100% unobstructed from chase views!
+    add_chimney(-9.85, 29.0, 5.15, 6.35, w=0.74, d=0.92, pots=1)
+    # Waiting-room cast-iron west gutter & downpipes
+    iron.cylinder_z(RX0 - 0.36, 4.26, RZ0, RZ1 + 0.35, 0.075, 6, C_IRON)
+    for dz in (23.0, 35.0, 46.2):
+        iron.cylinder_y(RX0 - 0.08, dz, GROUND_Y, 4.26, 0.052, 0.052, 6, C_IRON)
     for zc in (26.0, 34.5, 42.5):
         add_window_x(RX0, -1, zc, 1.35, 1.30, 1.85)
     # Waiting-room doors & windows facing Platform 1 (+X)
@@ -643,8 +680,20 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     platform.box(PLAT_X1 - 0.70, PLAT_X1 - 0.58, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 0.005, PLAT_Z0 + 0.4, PLAT_Z1 - 0.4, C_WHITE_LINE)
 
     # Low Caithness dry-stone boundary wall along the rear of Platform 1 (south of waiting room)
-    wall_stone(PLAT_X0, PLAT_X0 + 0.48, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.05, RZ1, PLAT_Z1, "#696A64", courses=2)
-    stone.box(PLAT_X0 - 0.04, PLAT_X0 + 0.52, PLATFORM_TOP_Y + 1.05, PLATFORM_TOP_Y + 1.18, RZ1, PLAT_Z1, C_COPING)
+    # Articulated with stone buttress piers and chamfered coping slabs so window views (d4) read cleanly with depth.
+    wall_stone(PLAT_X0, PLAT_X0 + 0.48, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.02, RZ1, PLAT_Z1, "#6C6A63", courses=1)
+    stone.box(PLAT_X0 - 0.08, PLAT_X0 + 0.56, PLATFORM_TOP_Y + 1.02, PLATFORM_TOP_Y + 1.15, RZ1, PLAT_Z1, C_COPING)
+    stone.box(PLAT_X0 - 0.03, PLAT_X0 + 0.51, PLATFORM_TOP_Y + 1.15, PLATFORM_TOP_Y + 1.21, RZ1, PLAT_Z1, C_ASHLAR_TRIM)
+    for pz in (55.0, 64.0, 73.0, 86.0, 100.0, 114.0, 128.0, 142.0, 156.0, 170.0, 184.0):
+        stone.box(PLAT_X0 - 0.08, PLAT_X0 + 0.62, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.05, pz - 0.34, pz + 0.34, C_QUOIN)
+        stone.box(PLAT_X0 - 0.12, PLAT_X0 + 0.66, PLATFORM_TOP_Y + 1.05, PLATFORM_TOP_Y + 1.24, pz - 0.39, pz + 0.39, C_COPING)
+    # Freestanding ScotRail running-in nameplate in the open platform bay (visible from lounge window d4)
+    for sz in (68.4, 114.0):
+        iron.cylinder_y(-6.50, sz - 1.15, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.78, 0.045, 0.045, 8, C_IRON)
+        iron.cylinder_y(-6.50, sz + 1.15, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.78, 0.045, 0.045, 8, C_IRON)
+        iron.box(-6.54, -6.44, PLATFORM_TOP_Y + 1.06, PLATFORM_TOP_Y + 1.76, sz - 1.25, sz + 1.25, C_IRON)
+        signs.sign_quad((-6.43, PLATFORM_TOP_Y + 1.10, sz + 1.20), (-6.43, PLATFORM_TOP_Y + 1.10, sz - 1.20),
+                        (-6.43, PLATFORM_TOP_Y + 1.72, sz - 1.20), (-6.43, PLATFORM_TOP_Y + 1.72, sz + 1.20), 0, 160, 512, 320)
     # South end timber gate/railing return
     iron.box(PLAT_X0, PLAT_X1, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 1.02, PLAT_Z1 - 0.08, PLAT_Z1, C_IRON)
 
@@ -768,17 +817,20 @@ def build_station(atlas_path: str) -> bpy.types.Object:
         target.cylinder_y(xc, zc, base_y + 0.54, base_y + 0.78, 0.42, 0.24, 7, C_GRASS)
         target.cylinder_y(xc, zc, base_y + 0.72, base_y + 0.90, 0.26, 0.08, 6, C_HEATHER)
 
-    for bz in (26.2, 35.8, 46.8, 52.8):
-        add_bench(-5.05, bz)
+    for bz in (26.2, 35.8, 46.8, 52.8, 68.4, 114.0):
+        add_bench(-5.85 if bz > 60.0 else -5.05, bz)
     add_shelter(88.0)
     add_shelter(134.0)
     add_planter(-4.75, 22.8, PLATFORM_TOP_Y, in_furniture=True)
+    add_planter(-5.95, 65.4, PLATFORM_TOP_Y, in_furniture=True)
+    add_planter(-5.95, 71.4, PLATFORM_TOP_Y, in_furniture=True)
     # Station Square forecourt planters (seated at GROUND_Y)
     add_planter(-14.2, -1.9, GROUND_Y, in_furniture=False)
     add_planter(-14.2, 6.5, GROUND_Y, in_furniture=False)
 
     # ════════════════════════════════════════════════════════════════════════
     # 10. Scottish Heritage Cast-Iron Lampposts (Platform 1 + Station Square)
+    #     Spaced clear of the lounge window seat at Z~68 m so no black pole cuts the frame!
     # ════════════════════════════════════════════════════════════════════════
     def add_lamp(xc: float, zc: float, base_y: float, height: float = 3.75):
         iron.cylinder_y(xc, zc, base_y, base_y + 0.65, 0.18, 0.11, 6, C_IRON)
@@ -792,7 +844,7 @@ def build_station(atlas_path: str) -> bpy.types.Object:
         glow.cylinder_y(xc, zc, ly0, ly1, 0.14, 0.19, 4, C_WARM)
         iron.cylinder_y(xc, zc, ly1, ly1 + 0.22, 0.23, 0.025, 4, C_IRON)
 
-    for lz in (68.0, 98.0, 128.0, 158.0, 184.0):
+    for lz in (61.5, 81.5, 106.0, 136.0, 164.0, 186.0):
         add_lamp(-3.05, lz, PLATFORM_TOP_Y, height=3.80)
     for lz in (-10.0, 2.3, 14.5):
         add_lamp(-15.8, lz, GROUND_Y, height=4.05)
