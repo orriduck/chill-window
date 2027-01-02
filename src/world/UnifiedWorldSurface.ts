@@ -413,6 +413,26 @@ export class UnifiedWorldSurface {
           const seabed = seaY - 4.8
           if (land > seabed) land = land + (seabed - land) * rollW
         }
+        // Enclosing Precambrian granite headland massif around both Hudson Strait dive portals
+        // so natural rock-cut terrain buries both headwall shoulders and blocks ocean horizon leaks.
+        const dSouth = localS - p0
+        const dNorth = p1 - localS
+        const dPortal = Math.abs(dSouth) < Math.abs(dNorth) ? dSouth : dNorth
+        if (dPortal > -92 && dPortal < 220) {
+          const latC = Math.abs(lateralM - 2.1)
+          const alongW = smoothstep(-92, -16, dPortal) * (1 - smoothstep(105, 220, dPortal))
+          const flankW = smoothstep(8.2, 22, latC) * (1 - smoothstep(115, 215, latC))
+          const crownW = smoothstep(-2, 16, dPortal) * (1 - smoothstep(110, 220, dPortal)) * (1 - smoothstep(0, 32, latC))
+          const ridgeRoll =
+            Math.sin(wx * 0.029 + wz * 0.023) * 2.8 +
+            Math.cos(wx * 0.068 - wz * 0.054) * 1.35 +
+            Math.sin(wx * 0.14 + wz * 0.11) * 0.55
+          const headlandTarget = trackElev + 18.5 + (1 - smoothstep(22, 130, latC)) * 7.0 + ridgeRoll
+          const overTarget = trackElev + 15.5 + ridgeRoll * 0.55
+          const mW = Math.max(alongW * flankW, crownW)
+          const targetH = crownW > alongW * flankW ? overTarget : headlandTarget
+          if (mW > 0 && targetH > land) land = land + (targetH - land) * mW
+        }
       }
       if (Number.isFinite(seaY) && localS > 211_860 && localS < 213_145) {
         const fjordW = Math.min(smoothstep(211_870, 211_940, localS), 1 - smoothstep(213_035, 213_112, localS))

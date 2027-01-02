@@ -111,7 +111,7 @@ export function vaultCollar() {
   return new THREE.ExtrudeGeometry(face, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
 }
 
-interface Batch { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }
+interface Batch { mesh: THREE.InstancedMesh; local: THREE.Matrix4; role: 'collar' | 'pier' | 'other' }
 
 /** Own only the instance buffers and station enamel. Region templates retain their node transforms and materials. */
 export class DavisCrossing {
@@ -135,7 +135,7 @@ export class DavisCrossing {
       mesh.name = 'VaultCollar'
       mesh.receiveShadow = true
       this.group.add(mesh)
-      const batches = [{ mesh, local: new THREE.Matrix4() }]
+      const batches: Batch[] = [{ mesh, local: new THREE.Matrix4(), role: 'other' }]
       this.batches.set(part, batches)
       return batches
     }
@@ -161,7 +161,13 @@ export class DavisCrossing {
       mesh.name = part + '/' + o.name
       mesh.receiveShadow = true
       this.group.add(mesh)
-      batches.push({ mesh, local: o.matrixWorld.clone() })
+      const base = o.parent?.name && o.parent !== root ? o.parent.name : o.name
+      const role: Batch['role'] = part === 'bridge' && /^IceCollars(?:$|_)/.test(base)
+        ? 'collar'
+        : part === 'bridge' && /^MarinePiers(?:$|_)/.test(base)
+          ? 'pier'
+          : 'other'
+      batches.push({ mesh, local: o.matrixWorld.clone(), role })
     })
     this.batches.set(part, batches)
     return batches
@@ -195,14 +201,14 @@ export class DavisCrossing {
     }
     const matrix = new THREE.Matrix4()
     for (const [part, rows] of placements) {
-      for (const { mesh, local } of this.batches.get(part) ?? this.create(part)) {
+      for (const { mesh, local, role } of this.batches.get(part) ?? this.create(part)) {
         mesh.visible = true
         mesh.count = rows.length
         rows.forEach((row, i) => {
           matrix.copy(row)
-          // Keep the collars on the tide plane and the pier heads against the raised girder.
-          if (mesh.name === 'bridge/IceCollars') matrix.elements[13] = 0
-          if (mesh.name === 'bridge/MarinePiers') {
+          // Keep the collars on the tide plane (y = 0) and stretch pier shafts from below sea level up to the raised girder.
+          if (role === 'collar') matrix.elements[13] = 0
+          if (role === 'pier') {
             matrix.elements[5] += matrix.elements[13] / 13.38
             matrix.elements[13] = 0
           }

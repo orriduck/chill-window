@@ -295,17 +295,19 @@ const ROOF_FAROE_TURF_SLATE = photo(0x3b5e3c, 0x486942, 0x26292e, 0x343940, 0x4a
 const ICELAND_CORRUGATED_WALLS = photo(0xb9382d, 0x245eaa, 0xe89d1c, 0xf2efe9, 0x287f99, 0x50816b, 0xd1d8e3, 0x3b4248)
 const FAROE_CLAPBOARD_WALLS = photo(0x232629, 0xb9382d, 0x245eaa, 0xd99b26, 0xf2efe9, 0x2f343a, 0x9c3227, 0x3b6fa0)
 const SCOTLAND_STONE_WALLS = photo(0x7c7a74, 0x8f8a80, 0x6e6d68, 0xb8b2a6, 0xd2cdc2, 0x9a9284, 0x73767a, 0xc7c2b8)
-/** Authentic Nunavik / Inuit Arctic settlement corrugated & timber siding and standing-seam metal roofs (linear light). */
-const NUNAVIK_WALLS = photo(0xb4392c, 0x9c3227, 0xd49c2e, 0xc98a22, 0x2f5e8c, 0x3b6e9e, 0x2e706b, 0x3d7e75, 0xe4dfd3, 0xd8d2c4)
-const NUNAVIK_ROOFS = photo(0x2f363d, 0x3c4d5c, 0x7a2f26, 0x454c52, 0x646e75)
+/** Weathered Nunavik / Inuit Arctic settlement corrugated & timber siding and standing-seam metal roofs (linear light). */
+const NUNAVIK_WALLS = photo(0x7e3f35, 0x6f3932, 0xa3844e, 0x93784a, 0x495f70, 0x526776, 0x4c6057, 0x596c65, 0xbab6ad, 0xa6a49d)
+const NUNAVIK_ROOFS = photo(0x2f363d, 0x3b454f, 0x5a342e, 0x454c52, 0x565f66)
 const NUNAVIK_STILT_HEX = photo(0x3a3733)[0]
 const NUNAVIK_SUBFRAME_HEX = photo(0x26282a)[0]
 const NUNAVIK_STILT_LIFT_M = 0.60
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
-/** Standing-seam Arctic metal roofs & dark permafrost steel-pile/cribbing foundation plinth for Nunavut communities. */
+/** Standing-seam Arctic metal roofs & dark permafrost steel-pile/cribbing foundation plinth + gravel pad for Nunavut communities. */
 const NUNAVUT_STATIONS = new Set(['iqaluit', 'pangnirtung', 'qikiqtarjuaq'])
-const ROOF_ARCTIC_METAL = photo(0x3a434c, 0x525c66, 0x2d3c4a, 0x62352e, 0x454a4f)
-const PERMAFROST_PLINTH_HEX = photo(0x282e35)[0]
+const ROOF_ARCTIC_METAL = photo(0x343c44, 0x485159, 0x2c3844, 0x543631, 0x41464b)
+const PERMAFROST_PLINTH_HEX = photo(0x23282e)[0]
+const PERMAFROST_PAD_HEX = photo(0x3d4042)[0]
+const PERMAFROST_AO_HEX = photo(0x161a1e)[0]
 const PERMAFROST_STILT_M = 0.95
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
 const treelessStations = new Set(GLOBAL_STATIONS.filter(st => st.treeDensity === 0).map(st => st.id))
@@ -408,6 +410,24 @@ function untaggedWallHex(kit: StationKitData, seed: number, na: boolean, h: numb
  * Permafrost piling & insulated sub-frame foundation for Nunavik / Inuit Arctic settlement buildings:
  * raises the heated floor above frozen ground on dark steel/timber posts anchored deep below slope base.
  */
+/** Dark compacted-gravel pad + permafrost pile-skirt foundation with subtle contact AO for Nunavut buildings. */
+function emitNunavutFoundation(acc: Acc, xs: number[], zs: number[], cx: number, cz: number, baseY: number, topY: number, floorY: number): void {
+  const n = xs.length
+  if (n >= 3) {
+    const padXs: number[] = [], padZs: number[] = []
+    for (let i = 0; i < n; i++) {
+      const dx = xs[i] - cx, dz = zs[i] - cz, d = Math.hypot(dx, dz) || 1
+      padXs.push(xs[i] + (dx / d) * 2.35)
+      padZs.push(zs[i] + (dz / d) * 2.35)
+    }
+    const padTop = topY + 0.16, padBot = baseY - 1.4
+    walls(acc, padXs, padZs, padBot, () => padTop, rgb(PERMAFROST_PAD_HEX), SURF_PLAIN, padBot)
+    cap(acc, padXs, padZs, padTop, rgb(PERMAFROST_PAD_HEX), SURF_PLAIN)
+  }
+  walls(acc, xs, zs, baseY - 0.6, () => topY + 0.34, rgb(PERMAFROST_AO_HEX), SURF_PLAIN, baseY - 0.6)
+  walls(acc, xs, zs, topY + 0.32, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, topY + 0.32)
+}
+
 function emitPermafrostStilts(acc: Acc, xs: number[], zs: number[], baseY: number, floorY: number): void {
   const n = xs.length
   if (n < 3) return
@@ -1240,7 +1260,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else if (stiltM > 0) {
-      walls(acc, p.xs, p.zs, g.base, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      emitNunavutFoundation(acc, p.xs, p.zs, p.cx, p.cz, g.base, g.top, floorY)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else {
       walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
@@ -1665,7 +1685,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else if (stiltM > 0) {
-      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      emitNunavutFoundation(acc, p.xs, p.zs, p.cx, p.cz, g.base - p.radius * 0.15, g.top, floorY)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else {
       walls(acc, p.xs, p.zs, g.base - Math.max(p.radius * 0.15, naSlopeExtra), () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
@@ -5777,97 +5797,44 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       dyAt: s => (roadLiftM(6) - shoulderLift - asphaltLift) * Math.min(1, s / 12)
     }], maxDistM, 2, { skirts: true })
   }
-  if (kit.id === 'qikiqtarjuaq') {
-    // Connect the Davis Strait customs inspection hall (along -126..-62, town-side wall at left -25.05)
-    // via a compacted Arctic gravel forecourt apron and continuous access road onto Qikiqtarjuaq's
-    // mapped town streets (road[20] at [-55, -210.2] and road[1] at [-85.5, -196.2]), zero isolated lots.
-    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
-    yield* ribbons(placer, ex, acc, [
-      {
-        pts: [[-122, -31.5], [-94, -31.5], [-66, -31.5]],
-        bands: [
-          { half: 6.2, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 4.8, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
-      },
-      {
-        pts: [
-          [-94, -33], [-80, -39], [-68, -52], [-63, -78], [-62, -118],
-          [-64, -158], [-68, -184], [-74, -198], [-55, -210.2]
-        ],
-        bands: [
-          { half: 4.0, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 3.1, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + 6
-      },
-      {
-        pts: [[-74, -198], [-85.5, -196.2]],
-        bands: [
-          { half: 3.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 3.0, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + 6
-      }
-    ], maxDistM, 2, { skirts: true })
-  }
-  if (kit.id === 'pangnirtung') {
-    // Connect the Pangnirtung Arctic station forecourt (left +18..+24 behind houseLocalX +11.4)
-    // directly onto the mapped village fjord road (road[32] at [-10, 62.1]).
-    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
-    yield* ribbons(placer, ex, acc, [
-      {
-        pts: [[-26, 20.5], [0, 20.5], [14, 20.5]],
-        bands: [
-          { half: 4.5, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 3.2, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
-      },
-      {
-        pts: [[2, 21.5], [-2, 32], [-6, 46], [-10, 62.1]],
-        bands: [
-          { half: 3.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 3.0, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + 6
-      }
-    ], maxDistM, 2, { skirts: true })
-  }
-  if (kit.id === 'iqaluit') {
-    // Connect the Iqaluit station forecourt (behind houseLocalX -38.2) to the Arctic town street grid
-    // and east connector road toward downtown Iqaluit / Frobisher Bay (joining road[0] at [154.6, -970.3]).
-    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
-    const streetBands = [
-      { half: 3.9, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-      { half: 3.0, colour: asphalt, lift: roadLift }
+  if (kit.id === 'qikiqtarjuaq' || kit.id === 'pangnirtung' || kit.id === 'iqaluit') {
+    // Crowned Arctic compacted-gravel / packed-snow road profiles with plowed snowbank berms,
+    // feathered dark-gravel shoulders, and subtle wheel-rut contrast (zero stark flat grey slabs or dead-end stubs).
+    const snowBerm = rgb(0x9fb0be), shoulder = rgb(0x4c4c4b), packed = rgb(0x636360), rut = rgb(0x464645)
+    const roadLift = roadLiftM(6)
+    const arcticBands = (w: number) => [
+      { half: w + 1.45, colour: snowBerm, lift: roadLift - 0.035, sidewalkDeck: true },
+      { half: w + 0.55, colour: shoulder, lift: roadLift - 0.015 },
+      { half: w, colour: packed, lift: roadLift + 0.025 },
+      { half: w * 0.52, colour: rut, lift: roadLift + 0.032 },
+      { half: w * 0.20, colour: packed, lift: roadLift + 0.045 }
     ]
-    yield* ribbons(placer, ex, acc, [
-      {
-        pts: [[-56, -48], [-12, -48], [32, -48]],
-        bands: [
-          { half: 5.4, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 4.0, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
-      },
-      {
-        pts: [[-12, -48], [-12, -88], [-10, -155], [0, -225], [22, -350], [55, -500], [95, -680], [132, -840], [154.6, -970.3]],
-        bands: [
-          { half: 4.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
-          { half: 3.8, colour: asphalt, lift: roadLift }
-        ],
-        mark: ROAD_MARK_CODE + 5
-      },
-      { pts: [[-195, -88], [-100, -88], [-12, -88], [85, -88], [165, -88]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[-210, -155], [-105, -155], [-10, -155], [90, -155], [175, -155]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[-175, -225], [-85, -225], [0, -225], [95, -225], [165, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[-155, -88], [-155, -155], [-155, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[-82, -88], [-82, -155], [-82, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[82, -88], [82, -155], [82, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
-      { pts: [[155, -88], [155, -155], [155, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 }
-    ], maxDistM, 2, { skirts: true })
+    if (kit.id === 'qikiqtarjuaq') {
+      yield* ribbons(placer, ex, acc, [
+        { pts: [[-122, -31.5], [-94, -31.5], [-66, -31.5]], bands: arcticBands(4.4), mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS },
+        { pts: [[-94, -33], [-80, -39], [-68, -52], [-63, -78], [-62, -118], [-64, -158], [-68, -184], [-74, -198], [-55, -210.2]], bands: arcticBands(3.1), mark: ROAD_MARK_CODE + 6 },
+        { pts: [[-74, -198], [-85.5, -196.2]], bands: arcticBands(2.9), mark: ROAD_MARK_CODE + 6 }
+      ], maxDistM, 2, { skirts: true })
+    } else if (kit.id === 'pangnirtung') {
+      yield* ribbons(placer, ex, acc, [
+        { pts: [[-20, 20.5], [-4, 21.5], [10, 20.5]], bands: arcticBands(3.4), mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS },
+        { pts: [[-2, 21.5], [-5, 34], [-8, 48], [-10, 62.1]], bands: arcticBands(3.0), mark: ROAD_MARK_CODE + 6 }
+      ], maxDistM, 2, { skirts: true })
+    } else {
+      // Closed connected Iqaluit village street blocks (no protruding overhangs or severed far-right dead-end stubs).
+      const sb = arcticBands(3.0)
+      yield* ribbons(placer, ex, acc, [
+        { pts: [[-56, -48], [-12, -48], [32, -48]], bands: arcticBands(3.8), mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS },
+        { pts: [[-12, -48], [-12, -88], [-10, -155], [0, -225]], bands: arcticBands(3.5), mark: ROAD_MARK_CODE + 5 },
+        { pts: [[-155, -88], [-82, -88], [-12, -88], [82, -88], [155, -88]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[-155, -155], [-82, -155], [-10, -155], [82, -155], [155, -155]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[-155, -225], [-82, -225], [0, -225], [82, -225], [155, -225]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[-155, -88], [-155, -155], [-155, -225]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[-82, -88], [-82, -155], [-82, -225]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[82, -88], [82, -155], [82, -225]], bands: sb, mark: ROAD_MARK_CODE + 6 },
+        { pts: [[155, -88], [155, -155], [155, -225]], bands: sb, mark: ROAD_MARK_CODE + 6 }
+      ], maxDistM, 2, { skirts: true })
+    }
   }
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM

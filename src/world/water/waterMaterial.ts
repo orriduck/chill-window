@@ -556,12 +556,19 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const shelter = float(1).sub(smoothstep(0.35, 0.98, cover)).mul(isNear).mul(float(1).sub(u.uQuay.max(u.uChop))).toVar()
     const mirror = mix(sky, bank as Node, hidden.mul(0.94).max(shelter.mul(0.72))).toVar()
 
-    // Sun, moon, and Arctic twilight/aurora facet specular glints across crisp wave normals
-    const minRough = mix(float(0.0010), float(0.0005), u.uCapillary).toVar()
-    const rough = lost.mul(1.65).add(mix(minRough, float(0.0055), e.uOvercast)).min(0.18).toVar()
+    // Sun, moon, and Arctic twilight/aurora facet specular glints across crisp wave normals.
+    // Physical Schlick Fresnel + steep-view damping prevents muddy brown-orange GGX tails on deep open sea
+    // and soft-knee rolloff prevents harsh white glare spikes along coastal shorelines.
+    const minRough = mix(float(0.0014), float(0.0007), u.uCapillary).toVar()
+    const rough = lost.mul(1.65).add(mix(minRough, float(0.0065), e.uOvercast)).min(0.16).toVar()
     const half = e.uSunDir.add(view).normalize().toVar()
-    const specGain = mix(float(0.024), float(0.036), u.uCapillary.max(u.uChop.mul(0.65))).toVar()
-    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(specGain).mul(float(1).sub(hidden.mul(0.8))).min(2.2).toVar()
+    const vh = view.dot(half).clamp(0, 1).toVar()
+    const specFresnel = float(0.04).add(pow(float(1).sub(vh), 5).mul(0.96)).toVar()
+    const steepDamp = mix(float(0.24), float(1.0), pow(float(1).sub(nv), 1.4)).toVar()
+    const specTint = mix(e.uSunColor, vec3(0.96, 0.98, 1.0), isSea.mul(0.55)).toVar()
+    const specGain = mix(float(0.022), float(0.032), u.uCapillary.max(u.uChop.mul(0.55))).toVar()
+    const rawSunSpec = specTint.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(specGain).mul(specFresnel.max(0.14)).mul(steepDamp).mul(float(1).sub(hidden.mul(0.8))).toVar()
+    const sunSpec = rawSunSpec.div(rawSunSpec.mul(0.65).add(1.0)).min(1.45).toVar()
     const moonHalf = vec3(-0.402, 0.746, -0.517).add(view).normalize().toVar()
     const moonSpec = color('#b6d6fa').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.0025))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.7))).mul(0.011).min(1.1).toVar()
     // Subtle directional twilight/aurora shimmer path on cold wave crests

@@ -23,6 +23,7 @@ import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addPennPaving, pennStreetKit, pennStreetLevel } from './pennWest.mjs'
 import { addProvidenceCourt, removeProvidenceRepeatBars } from './providenceCourt.mjs'
+import { buildArcticStationProps, createArcticPropGeometries } from './arcticProps.mjs'
 import { applyNecKitFixes, applyNecRoadGraphFixes, filterTreesOutOfParking, NEC_FIX_STATIONS, necExtraPierClearBoxes } from './necFixes.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
@@ -888,6 +889,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     }
     excludedTreeIndices = [...excluded]
   }
+  const arcticSet = buildArcticStationProps(id, kit, placer, ex)
   kitsMod.setStationKitTerrain(id, null)
   kitsMod.setBakePreviewKitId?.(null)
   realTrackMod.setRealTrackLine(id, null)
@@ -978,6 +980,68 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       if (excludedFurniture.length) node.setExtras({ ...node.getExtras(), excludedFurniture })
     }
     scene.addChild(node)
+  }
+
+  // Northern Canada GPU-instanced Arctic prop kit (containers, fuel tanks, utility poles, porches, pickups, boulders, snowdrifts)
+  if (arcticSet) {
+    const aGeos = createArcticPropGeometries()
+    const aMap = [
+      ['arcticContainers', aGeos.container],
+      ['arcticFuelTanks', aGeos.fuelTank],
+      ['arcticPoles', aGeos.utilityPole],
+      ['arcticPorches', aGeos.porch],
+      ['arcticPickups', aGeos.pickup],
+      ['arcticBoulders', aGeos.boulder],
+      ['arcticDrifts', aGeos.snowdrift]
+    ]
+    for (const [kind, geo] of aMap) {
+      const { list, colors: hexes } = arcticSet[kind]
+      const n = list.length / 4
+      propCounts[kind] = n
+      if (!n) {
+        geo.dispose()
+        continue
+      }
+      const posAttr = geo.getAttribute('position')
+      const nrmAttr = geo.getAttribute('normal')
+      const colAttr = geo.getAttribute('color')
+      const prim = doc
+        .createPrimitive()
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(posAttr.array)).setBuffer(buffer))
+        .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(nrmAttr.array)).setBuffer(buffer))
+      if (colAttr) prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(new Float32Array(colAttr.array)).setBuffer(buffer))
+      geo.dispose()
+      const translations = new Float32Array(n * 3)
+      const rotations = new Float32Array(n * 4)
+      const colors = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) {
+        translations[i * 3] = list[i * 4]
+        translations[i * 3 + 1] = list[i * 4 + 1]
+        translations[i * 3 + 2] = list[i * 4 + 2]
+        const half = list[i * 4 + 3] * 0.5
+        rotations[i * 4] = 0
+        rotations[i * 4 + 1] = Math.sin(half)
+        rotations[i * 4 + 2] = 0
+        rotations[i * 4 + 3] = Math.cos(half)
+        const [r, g, b] = srgbHexToLinearRgb(hexes[i] ?? 0xffffff)
+        colors[i * 3] = r
+        colors[i * 3 + 1] = g
+        colors[i * 3 + 2] = b
+      }
+      const batch = instExt
+        .createInstancedMesh()
+        .setAttribute('TRANSLATION', doc.createAccessor().setType('VEC3').setArray(translations).setBuffer(buffer))
+        .setAttribute('ROTATION', doc.createAccessor().setType('VEC4').setArray(rotations).setBuffer(buffer))
+        .setAttribute('_COLOR_0', doc.createAccessor().setType('VEC3').setArray(colors).setBuffer(buffer))
+      const name = `StationKit_${id}_${kind}`
+      const mesh = doc.createMesh(name).addPrimitive(prim)
+      const node = doc
+        .createNode(name)
+        .setMesh(mesh)
+        .setExtension('EXT_mesh_gpu_instancing', batch)
+        .setExtras({ ring: 'roads', prop: kind, instances: n })
+      scene.addChild(node)
+    }
   }
 
   doc

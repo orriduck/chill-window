@@ -273,14 +273,94 @@ def checkpoint():
             slab(side * (5.1 + i * 1.9), 0, 0.964, 0.025, 204, 0.012, "74818a")
     flush("BorderPlatforms")
 
-    # Independent glazed waiting and inspection wings. The concourse is open at the lanes.
+    # Independent glazed waiting and inspection wings with modular Arctic corrugated-steel/larch cladding,
+    # recessed glazed curtain walls, snow-shed eaves, entry vestibules, stair access, and rooftop snow caps.
     for side in (-1, 1):
-        slab(side * 17.7, 0, 0.16, 10.6, 64, 1.60, zinc)
-        slab(side * 22.78, 0, 3.65, 0.34, 64, 5.5, enamel)
-        slab(side * 17.5, 0, 6.62, 11.6, 64.5, 0.38, shell)
-        slab(side * 17.5, 0, 6.89, 11.55, 64, 0.17, graphite)
+        # Deep grounded concrete foundation skirt plunging -2.2 m below rail datum (zero floating edges)
+        slab(side * 17.7, 0, -0.58, 10.9, 64.4, 3.24, zinc, finish="Formwork")
+        slab(side * 17.7, 0, 1.02, 11.1, 64.6, 0.22, "7e8890", finish="Formwork")
+        # Core structural back wall recessed slightly behind modular facade cladding
+        slab(side * 22.62, 0, 3.72, 0.28, 64.0, 5.44, "3c4955")
+        # Projecting angled snow-shed roof fascia, standing-seam roof deck, and drifted snow cap
+        slab(side * 17.6, 0, 6.62, 12.6, 65.4, 0.36, shell)
+        slab(side * 17.6, 0, 6.86, 12.3, 64.8, 0.16, graphite, finish="Alloy")
+        slab(side * 17.6, 0, 7.04, 11.6, 63.6, 0.24, "e5eef6", finish="Snow")
+        slab(side * 23.65, 0, 6.46, 0.42, 65.4, 0.54, "485764", finish="Alloy")
+        # Standing-seam metal roof ribs every 4 m
+        for y in range(-30, 31, 4):
+            slab(side * 17.6, y, 6.96, 12.1, 0.12, 0.14, steel, finish="Alloy")
+        # Exterior modular Arctic facade (facing seaward / town forecourt at x = side * 22.78):
+        # structural pilasters every 8 m, corrugated steel panels, warm larch timber bays, and recessed glazing
+        for y in range(-32, 33, 8):
+            slab(side * 22.92, y, 3.75, 0.34, 0.48, 5.55, graphite, finish="Alloy")
+        for bay_idx, y0 in enumerate(range(-32, 32, 8)):
+            ym = y0 + 4.0
+            if abs(ym) < 5.0:
+                # Central entry bay handled by projecting glazed vestibule below
+                continue
+            is_glazed = bay_idx in (1, 2, 5, 6)
+            if is_glazed:
+                # Recessed warm-tinted glazed curtain wall bay with dark steel mullions & spandrel sill
+                slab(side * 22.84, ym, 1.62, 0.24, 7.45, 1.12, "4a5864", finish="Alloy")
+                slab(side * 22.82, ym, 5.88, 0.24, 7.45, 0.92, "4a5864", finish="Alloy")
+                # Warm muted interior backdrop so windows read with lived-in depth
+                slab(side * 22.68, ym, 3.80, 0.08, 7.30, 3.22, "7c6c56")
+                slab(side * 22.88, ym, 3.80, 0.08, 7.36, 3.24, "8eb8c6", finish="Curtain")
+                for m_off in (-2.4, 0.0, 2.4):
+                    slab(side * 22.92, ym + m_off, 3.80, 0.14, 0.11, 3.30, graphite, finish="Alloy")
+                slab(side * 22.93, ym, 4.72, 0.15, 7.45, 0.12, graphite, finish="Alloy")
+                slab(side * 22.94, ym, 2.18, 0.22, 7.48, 0.10, zinc, finish="Alloy")
+            else:
+                # Alternating corrugated steel siding & vertical weathered larch timber cladding ribs
+                panel_col = "556470" if bay_idx % 2 == 0 else "485662"
+                slab(side * 22.84, ym, 3.75, 0.22, 7.48, 5.42, panel_col, finish="Alloy")
+                for r in range(7):
+                    ry = y0 + 0.85 + r * 1.05
+                    if bay_idx in (0, 7):
+                        slab(side * 22.98, ry, 3.75, 0.12, 0.56, 5.15, oak if r % 2 == 0 else "766453", finish="Larch")
+                    else:
+                        slab(side * 22.97, ry, 3.75, 0.09, 0.24, 5.20, "657582", finish="Alloy")
+                # Upper clerestory strip window on solid cladding bays
+                slab(side * 22.98, ym, 5.45, 0.10, 6.2, 0.72, "8eb8c6", finish="Curtain")
+                slab(side * 23.02, ym, 5.06, 0.16, 6.4, 0.09, graphite, finish="Alloy")
+        # Projecting exterior Arctic entry vestibule (y = -4.2..+4.2), snow-shed porch canopy, and access stairs
+        vx = side * 24.15
+        slab(vx, 0, -0.35, 3.1, 8.6, 2.7, zinc, finish="Formwork")
+        slab(vx, 0, 2.92, 2.6, 7.6, 3.85, "43515d", finish="Alloy")
+        slab(side * 25.44, 0, 2.65, 0.12, 5.2, 3.05, "96bcc8", finish="Curtain")
+        for dy in (-2.55, -0.88, 0.88, 2.55):
+            slab(side * 25.48, dy, 2.65, 0.16, 0.14, 3.15, graphite, finish="Alloy")
+        # Cantilevered vestibule snow-shed canopy + larch soffit + warm doorway light
+        slab(side * 24.75, 0, 4.98, 4.2, 9.2, 0.28, shell)
+        slab(side * 24.75, 0, 5.19, 3.9, 8.8, 0.18, "e6eff7", finish="Snow")
+        slab(side * 24.75, 0, 4.78, 3.6, 8.2, 0.10, oak, finish="Larch")
+        slab(side * 25.48, 0, 4.66, 0.16, 2.4, 0.08, warm, finish="Amber")
+        # Exterior bilingual Arctic customs signage band above the vestibule
+        slab(side * 24.35, 0, 5.88, 0.26, 13.4, 1.05, navy)
+        slab(side * 24.48, 0, 5.36, 0.28, 13.5, 0.09, flag_red)
+        text(
+            "QIKIQTARJUAQ  ·  CUSTOMS / DOUANE",
+            side * 24.52,
+            0,
+            5.88,
+            11.8,
+            0.52,
+            snow,
+            side=True,
+            reverse=side < 0,
+        )
+        # Exterior galvanized steel access stair flight + handrails from vestibule landing down to forecourt grade
+        for st in range(5):
+            sx = side * (25.65 + st * 0.42)
+            sz = 0.88 - st * 0.24
+            slab(sx, 0, sz, 0.44, 4.2, 0.16, zinc, finish="Formwork")
+        for d in (-2.05, 2.05):
+            rod((side * 25.55, d, 1.92), (side * 27.45, d, 0.86), 0.045, graphite, 6, finish="Alloy")
+            post(side * 25.55, d, 0.85, 1.92, 0.045, graphite, 6, finish="Alloy")
+            post(side * 27.45, d, -0.35, 0.86, 0.045, graphite, 6, finish="Alloy")
+        # Platform-facing glazed concourse wall (preserved intact)
         for y in range(-31, 32, 2):
-            slab(side * 22.55, y, 3.77, 0.16, 1.95, 4.44, oak if y % 8 == 1 else "766453")
+            slab(side * 22.42, y, 3.77, 0.16, 1.95, 4.44, oak if y % 8 == 1 else "766453")
             if abs(y) > 14:
                 slab(side * 12.44, y, 2.95, 0.09, 1.96, 3.94, "8dc2d0", finish="Curtain")
             slab(side * 12.44, y, 5.73, 0.09, 1.96, 1.37, "9dc2cc", finish="Curtain")
@@ -299,9 +379,9 @@ def checkpoint():
         for x in (14.4, 17.5, 20.6):
             slab(side * x, 0, 6.38, 0.14, 62, 0.06, warm, finish="Amber")
         for y in (-23, -9, 9, 23):
-            slab(side * 17.7, y, 7.26, 3, 4, 0.61, steel, 0.19)
+            slab(side * 17.7, y, 7.34, 3, 4, 0.61, steel, 0.19, finish="Alloy")
             for j in range(9):
-                slab(side * 17.7, y - 1.7 + 0.43 * j, 7.59, 2.8, 0.17, 0.07, enamel)
+                slab(side * 17.7, y - 1.7 + 0.43 * j, 7.67, 2.8, 0.17, 0.07, enamel)
     flush("InspectionHalls")
 
     # Forked steel stanchions and daylight slots. Keep the centre span open over the wires.
@@ -559,41 +639,39 @@ def checkpoint():
 
 
 def perimeter():
-    # One 12 m two-sided repeat. Start posts belong to this repeat, end posts to the next.
+    # Clean de-aliased Arctic bridgehead concrete abutment parapet + granite riprap embankment skirt
+    # (replaces noisy 236-ribbon sub-pixel chain-link diamond mesh that aliased into static at Qikiqtarjuaq).
+    rng = Random(612)
     for s in (-1, 1):
-        x = s * 5.4
-        for j in range(0, 12, 3):
-            post(x, j, -0.58, 2.41, 0.058, steel, 8)
-            post(x, j, -0.58, -0.30, 0.133, zinc, 8)
-            rod((x, j, 2.4), (x + s * 0.26, j, 2.79), 0.048, steel, 8)
-        rod((x, 0, 0.05), (x, 2.98, 2.34), 0.036, steel, 6)
-        for h in (-0.52, 2.38):
-            rod((x, 0, h), (x, 12, h), 0.036, steel, 6)
-        for j in range(1, 4):
-            u = j / 3
-            rod(
-                (x + s * 0.26 * u, 0, 2.4 + 0.39 * u), (x + s * 0.26 * u, 12, 2.4 + 0.39 * u), 0.014, night, 5
-            )
-        # Two woven runs of narrow double-sided steel ribbons. Clip to the frame.
-        for direction in (-1, 1):
-            for j in range(-11, 48):
-                low = max(0, -0.25 * j)
-                high = min(2.92, 12 - 0.25 * j)
-                if high <= low:
-                    continue
-                face(
-                    [
-                        (
-                            x + 0.007 * direction,
-                            0.25 * j + t + edge,
-                            -0.53 + (t if direction > 0 else 2.92 - t),
-                        )
-                        for t, edge in [(low, -0.009), (low, 0.009), (high, 0.009), (high, -0.009)]
-                    ],
-                    night,
+        x = s * 5.45
+        # Solid battered concrete abutment wingwall & curb plunging -2.6 m into shore grade
+        slab(x + s * 0.22, 6, -1.10, 0.92, 12.02, 3.05, zinc, finish="Formwork")
+        slab(x + s * 0.18, 6, 0.48, 1.02, 12.02, 0.18, shell, finish="Formwork")
+        # Clean widely-spaced (4 m) structural steel stanchions + 3 horizontal wind rails (zero moiré)
+        for j in (0, 4, 8):
+            slab(x, j, 1.24, 0.14, 0.14, 1.48, graphite, finish="Alloy")
+            slab(x, j, 0.54, 0.26, 0.26, 0.08, steel, finish="Alloy")
+        for h, c in [(0.92, "cdd7df"), (1.36, "cdd7df"), (1.82, steel)]:
+            slab(x, 6, h, 0.09, 12.0, 0.085, c, finish="Alloy")
+        # Low hooded amber approach marker at mid-repeat
+        slab(x - s * 0.09, 6.0, 1.62, 0.08, 0.28, 0.09, night, finish="Alloy")
+        slab(x - s * 0.11, 6.0, 1.60, 0.04, 0.20, 0.05, warm, finish="Amber")
+        # Angular fractured granite riprap armour boulders banking the outer bridgehead abutment slope
+        for k in range(6):
+            by = 1.0 + k * 2.0 + rng.uniform(-0.35, 0.35)
+            for row, (lat_off, bz, rad) in enumerate([(1.25, -0.35, 0.72), (2.25, -1.15, 0.92), (3.35, -1.95, 1.05)]):
+                u = x + s * (lat_off + rng.uniform(-0.2, 0.25))
+                ang = rng.random() * tau
+                r = rad * rng.uniform(0.85, 1.18)
+                loop = [
+                    (u + r * cos(ang + m * tau / 5), by + 0.75 * r * sin(ang + m * tau / 5), bz - 0.55)
+                    for m in range(5)
+                ]
+                loft(
+                    loop,
+                    [(u + 0.56 * (px - u), by + 0.56 * (py - by), bz + r * 0.62) for px, py, _ in loop],
+                    rng.choice(["4d565f", "646e77", "58626b", "717b83", "3e4750"]),
                 )
-        for j in (1.5, 7.5):
-            slab(x, j, 2.05, 0.14, 0.19, 0.16, warm, finish="Amber")
     flush("OutboundMesh")
 
 
@@ -661,7 +739,7 @@ def viaduct():
     flush("WindParapets")
     for s in (-1, 1):
         x = s * 4.52
-        post(x, 0, -4, 1.1, 2.77, steel, 12)
+        post(x, 0, -8.5, 1.1, 2.77, steel, 12)
         post(x, 0, 1.1, 12.46, 2.05, zinc, 24, 1.45)
         rod((x, 0, 8.6), (s * 6.47, 0, 15.88), 1.37, shell, 8, 1)
         # Cast lifts, a ladder on the seaward face and the inspection landing.
@@ -683,25 +761,41 @@ def viaduct():
     slab(0, 0, 12.54, 13.9, 4.6, 1.68, shell, 0.52)
     flush("MarinePiers")
     for s in (-1, 1):
+        cx = s * 4.52
+        # Deep submerged caisson skirt (-8.0..0), height-graded wet-darkening band (0..2.5 m),
+        # weathered ice-breaker cone (2.5..3.55 m), pointed cutwater noses, and subtle waterline foam wake ring.
         for z, top, r, r2, c in [
-            (-1, 0.58, 3.96, 3.96, night),
-            (0.58, 1, 3.96, 3.7, orange),
-            (1, 2.75, 3.7, 2.24, zinc),
-            (2.75, 3.14, 2.24, 2.24, shell),
+            (-8.0, -0.20, 4.05, 4.05, night),
+            (-0.20, 1.10, 4.05, 3.86, "1b2732"),
+            (1.10, 2.20, 3.86, 3.24, "3d4c58"),
+            (2.20, 2.52, 3.24, 3.02, "8a4c2e"),
+            (2.52, 3.32, 3.02, 2.26, zinc),
+            (3.32, 3.65, 2.26, 2.26, shell),
         ]:
-            post(s * 4.52, 0, z, top, r, c, 32, r2)
+            post(cx, 0, z, top, r, c, 32, r2)
+        # Pointed conical Arctic ice-breaker cutwater prows (+Y / -Y into Davis Strait pack-ice drift)
+        for d in (-1, 1):
+            prow_bot = [(cx - 2.45, d * 2.8, -2.2), (cx, d * 5.85, -2.2), (cx + 2.45, d * 2.8, -2.2)]
+            prow_wet = [(cx - 2.35, d * 2.75, 1.10), (cx, d * 5.55, 1.10), (cx + 2.35, d * 2.75, 1.10)]
+            prow_mid = [(cx - 2.05, d * 2.45, 2.45), (cx, d * 4.55, 2.45), (cx + 2.05, d * 2.45, 2.45)]
+            prow_top = [(cx - 1.45, d * 1.90, 3.45), (cx, d * 2.75, 3.45), (cx + 1.45, d * 1.90, 3.45)]
+            loft(prow_bot, prow_wet, "1b2732", "Formwork")
+            loft(prow_wet, prow_mid, "3d4c58", "Formwork")
+            loft(prow_mid, prow_top, zinc, "Formwork")
+        # Subtle hydrodynamic waterline foam & sea-froth wake collar around caisson base
+        post(cx, 0, 0.04, 0.14, 4.95, "bfd3e0", 32, 4.08)
+        post(cx, 0, -0.02, 0.05, 5.65, "7a99ae", 32, 4.88)
     flush("IceCollars")
     for s in (-1, 1):
         rod((s * 6.5, 0, 15), (s * 3.4, 0, 52), 1.3, shell, 12, 0.74)
         rod((s * 3.4, 0, 52), (s * 3.1, 0, 55.5), 0.74, orange, 12, 0.66)
         post(s * 3.1, 0, 55.5, 55.79, 0.28, warm, finish="Amber")
-        # Welded steel splice flange rings + warm amber pylon architectural marker collars
-        for hz in (20.0, 27.0, 34.0, 42.0, 49.0):
+        # Welded steel splice flange rings (clean dark steel collar at 18.6 m — no glowing horizontal leak strip!)
+        for hz in (18.7, 20.0, 27.0, 34.0, 42.0, 49.0):
             t_p = (hz - 15.0) / 37.0
             px = s * (6.5 - t_p * 3.1)
             pr = 1.3 - t_p * 0.56
             post(px, 0, hz - 0.14, hz + 0.14, pr + 0.07, steel, 12, pr + 0.07, finish="Alloy")
-        post(s * 6.18, 0, 18.6, 18.88, 1.24, warm, 12, 1.24, finish="Amber")
         for j in (-1, 1):
             for i in range(10):
                 z = 34 + 1.86 * i

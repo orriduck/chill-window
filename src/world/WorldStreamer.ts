@@ -3,6 +3,7 @@ import type { NorthAtlanticStationStreamer } from './northAtlantic/NorthAtlantic
 import { UkFirstLandingStreamer } from './uk/UkFirstLandingStreamer'
 import type { ExternalHeroPoolRegistration } from '../stations/StationBuilder'
 import { borderM, davisMetres, davisTundra, lengthM as davisLength } from './polar/davisRoute'
+import { buildBaffinTerrainColor, buildBaffinTerrainRoughness, canadianArcticWeight } from './polar/baffinTerrainShading'
 import { VAULT, davisHalfBore } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
@@ -390,7 +391,7 @@ function extractFirstMeshGeometry(
 const WATER_VIEW_M = 4_000
 const SHORE_STEP_S = 1 / 45
 /** What trees and houses on a bank look like in the water. */
-const BANK_GREEN = new THREE.Color('#2b3a22'), BANK_BARE = new THREE.Color('#4a4032'), BANK_SNOW = new THREE.Color('#8d99a4')
+const BANK_GREEN = new THREE.Color('#2b3a22'), BANK_BARE = new THREE.Color('#4a4032'), BANK_SNOW = new THREE.Color('#8d99a4'), BANK_ARCTIC_SLATE = new THREE.Color('#485563')
 
 /** One leg of the Portland route just past the switch at Allston. */
 interface PropsJob {
@@ -527,6 +528,7 @@ export class WorldStreamer {
   private readonly uTundra = uniform(0)
   private readonly uIcelandVolcanic = uniform(0)
   private readonly uAtlanticMoorland = uniform(0)
+  private readonly uCanadianArctic = uniform(0)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
@@ -1307,6 +1309,29 @@ export class WorldStreamer {
         pavedColor: paving
       })
       col.assign(mix(col, arcticSurface, arcticW))
+      // Northern Canada (Nunavut / Nunavik / Baffin Island): 3-zone snow/slush/rock blending + triplanar cut strata
+      const caW = this.uCanadianArctic.mul(float(1.0).sub(naW)).toVar()
+      const baffinSurface = buildBaffinTerrainColor({
+        cache: arcticCache,
+        slope,
+        camDist,
+        worldY,
+        triScanDetail,
+        triRock,
+        snowScanRgb: snowSample,
+        uSunDir: this.uSunDir,
+        uDaylight: this.uDaylight,
+        uSkyHorizon: this.uSkyHorizon,
+        uSkyZenith: this.uSkyZenith,
+        uWetness: this.uWetness,
+        uWaterY: this.uWaterY,
+        uWaterActive: this.uWaterActive,
+        detailNoise: detailN,
+        microFleck: fleck,
+        pavedMask: pavedM.mul(float(1.0).sub(lawn)),
+        pavedColor: paving
+      })
+      col.assign(mix(col, baffinSurface, caW))
       // North Atlantic maritime islands (Iceland volcanic basalt/moss; Faroe & Shetland wind-swept moorland/slate)
       const naGrassMod = nearScan ? nearScan.detail.clamp(0.55, 1.55) : vec3(1.0, 1.0, 1.0)
       const naSurface = buildNorthAtlanticTerrainColor({
@@ -1343,7 +1368,7 @@ export class WorldStreamer {
       const shore = shoreGround(col, float(1), slope)
       // On Arctic frozen coasts, keep shoreGround for submerged fjord beds & immediate wave line,
       // but prevent its isotropic 200 m wet-cobble blobs from punching through coastal snow benches.
-      const arcticShoreSuppress = arcticW.mul(smoothstep(float(-0.15), float(0.55), worldY.sub(this.uWaterY))).toVar()
+      const arcticShoreSuppress = arcticW.max(caW).mul(smoothstep(float(-0.15), float(0.45), worldY.sub(this.uWaterY))).toVar()
       col.assign(mix(col, shore.color, float(1.0).sub(arcticShoreSuppress)))
       const yardScan = arrays.hasGroundScan
         ? texture(albedoArray, worldXZ().div(1.9)).depth(groundLayer).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722)))
@@ -1491,6 +1516,18 @@ export class WorldStreamer {
         detailNoise
       })
       rough.assign(mix(rough, arcticRough, arcticWR))
+      const caWR = this.uCanadianArctic.mul(float(1.0).sub(naWR)).toVar()
+      const baffinRough = buildBaffinTerrainRoughness({
+        cache: arcticCache,
+        slope,
+        worldY,
+        uWaterY: this.uWaterY,
+        uWaterActive: this.uWaterActive,
+        uWetness: this.uWetness,
+        snowScanR: snowSample.r,
+        detailNoise
+      })
+      rough.assign(mix(rough, baffinRough, caWR))
       const naRough = buildNorthAtlanticTerrainRoughness({
         uIcelandVolcanic: this.uIcelandVolcanic,
         uAtlanticMoorland: this.uAtlanticMoorland,
@@ -2122,6 +2159,7 @@ export class WorldStreamer {
     const naWeights = northAtlanticBiomeWeights(biomeNow.primary.stationId, biomeNow.secondary.stationId, biomeNow.blend)
     this.uIcelandVolcanic.value = naWeights.iceland
     this.uAtlanticMoorland.value = naWeights.moorland
+    this.uCanadianArctic.value = canadianArcticWeight(biomeNow.primary.stationId, biomeNow.secondary.stationId, biomeNow.blend)
     // Seasonally modulate sea/river ice from live temperature so summer Arctic waterways
     // (Koksoak, Ungava Bay, Hudson Strait, Baffin fjords) render as open pelagic water
     // instead of static ice camo, while freezing naturally in winter.
@@ -2319,7 +2357,11 @@ export class WorldStreamer {
       frozen: liveFrozen,
       aurora: atmosphereInfo.auroraVisibility ?? 0
     })
-    WATER_ENV.uBank.value.copy(BANK_GREEN).lerp(BANK_BARE, SEASON_UNIFORMS.uDormant.value * 0.75).lerp(BANK_SNOW, liveSnow * 0.7)
+    WATER_ENV.uBank.value
+      .copy(BANK_GREEN)
+      .lerp(BANK_BARE, SEASON_UNIFORMS.uDormant.value * 0.75)
+      .lerp(BANK_ARCTIC_SLATE, arcticShore)
+      .lerp(BANK_SNOW, liveSnow * 0.7)
     WATER_ENV.uBridgeCentre.value.copy(this.uTrainCenter.value)
     WATER_ENV.uBridgeAlong.value.copy(this.uTrainForward.value)
     WATER_ENV.uBridge.value = this.uBridgeShadowActive.value

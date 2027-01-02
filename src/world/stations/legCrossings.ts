@@ -52,7 +52,7 @@ export interface CrossingPlace {
 type Vec3 = [number, number, number]
 interface Sample { past: number; lat: number; h: number; run: number; x: number; z: number; /** Unit vectors along the street and to its side. */ ux: number; uz: number; /** Metres right of the line for one metre to that side. */ sideLat: number; rail: number }
 
-const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), CAP = rgb(0xb8b4ab), GRANITE = rgb(0x88837b), WET_MARINE = rgb(0x262f37), SUBMERGED_MARINE = rgb(0x111a22), WATERLINE_FOAM = rgb(0xe4eff6), WATERLINE_FROTH = rgb(0x98b5c9), SOFFIT = rgb(0x55534f), SOFFIT_STEEL = rgb(0x3a4347), STEEL_GIRDER = rgb(0x435158), STEEL = rgb(0x4d555a), SCREEN = rgb(0x5c676f), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
+const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), CAP = rgb(0xb8b4ab), GRANITE = rgb(0x82878c), DAMP_MARINE = rgb(0x46515b), WET_MARINE = rgb(0x1f2830), SUBMERGED_MARINE = rgb(0x101820), WATERLINE_FOAM = rgb(0xdce9f2), WATERLINE_FROTH = rgb(0x8ba9bd), SOFFIT = rgb(0x55534f), SOFFIT_STEEL = rgb(0x3a4347), STEEL_GIRDER = rgb(0x435158), STEEL = rgb(0x4d555a), SCREEN = rgb(0x5c676f), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
 const RED = rgb(0xb5261e), WHITE = rgb(0xe9e7e0), POST = rgb(0xc9cac6), LAMP = rgb(0x1b1c1e)
 const STEP_M = 3
 /** Outside its bridge a street goes over onto the land within this distance. */
@@ -220,23 +220,53 @@ export function emitSolidPier(
           { x: cx - lx * colHalfLong + sx * colHalfShort, z: cz - lz * colHalfLong + sz * colHalfShort }
         ]
         if (hasIcePlinth) {
-          // Dark submerged base below y=0 (no bright concrete shafts/footings showing through fjord water),
-          // darkened wet-marine tide splash collar (0..1.48 m), weathered dry granite cutwater (1.48..3.15 m),
-          // and crisp dual-ring waterline contact foam skirt where Arctic swells break against each pier.
-          const subRing = chamferRing(growRing(colRing, 0.66), 0.38)
-          const wetRing = chamferRing(growRing(colRing, 0.60), 0.36)
-          const dryRing = chamferRing(growRing(colRing, 0.48), 0.34)
+          // Arctic marine pier base: deep dark submerged caisson, pointed conical ice-breaker cutwater noses
+          // oriented into fjord swells/pack ice, graded height-based wet-darkening band (0..2.55 m),
+          // weathered dry granite cutwater shoulder, and subtle hydro-contact waterline foam ring.
+          const subRing = chamferRing(growRing(colRing, 0.72), 0.36)
+          const wetBaseRing = chamferRing(growRing(colRing, 0.68), 0.36)
+          const dampRing = chamferRing(growRing(colRing, 0.54), 0.34)
+          const dryConeTop = chamferRing(growRing(colRing, 0.24), 0.30)
           if (y0 < waterY - 0.10) {
-            block(acc, subRing, y0, waterY - 0.08, SUBMERGED_MARINE, EDGE_STONE_CODE)
+            block(acc, subRing, y0, waterY - 0.06, SUBMERGED_MARINE, EDGE_STONE_CODE)
           }
-          block(acc, wetRing, waterY - 0.12, waterY + 1.85, WET_MARINE, EDGE_STONE_CODE)
-          block(acc, dryRing, waterY + 1.80, waterY + 3.45, GRANITE, EDGE_STONE_CODE)
-          const foamInner = chamferRing(growRing(colRing, 0.58), 0.36)
-          const foamMid = chamferRing(growRing(colRing, 1.15), 0.48)
-          const foamOuter = chamferRing(growRing(colRing, 1.65), 0.60)
-          slopedCollar(acc, foamInner, foamMid, waterY + 0.22, waterY + 0.03, WATERLINE_FOAM, SURF_PLAIN)
-          slopedCollar(acc, foamMid, foamOuter, waterY + 0.06, waterY - 0.09, WATERLINE_FROTH, SURF_PLAIN)
-          block(acc, chamferRing(colRing, 0.26), waterY + 3.35, colShaftTop, colour, code)
+          // Graded wet-darkening tide & wave-splash band (0..2.55 m above waterline)
+          block(acc, wetBaseRing, waterY - 0.15, waterY + 1.35, WET_MARINE, EDGE_STONE_CODE)
+          slopedCollar(acc, dampRing, wetBaseRing, waterY + 2.55, waterY + 1.30, DAMP_MARINE, EDGE_STONE_CODE)
+          // Tapered conical Arctic ice-breaker collar deflecting floes up and away from shafts
+          slopedCollar(acc, dryConeTop, dampRing, waterY + 3.95, waterY + 2.50, GRANITE, EDGE_STONE_CODE)
+          // Pointed double-ended 4-vertex chamfered ice-breaker cutwater prow aligned perpendicular to the pier bent
+          // (4 vertices required by `block()`/`quad()` so every face winds cleanly with zero degenerate triangles).
+          for (const dir of [-1, 1] as const) {
+            const prowBase = [
+              { x: cx + sx * (colHalfShort + 0.45) * dir - lx * (colHalfLong + 0.34), z: cz + sz * (colHalfShort + 0.45) * dir - lz * (colHalfLong + 0.34) },
+              { x: cx + sx * (colHalfShort + 1.85) * dir - lx * 0.22, z: cz + sz * (colHalfShort + 1.85) * dir - lz * 0.22 },
+              { x: cx + sx * (colHalfShort + 1.85) * dir + lx * 0.22, z: cz + sz * (colHalfShort + 1.85) * dir + lz * 0.22 },
+              { x: cx + sx * (colHalfShort + 0.45) * dir + lx * (colHalfLong + 0.34), z: cz + sz * (colHalfShort + 0.45) * dir + lz * (colHalfLong + 0.34) }
+            ]
+            const prowMid = [
+              { x: cx + sx * (colHalfShort + 0.32) * dir - lx * (colHalfLong + 0.16), z: cz + sz * (colHalfShort + 0.32) * dir - lz * (colHalfLong + 0.16) },
+              { x: cx + sx * (colHalfShort + 1.38) * dir - lx * 0.18, z: cz + sz * (colHalfShort + 1.38) * dir - lz * 0.18 },
+              { x: cx + sx * (colHalfShort + 1.38) * dir + lx * 0.18, z: cz + sz * (colHalfShort + 1.38) * dir + lz * 0.18 },
+              { x: cx + sx * (colHalfShort + 0.32) * dir + lx * (colHalfLong + 0.16), z: cz + sz * (colHalfShort + 0.32) * dir + lz * (colHalfLong + 0.16) }
+            ]
+            const prowTop = [
+              { x: cx + sx * (colHalfShort + 0.08) * dir - lx * (colHalfLong * 0.72), z: cz + sz * (colHalfShort + 0.08) * dir - lz * (colHalfLong * 0.72) },
+              { x: cx + sx * (colHalfShort + 0.46) * dir - lx * 0.14, z: cz + sz * (colHalfShort + 0.46) * dir - lz * 0.14 },
+              { x: cx + sx * (colHalfShort + 0.46) * dir + lx * 0.14, z: cz + sz * (colHalfShort + 0.46) * dir + lz * 0.14 },
+              { x: cx + sx * (colHalfShort + 0.08) * dir + lx * (colHalfLong * 0.72), z: cz + sz * (colHalfShort + 0.08) * dir + lz * (colHalfLong * 0.72) }
+            ]
+            block(acc, prowBase, Math.min(y0, waterY - 1.4), waterY + 1.35, WET_MARINE, EDGE_STONE_CODE)
+            slopedCollar(acc, prowMid, prowBase, waterY + 2.55, waterY + 1.30, DAMP_MARINE, EDGE_STONE_CODE)
+            slopedCollar(acc, prowTop, prowMid, waterY + 3.90, waterY + 2.50, GRANITE, EDGE_STONE_CODE)
+          }
+          // Subtle hydrodynamic waterline foam/wake ring decal around caisson base
+          const foamInner = chamferRing(growRing(colRing, 0.66), 0.36)
+          const foamMid = chamferRing(growRing(colRing, 1.32), 0.46)
+          const foamOuter = chamferRing(growRing(colRing, 1.92), 0.56)
+          slopedCollar(acc, foamInner, foamMid, waterY + 0.16, waterY + 0.03, WATERLINE_FOAM, SURF_PLAIN)
+          slopedCollar(acc, foamMid, foamOuter, waterY + 0.05, waterY - 0.06, WATERLINE_FROTH, SURF_PLAIN)
+          block(acc, chamferRing(colRing, 0.26), waterY + 3.85, colShaftTop, colour, code)
         } else {
           if (hasFooting) {
             block(acc, growRing(colRing, footGrow), y0, y0 + footH, colour, code)
