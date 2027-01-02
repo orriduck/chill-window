@@ -124,6 +124,7 @@ export interface HorizonSnowState {
   trackElevationM?: number
   elevDatumM?: number
   freshSnow?: number
+  arcticFactor?: number
 }
 
 export interface HorizonBandSpline {
@@ -331,6 +332,7 @@ class ProceduralRing {
   readonly uSnowLineM = uniform(4000)
   readonly uFreshSnow = uniform(0)
   readonly uElevDatumM = uniform(0)
+  readonly uArctic = uniform(0)
   private readonly mat: THREE.MeshBasicNodeMaterial
   private readonly edgeAttr: THREE.BufferAttribute
   readonly raw = new Float32Array(RING_SEGMENTS)
@@ -422,7 +424,7 @@ class ProceduralRing {
     const elevFrac = y.max(float(0)).div(activeLine).clamp(0, 1)
 
     // 2.5D faceted alpine arête / gully relief shading relative to live sun direction
-    const tall = smoothstep(float(PROCEDURAL_RELIEF_MAX_M), float(RIDGE_CAP_M * 0.6), relief)
+    const tall = smoothstep(float(PROCEDURAL_RELIEF_MAX_M), float(RIDGE_CAP_M * 0.6), relief).max(this.uArctic.mul(0.76))
     const heightArc = y.max(float(0)).div(PROCEDURAL_RADIUS_M)
     const spurWander = tslNoise2D(circle.mul(heightArc.add(1)).mul(17.0).add(vec2(8.9, 27.3))).sub(0.5).mul(tall).mul(0.09)
     const spurField = (bearing: Node): Node => {
@@ -484,12 +486,16 @@ class ProceduralRing {
     const strataBand = strataMacro.mul(0.62).add(strataFine.mul(0.38)).clamp(0, 1)
     const steepFlank = smoothstep(float(0.24), float(0.78), effectiveSlopeAz.abs()).mul(tall)
 
-    const forestBase = vec3(0.19, 0.25, 0.19).mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
-    const rockLow = vec3(0.25, 0.28, 0.34)
-    const rockHigh = vec3(0.47, 0.49, 0.54)
-    const rockShare = smoothstep(float(220), float(640), relElevM.add(ridgeNoise.sub(0.5).mul(150)))
+    const forestBase = mix(
+      vec3(0.19, 0.25, 0.19).mul(REGION_PALETTE_UNIFORMS.uFoliageTint),
+      mix(vec3(0.14, 0.16, 0.20), vec3(0.24, 0.27, 0.32), strataBand),
+      this.uArctic
+    )
+    const rockLow = mix(vec3(0.25, 0.28, 0.34), vec3(0.16, 0.19, 0.23), this.uArctic)
+    const rockHigh = mix(vec3(0.47, 0.49, 0.54), vec3(0.36, 0.40, 0.46), this.uArctic)
+    const rockShare = smoothstep(float(220), float(640), relElevM.add(ridgeNoise.sub(0.5).mul(150))).max(this.uArctic.mul(0.82))
     const highRock = smoothstep(float(540), float(1150), relElevM.add(strataNoise.sub(0.5).mul(140)))
-    const strataShade = mix(float(1.0), mix(float(0.87), float(1.09), strataBand), steepFlank.mul(0.48).mul(rockShare))
+    const strataShade = mix(float(1.0), mix(float(0.84), float(1.12), strataBand), steepFlank.mul(mix(float(0.48), float(0.68), this.uArctic)).mul(rockShare))
     const rockTone = mix(rockLow, rockHigh, highRock.mul(0.72).add(strataBand.mul(0.28).mul(tall))).mul(strataShade)
     const bare = mix(forestBase, rockTone, rockShare).mul(microShade)
 
@@ -497,24 +503,37 @@ class ProceduralRing {
     const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
     const cragOutcrop = smoothstep(float(0.56), float(0.84), strataNoise.mul(0.65).add(detailNoise.mul(0.35)))
     const snowElevFactor = smoothstep(float(450), float(1250), relElevM)
+    // Continental Arctic glacier-cirque vs nunatak-buttress modulation (domain-warped, zero repeating dots)
+    const arcticBasin = tslFbm3Pair(circle.mul(3.1).add(strataWarp.mul(0.85))).x
     // High alpine crest snow tongues & glacier remnants in sheltered high gullies
     const crestSnow = smoothstep(float(0.66), float(0.95), elevFrac.add(alpineSpurVal.sub(0.5).mul(0.18))).mul(tall).mul(0.78)
     // Steep sunlit alpine faces shed snow slightly to reveal stratified rock ribs; gullies keep snow tongues
-    const aspectShed = steepFlank.mul(alpineSunFacing.mul(0.20).add(0.06))
+    const aspectShed = steepFlank.mul(alpineSunFacing.mul(mix(float(0.20), float(0.34), this.uArctic)).add(mix(float(0.06), float(0.14), this.uArctic)))
     const effectiveSnow = lyingSnow
       .max(this.uFreshSnow)
       .max(this.uSnow.mul(0.85))
       .max(crestSnow)
+      .add(arcticBasin.sub(0.46).mul(0.32).mul(this.uArctic))
       .sub(cragOutcrop.mul(mix(float(0.14), float(0.34), snowElevFactor)))
       .sub(aspectShed)
       .add(ridgeNoise.sub(0.5).mul(0.18))
       .clamp(0, 1)
     const snowMask = smoothstep(float(0.26), float(0.58), effectiveSnow)
-    const snowAlbedo = mix(
-      vec3(0.68, 0.76, 0.88),
+    const glacierCirque = float(1).sub(smoothstep(float(0.22), float(0.68), alpineSpurVal))
+      .mul(smoothstep(float(0.25), float(0.82), elevFrac))
+      .mul(this.uArctic)
+      .mul(0.45)
+    const snowPeakBase = mix(
       vec3(PROCEDURAL_SNOW_ALBEDO + 0.18, PROCEDURAL_SNOW_ALBEDO + 0.21, PROCEDURAL_SNOW_ALBEDO + 0.25),
+      vec3(0.80, 0.85, 0.90),
+      this.uArctic
+    )
+    const snowAlbedoBase = mix(
+      mix(vec3(0.68, 0.76, 0.88), vec3(0.56, 0.68, 0.82), this.uArctic),
+      snowPeakBase,
       ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2)
     )
+    const snowAlbedo = mix(snowAlbedoBase, vec3(0.54, 0.71, 0.86), glacierCirque)
     const albedo = mix(bare, snowAlbedo, snowMask).mul(slopeLight).mul(troughAo).mul(layerTint)
 
     // Single-pass atmospheric depth (mat.fog = false avoids double-haze; monotonic depth behind Ring 2)
@@ -523,10 +542,16 @@ class ProceduralRing {
     const weather = smoothstep(0.2, 0.8, atm.mist)
     const clearHaze = float(1).sub(exp(dist.mul(atm.fogDensity).mul(SILHOUETTE_HAZE_GAIN).negate()))
     const peakClear = smoothstep(float(140), float(800), above).mul(PROCEDURAL_PEAK_HAZE_CLEAR)
-    const layerCap = mix(float(PROCEDURAL_FAR_HAZE), float(PROCEDURAL_NEAR_HAZE), nearMask).sub(peakClear).max(float(PROCEDURAL_MIN_HAZE_CAP))
+    const arcticNearClarify = this.uArctic.mul(nearMask).mul(0.20)
+    const layerCap = mix(float(PROCEDURAL_FAR_HAZE), float(PROCEDURAL_NEAR_HAZE), nearMask)
+      .sub(peakClear)
+      .sub(arcticNearClarify)
+      .max(mix(float(PROCEDURAL_MIN_HAZE_CAP), float(0.22), this.uArctic.mul(nearMask)))
     const silhouetteHaze = clearHaze.min(mix(layerCap, float(WEATHER_HAZE_CAP), weather))
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground.mul(0.65))
-    mat.colorNode = mix(albedo.mul(atm.light), atm.fogColor, haze)
+    // Layered Arctic slate-blue aerial tint separating mid fjord ridges from 10+ km inland ice-cap peaks
+    const arcticFarTint = mix(atm.fogColor, atm.fogColor.mul(vec3(0.80, 0.90, 1.12)), this.uArctic.mul(float(1).sub(nearMask.mul(0.58))).mul(0.62))
+    mat.colorNode = mix(albedo.mul(atm.light), arcticFarTint, haze)
     const skirtFade = smoothstep(float(-PROCEDURAL_SKIRT_DEPTH_M), float(-PROCEDURAL_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
     mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(skirtFade)
     this.mat = mat
@@ -902,6 +927,7 @@ export class HorizonBandSystem {
     this.procedural.uSnowLineM.value = snowLineM
     this.procedural.uFreshSnow.value = freshSnow
     this.procedural.uElevDatumM.value = elevDatumM
+    this.procedural.uArctic.value = THREE.MathUtils.clamp(snowState?.arcticFactor ?? 0, 0, 1)
     this.cityRing.uSnowLineM.value = snowLineM
     this.cityRing.uFreshSnow.value = freshSnow
     const o = this.spline.originOffset

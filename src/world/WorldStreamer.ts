@@ -163,6 +163,12 @@ import {
   buildWeatherWetnessAlbedo,
   buildWeatherWetnessRoughness
 } from './surfaceShading'
+import {
+  buildArcticNormalDelta,
+  buildArcticTerrainColor,
+  buildArcticTerrainRoughness,
+  createArcticSharedCache
+} from './arcticTerrainShading'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
@@ -1041,6 +1047,18 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(3.4), float(4.2), worldY)))
       .mul(float(1.0).sub(smoothstep(float(0.02), float(0.06), slope)))
       .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
+    // Shared once-per-fragment Arctic geological & sastrugi cache (reused across color, normal & roughness!)
+    const arcticWShared = this.uDavisTundra.max(this.uTundra).clamp(0.0, 1.0)
+    const arcticCache = createArcticSharedCache({
+      slope,
+      worldY,
+      uElevDatumM: this.uElevDatumM,
+      uSnowLineM: this.uSnowLineM,
+      uFreshSnow: this.uFreshSnow,
+      uSunDir: this.uSunDir,
+      uWaterY: this.uWaterY,
+      uWaterActive: this.uWaterActive
+    })
 
     mat.colorNode = Fn(() => {
       const macroN = macroNoise.toVar()
@@ -1240,8 +1258,32 @@ export class WorldStreamer {
         const cragDetail = triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(triRockMeanLuma)).add(triRock.sub(0.5).mul(0.32)).clamp(0.52, 1.52)
         col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.72)))
       }
+      // Greenland / High-Arctic icefield, Precambrian gneiss, sastrugi, glacial blue-ice & layered aerial perspective
+      const arcticW = arcticWShared.toVar()
+      const arcticSurface = buildArcticTerrainColor({
+        cache: arcticCache,
+        slope,
+        camDist,
+        worldY,
+        triScanDetail,
+        snowScanRgb: snowSample,
+        uSunDir: this.uSunDir,
+        uDaylight: this.uDaylight,
+        uSkyHorizon: this.uSkyHorizon,
+        uSkyZenith: this.uSkyZenith,
+        uWetness: this.uWetness,
+        uRockTint: REGION_PALETTE_UNIFORMS.uRockTint,
+        detailNoise: detailN,
+        microFleck: fleck,
+        pavedMask: pavedM.mul(float(1.0).sub(lawn)),
+        pavedColor: paving
+      })
+      col.assign(mix(col, arcticSurface, arcticW))
       const shore = shoreGround(col, float(1), slope)
-      col.assign(shore.color)
+      // On Arctic frozen coasts, keep shoreGround for submerged fjord beds & immediate wave line,
+      // but prevent its isotropic 200 m wet-cobble blobs from punching through coastal snow benches.
+      const arcticShoreSuppress = arcticW.mul(smoothstep(float(-0.15), float(0.55), worldY.sub(this.uWaterY))).toVar()
+      col.assign(mix(col, shore.color, float(1.0).sub(arcticShoreSuppress)))
       const yardScan = arrays.hasGroundScan
         ? texture(albedoArray, worldXZ().div(1.9)).depth(groundLayer).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722)))
         : float(1.0)
@@ -1249,7 +1291,8 @@ export class WorldStreamer {
       const yard = fillMask.mul(float(1.0).sub(snowM.mul(0.7))).toVar()
       col.assign(mix(col, yardGroundColor(yardGrain), yard))
       // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
-      col.assign(mix(col, col.mul(0.66), wetM.mul(0.58)))
+      // (Arctic branch applies its own rainRockWet darkening above so we avoid double-darkening.)
+      col.assign(mix(col, col.mul(0.66), wetM.mul(0.58).mul(float(1.0).sub(arcticW))))
 
       // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
       col.assign(mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52)))
@@ -1305,6 +1348,23 @@ export class WorldStreamer {
         ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(arrays.hasGrassScan ? 1.58 : 1.0)), nearOpenGround).normalize()
         : reliefWorld
       ).toVar()
+      // Arctic anisotropic sastrugi snow-wave & Precambrian gneiss rock-strata relief (zero extra LUT fetches!)
+      const arcticWN = arcticWShared.toVar()
+      const arcticDeltaN = buildArcticNormalDelta({
+        cache: arcticCache,
+        slope,
+        camDist
+      })
+      const nearRockN = float(1.0).sub(smoothstep(float(100.0), float(340.0), camDist)).toVar()
+      const nearSnowN = float(1.0).sub(smoothstep(float(22.0), float(80.0), camDist)).toVar()
+      const arcticSnowN = arcticCache.masksA.x.toVar()
+      const arcticWorldN = normalWorld
+        .add(arcticDeltaN)
+        .add(snowRelief.mul(nearSnowN).mul(arcticSnowN).mul(0.85))
+        .add(rockRelief.mul(nearRockN).mul(float(1.0).sub(arcticSnowN.mul(0.85))))
+        .normalize()
+        .toVar()
+      perturbedWorld.assign(mix(perturbedWorld, arcticWorldN, arcticWN).normalize())
       const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize().toVar()
       // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
       // Compute screen-space gradients outside the branch so WGSL/GLSL stays in uniform control flow,
@@ -1332,11 +1392,11 @@ export class WorldStreamer {
             .mul(macroTiltW)
         )
       })
-      const farWorld = normalWorld.add(macroTilt).normalize().toVar()
+      const farWorld = normalWorld.add(macroTilt).add(arcticDeltaN.mul(arcticWN).mul(0.55)).normalize().toVar()
       if (meadowScan && meadowWide) {
         const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
         const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
-        farWorld.assign(mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(planarNMask).mul(float(1.0).sub(snowM)).mul(0.78)).normalize())
+        farWorld.assign(mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(planarNMask).mul(float(1.0).sub(snowM)).mul(float(1.0).sub(arcticWN)).mul(0.78)).normalize())
       }
       const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize().toVar()
       // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
@@ -1360,9 +1420,19 @@ export class WorldStreamer {
       rough.assign(mix(rough, float(0.22), wetM.mul(0.84)))
       const farMatte = smoothstep(float(220.0), float(750.0), camDist).mul(float(1.0).sub(wetM))
       rough.assign(mix(rough, paddy.roughness, paddyMask))
-      rough.assign(mix(rough, float(0.98), farMatte))
+      // Arctic micro-roughness separation (zero extra LUT fetches — reads shared cache!)
+      const arcticWR = arcticWShared.toVar()
+      const arcticRough = buildArcticTerrainRoughness({
+        cache: arcticCache,
+        uWetness: this.uWetness,
+        snowScanR: snowSample.r,
+        detailNoise
+      })
+      rough.assign(mix(rough, arcticRough, arcticWR))
+      rough.assign(mix(rough, float(0.98), farMatte.mul(float(1.0).sub(arcticWR.mul(0.75)))))
       const shore = shoreGround(vec3(0.0, 0.0, 0.0), float(1), slope)
-      rough.assign(mix(rough, shore.roughness, shore.share))
+      const arcticShoreSuppressR = arcticWR.mul(smoothstep(float(-0.15), float(0.55), worldY.sub(this.uWaterY))).toVar()
+      rough.assign(mix(rough, shore.roughness, shore.share.mul(float(1.0).sub(arcticShoreSuppressR))))
       const roadSplatRough = mix(float(0.88), float(0.24), wetM.mul(0.85))
       rough.assign(mix(rough, roadSplatRough, roadAsphaltMask))
       return rough
@@ -2136,7 +2206,8 @@ export class WorldStreamer {
         snowLineM: this.uSnowLineM.value,
         trackElevationM: atmosphereInfo.trackElevationM ?? 0,
         elevDatumM: this.uElevDatumM.value,
-        freshSnow: this.uFreshSnow.value
+        freshSnow: this.uFreshSnow.value,
+        arcticFactor: Math.max(this.uDavisTundra.value, this.uTundra.value)
       })
     }
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
