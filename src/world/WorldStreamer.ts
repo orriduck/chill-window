@@ -96,7 +96,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { roadClearanceVersion } from './roadClearance'
 import { trackClearanceVersion } from './trackClearance'
-import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS, legWaterY } from './legScape'
+import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, isGreenlandMeasuredLineId, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS, legWaterY } from './legScape'
 import { crossingBreaksFence, portlandCrossingsVersion } from './crossings'
 import { hasOverheadLine } from './electrification'
 import { MAST_LAT_M, buildCatenaryMastGeometry, catenarySiteSteps } from './trackside/catenaryMast'
@@ -1304,7 +1304,10 @@ export class WorldStreamer {
         detailNoise: detailN,
         microFleck: fleck,
         pavedMask: pavedM.mul(float(1.0).sub(lawn)),
-        pavedColor: paving
+        pavedColor: paving,
+        uWaterY: this.uWaterY,
+        uWaterActive: this.uWaterActive,
+        uAuroraVisibility: this.uAuroraVisibility
       })
       col.assign(mix(col, arcticSurface, arcticW))
       // North Atlantic maritime islands (Iceland volcanic basalt/moss; Faroe & Shetland wind-swept moorland/slate)
@@ -1862,7 +1865,8 @@ export class WorldStreamer {
               uSnowCover: this.uGlobalSnowBoost,
               uSnowLineM: this.uSnowLineM,
               uElevDatumM: this.uElevDatumM,
-              uFreshSnow: this.uFreshSnow
+              uFreshSnow: this.uFreshSnow,
+              uArcticFactor: this.uTundra
             },
             (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
             undefined,
@@ -2938,11 +2942,16 @@ export class WorldStreamer {
           const s = sStart + r1 * CHUNK_LENGTH_M
           const side = r2 < 0.5 ? -1 : 1
           const minLat = side > 0 ? 11.4 : 8.2
-          const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
-
-          if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) return
           if ((this.outsideBostonRail(s)) || isTerminusReturnS(s)) return
           const smp = this.spline.sampleLocal(s)
+          const isGreenlandApproach = isGreenlandMeasuredLineId(legLineAt(s, 0)?.line.id) && smp.viaductFactor < 0.35
+          // Scatter near-camera split-granite riprap boulders along Greenland embankment toes & viaduct approaches (0 extra draw calls!)
+          const riprapLane = isGreenlandApproach && i < 6
+          const lateral = riprapLane
+            ? side * (minLat + 1.2 + r3 * 9.5)
+            : side * (minLat + Math.pow(r3, 1.32) * 125.0)
+
+          if (!riprapLane && r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) return
           // Never float boulders over/near a tunnel portal cut where the Ring 0 mesh drops away.
           if (smp.tunnelFactor > 0.25) return
           const platLat = lateral * -getStationPlatformSideAtS(s)
@@ -2967,11 +2976,11 @@ export class WorldStreamer {
 
           const slopeApprox = groundTri.slope
           const land = legScapeCover(s, lateral)
-          if (land && (land.lake || slopeApprox < 0.3)) return
+          if (land && (land.lake || (!riprapLane && slopeApprox < 0.3))) return
           const isHeadland = smp.fjordWeight > 0.25 && y < 4.5
-          if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) return
+          if (!riprapLane && slopeApprox < 0.14 && !isHeadland && r4 > 0.36) return
 
-          const sc = slopeApprox > 0.36 ? 1.25 + r3 * 2.5 : 0.78 + r3 * 1.75
+          const sc = riprapLane ? 0.58 + r3 * 0.85 : slopeApprox > 0.36 ? 1.25 + r3 * 2.5 : 0.78 + r3 * 1.75
           const footR = sc * 2.0
           if (land) {
             let overWater = false
@@ -3116,11 +3125,23 @@ export class WorldStreamer {
     const isBridge = midSample.viaductFactor > 0.35
     const davis = getLegAtDistance(midSample.s).leg.fromStationId === 'qikiqtarjuaq'
     if (isBridge && !davis) {
+      const isGreenlandBridge = isGreenlandMeasuredLineId(legLineAt(midSample.s, 0)?.line.id)
       const bridge =
         midSample.bridgeVariant === 'cable-stayed'
           ? buildCableStayedBridge(samples, this.structureMats, this.assets)
           : midSample.bridgeVariant === 'box-girder'
-            ? buildBoxGirderBridge(samples, (this.boxGirderMat ??= createBoxGirderMaterial(this.uWetness)), DOUBLE_TRACK_CENTER_LAT_M)
+            ? buildBoxGirderBridge(
+                samples,
+                (this.boxGirderMat ??= createBoxGirderMaterial(this.uWetness)),
+                DOUBLE_TRACK_CENTER_LAT_M,
+                isGreenlandBridge
+                  ? {
+                      arctic: true,
+                      sampleGroundY: (wx, wz) => this.unifiedSurface.evaluateWorldSurface(wx, wz).height,
+                      waterY: legWaterY(midSample.s)
+                    }
+                  : undefined
+              )
             : midSample.bridgeVariant === 'steel-truss'
             ? buildSteelTrussBridge(samples, this.structureMats)
             : this.buildViaductAssembly(samples)
@@ -3395,7 +3416,7 @@ export class WorldStreamer {
         positions[pIdx++] = py
         positions[pIdx++] = pz
 
-        uvs[uvIdx++] = smp.tunnelFactor >= 0.45 ? -99 : LINE_CESS_M - Math.max(-lat, lat - track2M)
+        uvs[uvIdx++] = smp.tunnelFactor >= 0.45 || smp.viaductFactor >= 0.35 ? -99 : LINE_CESS_M - Math.max(-lat, lat - track2M)
         uvs[uvIdx++] = (smp.s - sceneryFloor(samples[0].s, 1000)) * 0.24
 
         biomeData[bIdx++] = surf.snowCover

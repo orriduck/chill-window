@@ -156,7 +156,6 @@ function collarGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
   collarGeomCache = g
   return g
 }
@@ -173,6 +172,7 @@ function pierGeometry(): THREE.BufferGeometry {
   shape.absarc(-hl, 0, hw, Math.PI / 2, (Math.PI * 3) / 2, false)
   const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 6 })
   g.rotateX(-Math.PI / 2)
+  g.deleteAttribute('uv')
   pierGeomCache = g
   return g
 }
@@ -180,8 +180,8 @@ function pierGeometry(): THREE.BufferGeometry {
 /** Flared pier cap: narrow at the shaft, wide under the girder. Base at y = 0, height 1. */
 function capGeometry(): THREE.BufferGeometry {
   if (capGeomCache) return capGeomCache
-  const g = new THREE.CylinderGeometry(1, 1, 1, 4, 1)
-  const pos = g.getAttribute('position')
+  const raw = new THREE.CylinderGeometry(1, 1, 1, 4, 1)
+  const pos = raw.getAttribute('position')
   for (let i = 0; i < pos.count; i++) {
     const top = pos.getY(i) > 0
     const x = pos.getX(i)
@@ -190,14 +190,31 @@ function capGeometry(): THREE.BufferGeometry {
     const sz = top ? 1.9 : 1.3
     pos.setXYZ(i, Math.sign(x) * (Math.abs(x) > 0.5 ? sx : 0) + 0, pos.getY(i) + 0.5, Math.sign(z) * (Math.abs(z) > 0.5 ? sz : 0))
   }
-  g.rotateY(Math.PI / 4)
-  g.computeVertexNormals()
+  raw.rotateY(Math.PI / 4)
+  raw.computeVertexNormals()
+  raw.deleteAttribute('uv')
+  const g = raw.toNonIndexed()
+  raw.dispose()
   capGeomCache = g
   return g
 }
 
 /** Box-girder deck and the piers that fall inside this chunk. `centerLat`: double-track centre offset. */
-export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Material, centerLat: number): THREE.Group {
+export interface BoxGirderOptions {
+  /** Arctic/Greenland concrete viaduct mode: ground-anchored piers, adaptive 64 m tall-valley spans, and fjord waterline ice collars. */
+  arctic?: boolean
+  /** Exact terrain/seabed height sampler in world coordinates `(wx, wz)`. */
+  sampleGroundY?: (wx: number, wz: number) => number
+  /** Active fjord/sea water elevation in scene Y coordinates, or `-Infinity` over dry valleys. */
+  waterY?: number
+}
+
+export function buildBoxGirderBridge(
+  samples: SplineSample[],
+  mat: THREE.Material,
+  centerLat: number,
+  options?: BoxGirderOptions
+): THREE.Group {
   const g = new THREE.Group()
   g.name = 'BoxGirderViaduct'
   const positions: number[] = []
@@ -205,10 +222,12 @@ export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Materia
   const indices: number[] = []
   const profile = girderProfile(centerLat)
   for (let i = 0; i < profile.length - 1; i++) pushStrip(positions, normals, indices, samples, profile[i], profile[i + 1])
-  const deck = new THREE.BufferGeometry()
-  deck.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  deck.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
-  deck.setIndex(indices)
+  const deckIndexed = new THREE.BufferGeometry()
+  deckIndexed.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  deckIndexed.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  deckIndexed.setIndex(indices)
+  const deck = deckIndexed.toNonIndexed()
+  deckIndexed.dispose()
   const deckMesh = new THREE.Mesh(deck, mat)
   deckMesh.castShadow = true
   deckMesh.receiveShadow = true
@@ -219,6 +238,9 @@ export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Materia
   const up = new THREE.Vector3(0, 1, 0)
   const fwd = new THREE.Vector3()
   const left = new THREE.Vector3()
+  const arctic = Boolean(options?.arctic)
+  const waterY = options?.waterY ?? 0
+  const hasWater = Number.isFinite(waterY)
   const basis = new THREE.Matrix4()
   for (let ps = Math.ceil(s0 / BOX_GIRDER_SPAN_M) * BOX_GIRDER_SPAN_M; ps < s1; ps += BOX_GIRDER_SPAN_M) {
     let k = 0
@@ -228,10 +250,23 @@ export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Materia
     const t = Math.max(0, Math.min(1, (ps - a.s) / Math.max(1e-6, b.s - a.s)))
     const px = a.pos.x + (b.pos.x - a.pos.x) * t + a.flatRight.x * centerLat
     const pz = a.pos.z + (b.pos.z - a.pos.z) * t + a.flatRight.z * centerLat
+    const wx = a.worldPos.x + (b.worldPos.x - a.worldPos.x) * t + a.flatRight.x * centerLat
+    const wz = a.worldPos.z + (b.worldPos.z - a.worldPos.z) * t + a.flatRight.z * centerLat
     const deckY = a.pos.y + (b.pos.y - a.pos.y) * t
     const capTop = deckY - GIRDER_DEPTH_M
     const shaftTop = capTop - CAP_DEPTH_M
-    const footY = -2.5
+    let footY = -2.5
+    let pierScaleXZ = 1.0
+    let inWater = !arctic
+    if (arctic) {
+      const groundY = options?.sampleGroundY ? options.sampleGroundY(wx, wz) : deckY - 22
+      const visibleBaseY = hasWater ? Math.max(groundY, waterY) : groundY
+      const clearH = Math.max(4, deckY - visibleBaseY)
+      if (clearH > 44 && Math.round(ps / BOX_GIRDER_SPAN_M) % 2 !== 0) continue
+      inWater = hasWater && groundY <= waterY + 0.6 && deckY > waterY + 4.0
+      footY = inWater ? Math.min(groundY - 4.0, waterY - 8.5) : groundY - 5.0
+      pierScaleXZ = clearH > 35 ? 1.0 + Math.min(0.85, (clearH - 35) / 170) : 1.0
+    }
     if (shaftTop - footY < 1) continue
     fwd.set(a.tangent.x, 0, a.tangent.z).normalize()
     left.crossVectors(up, fwd).normalize()
@@ -239,21 +274,35 @@ export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Materia
     const shaft = new THREE.Mesh(pierGeometry(), mat)
     shaft.quaternion.setFromRotationMatrix(basis)
     shaft.position.set(px, footY, pz)
-    shaft.scale.set(1, shaftTop - footY, 1)
+    shaft.scale.set(pierScaleXZ, shaftTop - footY, pierScaleXZ)
     shaft.castShadow = true
     shaft.receiveShadow = true
     shaft.userData.sharedAssetGeom = true
     const cap = new THREE.Mesh(capGeometry(), mat)
     cap.quaternion.copy(shaft.quaternion)
     cap.position.set(px, shaftTop, pz)
-    cap.scale.set(1, CAP_DEPTH_M, 1)
+    cap.scale.set(Math.max(1, pierScaleXZ * 0.85), CAP_DEPTH_M, Math.max(1, pierScaleXZ * 0.85))
     cap.castShadow = true
     cap.userData.sharedAssetGeom = true
-    const collar = new THREE.Mesh(collarGeometry(), mat)
-    collar.quaternion.copy(shaft.quaternion)
-    collar.position.set(px, 0.04, pz)
-    collar.userData.sharedAssetGeom = true
-    g.add(shaft, cap, collar)
+    g.add(shaft, cap)
+    if (inWater) {
+      const collar = new THREE.Mesh(collarGeometry(), mat)
+      collar.quaternion.copy(shaft.quaternion)
+      collar.position.set(px, waterY + 0.05, pz)
+      collar.scale.set(pierScaleXZ, 1, pierScaleXZ)
+      collar.userData.sharedAssetGeom = true
+      g.add(collar)
+      if (arctic && shaftTop > waterY + 1.8) {
+        const fender = new THREE.Mesh(pierGeometry(), mat)
+        fender.quaternion.copy(shaft.quaternion)
+        fender.position.set(px, waterY - 1.8, pz)
+        fender.scale.set(pierScaleXZ * 1.24, 3.2, pierScaleXZ * 1.24)
+        fender.castShadow = true
+        fender.receiveShadow = true
+        fender.userData.sharedAssetGeom = true
+        g.add(fender)
+      }
+    }
   }
   mergeStaticMeshesByMaterial(g)
   return g

@@ -188,10 +188,29 @@ export function computeStationFactor(s: number): number {
   return 1.0 - smootherstep(300, STATION_STRAIGHT_HALF_M, d)
 }
 
+let surveyedViaductProvider: ((s: number) => number) | null = null
+
+/** Registers a surveyed-line viaduct provider (e.g. Greenland deep-valley / fjord bridges) without pulling lazy scape code into the boot bundle. */
+export function setSurveyedViaductProvider(fn: ((s: number) => number) | null): void {
+  surveyedViaductProvider = fn
+}
+
+const GREENLAND_LEG_STARTS = new Set([
+  'sisimiut',
+  'kangerlussuaq',
+  'maniitsoq',
+  'nuuk-greenland',
+  'paamiut',
+  'qaqortoq',
+  'prins-christian-sund',
+  'skjoldungen-halt'
+])
+
 export function computeViaductFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  const surveyed = surveyedViaductProvider && GREENLAND_LEG_STARTS.has(leg.fromStationId) ? surveyedViaductProvider(s) : 0
   if (leg.segments.length > 0) {
-    let best = 0
+    let best = surveyed
     for (const seg of leg.segments) {
       if (seg.kind !== 'viaduct' && seg.kind !== 'bridge') continue
       const enter = smootherstep(seg.startM - 35, seg.startM + 25, localS)
@@ -203,7 +222,7 @@ export function computeViaductFactor(s: number): number {
   const [vStart, vEnd] = leg.viaductRangeInLeg
   const enter = smootherstep(vStart - 35, vStart + 25, localS)
   const exit = 1.0 - smootherstep(vEnd - 25, vEnd + 35, localS)
-  return enter * exit
+  return Math.max(surveyed, enter * exit)
 }
 
 /**
@@ -230,6 +249,9 @@ function computeViaductElevationRamp(s: number): number {
 
 export function computeBridgeVariant(s: number): BridgeVariant {
   const { leg } = getLegAtDistance(s)
+  if (surveyedViaductProvider && GREENLAND_LEG_STARTS.has(leg.fromStationId) && surveyedViaductProvider(s) > 0.25) {
+    return 'box-girder'
+  }
   return regionBridgeVariantForLeg(leg) ?? leg.bridgeVariant
 }
 

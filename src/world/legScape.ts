@@ -8,7 +8,27 @@ import { nearestStationKit } from './stations/stationKits'
 import { applyTrackside, groundOfLine, groundOverBore, tracksideShare, type Trackside } from './stations/trackside'
 import { gamePast, resetSurveyedLines, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
-import { computeTunnelFactor, computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, isCityCover } from './WorldSpline'
+import { computeTunnelFactor, computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, isCityCover, setSurveyedViaductProvider } from './WorldSpline'
+
+const GREENLAND_LINE_IDS = new Set([
+  'sisimiut-kangerlussuaq',
+  'kangerlussuaq-maniitsoq',
+  'maniitsoq-nuuk-greenland',
+  'nuuk-greenland-paamiut',
+  'paamiut-qaqortoq',
+  'qaqortoq-prins-christian-sund',
+  'prins-christian-sund-skjoldungen',
+  'skjoldungen-tasiilaq'
+])
+
+/** Strict max embankment fill height (m) on Greenland splines before auto-swapping to concrete-pier box-girder viaducts. */
+export const GREENLAND_MAX_FILL_M = 12.0
+/** Station-approach margin (m) kept free of open-line viaduct overrides so PolarStation/PolarSpan owns the stop. */
+const GREENLAND_STATION_VIADUCT_GUARD_M = 360
+
+export function isGreenlandMeasuredLineId(id: string | null | undefined): boolean {
+  return Boolean(id && GREENLAND_LINE_IDS.has(id))
+}
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
@@ -72,6 +92,108 @@ function bytes(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
+/**
+ * One-time load-time DEM de-spiking & slope-limiting for Greenland outer scape columns (`col >= 3`, >= 90 m).
+ * Eliminates isolated single-row Terrarium spikes (e.g. +617 m between -25 m sea rows) and unresolvable
+ * 70°+ outer cliffs that triangulate into shark-tooth origami peaks and zig-zag base skirts on Ring 2 (52 m).
+ */
+function smoothGreenlandScapeHeights(
+  heights: Int16Array,
+  rows: number,
+  n: number,
+  offsets: readonly number[],
+  stepM: number,
+  unitM: number
+): void {
+  const stride = 2 * n
+  const work = new Float32Array(heights.length)
+  for (let i = 0; i < heights.length; i++) work[i] = heights[i] * unitM
+  const tmp = new Float32Array(work.length)
+
+  // Pass 1: Reject isolated longitudinal/lateral spikes (> 90 m above neighbors) on outer columns (c >= 3).
+  tmp.set(work)
+  for (let side = 0; side < 2; side++) {
+    const base = side * n
+    for (let r = 1; r < rows - 1; r++) {
+      for (let c = 3; c < n; c++) {
+        const idx = r * stride + base + c
+        const cur = work[idx]
+        const prevR = work[(r - 1) * stride + base + c]
+        const nextR = work[(r + 1) * stride + base + c]
+        const prevC = work[r * stride + base + (c - 1)]
+        const nextC = c + 1 < n ? work[r * stride + base + (c + 1)] : cur
+        const nbrMax = Math.max(prevR, nextR, prevC, nextC)
+        const avg4 = (prevR + nextR + prevC + nextC) * 0.25
+        if (cur > nbrMax + 75) {
+          tmp[idx] = nbrMax + 45
+        } else if (Math.abs(cur - avg4) > 105) {
+          tmp[idx] = avg4 + Math.sign(cur - avg4) * 55
+        }
+      }
+    }
+  }
+  work.set(tmp)
+
+  // Passes 2-4: Gentle 3-tap spatial smoothing on outer columns (c >= 4) + slope cap so Ring 2 (52 m) has zero sawteeth.
+  for (let pass = 0; pass < 3; pass++) {
+    tmp.set(work)
+    for (let side = 0; side < 2; side++) {
+      const base = side * n
+      for (let r = 1; r < rows - 1; r++) {
+        for (let c = 4; c < n; c++) {
+          const idx = r * stride + base + c
+          const cur = work[idx]
+          const rAvg = work[(r - 1) * stride + base + c] * 0.26 + cur * 0.48 + work[(r + 1) * stride + base + c] * 0.26
+          const cPrev = work[r * stride + base + (c - 1)]
+          const cNext = c + 1 < n ? work[r * stride + base + (c + 1)] : cur
+          const cAvg = cPrev * 0.22 + rAvg * 0.56 + cNext * 0.22
+          tmp[idx] = cAvg
+        }
+      }
+    }
+    // Enforce Ring-2-resolvable slope ceiling across outer columns & rows (<= 0.34 rise/run).
+    for (let side = 0; side < 2; side++) {
+      const base = side * n
+      for (let r = 0; r < rows; r++) {
+        for (let c = 4; c < n; c++) {
+          const idx = r * stride + base + c
+          const dx = offsets[c] - offsets[c - 1]
+          const maxRise = dx * (c >= 7 ? 0.30 : 0.36)
+          const leftVal = tmp[r * stride + base + (c - 1)]
+          if (tmp[idx] - leftVal > maxRise) tmp[idx] = leftVal + maxRise
+          else if (leftVal - tmp[idx] > maxRise) tmp[idx] = leftVal - maxRise
+        }
+        for (let c = n - 2; c >= 4; c--) {
+          const idx = r * stride + base + c
+          const dx = offsets[c + 1] - offsets[c]
+          const maxRise = dx * (c >= 6 ? 0.30 : 0.36)
+          const rightVal = tmp[r * stride + base + (c + 1)]
+          if (tmp[idx] - rightVal > maxRise) tmp[idx] = rightVal + maxRise
+          else if (rightVal - tmp[idx] > maxRise) tmp[idx] = rightVal - maxRise
+        }
+      }
+      const maxRowRise = stepM * 0.34
+      for (let c = 4; c < n; c++) {
+        for (let r = 1; r < rows; r++) {
+          const idx = r * stride + base + c
+          const prev = tmp[(r - 1) * stride + base + c]
+          if (tmp[idx] - prev > maxRowRise) tmp[idx] = prev + maxRowRise
+        }
+        for (let r = rows - 2; r >= 0; r--) {
+          const idx = r * stride + base + c
+          const next = tmp[(r + 1) * stride + base + c]
+          if (tmp[idx] - next > maxRowRise) tmp[idx] = next + maxRowRise
+        }
+      }
+    }
+    work.set(tmp)
+  }
+
+  for (let i = 0; i < heights.length; i++) {
+    heights[i] = Math.max(-32767, Math.min(32767, Math.round(work[i] / unitM)))
+  }
+}
+
 let scapes: LegScape[] | null = null
 
 function allScapes(): LegScape[] {
@@ -79,6 +201,11 @@ function allScapes(): LegScape[] {
     const d = l.line.scape
     if (!d) return []
     const cover = bytes(d.cover)
+    const rows = cover.length / (2 * d.offsets.length)
+    const heights = new Int16Array(bytes(d.heights).buffer)
+    if (GREENLAND_LINE_IDS.has(l.line.id)) {
+      smoothGreenlandScapeHeights(heights, rows, d.offsets.length, d.offsets, d.stepM, d.unitM)
+    }
     return [{
       l,
       stopS: l.stopS,
@@ -87,8 +214,8 @@ function allScapes(): LegScape[] {
       stepM: d.stepM,
       unitM: d.unitM,
       offsets: d.offsets,
-      rows: cover.length / (2 * d.offsets.length),
-      heights: new Int16Array(bytes(d.heights).buffer),
+      rows,
+      heights,
       ground: l.line.ground ? groundOfLine(l.line.ground) : null,
       cover,
       lakes: d.lakes,
@@ -161,6 +288,7 @@ export async function loadScapes(): Promise<void> {
   })
   freeCovers.clear()
   resetCrossings()
+  setSurveyedViaductProvider(greenlandViaductFactor)
 }
 
 const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
@@ -236,17 +364,88 @@ function heightAt(c: LegScape, past: number, lateralM: number): { h: number; slo
   const n = c.offsets.length, lat = Math.abs(lateralM), side = lateralM > 0 ? n : 0
   const [k, u] = column(c, lat)
   const r = Math.min(c.rows - 1, (past - c.startM) / c.stepM), i = Math.floor(r), t = r - i
-  const at = (row: number, col: number) => c.heights[Math.min(c.rows - 1, Math.max(0, row)) * 2 * n + side + col] * c.unitM
+  const at = (row: number, col: number) => c.heights[Math.min(c.rows - 1, Math.max(0, row)) * 2 * n + side + Math.min(n - 1, Math.max(0, col))] * c.unitM
+  const monoSlope = (a: number, b: number) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b))
   const along = (col: number) => {
     const p0 = at(i - 1, col), p1 = at(i, col), p2 = at(i + 1, col), p3 = at(i + 2, col)
     // A tangent no larger than the neighbouring steps keeps a flat lake flat beside a cliff.
-    const m = (a: number, b: number) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b))
-    const m1 = m(p1 - p0, p2 - p1), m2 = m(p2 - p1, p3 - p2), t2 = t * t, t3 = t2 * t
+    const m1 = monoSlope(p1 - p0, p2 - p1), m2 = monoSlope(p2 - p1, p3 - p2), t2 = t * t, t3 = t2 * t
     return (2 * t3 - 3 * t2 + 1) * p1 + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p2 + (t3 - t2) * m2
   }
   const a = along(k), b = along(k + 1)
-  return { h: a + (b - a) * u, slope: Math.abs(b - a) / (c.offsets[k + 1] - c.offsets[k]) }
+  const dx = c.offsets[k + 1] - c.offsets[k]
+  // On Greenland fjord DEMs, monotone cubic lateral interpolation on outer columns (>= 140 m) eliminates
+  // coarse piecewise-linear ridge creases that triangulate into shark-tooth sawteeth on Ring 1/Ring 2.
+  if (GREENLAND_LINE_IDS.has(c.l.line.id) && k >= 3 && k + 1 < n) {
+    const prev = k > 0 ? along(k - 1) : a
+    const next = k + 2 < n ? along(k + 2) : b
+    const dPrev = k > 0 ? c.offsets[k] - c.offsets[k - 1] : dx
+    const dNext = k + 2 < n ? c.offsets[k + 2] - c.offsets[k + 1] : dx
+    const s1 = monoSlope((a - prev) / dPrev, (b - a) / dx) * dx
+    const s2 = monoSlope((b - a) / dx, (next - b) / dNext) * dx
+    const u2 = u * u, u3 = u2 * u
+    const hCubic = (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * s1 + (3 * u2 - 2 * u3) * b + (u3 - u2) * s2
+    const dhdu = (6 * u2 - 6 * u) * a + (3 * u2 - 4 * u + 1) * s1 + (6 * u - 6 * u2) * b + (3 * u2 - 2 * u) * s2
+    return { h: hCubic, slope: Math.abs(dhdu) / dx }
+  }
+  return { h: a + (b - a) * u, slope: Math.abs(b - a) / dx }
 }
+
+/** Smoothly interpolated [0..1] lake/fjord cover flag at `(past, lateralM)` from the measured scape cover grid. */
+function lakeCoverShare(c: LegScape, past: number, lateralM: number): number {
+  const n = c.offsets.length, [k, u] = column(c, Math.abs(lateralM))
+  const r = Math.min(c.rows - 1, Math.max(0, (past - c.startM) / c.stepM)), i = Math.floor(r), t = r - i
+  const side = lateralM > 0 ? n : 0
+  let sum = 0
+  for (const [row, col, w] of [
+    [i, k, (1 - t) * (1 - u)],
+    [i, k + 1, (1 - t) * u],
+    [i + 1, k, t * (1 - u)],
+    [i + 1, k + 1, t * u]
+  ] as const) {
+    const code = c.cover[Math.min(c.rows - 1, row) * 2 * n + side + col]
+    if (code & LAKE_COVER) sum += w
+  }
+  return sum
+}
+
+/**
+ * Automatic concrete-pier + box-girder viaduct factor [0..1] for Greenland measured corridors:
+ * - Activates across every mapped `profile.bridges` fjord/valley span (eliminating floating rail ribbons & fjord dikes).
+ * - Enforces a strict `GREENLAND_MAX_FILL_M` (12 m) fill-height cap over deep valleys where both flanks drop below grade
+ *   (eliminating 50–200 m sheer vertical "Great Wall" embankment dikes such as Sisimiut–Kangerlussuaq km 82).
+ */
+export function greenlandViaductFactor(s: number): number {
+  const { scape, past } = locate(s)
+  if (!scape || !GREENLAND_LINE_IDS.has(scape.l.line.id)) return 0
+  if (past < GREENLAND_STATION_VIADUCT_GUARD_M || past > scape.l.lengthM - GREENLAND_STATION_VIADUCT_GUARD_M) return 0
+  if (computeTunnelFactor(s) > 0.25) return 0
+
+  let best = 0
+  const bridges = scape.l.profile?.bridges
+  if (bridges?.length) {
+    const lead = scape.l.line.leadM
+    for (const [a, b] of bridges) {
+      if (past < a + lead - 22 || past > b + lead + 22) continue
+      const w = Math.min(ease((past - (a + lead - 18)) / 36), ease(((b + lead + 18) - past) / 36))
+      if (w > best) best = w
+      if (best >= 1) return 1
+    }
+  }
+
+  const nearOff = scape.offsets[0] ?? 16
+  const hL = heightAt(scape, past, -nearOff).h
+  const hR = heightAt(scape, past, nearOff).h
+  const meanFillM = -(hL + hR) * 0.5
+  const minSideFillM = -Math.max(hL, hR)
+  if (meanFillM > GREENLAND_MAX_FILL_M - 0.5 && minSideFillM > 5.5) {
+    const deepFill = ease((meanFillM - (GREENLAND_MAX_FILL_M - 0.5)) / 5.5) * ease((minSideFillM - 5.5) / 4.0)
+    if (deepFill > best) best = deepFill
+  }
+  return best
+}
+
+setSurveyedViaductProvider(greenlandViaductFactor)
 
 /** Samples of the drawn line at even steps, as the terrain projection keeps them. */
 export interface LineSamples {
@@ -354,9 +553,11 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   if (!scape) return y
   const share = shareAt(hit, lat)
   if (share <= 0) return y
+  const isGreenland = GREENLAND_LINE_IDS.has(scape.l.line.id)
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
   const lake = lakeAt(scape, past)
   const waterBridge = openWaterBridgeShare(scape, past, trackElev, lake)
+  const glViaduct = isGreenland ? greenlandViaductFactor(s) : 0
   const nearOff = scape.offsets[0] ?? 16
   let subseaOpen = 0
   if (scape.l.line.id === 'quaqtaq-portal-kimmirut' && lake && lake.share > 0 && computeTunnelStyle(s) === 'subsea') {
@@ -364,7 +565,16 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     const hR = trackElev + heightAt(scape, past, nearOff).h
     subseaOpen = ease((lake.y - Math.max(hL, hR) + 0.2) / 1.4) * lake.share
   }
-  const bedOpen = Math.max(ease((lat - bed) / BED_FADE_M), waterBridge, subseaOpen)
+  // Low Greenland embankments (< 12 m) batter smoothly at ~1:1.9 with subtle world-space snow-lip noise
+  // so shoulders blend organically into valleys instead of ruler-straight 14 m drop walls.
+  let bedFadeM = BED_FADE_M
+  let lipNoiseM = 0
+  if (isGreenland && glViaduct < 0.99) {
+    const sideFillM = Math.max(0, -heightAt(scape, past, lateralM >= 0 ? nearOff : -nearOff).h)
+    bedFadeM = Math.max(18, Math.min(44, sideFillM * 2.05 + 10))
+    lipNoiseM = (Math.sin(wx * 0.031 + wz * 0.027) * 1.1 + Math.cos(wx * 0.071 - wz * 0.059) * 0.5) * ease((lat - bed) / 6)
+  }
+  const bedOpen = Math.max(ease((lat - bed + lipNoiseM) / bedFadeM), waterBridge, glViaduct, subseaOpen)
   const bore = tunnel > 0 && scape.ground ? tracksideShare(scape.ground, past, lateralM) : 0
   // A fine survey already spans the bore. Only replace the synthetic hood where it lacks one.
   const hood = tunnel * (1 - ease((lat - 60) / 160))
@@ -372,7 +582,7 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const w = share * bedOpen * (1 - hood * (1 - bluff))
   if (w <= 0 && bore <= 0 && bluff <= 0) return y
   let own = heightAt(scape, past, lateralM)
-  if ((waterBridge > 0 || subseaOpen > 0 || bluff > 0) && lat < nearOff) {
+  if ((waterBridge > 0 || glViaduct > 0 || subseaOpen > 0 || bluff > 0) && lat < nearOff) {
     const hL = heightAt(scape, past, -nearOff).h
     const hR = heightAt(scape, past, nearOff).h
     const t = (lateralM + nearOff) / (2 * nearOff)
@@ -389,9 +599,14 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const h = scape.l.line.steepForest ? layBack(measured, lat - bed) : measured
   const cragMax = scape.l.line.id === 'iqaluit-pangnirtung' || scape.l.line.id === 'pangnirtung-qikiqtarjuaq' ? 10 : CRAG_MAX_M
   const crag = Math.min(cragMax, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
-  const rough = crag > 0
-    ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
-    : 0
+  // On Greenland corridors, avoid Nyquist |sin|/|cos| spikes (wavelength ~113 m on Ring 2's 52 m grid -> shark-tooth origami peaks)
+  // and replace with smooth sub-Nyquist granite undulation.
+  const rough = isGreenland
+    ? (Math.sin(wx * 0.0046 + wz * 0.0035 + 0.8) * 0.64 + Math.cos(wx * 0.0088 - wz * 0.0074 - 0.5) * 0.36) *
+        Math.min(6.5, Math.max(0, slope - CRAG_FROM_SLOPE) * 13) * ease((lat - 95) / 260)
+    : crag > 0
+      ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
+      : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
   let open = y + (trackElev + h + rough + roll - y) * w
   if (bluff > 0) {
@@ -407,7 +622,45 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     open += (trackElev + crown - open) * share * bluff * closed * (1 - ease(out / 50))
   }
   if (bore > 0) return open + (hillOverBore(scape.ground!, y, past, lateralM, trackElev, tunnel, evaluateTrack2LateralOffset(s), bed) - open) * bore
-  const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, Math.max(0, lat - bed) / GROUND_FROM_BED_M) * (1 - waterBridge) : open
+  let land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, Math.max(0, lat - bed) / GROUND_FROM_BED_M) * (1 - Math.max(waterBridge, glViaduct)) : open
+  if (isGreenland) {
+    // Greenland fjords meet open sea at y = 0 (most Greenland scapes omit `scape.lakes` and rely on FjordWaterPlane at y = 0).
+    const seaY = lake ? lake.y : 0
+    const seaShare = lake ? lake.share : 1
+    const lakeCov = lakeCoverShare(scape, past, lateralM)
+    const overSea = land - seaY
+    // 1) Depress flat Terrarium/ArcticDEM sea-level fjord surfaces (y ~ 0.0 m) cleanly to -6.8 m bathymetry
+    //    so terrain never Z-fights/pokes through waterY = 0 as smeared slush patches, horizontal Ring 0/1 seams, or stepping-stone ovals.
+    const flatSeaShelf = ease((1.15 - overSea) / 1.35) * ease((0.12 - slope) / 0.10)
+    const viaductFjordBed = glViaduct * ease((2.6 - overSea) / 2.6) * (1 - ease((lat - 280) / 200))
+    const fjordSubmerge = Math.max(lakeCov, flatSeaShelf, viaductFjordBed) * seaShare * w
+    if (fjordSubmerge > 0.001) {
+      const seabedY = Math.min(land, seaY - 6.8)
+      land += (seabedY - land) * fjordSubmerge
+    }
+    // 2) Reshape low flat oval pancake islands/skerries (e.g. skjoldungen-tasiilaq km 129.2 at 55..320 m left)
+    //    into organic rocky Greenlandic granite skerries with irregular coastlines & steeper gneiss hummocks.
+    const dAfter = land - seaY
+    if (dAfter > -2.5 && dAfter < 22.0 && lakeCov < 0.85 && lat > 42) {
+      const band = ease((dAfter + 2.5) / 3.2) * (1 - ease((dAfter - 14.0) / 8.0))
+      const coastWarp =
+        Math.sin(wx * 0.0115 + wz * 0.0092 + 0.4) * 3.8 +
+        Math.cos(wx * 0.0245 - wz * 0.0198 + 1.9) * 2.2 +
+        Math.sin(wx * 0.048 + wz * 0.041 - 0.7) * 1.1
+      // Raise asymmetric rocky hummock spines above flat pancake tops so flanks expose rugged dark gneiss rock.
+      const hummock = dAfter > 0.25
+        ? Math.min(13.5, dAfter * 1.15) * (0.42 + 0.58 * Math.max(0, Math.sin(wx * 0.0095 - wz * 0.0082 + 0.7)))
+        : 0
+      land += (coastWarp + hummock) * band * seaShare * w
+    }
+    // 3) Soften fjord-cliff waterline skirts on coarse outer rings so Ring 2 never shows zig-zag triangles.
+    const dSkirt = land - seaY
+    if (dSkirt > -1.0 && dSkirt < 34.0 && slope > 0.26 && lat > 260) {
+      const skirtEase = Math.min(1, (slope - 0.26) / 0.38) * ease((lat - 260) / 240)
+      const softened = seaY + dSkirt * (0.68 + 0.32 * ease(dSkirt / 34.0))
+      land += (softened - land) * skirtEase * 0.45 * seaShare * w
+    }
+  }
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
 }
 
