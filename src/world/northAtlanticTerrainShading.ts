@@ -26,6 +26,7 @@ type Node = any
 
 export const ICELAND_VOLCANIC_STATIONS: ReadonlySet<string> = new Set(['reykjavik', 'hofn'])
 export const ATLANTIC_MOORLAND_STATIONS: ReadonlySet<string> = new Set(['torshavn', 'lerwick'])
+export const UK_SCOTTISH_MOORLAND_STATIONS: ReadonlySet<string> = new Set(['lerwick', 'thurso'])
 
 export function northAtlanticBiomeWeights(
   primaryStationId: string,
@@ -43,9 +44,25 @@ export function northAtlanticBiomeWeights(
   }
 }
 
+/**
+ * UK First Landing (Shetland & Caithness) Scottish moorland biome weight.
+ * Strictly isolated to `lerwick` & `thurso` so Iceland (`reykjavik`, `hofn`) and Faroe (`torshavn`) stay bit-for-bit untouched.
+ */
+export function ukScottishMoorlandWeight(
+  primaryStationId: string,
+  secondaryStationId: string,
+  blend: number
+): number {
+  const p = UK_SCOTTISH_MOORLAND_STATIONS.has(primaryStationId) ? 1 : 0
+  const s = UK_SCOTTISH_MOORLAND_STATIONS.has(secondaryStationId) ? 1 : 0
+  const t = Math.max(0, Math.min(1, blend))
+  return p + (s - p) * t
+}
+
 export interface NorthAtlanticColorInputs {
   uIcelandVolcanic: Node
   uAtlanticMoorland: Node
+  uUkMoorland?: Node
   slope: Node
   worldY: Node
   camDist: Node
@@ -82,6 +99,7 @@ export function buildNorthAtlanticTerrainColor(inp: NorthAtlanticColorInputs): N
   const {
     uIcelandVolcanic,
     uAtlanticMoorland,
+    uUkMoorland,
     slope,
     worldY,
     camDist,
@@ -192,10 +210,56 @@ export function buildNorthAtlanticTerrainColor(inp: NorthAtlanticColorInputs): N
     moorCol.assign(mix(moorCol, slateRock, moorRockMask))
     moorCol.assign(mix(moorCol, moorCol.mul(vec3(0.52, 0.56, 0.60)), coastalDamp.mul(0.78)))
 
-    // Blend Iceland vs Faroe/Shetland cleanly by normalized weight
+    // Blend Iceland vs Faroe cleanly by normalized weight
     const totalW: Node = uIcelandVolcanic.add(uAtlanticMoorland).max(float(0.0001)).toVar()
     const moorShare: Node = uAtlanticMoorland.div(totalW).clamp(0.0, 1.0).toVar()
     const surface: Node = mix(icelandCol, moorCol, moorShare).toVar()
+
+    // 3. UK First Landing (Lerwick Shetland & Thurso Caithness): 4-channel height/slope Scottish moorland splat
+    //    (peat dark brown, heather rust/purple + bracken, wet olive Highland grass, rocky grey scree).
+    //    Zero extra texture slots; strictly gated by `uUkMoorland` so Iceland & Faroe stay untouched.
+    if (uUkMoorland) {
+      const ukGrassDeep: Node = mix(color('#1f3517'), color('#365122'), detailN.mul(0.55).add(fleck.mul(0.45))).toVar()
+      const ukGrassOlive: Node = mix(color('#3d5626'), color('#586a31'), midN.mul(0.50).add(speck.mul(0.50))).toVar()
+      const ukGrass: Node = mix(ukGrassDeep, ukGrassOlive, smoothstep(float(0.24), float(0.76), macroN.mul(0.52).add(macroHue.mul(0.48)))).toVar()
+      ukGrass.assign(ukGrass.mul(mix(vec3(1.0, 1.0, 1.0), crispTurfDetail, nearFade.mul(0.84).mul(flatMask))).mul(turfGrain))
+
+      // Channel 2: Dark damp Scottish peat bog in low-slope hollows & drainage troughs
+      const ukPeat: Node = mix(color('#221810'), color('#3a291b'), detailN.mul(0.52).add(midN.mul(0.48))).mul(turfGrain).toVar()
+      const ukPeatField: Node = float(1.0).sub(macroTone).mul(0.56).add(float(1.0).sub(macroN).mul(0.44)).toVar()
+      const ukPeatMask: Node = smoothstep(float(0.46), float(0.78), ukPeatField)
+        .mul(flatMask.mul(0.85).add(0.15))
+        .mul(float(1.0).sub(rockSlope.mul(0.85)))
+        .mul(0.78)
+        .toVar()
+
+      // Channel 3: Heather plum-purple, russet bracken & subtle golden-ochre gorse flecks on mid-slopes & knolls
+      const ukHeatherPlum: Node = mix(color('#522b3a'), color('#734152'), midN.mul(0.55).add(fleck.mul(0.45))).toVar()
+      const ukBrackenRust: Node = mix(color('#5e381c'), color('#804f27'), detailN.mul(0.55).add(speck.mul(0.45))).toVar()
+      const ukHeatherMix: Node = mix(ukBrackenRust, ukHeatherPlum, smoothstep(float(0.30), float(0.72), macroHue.mul(0.62).add(midN.mul(0.38)))).mul(turfGrain).toVar()
+      const ukGorseFleck: Node = smoothstep(float(0.72), float(0.90), fleck.mul(0.60).add(speck.mul(0.40))).mul(smoothstep(float(0.42), float(0.76), macroHue)).mul(0.52).toVar()
+      const ukHeatherCol: Node = mix(ukHeatherMix, color('#8c7524'), ukGorseFleck).toVar()
+      const ukHeatherElev: Node = smoothstep(float(-2.0), float(14.0), worldY.sub(uWaterY)).mul(0.45).add(0.55).toVar()
+      const ukHeatherField: Node = macroTone.mul(0.46).add(midN.mul(0.34)).add(macroHue.mul(0.20)).toVar()
+      const ukHeatherMask: Node = smoothstep(float(0.36), float(0.70), ukHeatherField)
+        .mul(ukHeatherElev)
+        .mul(float(1.0).sub(rockSlope.mul(0.70)))
+        .mul(0.80)
+        .toVar()
+
+      // Channel 4: Caithness flagstone / Shetland grey granite scree on steeper slopes, ridges & damp coast
+      const ukScree: Node = mix(color('#2d333a'), color('#575f67'), ridges.mul(0.50).add(triRock.mul(0.50))).mul(rockMicro).toVar()
+      const ukScreeMask: Node = smoothstep(float(0.11), float(0.35), slope.add(ridges.mul(0.32)).sub(0.05))
+        .max(coastalDamp.mul(0.84))
+        .clamp(0.0, 0.94)
+        .toVar()
+
+      const ukCol: Node = mix(ukGrass, ukPeat, ukPeatMask).toVar()
+      ukCol.assign(mix(ukCol, ukHeatherCol, ukHeatherMask))
+      ukCol.assign(mix(ukCol, ukScree, ukScreeMask))
+      ukCol.assign(mix(ukCol, ukCol.mul(vec3(0.50, 0.54, 0.59)), coastalDamp.mul(0.80)))
+      surface.assign(mix(surface, ukCol, uUkMoorland.clamp(0.0, 1.0)))
+    }
 
     // Urban town yards/lots keep paved asphalt/concrete tone cleanly
     surface.assign(mix(surface, pavedColor, pavedMask.mul(0.86)))
@@ -219,6 +283,7 @@ export function buildNorthAtlanticTerrainColor(inp: NorthAtlanticColorInputs): N
 export interface NorthAtlanticRoughnessInputs {
   uIcelandVolcanic: Node
   uAtlanticMoorland: Node
+  uUkMoorland?: Node
   slope: Node
   worldY: Node
   detailN: Node
@@ -239,6 +304,7 @@ export function buildNorthAtlanticTerrainRoughness(inp: NorthAtlanticRoughnessIn
   const {
     uIcelandVolcanic,
     uAtlanticMoorland,
+    uUkMoorland,
     slope,
     worldY,
     detailN,
@@ -263,6 +329,11 @@ export function buildNorthAtlanticTerrainRoughness(inp: NorthAtlanticRoughnessIn
     const rockRough: Node = mix(float(0.72), float(0.86), detailN.mul(0.55).add(ridges.mul(0.45))).toVar()
     const icelandRough: Node = mix(float(0.82), turfRough, float(0.45)).toVar()
     const baseRough: Node = mix(icelandRough, turfRough, moorShare).toVar()
+    if (uUkMoorland) {
+      const ukPeatRough: Node = mix(float(0.76), float(0.88), detailN).toVar()
+      const ukBaseRough: Node = mix(turfRough, ukPeatRough, smoothstep(float(0.45), float(0.80), float(1.0).sub(detailN))).toVar()
+      baseRough.assign(mix(baseRough, ukBaseRough, uUkMoorland.clamp(0.0, 1.0)))
+    }
     baseRough.assign(mix(baseRough, rockRough, rockSlope))
     baseRough.assign(mix(baseRough, float(0.36), coastalDamp.mul(0.82)))
     const snowRough: Node = mix(float(0.74), float(0.88), detailN).toVar()
