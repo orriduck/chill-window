@@ -13,15 +13,14 @@ export const RENDER_BASELINE_NEAR_M = 0.14
 export const RENDER_CAMERA_NEAR_MIN_M = 0.09
 export const RENDER_CAMERA_NEAR_MAX_M = 2.8
 
-export const CSM_BASE_SPLITS_M = [35, 120, 300] as const
 /** The roofs and crowns that stand this high over the track are the nearest things a high camera sees. */
 const HIGHEST_NEAR_M = 45
 /** How far each shadow range moves out for each metre between the camera and the nearest thing in view. */
 const CSM_REACH = [1.9, 2.7, 3.94] as const
 /** The ranges keep still until the nearest view changes by this much: each move redraws every shadow edge. */
 const CSM_KEEP_M = 24
-export const CSM_UPDATE_EVERY_WINDOW = [1, 4, 8] as const
-export const CSM_UPDATE_EVERY_OUTSIDE = [1, 1, 2] as const
+/** From above the two far ranges never redraw in the same frame. */
+const UPDATE_EVERY_FROM_ABOVE = [1, 2, 4] as const
 
 export type LodBand = 'hero' | 'mid' | 'far' | 'horizon'
 
@@ -188,7 +187,7 @@ export function computeZoomShadowPolicy(nearestM: number, cameraMode: CameraMode
     structureShadowBackM: lod.structureShadowBackM + near,
     structureShadowAheadM: lod.structureShadowAheadM + near,
     farGroundingStrength: lod.farGroundingStrength,
-    cascadeUpdateEvery: lod.shadowUpdateEvery
+    cascadeUpdateEvery: near > 0 ? UPDATE_EVERY_FROM_ABOVE : lod.shadowUpdateEvery
   }
 }
 
