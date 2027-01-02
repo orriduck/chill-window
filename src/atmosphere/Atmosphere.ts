@@ -136,6 +136,7 @@ export class Atmosphere {
   private readonly uCloudCoverage = uniform(0.45)
   private readonly uStarVisibility = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
+  private readonly uArcticTwilight = uniform(0.0)
   private readonly uTime = uniform(0.0)
 
   // Precipitation uniforms
@@ -164,6 +165,7 @@ export class Atmosphere {
   readonly uFarRelief = uniform(0.0)
 
   private skyMesh: THREE.Mesh
+  private auroraRibbonMesh: THREE.Mesh
   private rainMesh: THREE.InstancedMesh
   private snowMesh: THREE.InstancedMesh
 
@@ -236,7 +238,14 @@ export class Atmosphere {
 
     const dir = positionLocal.normalize()
     const upT = smoothstep(float(-0.04), float(0.62), dir.y)
-    const gradCol = mix(this.uHorizonColor, this.uZenithColor, pow(upT, float(0.58)))
+    const baseGradCol = mix(this.uHorizonColor, this.uZenithColor, pow(upT, float(0.58)))
+    // Deep Arctic twilight indigo-navy zenith gradient (strictly scoped to high-latitude aurora twilight >= 58°N)
+    const arcticSkyGrad = mix(
+      mix(color('#152642'), color('#07122b'), smoothstep(float(0.01), float(0.22), dir.y)),
+      color('#030816'),
+      smoothstep(float(0.18), float(0.58), dir.y)
+    )
+    const gradCol = mix(baseGradCol, arcticSkyGrad, this.uArcticTwilight.mul(0.94))
 
     const sunCos = dir.dot(this.uSunDir).clamp(0.0, 1.0)
     const horizonGlow = float(1.0)
@@ -265,70 +274,51 @@ export class Atmosphere {
       cloudLit.clamp(0.0, 1.0)
     )
 
-    // Starry night sky
+    // Crisp two-tier procedural starfield over dark night & Arctic indigo twilight skies
     const starSeed = sin(
       dir.x.mul(311.7).add(dir.y.mul(523.1)).add(dir.z.mul(419.3))
     ).mul(43758.5453)
     const starVal = fract(starSeed)
+    const starSeedB = sin(
+      dir.x.mul(617.3).sub(dir.y.mul(431.9)).add(dir.z.mul(719.1))
+    ).mul(29183.731)
+    const starValB = fract(starSeedB)
     const starTwinkle = sin(this.uTime.mul(2.1).add(dir.x.mul(60.0)))
       .mul(0.24)
       .add(0.76)
-    const starMask = smoothstep(float(0.9964), float(0.9997), starVal)
-      .mul(smoothstep(float(0.06), float(0.35), dir.y))
-      .mul(this.uStarVisibility)
+    const starGate = this.uStarVisibility.max(this.uArcticTwilight.mul(0.92))
+    const brightStars = smoothstep(float(0.9962), float(0.9996), starVal)
+    const faintStars = smoothstep(float(0.9925), float(0.9995), starValB).mul(0.52)
+    const starMask = brightStars.add(faintStars)
+      .mul(smoothstep(float(0.06), float(0.32), dir.y))
+      .mul(starGate)
       .mul(starTwinkle)
       .mul(float(1.0).sub(cloudMask.mul(0.85)))
+    const starColor = mix(color('#c6deff'), color('#fff0d8'), fract(starSeed.mul(13.7))).mul(starMask.mul(1.15))
 
-    // Seamless 3D unit-direction flowing Nordic Aurora Borealis curtains (zero atan2 / UV seam discontinuities!)
-    // Elevated wispy vertical ray curtains with organic azimuthal gaps over deep starry Arctic sky (no solid neon stripe).
+    // Faint diffuse upper-airglow scatter in the sky dome (main structured curtains render on dedicated 3D vertical ribbons!)
     const tAur = this.uTime.mul(0.18)
-    const waveA = sin(dir.x.mul(3.1).add(dir.z.mul(2.3)).add(tAur))
-      .mul(0.058)
-      .add(cos(dir.x.mul(6.2).sub(dir.z.mul(4.5)).sub(tAur.mul(0.65))).mul(0.024))
-    const waveB = cos(dir.z.mul(3.6).sub(dir.x.mul(2.7)).sub(tAur.mul(0.55)))
-      .mul(0.062)
-      .add(sin(dir.x.mul(5.1).add(dir.z.mul(5.4)).add(tAur.mul(0.8))).mul(0.022))
-
-    const baseYA = float(0.21).add(waveA)
-    const dyA = dir.y.sub(baseYA)
-    const lowerEdgeA = smoothstep(float(-0.022), float(0.036), dyA)
-    const upperTailA = exp(dyA.max(float(0.0)).mul(-8.5))
-    const rayPhaseA = dir.x.mul(17.0).add(dir.z.mul(13.0)).add(waveA.mul(24.0)).add(tAur.mul(1.2))
-    const fineRaysA = sin(rayPhaseA.mul(1.9).add(cos(dir.z.mul(11.0).sub(dir.x.mul(9.0))).mul(1.6))).mul(0.32).add(0.68)
-    const broadRaysA = sin(rayPhaseA.mul(0.65)).mul(0.35).add(0.65)
-    const curtainBreakA = smoothstep(float(-0.15), float(0.75), sin(dir.x.mul(2.1).add(dir.z.mul(1.7)).add(0.4)).mul(0.7).add(cos(dir.x.mul(4.3).sub(dir.z.mul(3.1))).mul(0.3)))
-    const bandA = lowerEdgeA.mul(upperTailA).mul(fineRaysA).mul(broadRaysA).mul(curtainBreakA)
-
-    const baseYB = float(0.30).add(waveB)
-    const dyB = dir.y.sub(baseYB)
-    const lowerEdgeB = smoothstep(float(-0.026), float(0.042), dyB)
-    const upperTailB = exp(dyB.max(float(0.0)).mul(-7.2))
-    const fineRaysB = cos(dir.z.mul(23.0).sub(dir.x.mul(19.0)).add(waveB.mul(20.0)).sub(tAur.mul(0.95))).mul(0.34).add(0.66)
-    const curtainBreakB = smoothstep(float(-0.05), float(0.80), cos(dir.z.mul(2.4).sub(dir.x.mul(1.8)).add(1.1)))
-    const bandB = lowerEdgeB.mul(upperTailB).mul(fineRaysB).mul(curtainBreakB).mul(0.55)
-
-    // Delicate vertical spectral transition: luminous emerald-jade lower fringe -> glacial teal-cyan -> soft upper violet
-    const specA = smoothstep(float(0.0), float(0.17), dyA)
-    const colorA = mix(
-      mix(color('#32e2a6'), color('#2ec0d8'), smoothstep(float(0.0), float(0.085), dyA)),
-      color('#8a5ee8'),
-      specA
-    )
-    const colorB = mix(color('#3cd4be'), color('#9c62ea'), smoothstep(float(0.0), float(0.18), dyB))
-
-    const auroraCol = colorA.mul(bandA.mul(0.72)).add(colorB.mul(bandB.mul(0.46)))
-    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.28)))
+    const waveA = sin(dir.x.mul(3.1).add(dir.z.mul(2.3)).add(tAur)).mul(0.055)
+    const dyA = dir.y.sub(float(0.24).add(waveA))
+    const airglowBand = smoothstep(float(-0.04), float(0.06), dyA).mul(exp(dyA.max(float(0.0)).mul(-6.5)))
+    const auroraCol = mix(color('#1fc898'), color('#5b46c4'), smoothstep(float(0.0), float(0.22), dyA)).mul(airglowBand.mul(0.14))
+    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.35)))
 
     const skyWithSun = gradCol.add(this.uSunDiscColor.mul(halo.add(disc).add(horizonGlow)))
-    const skyWithClouds = mix(skyWithSun, shadedCloud, cloudMask.mul(mix(float(1.0), float(0.38), this.uNightFactor)))
+    const skyWithClouds = mix(skyWithSun, shadedCloud, cloudMask.mul(mix(float(1.0), float(0.32), this.uNightFactor.max(this.uArcticTwilight.mul(0.75)))))
     skyMat.colorNode = skyWithClouds
       .add(auroraCol.mul(auroraGate))
-      .add(vec3(starMask.mul(0.95)))
+      .add(starColor)
 
     this.skyMesh = new THREE.Mesh(skyGeom, skyMat)
     this.skyMesh.frustumCulled = false
     this.skyMesh.renderOrder = -100
     this.group.add(this.skyMesh)
+
+    // 1a. 3 Layered 3D Vertical-Curtain Aurora Borealis Ribbons (1 draw call, 0 textures, pure-ALU additive shader!)
+    // Sharp bright cyan-green lower rim, striated vertical magnetic rays, and smooth violet fade aloft.
+    this.auroraRibbonMesh = this.createAuroraRibbons()
+    this.group.add(this.auroraRibbonMesh)
 
     // 1b. Lightweight PMREM IBL Baking Scene
     this.envScene = new THREE.Scene()
@@ -757,6 +747,7 @@ export class Atmosphere {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
     this.skyMesh.position.copy(focusPos)
+    this.auroraRibbonMesh.position.copy(focusPos)
 
     const snap = easeDt === undefined
     const mix = this.easedMix
@@ -869,12 +860,25 @@ export class Atmosphere {
     this.auroraVisibility =
       auroraBase * latGate * skyClearForAurora * (0.55 + auroraBoost * 1.25) * arcticBrilliance
     this.uAuroraVisibility.value = this.auroraVisibility
+    const arcticTwilightGate = latGate * THREE.MathUtils.smoothstep(nightFactor, 0.22, 0.62) * skyClearForAurora
+    this.uArcticTwilight.value = arcticTwilightGate
+    this.auroraRibbonMesh.visible = this.auroraVisibility > 0.015
+    if (arcticTwilightGate > 0.01) {
+      // Deepen sky, horizon fog, valley mist & IBL together for coherent dark indigo-navy Arctic twilight!
+      zenith.lerp(this.cTmpWeather.set('#050d22'), arcticTwilightGate * 0.90)
+      horizon.lerp(this.cTmpWeather.set('#142542'), arcticTwilightGate * 0.84)
+      valleyTint.lerp(this.cTmpWeather.set('#0d1c36'), arcticTwilightGate * 0.84)
+      this.skyZenithColor.copy(zenith)
+      this.skyHorizonColor.copy(horizon)
+      this.uZenithColor.value.copy(zenith)
+      this.uHorizonColor.value.copy(horizon)
+    }
 
     // Cloud tint & coverage
     const cloudCol = this.cTmpCloud
       .copy(this.cCloudDay)
       .lerp(this.cCloudGolden, goldenFactor * 0.82)
-      .lerp(this.cCloudNight, nightFactor)
+      .lerp(this.cCloudNight, Math.max(nightFactor, arcticTwilightGate * 0.92))
     this.uCloudColor.value.copy(cloudCol)
     this.uCloudCoverage.value =
       0.30 * mix.clear +
@@ -955,6 +959,121 @@ export class Atmosphere {
       }
     }
     this.scene.environmentIntensity = profile.envIntensity
+  }
+
+  /**
+   * Builds 3 layered undulating 3D vertical-curtain Aurora Borealis ribbons merged into 1 draw call.
+   * Cheap pure-ALU additive TSL shader: sharp bright cyan-green lower rim, striated vertical rays,
+   * and smooth fade to faint green/violet aloft. Only visible when `auroraVisibility > 0.015` (>= 58°N).
+   */
+  private createAuroraRibbons(): THREE.Mesh {
+    const ribbons = [
+      { radius: 5050, baseY: 640, height: 1550, startDeg: -140, spanDeg: 260, ampR: 480, freqR: 2.8, phase: 0.4, strength: 1.0 },
+      { radius: 5750, baseY: 820, height: 1750, startDeg: -20, spanDeg: 255, ampR: 540, freqR: 3.3, phase: 2.1, strength: 0.85 },
+      { radius: 6450, baseY: 980, height: 1900, startDeg: 115, spanDeg: 250, ampR: 510, freqR: 2.5, phase: 4.3, strength: 0.72 }
+    ]
+    const segsU = 96
+    const segsV = 6
+    const pos: number[] = []
+    const uvs: number[] = []
+    const ribbonMeta: number[] = []
+    const indices: number[] = []
+    let baseVertex = 0
+
+    for (const r of ribbons) {
+      const startRad = (r.startDeg * Math.PI) / 180
+      const spanRad = (r.spanDeg * Math.PI) / 180
+      for (let iv = 0; iv <= segsV; iv++) {
+        const v = iv / segsV
+        // Slight outward geomagnetic lean aloft so curtains flare naturally like real field-aligned rays
+        const leanR = v * 220
+        for (let iu = 0; iu <= segsU; iu++) {
+          const u = iu / segsU
+          const ang = startRad + u * spanRad
+          const fold =
+            Math.sin(ang * r.freqR + r.phase) * r.ampR +
+            Math.cos(ang * (r.freqR * 2.1) - r.phase * 1.4) * (r.ampR * 0.34)
+          const rad = r.radius + fold + leanR
+          const baseWave = Math.sin(ang * 3.0 + r.phase) * 95 + Math.cos(ang * 5.2 - r.phase) * 42
+          const x = Math.cos(ang) * rad
+          const z = Math.sin(ang) * rad
+          const y = r.baseY + baseWave + v * r.height
+          pos.push(x, y, z)
+          uvs.push(u, v)
+          ribbonMeta.push(r.phase, r.strength)
+        }
+      }
+      const stride = segsU + 1
+      for (let iv = 0; iv < segsV; iv++) {
+        for (let iu = 0; iu < segsU; iu++) {
+          const i0 = baseVertex + iv * stride + iu
+          const i1 = i0 + 1
+          const i2 = i0 + stride
+          const i3 = i2 + 1
+          indices.push(i0, i2, i1, i1, i2, i3)
+        }
+      }
+      baseVertex += (segsU + 1) * (segsV + 1)
+    }
+
+    const geom = new THREE.BufferGeometry()
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geom.setAttribute('aRibbon', new THREE.Float32BufferAttribute(ribbonMeta, 2))
+    geom.setIndex(indices)
+
+    const mat = new THREE.MeshBasicNodeMaterial({
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending
+    })
+    mat.name = 'ArcticAuroraRibbons'
+
+    const ribbonUv = uv()
+    const meta = attribute('aRibbon', 'vec2')
+    const auroraShade = Fn(() => {
+      const u = ribbonUv.x.toVar()
+      const v = ribbonUv.y.toVar()
+      const phase = meta.x.toVar()
+      const strength = meta.y.toVar()
+      const t = this.uTime.mul(0.22).toVar()
+
+      // Smooth end taper so ribbon arcs never end abruptly
+      const endFade = smoothstep(float(0.0), float(0.14), u).mul(smoothstep(float(1.0), float(0.86), u)).toVar()
+
+      // Razor-bright thin cyan-green lower ionization rim + delicate vertical ray tail fading to faint violet aloft
+      const lowerEdge = smoothstep(float(0.0), float(0.048), v).toVar()
+      const lowerCore = smoothstep(float(0.0), float(0.036), v).mul(exp(v.mul(-13.5))).toVar()
+      const upperFade = exp(v.mul(-2.85)).mul(float(1.0).sub(smoothstep(float(0.70), float(1.0), v))).toVar()
+
+      // High-contrast striated vertical magnetic-field rays drifting organically along each curtain
+      const sway = sin(u.mul(18.0).add(phase).add(t.mul(0.55))).mul(0.32).toVar()
+      const rayA = sin(u.mul(128.0).add(sway.mul(7.0)).add(phase.mul(2.3)).add(t.mul(1.05))).mul(0.5).add(0.5).toVar()
+      const rayB = sin(u.mul(236.0).sub(sway.mul(11.0)).add(phase.mul(4.1)).sub(t.mul(0.8))).mul(0.5).add(0.5).toVar()
+      const rayBroad = sin(u.mul(36.0).add(phase.mul(1.7)).add(t.mul(0.38))).mul(0.5).add(0.5).toVar()
+      const rays = pow(rayA, float(2.5)).mul(0.62).add(pow(rayB, float(3.2)).mul(0.32)).add(pow(rayBroad, float(1.5)).mul(0.18)).toVar()
+      const curtainBreak = smoothstep(float(0.18), float(0.80), sin(u.mul(13.0).add(phase.mul(2.0)).add(t.mul(0.2))).mul(0.5).add(0.5)).toVar()
+
+      // Vertical spectral profile: luminous cyan-green lower rim -> crisp emerald mid -> delicate violet aloft
+      const lowerCol = mix(color('#52ffd4'), color('#1ee29e'), smoothstep(float(0.03), float(0.18), v)).toVar()
+      const upperCol = mix(lowerCol, color('#844eff'), smoothstep(float(0.18), float(0.66), v)).toVar()
+      const rimBoost = color('#78ffe2').mul(lowerCore.mul(1.15)).toVar()
+
+      const intensity = lowerEdge.mul(upperFade).mul(rays.mul(0.90).add(0.10)).mul(curtainBreak.mul(0.82).add(0.18)).mul(endFade).mul(strength).toVar()
+      const gate = this.uAuroraVisibility.mul(float(1.0).sub(this.uCloudCoverage.mul(0.32))).clamp(0.0, 1.5).toVar()
+      return upperCol.mul(intensity.mul(1.05)).add(rimBoost.mul(endFade).mul(curtainBreak).mul(rays.mul(0.75).add(0.25)).mul(strength)).mul(gate)
+    })
+
+    mat.colorNode = auroraShade()
+    mat.opacityNode = float(1.0)
+    const mesh = new THREE.Mesh(geom, mat)
+    mesh.name = 'ArcticAuroraRibbons'
+    mesh.frustumCulled = false
+    mesh.renderOrder = -95
+    mesh.visible = false
+    return mesh
   }
 
   public dispose(): void {

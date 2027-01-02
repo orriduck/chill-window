@@ -84,6 +84,7 @@ export interface StationKitSnowUniforms {
   uSnowLineM?: Node
   uElevDatumM?: Node
   uFreshSnow?: Node
+  uArcticFactor?: Node
 }
 
 /** Kit-local height below which walls show shopfronts instead of storey windows (kit ground is near y = 0). */
@@ -188,6 +189,7 @@ export function createStationKitMaterials(
   const uSnowLineM = snowUniforms?.uSnowLineM ?? uniform(4000)
   const uElevDatumM = snowUniforms?.uElevDatumM ?? uniform(0)
   const uFreshSnow = snowUniforms?.uFreshSnow ?? uSnowCover
+  const uArcticFactor = snowUniforms?.uArcticFactor ?? uniform(0)
   const uReveal = uniform(0)
   ;(uReveal as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => number) => unknown }).onObjectUpdate(({ object }, self) => {
     const v = object?.userData?.kitReveal
@@ -225,6 +227,7 @@ export function createStationKitMaterials(
   )
   const kitEffectiveSnow = kitLyingSnow
     .max(uFreshSnow)
+    .max(uArcticFactor.mul(0.84))
     .add(kitMacro.g.mul(0.28).sub(0.14))
     .clamp(0.0, 1.0)
   const kitSnowMask = smoothstep(float(0.32), float(0.66), kitEffectiveSnow)
@@ -538,7 +541,10 @@ export function createStationKitMaterials(
   const hvacCapCol = mix(color('#8f959c'), color('#666b70'), fract(hvacSeed.mul(9.7))).mul(float(0.9).add(roofFine.mul(0.16)))
   const flatAlb = mix(flatBase, hvacCapCol, hvacPad.mul(0.78))
   const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
-  const snowTop = smoothstep(0.55, 0.9, n.y).mul(activeSnowMask).mul(isRoof)
+  // Slope-weighted snow caps on pitched/flat roofs (Arctic roofs carry crisp wind-drifted snow caps with bare dark ridge/eave lines).
+  const roofSnowSlope = smoothstep(float(0.46), float(0.86), n.y)
+  const roofSnowDrift = smoothstep(float(0.22), float(0.76), kitMid.g.mul(0.55).add(roofGrain.mul(0.45)).add(activeSnowMask.mul(0.42)))
+  const snowTop = roofSnowSlope.mul(activeSnowMask).mul(mix(float(1.0), roofSnowDrift, uArcticFactor.mul(0.65))).mul(isRoof)
 
   // Flatten the facade wall/roof albedo chain inside a TSL Fn() stack so Three.js Node.build()
   // stays O(1) depth and avoids exponential Node.traverse() visits on iOS JavaScriptCore.
@@ -1043,8 +1049,9 @@ export function createStationKitMaterials(
     .mul(float(1).sub(smoothstep(0.52, 0.86, bridgeStreak).mul(0.16)))
   const bridgeWallMask = isBridgeWall.max(isBridgeSoffit)
 
-  // Subtle winter snow dusting on plowed street gutters and rail ballast shoulders (zero change in warm/no-snow seasons).
-  const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).mul(activeSnowMask)
+  // Subtle winter snow dusting & plowed Arctic snowbank shoulders along curved streets (zero change in warm/no-snow seasons).
+  const plowedBerm = smoothstep(float(0.56), float(0.96), aAbs.div(halfW.max(1.0))).mul(uArcticFactor).mul(0.88)
+  const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).max(plowedBerm).mul(activeSnowMask)
   const bedBaseCol = mix(mix(ballastCol.mul(bedContactShade(bAcross, bAlong)), uSleeperColour, sleeperCov), color('#6b5d52'), railCov.min(1))
   const bedSnowAmt = shoulder.mul(0.55).add(float(1).sub(railCov.min(1)).mul(0.22)).mul(activeSnowMask)
   const bedCol = mix(bedBaseCol, kitSnowCol, bedSnowAmt.clamp(0.0, 0.65))
@@ -1331,7 +1338,10 @@ export function createStationKitMaterials(
   const uRoadMask = uniform(0)
   const roadKeep = uRoadMask.lessThan(0.5).or(uRoadMask.lessThan(1.5).and(streetish.greaterThan(0.5))).or(isZebra.greaterThan(0.5))
   const padRag = tslFbm3(worldXZ().mul(0.22)).mul(0.75).add(tslFbm3(worldXZ().mul(1.3)).mul(0.25))
-  const padKeep = isGroundPlane.lessThan(0.5).or(span.y.lessThan(PAD_EDGE_SPAN - 50)).or(span.x.greaterThan(padRag.mul(0.9).add(0.04)))
+  // On Greenland/Arctic kits, dissolve rectangular buildGround pad tiles softly into the surrounding snowfield/gravel
+  // via multi-scale world-space noise so zero sharp square bare-earth rectangles sit under town buildings.
+  const arcticPadCut = uArcticFactor.mul(0.52).mul(kitMacro.g.mul(0.65).add(kitMid.b.mul(0.35)))
+  const padKeep = isGroundPlane.lessThan(0.5).or(span.y.lessThan(PAD_EDGE_SPAN - 50)).or(span.x.greaterThan(padRag.mul(0.9).add(0.04).add(arcticPadCut)))
   road.maskNode = ditherMask(uReveal).and(roadKeep).and(padKeep)
 
   // Guarded edge batches contain no ground/ballast faces: their unused normal maps leave room

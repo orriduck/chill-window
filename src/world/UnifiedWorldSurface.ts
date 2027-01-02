@@ -111,9 +111,23 @@ export function softRidge(x: number): number {
   return (SOFT_RIDGE_TOP - Math.sqrt(x * x + SOFT_RIDGE_K)) / SOFT_RIDGE_SPAN
 }
 
-/** 1 inside the Kazakh steppe region (rounded far ridges), 0 elsewhere, blended across region borders. */
+/** 1 inside Kazakh steppe or Greenland Arctic corridors (rounded far ridges preventing 52 m Ring 2 sawteeth), 0 elsewhere. */
 export function softSteppeRidgeWeight(s: number, lateralM: number): number {
-  return regionWeightOf(sampleRegionWeights(s, lateralM), 'kazakh-steppe')
+  const steppe = regionWeightOf(sampleRegionWeights(s, lateralM), 'kazakh-steppe')
+  if (steppe >= 0.999) return steppe
+  const leg = getLegAtDistance(s).leg
+  const gl =
+    leg.fromStationId === 'sisimiut' ||
+    leg.fromStationId === 'kangerlussuaq' ||
+    leg.fromStationId === 'maniitsoq' ||
+    leg.fromStationId === 'nuuk-greenland' ||
+    leg.fromStationId === 'paamiut' ||
+    leg.fromStationId === 'qaqortoq' ||
+    leg.fromStationId === 'prins-christian-sund' ||
+    leg.fromStationId === 'skjoldungen-halt'
+      ? 1
+      : 0
+  return Math.max(steppe, gl)
 }
 
 export function evaluateMacroWorldHeight(
@@ -150,8 +164,16 @@ export function evaluateMacroWorldHeight(
   const fine = Math.sin(wx * 0.019 - wz * 0.016) * Math.cos(wx * 0.011 + wz * 0.014)
 
   const ridgePeak = r1 * r1 * 0.52 + r2 * r2 * 0.31 + r3 * r3 * 0.17
+  let steppeRidge = ridgePeak
+  if (softSteppeRidges > 0) {
+    const s1 = softRidge(Math.sin(warpX * 0.0028 + warpZ * 0.0022 + 0.5))
+    const s2 = softRidge(Math.cos(warpX * 0.0054 - warpZ * 0.0046 - 1.1))
+    steppeRidge += (s1 * s1 * 0.64 + s2 * s2 * 0.36 - ridgePeak) * softSteppeRidges
+  }
+  const activeRidge = softSteppeRidges > 0 ? steppeRidge : ridgePeak
+  const fineEff = fine * (1.0 - 0.72 * softSteppeRidges)
   const massif = clamp((m1 * 0.5 + 0.5) * 0.58 + (m2 * 0.5 + 0.5) * 0.42, 0, 1)
-  const combinedRelief = massif * 0.44 + ridgePeak * 0.56
+  const combinedRelief = massif * 0.44 + activeRidge * 0.56
 
   // Smooth distance-from-track envelope so distant ranges rise majestically into the horizon
   const midRamp = smoothstep(110, 680, absLat)
@@ -162,70 +184,64 @@ export function evaluateMacroWorldHeight(
     trackElev +
     28.0 * midRamp +
     (42.0 + combinedRelief * 118.0) * smoothstep(140, 1300, absLat) +
-    (28.0 + ridgePeak * 95.0) * farRamp +
-    fine * 5.2
+    (28.0 + activeRidge * 95.0) * farRamp +
+    fineEff * 5.2
 
   // 2. Alpine Mountain: dramatic craggy glaciated peaks up to ~380m on the far horizon!
   const mountainY =
     trackElev +
     54.0 * midRamp +
     (76.0 + combinedRelief * 196.0) * smoothstep(130, 1450, absLat) +
-    (52.0 + ridgePeak * 155.0) * farRamp +
-    fine * 8.5
+    (52.0 + activeRidge * 155.0) * farRamp +
+    fineEff * 8.5
 
   // 3. Wetland Marsh: broad low misty basin near corridor rising into distant highland rims
   const marshRim = smoothstep(220, 1400, absLat)
   const marshY =
     0.8 +
     (18.0 + combinedRelief * 72.0) * marshRim +
-    (24.0 + ridgePeak * 76.0) * farRamp +
-    fine * 2.6
+    (24.0 + activeRidge * 76.0) * farRamp +
+    fineEff * 2.6
 
   // 4. Riparian River-Forest: low valley floor transitioning into rolling forested valley walls
   const riverWall = smoothstep(150, 1100, absLat)
   const riverY =
     (lateralM < 0 ? 3.5 : trackElev + 16.0) +
     (36.0 + combinedRelief * 94.0) * riverWall +
-    (24.0 + ridgePeak * 80.0) * farRamp +
-    fine * 4.2
+    (24.0 + activeRidge * 80.0) * farRamp +
+    fineEff * 4.2
 
-  // 5. Open Steppe: expansive golden plains with a distant mountain horizon. Where `softSteppeRidges` is set
-  // (Kazakh steppe), the far term uses round-topped ridges without the ~430 m crease octave: the ring-2 grid
-  // (52 m) drew those creases as a sawtooth of spikes on the horizon.
-  let steppeRidge = ridgePeak
-  if (softSteppeRidges > 0) {
-    const s1 = softRidge(Math.sin(warpX * 0.0028 + warpZ * 0.0022 + 0.5))
-    const s2 = softRidge(Math.cos(warpX * 0.0054 - warpZ * 0.0046 - 1.1))
-    steppeRidge += (s1 * s1 * 0.64 + s2 * s2 * 0.36 - ridgePeak) * softSteppeRidges
-  }
+  // 5. Open Steppe: expansive golden plains with a distant mountain horizon.
   const steppeY =
     trackElev +
     8.0 * midRamp +
     (16.0 + massif * 36.0) * smoothstep(180, 1200, absLat) +
     (44.0 + steppeRidge * 185.0) * smoothstep(950, 3100, absLat) +
-    fine * 3.0
+    fineEff * 3.0
 
   // 6. Coastal Strait / Fjord:
   // Seaward side (-lateralM) stays open fjord / Arctic sea channel near the track, then rises
   // into dramatic distant rocky headlands, fjord walls & glacial islands across the strait!
+  const coastRidge = activeRidge
+  const coastRelief = massif * 0.44 + coastRidge * 0.56
   let coastY: number
   if (lateralM < 0) {
     const seaDepth = frozenLake > 0.5 ? -2.2 : -11.5
     const straitClear = isMegaBridge ? smoothstep(520, 1450, absLat) : smoothstep(280, 980, absLat)
-    const islandNoise = clamp(massif * 0.62 + ridgePeak * 0.52 - 0.24, 0, 1)
+    const islandNoise = clamp(massif * 0.62 + coastRidge * 0.52 - 0.24, 0, 1)
     const distantShore = smoothstep(1250, 2950, absLat)
     const headlandRise =
-      straitClear * (islandNoise * (115.0 + ridgePeak * 145.0)) +
-      distantShore * (55.0 + ridgePeak * 165.0)
-    coastY = seaDepth + headlandRise + fine * 3.4 * straitClear
+      straitClear * (islandNoise * (115.0 + coastRidge * 145.0)) +
+      distantShore * (55.0 + coastRidge * 165.0)
+    coastY = seaDepth + headlandRise + fineEff * 3.4 * straitClear
   } else {
     // Landward coastal cliffs & towering fjord mountains
     coastY =
       trackElev +
       42.0 * midRamp +
-      (60.0 + combinedRelief * 155.0) * smoothstep(140, 1350, absLat) +
-      (45.0 + ridgePeak * 135.0) * farRamp +
-      fine * 6.4
+      (60.0 + coastRelief * 155.0) * smoothstep(140, 1350, absLat) +
+      (45.0 + coastRidge * 135.0) * farRamp +
+      fineEff * 6.4
   }
 
   let macroY =

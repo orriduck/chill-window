@@ -761,23 +761,52 @@ function outlineRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y
   })
 }
 
-function pitchedRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number], xs?: number[], zs?: number[]): void {
+function pitchedRoof(
+  acc: Acc,
+  ob: ReturnType<typeof orientedBox>,
+  y0: number,
+  y1: number,
+  hipped: boolean,
+  c: [number, number, number],
+  gableC: [number, number, number],
+  xs?: number[],
+  zs?: number[],
+  overhangM = 0,
+  chimneySeed = -1
+): void {
   if (xs && zs && ob.fill < ROOF_BOX_FILL) return outlineRoof(acc, ob, y0, y1, hipped, c, gableC, xs, zs)
   const { cx, cz, ux, uz, hu, hv } = ob
   const vx = -uz, vz = ux
   const P = (u: number, v: number, y: number) => [cx + ux * u + vx * v, y, cz + uz * u + vz * v]
-  const r = hipped ? Math.max(0, hu - hv) : hu
-  const c00 = P(-hu, -hv, y0), c10 = P(hu, -hv, y0), c11 = P(hu, hv, y0), c01 = P(-hu, hv, y0)
+  const slopeDrop = overhangM > 0 && hv > 0.2 ? ((y1 - y0) / hv) * overhangM : 0
+  const ohu = hu + overhangM
+  const ohv = hv + overhangM
+  const oy0 = y0 - slopeDrop
+  const r = hipped ? Math.max(0, ohu - ohv) : ohu
+  const c00 = P(-ohu, -ohv, oy0), c10 = P(ohu, -ohv, oy0), c11 = P(ohu, ohv, oy0), c01 = P(-ohu, ohv, oy0)
   const r0 = P(-r, 0, y1), r1 = P(r, 0, y1)
-  const inside = [cx, y0 - 1, cz]
+  const inside = [cx, oy0 - 1, cz]
   tri(acc, [c00, c10, r1], c, SURF_ROOF, inside)
   tri(acc, [c00, r1, r0], c, SURF_ROOF, inside)
   tri(acc, [c11, c01, r0], c, SURF_ROOF, inside)
   tri(acc, [c11, r0, r1], c, SURF_ROOF, inside)
   const endSurf = hipped ? SURF_ROOF : SURF_PLAIN
   const endC = hipped ? c : gableC
-  tri(acc, [c10, c11, r1], endC, endSurf, [cx, y0, cz])
-  tri(acc, [c01, c00, r0], endC, endSurf, [cx, y0, cz])
+  const g00 = P(-hu, -hv, y0), g10 = P(hu, -hv, y0), g11 = P(hu, hv, y0), g01 = P(-hu, hv, y0)
+  const gr0 = P(-hu, 0, y1), gr1 = P(hu, 0, y1)
+  tri(acc, hipped ? [c10, c11, r1] : [g10, g11, gr1], endC, endSurf, [cx, y0, cz])
+  tri(acc, hipped ? [c01, c00, r0] : [g01, g00, gr0], endC, endSurf, [cx, y0, cz])
+  // Nordic / Greenlandic stove flue chimney cap near the ridge on gabled residential roofs
+  if (chimneySeed >= 0 && !hipped && hu > 2.2 && hv > 1.8 && hash(chimneySeed * 3.7 + 1.1) < 0.72) {
+    const chU = (hash(chimneySeed * 5.3 + 2.7) - 0.5) * hu * 0.9
+    const chV = (hash(chimneySeed * 7.1 + 0.9) < 0.5 ? -1 : 1) * Math.min(hv * 0.32, 0.9)
+    const chX = cx + ux * chU + vx * chV
+    const chZ = cz + uz * chU + vz * chV
+    const chBase = y0 + (y1 - y0) * Math.max(0.25, 1 - Math.abs(chV) / Math.max(0.5, hv)) - 0.25
+    const chTop = y1 + 0.85
+    box(acc, chX, chZ, ux, uz, 0.32, 0.32, chBase, chTop, rgb(0x3a3f46), SURF_PLAIN)
+    box(acc, chX, chZ, ux, uz, 0.42, 0.42, chTop, chTop + 0.12, rgb(0x282c31), SURF_PLAIN)
+  }
 }
 
 /** Box from a centre, unit forward axis and half sizes (used by rings C and D and the far skyline). */
@@ -1242,15 +1271,20 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     } else if (stiltM > 0) {
       walls(acc, p.xs, p.zs, g.base, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
+    } else if (isGreenland(opts.country)) {
+      const glBase = g.base - Math.max(4.5, Math.max(0, g.top - g.base) * 1.1 + 3.0)
+      walls(acc, p.xs, p.zs, glBase, () => g.top, rgb(0x3a3f46), SURF_PLAIN, glBase)
+      walls(acc, p.xs, p.zs, g.top, () => eave, wallC, surf, g.top)
     } else {
       walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
     if (pitched) {
-      const gl = isGreenland(opts.country) || isIceland(opts.country)
+      const glOnly = isGreenland(opts.country)
+      const gl = glOnly || isIceland(opts.country)
       const fo = isFaroe(opts.country)
       const sc = isScotlandUk(opts.country)
       const roofHex = fo ? pick(ROOF_FAROE_TURF_SLATE, i * 3 + 1) : gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : sc ? pick(ROOF_SLATE, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
-      pitchedRoof(acc, ob, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
+      pitchedRoof(acc, ob, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs, glOnly ? 0.42 : 0, glOnly ? i : -1)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
@@ -1658,8 +1692,9 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const eave = floorY + h - roofH
     const resLevels = (na || polarNunavik) && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - floorY) / 3.0))) : 0
     const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
-    const naSlopeExtra = (isFaroe(country) || isIceland(country) || kit.id === 'lerwick')
-      ? Math.max(3.5, Math.max(0, g.top - g.base) * 0.8 + 2.5)
+    const glOnly = isGreenland(country)
+    const naSlopeExtra = (glOnly || isFaroe(country) || isIceland(country) || kit.id === 'lerwick')
+      ? Math.max(glOnly ? 4.5 : 3.5, Math.max(0, g.top - g.base) * (glOnly ? 1.1 : 0.8) + (glOnly ? 3.0 : 2.5))
       : 0
     if (stilts) {
       emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
@@ -1667,13 +1702,17 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     } else if (stiltM > 0) {
       walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
+    } else if (glOnly) {
+      const glBase = g.base - Math.max(p.radius * 0.18, naSlopeExtra)
+      walls(acc, p.xs, p.zs, glBase, () => g.top, rgb(0x3a3f46), SURF_PLAIN, glBase)
+      walls(acc, p.xs, p.zs, g.top, () => eave, wallC, surf, g.top)
     } else {
       walls(acc, p.xs, p.zs, g.base - Math.max(p.radius * 0.15, naSlopeExtra), () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
-    const gl = isGreenland(country) || isIceland(country)
+    const gl = glOnly || isIceland(country)
     const fo = isFaroe(country)
     const sc = isScotlandUk(country)
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(fo ? pick(ROOF_FAROE_TURF_SLATE, i * 3 + 1) : gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : sc ? pick(ROOF_SLATE, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(fo ? pick(ROOF_FAROE_TURF_SLATE, i * 3 + 1) : gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : sc ? pick(ROOF_SLATE, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs, glOnly ? 0.38 : 0, glOnly ? i : -1)
     else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : fo ? ROOF_FAROE_TURF_SLATE : sc ? ROOF_SLATE : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
@@ -6785,6 +6824,14 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   if (kit.id === 'skjoldungen-halt' || kit.id === 'tasiilaq') {
     // Guard both shoulders of the forecourt drive beyond the apron.
     for (const a of [-73.6, -66.4]) bollard(a, 41, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'nuuk-greenland' || kit.id === 'sisimiut' || kit.id === 'kangerlussuaq' || kit.id === 'maniitsoq' || kit.id === 'paamiut' || kit.id === 'qaqortoq' || kit.id === 'prins-christian-sund') {
+    // Instanced Greenland forecourt bollards & Nordic approach poles (preserves EXT_mesh_gpu_instancing with zero extra draw calls).
+    const side = kit.id === 'nuuk-greenland' || kit.id === 'paamiut' || kit.id === 'qaqortoq' || kit.id === 'prins-christian-sund' ? -22 : 22
+    for (const a of [-114, -102, -90, -78]) bollard(a, side, FOOTWAY_LIFT_M)
+    for (const a of [-130, -96, -62]) {
+      const x = placer.fx * a + placer.lx * (side * 1.3), z = placer.fz * a + placer.lz * (side * 1.3)
+      if (clear(x, z, 1)) out.lamps.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + FOOTWAY_LIFT_M, z, Math.atan2(placer.fx, placer.fz))
+    }
   } else if (kit.id === 'reykjavik' || kit.id === 'hofn' || kit.id === 'torshavn' || kit.id === 'lerwick' || kit.id === 'thurso') {
     // Protective instanced forecourt bollards on the town-facing apron (also satisfies EXT_mesh_gpu_instancing).
     const side = kit.id === 'lerwick' ? 18 : -18

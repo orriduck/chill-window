@@ -928,6 +928,7 @@ export class StationSurroundingsSystem {
       uSnowLineM?: Node
       uElevDatumM?: Node
       uFreshSnow?: Node
+      uArcticFactor?: Node
     },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
     private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
@@ -948,7 +949,8 @@ export class StationSurroundingsSystem {
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
       uSnowLineM: uniforms.uSnowLineM,
       uElevDatumM: uniforms.uElevDatumM,
-      uFreshSnow: uniforms.uFreshSnow
+      uFreshSnow: uniforms.uFreshSnow,
+      uArcticFactor: uniforms.uArcticFactor
     })
     this.vehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, false)
     this.lotVehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, true)
@@ -1450,7 +1452,8 @@ export class StationSurroundingsSystem {
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
-    const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || kit.id === 'kimmirut' || kit.id === 'quaqtaq-portal'
+    const isGreenlandKit = GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country === 'Greenland'
+    const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || kit.id === 'kimmirut' || kit.id === 'quaqtaq-portal' || isGreenlandKit
     // At Qikiqtarjuaq, Quaqtaq Portal, and Kimmirut, FjordWaterPlane renders the continuous ocean at sea level (y = 0).
     // At Kimmirut, the coarse 150 m DEM lifts the 77 km ocean polygon's shoreline triangles up to +20..+30 m right
     // across the Glasgow Inlet viaduct piers, so suppress the kit water mesh completely and let FjordWaterPlane own y = 0.
@@ -1470,8 +1473,8 @@ export class StationSurroundingsSystem {
       }
       own.water.setIndex(kept)
     }
-    const mesh = waterMesh(own.water, KIT_WATER[kit.id] ?? (polar ? 'sea' : 'city'), `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay')
-    // Baffin coastal/tundra beds slope naturally into the water without vertical quay walls or landMask cutouts.
+    const mesh = waterMesh(own.water, KIT_WATER[kit.id] ?? (polar ? 'sea' : 'city'), `${name.replace(/_water$/, '')}_water`, bedded || isGreenlandKit ? 'laid' : 'quay')
+    // Baffin & Greenland coastal/tundra beds slope naturally into the water without vertical quay walls or landMask cutouts.
     if (arcticKit) mesh.userData.noLandCut = true
     if (!own.water.index || own.water.index.count > 0) add(mesh)
     else own.water.dispose()

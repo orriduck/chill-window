@@ -188,10 +188,17 @@ export function computeStationFactor(s: number): number {
   return 1.0 - smootherstep(300, STATION_STRAIGHT_HALF_M, d)
 }
 
+let surveyedViaductProvider: ((s: number, fromStationId: string) => number) | null = null
+
+export function setSurveyedViaductProvider(fn: ((s: number, fromStationId: string) => number) | null): void {
+  surveyedViaductProvider = fn
+}
+
 export function computeViaductFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  const surveyed = surveyedViaductProvider ? surveyedViaductProvider(s, leg.fromStationId) : 0
   if (leg.segments.length > 0) {
-    let best = 0
+    let best = surveyed
     for (const seg of leg.segments) {
       if (seg.kind !== 'viaduct' && seg.kind !== 'bridge') continue
       const enter = smootherstep(seg.startM - 35, seg.startM + 25, localS)
@@ -203,7 +210,7 @@ export function computeViaductFactor(s: number): number {
   const [vStart, vEnd] = leg.viaductRangeInLeg
   const enter = smootherstep(vStart - 35, vStart + 25, localS)
   const exit = 1.0 - smootherstep(vEnd - 25, vEnd + 35, localS)
-  return enter * exit
+  return Math.max(surveyed, enter * exit)
 }
 
 /**
@@ -230,6 +237,7 @@ function computeViaductElevationRamp(s: number): number {
 
 export function computeBridgeVariant(s: number): BridgeVariant {
   const { leg } = getLegAtDistance(s)
+  if (surveyedViaductProvider && surveyedViaductProvider(s, leg.fromStationId) > 0.25) return 'box-girder'
   return regionBridgeVariantForLeg(leg) ?? leg.bridgeVariant
 }
 
