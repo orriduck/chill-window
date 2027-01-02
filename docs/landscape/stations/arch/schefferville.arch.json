@@ -3,7 +3,7 @@
   "id": "schefferville",
   "name": "Schefferville",
   "tier": "tier2-regional",
-  "layout": "through-reverse",
+  "layout": "through",
   "routeStationNumber": 179,
   "travelBearingDeg": 323.8,
   "platformSideInGame": -1,

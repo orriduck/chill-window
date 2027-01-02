@@ -1,8 +1,8 @@
 # Schefferville to Kuujjuaq
 
-[Item 206, Polar Corridor #611](https://github.com/orriduck/chill-window/issues/611) · Wave 2, segment 1 · CPU implementation draft · checked 2027-01-01
+[Item 206, Polar Corridor #611](https://github.com/orriduck/chill-window/issues/611) · Wave 2, segment 1 · proposed Nunavik railway · checked 2027-01-01
 
-Both stops stay closed. This branch was cut at `4f95898b` and rebased onto `156deddd`. It registers the [Wave 1 #961](https://github.com/orriduck/chill-window/pull/961) passenger stop provisionally so the line can load by ID before the Menihek approach lands. No service north of Schefferville is represented as operating.
+The game continues from the mapped passenger platform at [Schefferville](menihek-schefferville.md) to Kuujjuaq. This is a fictional extension. Actual Tshiuetin passenger service ends at Schefferville. The registered Baffin stops remain closed.
 
 ## Shared stop frames
 
@@ -42,29 +42,15 @@ The nearest [inland water](https://www.openstreetmap.org/way/1360536325) is 492 
 | 386,140 | 58.0965785 | -68.3630325 | 14.23 | 30.00 |
 | 387,730 | 58.1106427 | -68.3677153 | 11.84 | 35.85 |
 
-## CPU outputs
+## Station and approach
+
+The west survey joins the mapped arrival without reversing. Its 521 m anchor places the Koksoak tide plane at zero. At the north end, gravel and heath replace boreal woods. Low scrub and seasonal snow use the treeless ground treatment. A proposed gravel spur meets the surveyed street end at −4.5 m along and 207.3 m left. The turning loop and nameplate are estimates.
+
+[Belug’s Kuujjuaq panorama](https://commons.wikimedia.org/wiki/File:Kuujjuaq_vue_generale.jpg) supplies the village and shoreline reference. The loading portrait is an AI-assisted oil painting adaptation with early snow and evening light. Both works use [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) informed the access alignment.
+
+Short water traces stop inside deep valleys. Rounded bank ends return the channel to local relief gradually. Multiple meanders beneath one viaduct use the same square abutments on both tracks.
 
 The Kuujjuaq-only pack passed clearance with the standard station kit and no hero. The 121 × 121 local DEM at 150 m spacing ranges from −38 to +145 m relative to the stop. The local kit includes 78 roads. The street network has 91 ways and 117 junctions. There are 25 corridor water areas. The open line retains one mapped track road. The station exclusions take 704 building records, leaving zero eligible open-line houses. This line explicitly permits an empty town table so its roads still load.
-
-| Kuujjuaq component | Raw bytes | Gzip bytes |
-| --- | ---: | ---: |
-| Scene | 152,180 | 97,643 |
-| Roads | 7,896 | 7,402 |
-| Kit | 55,249 | 19,321 |
-| Terrain | 29,282 | included in total |
-| Track | 5,000 | included in total |
-| **Pack** | **249,607** | **145,092** |
-
-The scene is 95,499 bytes with Brotli. The pack was built in memory. The repository retains the station inputs and six lazy line modules, measured separately as TypeScript source bytes before bundling.
-
-| Module | Raw | Gzip |
-| --- | ---: | ---: |
-| Bends | 50,076 | 7,715 |
-| Profile | 20,191 | 6,534 |
-| Scape | 404,220 | 132,533 |
-| Crossings | 17,477 | 8,658 |
-| Roads | 382 | 314 |
-| Towns | 327 | 247 |
 
 ## Rebuild only this segment
 
@@ -79,7 +65,7 @@ osmium tags-filter leg.osm.pbf a/natural=water,wetland,wood,scrub a/landuse=fore
 osmium export cover.osm.pbf -a id,type -f geojsonseq -o cover.jsonl
 ```
 
-2. From the repository root set `D` to that folder. For a fresh station survey, first refresh the manifest with `npx tsx tools/station-refs/cli.mjs manifest`, then use `npm run refs:stations -- osm --rederive --only kuujjuaq --keep-extracts` and the corresponding `streets --only kuujjuaq --keep-extracts` with Québec cached. Keep the bearing override. The generator reads the station frame and writes the proposed arrival and placeholder departure.
+2. From the repository root set `D` to that folder. For a fresh station survey, first refresh the manifest with `npx tsx tools/station-refs/cli.mjs manifest`, then use `npm run refs:stations -- osm --rederive --only kuujjuaq --keep-extracts` and the corresponding `streets --only kuujjuaq --keep-extracts` with Québec cached. Keep the bearing override. The generator keeps the mapped Schefferville approach, fits the proposed departure and writes the Kuujjuaq arrival and provisional departure.
 
 ```sh
 line=schefferville-kuujjuaq
@@ -90,7 +76,7 @@ npm run refs:stations -- corridor --only kuujjuaq --keep-extracts
 npm run refs:stations -- kit --only kuujjuaq
 ```
 
-3. Regenerate the real-track registry from existing line files. Keep the 90-point ride way and update its map row with the simplifier in `tools/world-map/build.mjs`. The draft limits map changes to this leg and its two temporary endpoint links.
+3. Regenerate the real-track registry from existing line files. Keep the 90-point ride way and update its map row with the simplifier in `tools/world-map/build.mjs`. Keep the Baffin trace and update the provisional link to Pangnirtung.
 
 ```sh
 node --input-type=module <<'JS'
@@ -101,7 +87,7 @@ writeRealTrackModule(readdirSync('docs/landscape/stations/osm')
 JS
 ```
 
-4. Roads and towns need the west station outline. Before #961 lands, supply only its `docs/landscape/stations/osm/schefferville.json` from commit `7884cbd9ef5bac24013d8fcff6e863073b408281` via a temporary link at the missing path. Remove the link afterwards. Preserve any real file already present. No Wave 1 commit or west kit is included here. Review polygon centre entries after any source change by taking bridge midpoints without an intersecting water or underpass row from `legcrossings.trace`. Recheck the Koksoak centre and water offset against runtime elevation.
+4. Use the checked-in Schefferville outline for the roads and towns. Review polygon centre entries after any source change by taking bridge midpoints without an intersecting water or underpass row from `legcrossings.trace`. Recheck the Koksoak centre and water offset against runtime elevation.
 
 ```sh
 node tools/station-refs/rebakeLeg.mjs "$line" --profile "$D/profile.json.gz" \
@@ -125,13 +111,8 @@ try {
 JS
 ```
 
-## Integration order and blockers
+## Next segment and terrain review
 
-1. Reconcile Wave 1 first. Keep one Schefferville entry, its real arrival, right platform and station kit. Replace the temporary Sept-Îles chord with the upstream legs. Reconcile #961's reversal with this through departure and regenerate both station tangents, stop order, itinerary, region ranges and station packs. The temporary `startLiftM: 509.6` takes the current 11.4 m spline to 521 m. It produces a steep approach on the closed placeholder link. Remove or recompute this lift once the Menihek profile supplies the real datum. Verify 521 m and 39 m in both directions.
-2. Replace the Kuujjuaq–Nuuk placeholder with the Kangirsuk leg. Replace only the provisional outbound frame, remove its provisional flag, and update the generator before regenerating the corridor. Survey the uphill departure and ponds, check the station access, runway protection and both Koksoak channels. Recheck all openings and tidal levels after any grade change. Keep the stations closed throughout integration.
-3. Resolve the high fills and terrain flags before acceptance. Absolute z12 samples range from 0.79 to 748.50 m. Strict static Pass 1 flags 236 cells below −150 m relative to rail, all at offsets of 2,000 m (27), 3,400 m (42) or 5,600 m (167). The lowest is −237 m at 170,400 m, right 5,600 m. There are 434 jumps over 120 m, maximum 215 m. Retain real relief pending higher-resolution checks. The absolute rail-to-ground difference reaches 68.01 m at p95 and 129.46 m at 214,230 m (56.5863693, -68.0523744, DEM 177.16 m, rail 306.63 m). Review valley viaducts or reroute there. The 10 m runtime grade sweep peaks at 17.502‰.
-4. Repeat `node tools/station-refs/runLeg.mjs schefferville-kuujjuaq --base origin/main --jobs 1` when the finder can enumerate this leg. Both the finder and scene lookup currently reject the closed departure. Added, gone, worsened and fresh counts are unavailable. The partial `verifyPass1.mjs --leg schefferville-kuujjuaq --strict --skip-suspects` fails on terrain, warns on the missing west kit and both hero models, and skips suspects. No visual or performance verdict. Complete corridor refinement, full strict comparison, both travel directions, saved rides, visual review, score and performance checks in the acceptance phase.
+The Kangirsuk survey should replace only the provisional outbound frame and itinerary connector. Recheck the uphill cut, ponds, runway protection, both channels and the tidal datum after any grade change.
 
-## Targeted verification
-
-`npm run typecheck` and `npm run docs:check` passed. Vitest with `--maxWorkers=1` passed all tests in kuujjuaq, measuredLines, septIles, globalNetworkAndClimate, seamlessRide, atlasBoarding, regionContract, stationKitTerrain and stationRings. The realTrack suite passed curvature and terminus yaw. Its 9.6 km proximity test failed with the same 18 numerical discrepancies reproduced separately at `4f95898b` in Denver Union, Fort Morgan, Hastings, Jackman, Lincoln, McCook and Waterville. Kuujjuaq contributed none. No release or GPU checks ran.
+The static terrain check flags 236 samples below −150 m **relative to the rail**. Their lateral offsets are 2,000 m (27), 3,400 m (42) and 5,600 m (167). Decoding against the 100 m rail profile places them between 153.4 and 444.28 m above the project datum. Keep the original relief for review. The largest lateral step is 215 m. The high fills and the 22 bores are design estimates.

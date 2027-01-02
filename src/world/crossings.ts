@@ -16,6 +16,8 @@ export interface CrossingData {
   riverBankPaths?: readonly number[]
   /** Open-span crossings whose approach fill ends at the abutment plane. */
   boundedApproaches?: readonly number[]
+  /** Extend the interpolated banks beyond short survey clips in high relief. */
+  valleyBanks?: boolean
   /** Survey centre and bank run beyond the water edge for deep gorges. */
   waterBanks?: readonly (readonly [number, number])[]
   /** Historical water/bridge-surface proxies, [survey centre, water over bridge surface]. */
@@ -98,6 +100,7 @@ export interface Crossing {
   low: -1 | 1 | null
   /** How far beside it the land follows: farther where it lies deep, so that the bank reaches the top. */
   reachM: number
+  valleyBank?: boolean
   /** Sides of the line where the piers of a bridge stand. The builder places them itself without this. */
   piers?: readonly number[]
   /** The same for a plain bridge over the tracks of a station. */
@@ -149,11 +152,13 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     const lats = points.map((p) => p.lat)
     const degeneratePath = cls === PATH_CLS && kind !== 'water' && Math.max(...lats) - Math.min(...lats) < 0.5
     const reach = kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
+    const valleyBank = d.valleyBanks && kind === 'water'
     out.push({
+      valleyBank,
       kind, cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs, low,
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
       crossesRail: degeneratePath ? false : undefined,
-      reachM: reach + (kind === 'under' ? CUT_FADE_M : 0)
+      reachM: valleyBank ? halfM + Math.max(100, (15 - points[mid].h) * 2) : reach + (kind === 'under' ? CUT_FADE_M : 0)
     })
   }
   for (const [m, left, limit] of d.yardDecks ?? []) {
@@ -499,7 +504,11 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     if (inBed) {
       if (!cut || c.crossesRail === false) continue
       const o = openingOf(c), street = crossingAt(c, lat)
-      if (past > street.past + o[0] - BEHIND_FRONT_M && past < street.past + o[1] + BEHIND_FRONT_M) high = Math.min(high, railY + street.h - deep)
+      // Meanders sharing one viaduct have a single pair of square
+      // abutments. Translating each opening by its own skew cuts the
+      // approach fill behind the first abutment on the second track.
+      const centre = c.valleyBank && c.span ? c.points[c.mid].past : street.past
+      if (past > centre + o[0] - BEHIND_FRONT_M && past < centre + o[1] + BEHIND_FRONT_M) high = Math.min(high, railY + street.h - deep)
       continue
     }
     const p = c.points, end = p[p.length - 1].run
@@ -529,6 +538,15 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     if (best > c.reachM) continue
     const mid = p[c.mid].run, left = run < mid ? run : end - run
     const arm = c.kind === 'over' ? (run < mid ? p[c.lo].run : end - p[c.hi].run) : (run < mid ? mid : end - mid)
+    // A clipped water trace is not the end of the valley. Round its ends
+    // with the same radial bank as its sides, avoiding a vertical shelf
+    // where the nearest point switches between two bends of a stream.
+    if (c.valleyBank) {
+      const out = Math.max(0, best - c.halfM)
+      const bed = railY + h - deep + out * 0.58
+      high = Math.min(high, bed + Math.max(0, y - bed) * ease(2 * out / (c.reachM - c.halfM) - 1))
+      continue
+    }
     const w = ease(left / Math.min(FADE_M, Math.max(1, arm * 0.7))), level = y + (railY + h - deep - y) * w
     let bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE
     // Preserve the approach on low ground. Where the cliff rises faster
