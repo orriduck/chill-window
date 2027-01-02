@@ -979,10 +979,12 @@ export class WorldStreamer {
     const hasMeadowSurfaceScan = arrays.hasGrassScan || arrays.hasGroundScan
     const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
     const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
+    const windScour = rockRidges.mul(0.55).add(detailNoise.mul(0.30)).sub(0.18).max(0.0).mul(this.uDavisTundra).mul(0.52)
     const effectiveSnow = lyingSnow
       .max(this.uFreshSnow)
       .sub(slope.mul(1.08))
       .sub(marshWeight.mul(0.28))
+      .sub(windScour)
       .add(macroNoise.mul(0.28).sub(0.14))
       .clamp(0.0, 1.0)
     const snowMask = smoothstep(float(0.32), float(0.66), effectiveSnow)
@@ -1215,8 +1217,12 @@ export class WorldStreamer {
       const lawn = smoothstep(float(0.60), float(0.68), midN).mul(0.8)
       groundVegetated.assign(mix(groundVegetated, paving, pavedM.mul(float(1.0).sub(lawn))))
 
-      // Keep the existing granite grain under wind-scoured snow patches.
-      const davisScree = mix(color('#544f4c'), color('#8f806c'), macroN).mul(triRock.mul(0.74).add(0.56))
+      // Dark Precambrian Baffin granite scree & muted Arctic lichen/heath beneath wind-scoured snowdrifts.
+      const arcticRock = mix(color('#2b3138'), color('#51565c'), ridges.mul(0.55).add(triRock.mul(0.45)))
+        .mul(triScanDetail.mul(0.55).add(0.45))
+      const arcticHeath = mix(color('#3d3b32'), color('#575244'), midN)
+      const davisScree = mix(arcticRock, arcticHeath, smoothstep(float(0.52), float(0.84), macroN).mul(0.48))
+        .mul(float(0.82).add(fleck.mul(0.36)))
       groundVegetated.assign(mix(groundVegetated, davisScree, this.uDavisTundra))
 
       // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
@@ -1853,6 +1859,7 @@ export class WorldStreamer {
       snowLineM?: number
       trackElevationM?: number
       seasonSnow?: number
+      temperatureC?: number
       cloudCover?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
@@ -2045,12 +2052,15 @@ export class WorldStreamer {
       ? measuredLineWaterKind(measured)
       : wLeft.marsh > Math.max(0.14, wLeft.coast, wLeft.riverForest) ? 'still' : wLeft.riverForest > wLeft.coast ? 'river' : 'sea'
     this.waterMesh.userData.water = WATER_LOOKS[kind]
-    const shoreSandTarget = measured ? (kind === 'sea' ? 1 : kind === 'lake' ? 0.35 : 0) : THREE.MathUtils.clamp(wLeft.coast * 1.3, 0, 0.7) * (1 - liveSnow)
+    const arcticShore = Math.max(this.uDavisTundra.value, this.uTundra.value)
+    const shoreSandTarget = (measured ? (kind === 'sea' ? 1 : kind === 'lake' ? 0.35 : 0) : THREE.MathUtils.clamp(wLeft.coast * 1.3, 0, 0.7) * (1 - liveSnow)) * (1 - arcticShore)
     uShoreSand.value = THREE.MathUtils.damp(uShoreSand.value, shoreSandTarget, 0.4, SHORE_STEP_S)
     const fx = this.uTrainForward.value.x
     const fz = this.uTrainForward.value.z
     const fLen = Math.hypot(fx, fz) || 1
     WATER_ENV.uRiverFlow.value.set((fx / fLen) * 1.35, (fz / fLen) * 1.35)
+    const tempC = atmosphereInfo.temperatureC
+    const seasonalFreeze = typeof tempC === 'number' ? THREE.MathUtils.smoothstep(2 - tempC, 0, 6) : 1
     setWaterWeather({
       elapsed,
       sunDir: atmosphereInfo.sunDir,
@@ -2061,7 +2071,7 @@ export class WorldStreamer {
       wetness: liveWetness,
       cloudCover: atmosphereInfo.cloudCover ?? 0,
       mist: this.horizonAtmosphere?.mist.value ?? 0,
-      frozen: biomeNow.frozenLake,
+      frozen: biomeNow.frozenLake * seasonalFreeze,
       aurora: atmosphereInfo.auroraVisibility ?? 0
     })
     WATER_ENV.uBank.value.copy(BANK_GREEN).lerp(BANK_BARE, SEASON_UNIFORMS.uDormant.value * 0.75).lerp(BANK_SNOW, liveSnow * 0.7)

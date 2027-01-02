@@ -80,8 +80,9 @@ export const shoreFar = (xz: Node, lod: Node = float(0)): ShoreSample => read(fa
 /** 1 where the land is drawn: nothing of it may stand in city water. Outside a map its rim would repeat, so each map counts only inside. */
 export function landMask(xz: Node): Node {
   const inside = nearShoreShare(xz).greaterThan(0.01), d = xz.sub(far.centre.xy) as Node
-  // Coarse land far from the line loses a narrow bed and would stand over the river.
-  const standsIn = (s: ShoreSample) => s.laid.greaterThan(0.45).and(positionWorld.y.greaterThan(s.level.sub(0.03)))
+  // Coarse land far from the line loses a narrow bed and would stand over the river,
+  // but never cut tall fjord mountain slopes (>4 m above water) if a rigid kit water polygon drifts near a bend.
+  const standsIn = (s: ShoreSample) => s.laid.greaterThan(0.45).and(positionWorld.y.greaterThan(s.level.sub(0.03))).and(positionWorld.y.lessThan(s.level.add(4.0)))
   const a = shoreNear(xz), b = shoreFar(xz)
   const farOpen = b.cover.greaterThan(0.98).and(b.quay.greaterThan(0.98).or(standsIn(b))).and(d.length().lessThan(far.spanM * 0.48))
   return inside.select(a.laid.lessThan(0.7).and(standsIn(a).not()), farOpen.not())

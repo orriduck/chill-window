@@ -287,6 +287,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadScape: () => import('./iqaluit-pangnirtung/scape').then((m) => ({ ...m.SCAPE, lakes: [[500,1700,-20],[190000,191500,-31],[214800,216000,-9],[218000,345440,-34]] })),
     loadCrossings: () => import('./iqaluit-pangnirtung/crossings').then((m) => m.CROSSINGS),
     towns: () => import('./iqaluit-pangnirtung/towns').then((m) => m.TOWNS),
+    looks: [[0,"nunavut"]],
     roads: () => import('./iqaluit-pangnirtung/roads').then((m) => m.ROADS),
     fieldFence: false
   },
@@ -587,6 +588,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./pangnirtung-qikiqtarjuaq/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./pangnirtung-qikiqtarjuaq/rivers').then((m) => m.RIVERS),
     towns: () => import('./pangnirtung-qikiqtarjuaq/towns').then((m) => m.TOWNS),
+    looks: [[0,"nunavut"]],
     roads: () => import('./pangnirtung-qikiqtarjuaq/roads').then((m) => m.ROADS),
     fieldFence: false
   },

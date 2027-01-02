@@ -291,6 +291,11 @@ const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_GREENLAND_METAL = photo(0x2f343a, 0x3b4148, 0x454c54, 0x5c342e, 0x262b30)
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
+/** Standing-seam Arctic metal roofs & dark permafrost steel-pile/cribbing foundation plinth for Nunavut communities. */
+const NUNAVUT_STATIONS = new Set(['iqaluit', 'pangnirtung', 'qikiqtarjuaq'])
+const ROOF_ARCTIC_METAL = photo(0x3a434c, 0x525c66, 0x2d3c4a, 0x62352e, 0x454a4f)
+const PERMAFROST_PLINTH_HEX = photo(0x282e35)[0]
+const PERMAFROST_STILT_M = 0.95
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
 const treelessStations = new Set(GLOBAL_STATIONS.filter(st => st.treeDensity === 0).map(st => st.id))
 const isGreenland = (country?: string) => country === 'Greenland'
@@ -1089,7 +1094,8 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const glass = MATERIAL_GLASS.has(material)
     const na = isNorthAmerica(opts.country)
-    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : placer.committed ? pick(plasterOf(kit), i * 7 + 3) : untaggedWallHex(kit, i, na, h, kind)
+    const nunavut = NUNAVUT_STATIONS.has(kit.id)
+    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : !nunavut && (kind === 1 || kind === 2) ? pick(SWISS_OFFICE, i) : placer.committed || nunavut ? pick(plasterOf(kit), i * 7 + 3) : untaggedWallHex(kit, i, na, h, kind)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
     if (opts.homes && !glass && kind !== KIND_CHURCH && kind !== KIND_MUSEUM && kind !== KIND_TRAIN_STATION && !kit.apartmentFronts?.[i]) {
@@ -1098,7 +1104,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     // The bridge enters the 8 m Burlington annex at +5.3 m. A procedural
     // residential gable would put the doorway above the eaves.
     const burlingtonAnnex = kit.id === 'omaha' && row[5] === 26 && row[6] === -521
-    const untaggedPitch = !burlingtonAnnex && roof === 0 && (na
+    const untaggedPitch = !burlingtonAnnex && roof === 0 && (nunavut
+      ? h <= 12.0 && outlineArea(local) < 420 && ob.hv < 11.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.82
+      : na
       ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
       : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
@@ -1107,18 +1115,24 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28))
         : Math.min(ob.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
       : 0
-    const eave = g.top + h - roofH
+    const stiltM = nunavut && !glass && h >= 3.2 ? PERMAFROST_STILT_M : 0
+    const eave = g.top + stiltM + h - roofH
     const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
     const wallMinH = placer.committed ? 4.5 : FACADE_WALL_MIN_H_M
     const surf = glass ? SURF_GLASS : h < wallMinH ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
-    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
+    if (stiltM > 0) {
+      walls(acc, p.xs, p.zs, g.base, () => g.top + stiltM, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      walls(acc, p.xs, p.zs, g.top + stiltM, () => eave, wallC, surf, g.top + stiltM)
+    } else {
+      walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
+    }
     if (pitched) {
       const gl = isGreenland(opts.country)
-      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
       pitchedRoof(acc, ob, eave, eave + roofH, gl ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(nunavut ? ROOF_ARCTIC_METAL : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
         emitFlatRoofProps(p.xs, p.zs, ob, eave, h, opts.country, i * 17 + 3, opts.rooftops)
       }
@@ -1504,21 +1518,31 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
     acc = homes?.({ ...orientedBox(p.xs, p.zs), xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? acc
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : untaggedWallHex(kit, i, na, h, 0))
-    const ob = h <= (na ? 11.5 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
-    const pitched = na
+    const nunavut = NUNAVUT_STATIONS.has(kit.id)
+    const wallC = rgb(!nunavut && h > 30 ? pick(SWISS_OFFICE, i) : nunavut ? pick(plasterOf(kit), i * 7 + 3) : untaggedWallHex(kit, i, na, h, 0))
+    const ob = h <= (na ? 12.0 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
+    const pitched = nunavut
+      ? ob !== null && area < 420 && ob.fill > 0.72 && ob.hv > 2.2 && ob.hv < 11.5 && hash(i * 1.31 + 5) < 0.82
+      : na
       ? ob !== null && area < 260 && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 9.5 && hash(i * 1.31 + 5) < 0.72
       : ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched
       ? Math.min(ob!.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
       : 0
-    const eave = g.top + h - roofH
-    const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top) / 3.0))) : 0
+    const stiltM = nunavut && h >= 3.2 ? PERMAFROST_STILT_M : 0
+    const eave = g.top + stiltM + h - roofH
+    const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top - stiltM) / 3.0))) : 0
     const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, isGreenland(country) ? false : hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(isGreenland(country) ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    if (stiltM > 0) {
+      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => g.top + stiltM, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      walls(acc, p.xs, p.zs, g.top + stiltM, () => eave, wallC, surf, g.top + stiltM)
+    } else {
+      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
+    }
+    const gl = isGreenland(country)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(!na && !isGreenland(country) && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(nunavut ? ROOF_ARCTIC_METAL : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
         emitFlatRoofProps(p.xs, p.zs, ob ?? orientedBox(p.xs, p.zs), eave, h, country, i * 29 + 11, rooftops)
       }
@@ -5606,6 +5630,98 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       dyAt: s => (roadLiftM(6) - shoulderLift - asphaltLift) * Math.min(1, s / 12)
     }], maxDistM, 2, { skirts: true })
   }
+  if (kit.id === 'qikiqtarjuaq') {
+    // Connect the Davis Strait customs inspection hall (along -126..-62, town-side wall at left -25.05)
+    // via a compacted Arctic gravel forecourt apron and continuous access road onto Qikiqtarjuaq's
+    // mapped town streets (road[20] at [-55, -210.2] and road[1] at [-85.5, -196.2]), zero isolated lots.
+    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
+    yield* ribbons(placer, ex, acc, [
+      {
+        pts: [[-122, -31.5], [-94, -31.5], [-66, -31.5]],
+        bands: [
+          { half: 6.2, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 4.8, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
+      },
+      {
+        pts: [
+          [-94, -33], [-80, -39], [-68, -52], [-63, -78], [-62, -118],
+          [-64, -158], [-68, -184], [-74, -198], [-55, -210.2]
+        ],
+        bands: [
+          { half: 4.0, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 3.1, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + 6
+      },
+      {
+        pts: [[-74, -198], [-85.5, -196.2]],
+        bands: [
+          { half: 3.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 3.0, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + 6
+      }
+    ], maxDistM, 2, { skirts: true })
+  }
+  if (kit.id === 'pangnirtung') {
+    // Connect the Pangnirtung Arctic station forecourt (left +18..+24 behind houseLocalX +11.4)
+    // directly onto the mapped village fjord road (road[32] at [-10, 62.1]).
+    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
+    yield* ribbons(placer, ex, acc, [
+      {
+        pts: [[-26, 20.5], [0, 20.5], [14, 20.5]],
+        bands: [
+          { half: 4.5, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 3.2, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
+      },
+      {
+        pts: [[2, 21.5], [-2, 32], [-6, 46], [-10, 62.1]],
+        bands: [
+          { half: 3.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 3.0, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + 6
+      }
+    ], maxDistM, 2, { skirts: true })
+  }
+  if (kit.id === 'iqaluit') {
+    // Connect the Iqaluit station forecourt (behind houseLocalX -38.2) to the Arctic town street grid
+    // and east connector road toward downtown Iqaluit / Frobisher Bay (joining road[0] at [154.6, -970.3]).
+    const gravel = rgb(0x6e6a63), roadLift = roadLiftM(6)
+    const streetBands = [
+      { half: 3.9, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+      { half: 3.0, colour: asphalt, lift: roadLift }
+    ]
+    yield* ribbons(placer, ex, acc, [
+      {
+        pts: [[-56, -48], [-12, -48], [32, -48]],
+        bands: [
+          { half: 5.4, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 4.0, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS
+      },
+      {
+        pts: [[-12, -48], [-12, -88], [-10, -155], [0, -225], [22, -350], [55, -500], [95, -680], [132, -840], [154.6, -970.3]],
+        bands: [
+          { half: 4.8, colour: gravel, lift: roadLift - 0.015, sidewalkDeck: true },
+          { half: 3.8, colour: asphalt, lift: roadLift }
+        ],
+        mark: ROAD_MARK_CODE + 5
+      },
+      { pts: [[-195, -88], [-100, -88], [-12, -88], [85, -88], [165, -88]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[-210, -155], [-105, -155], [-10, -155], [90, -155], [175, -155]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[-175, -225], [-85, -225], [0, -225], [95, -225], [165, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[-155, -88], [-155, -155], [-155, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[-82, -88], [-82, -155], [-82, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[82, -88], [82, -155], [82, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 },
+      { pts: [[155, -88], [155, -155], [155, -225]], bands: streetBands, mark: ROAD_MARK_CODE + 6 }
+    ], maxDistM, 2, { skirts: true })
+  }
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
     const bridges = omitCorridor ? farWaterBridges(kit, placer, new Set(), 0) : [], freePart = besideFarBridges(bridges, 0)
@@ -7671,6 +7787,9 @@ function overBore(water: WaterArea, placer: KitPlacer, reachM: number): boolean 
 export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, maxDistM = WATER_MAX_DIST_M): Generator<void, void, void> {
   const c = rgb(WATER)
   for (const w of kitWater(kit).areas) {
+    // At Qikiqtarjuaq, WorldStreamer's open sea sheet owns Broughton Channel / Davis Strait at y = 0;
+    // omitting the duplicate 4 km kit sea polygon avoids shallow shoreline z-fighting while keeping inland ponds.
+    if (kit.id === 'qikiqtarjuaq' && w.a1 - w.a0 > 4000) continue
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
     // Maumee River at the swing span. The wide water triangles sample
@@ -8541,6 +8660,7 @@ export function groundClasses(
     }
   }
   const treeless = kit?.id && treelessStations.has(kit.id)
+  const nunavut = Boolean(kit?.id && NUNAVUT_STATIONS.has(kit.id))
   const measured = built.size > 0, gardens = defaultGardenCoverForKit(kit, country)
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
@@ -8560,11 +8680,11 @@ export function groundClasses(
       const c = cover(a, l)
       if (c < gardens) {
         if (laid?.(a, l)) return !treeless && c > 0 ? GRASS : null
-        if (!hasParking && serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
+        if (!hasParking && !nunavut && serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
         return null
       }
     }
-    if (hasParking) return PAVING
+    if (hasParking || nunavut) return PAVING
     return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
   }
   return Object.assign(classOf, { laid, ...(kit?.gardenCover ? { town: true } : {}) })

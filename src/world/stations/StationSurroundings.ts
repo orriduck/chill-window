@@ -220,7 +220,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'sea', qikiqtarjuaq: 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -1406,7 +1406,7 @@ export class StationSurroundingsSystem {
   private addWater(kit: ActiveKit, streets: THREE.BufferGeometry, matrix: THREE.Matrix4, name: string): void {
     // The Maumee already has a channel below the rail datum. Use the
     // terrain-following banks, without dropping its water a second time.
-    const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
+    const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
     // An ordinary quay drops only 1.1 m. Carry the bank all the way from
