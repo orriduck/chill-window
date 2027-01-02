@@ -7787,9 +7787,10 @@ function overBore(water: WaterArea, placer: KitPlacer, reachM: number): boolean 
 export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, maxDistM = WATER_MAX_DIST_M): Generator<void, void, void> {
   const c = rgb(WATER)
   for (const w of kitWater(kit).areas) {
-    // At Qikiqtarjuaq, WorldStreamer's open sea sheet owns Broughton Channel / Davis Strait at y = 0;
-    // omitting the duplicate 4 km kit sea polygon avoids shallow shoreline z-fighting while keeping inland ponds.
+    // At Qikiqtarjuaq and Pangnirtung, WorldStreamer's open sea sheet owns Broughton Channel / Pangnirtung Fjord at y = 0;
+    // omitting the duplicate kit sea polygon avoids straight polygon shoreline cuts while keeping inland ponds.
     if (kit.id === 'qikiqtarjuaq' && w.a1 - w.a0 > 4000) continue
+    if (kit.id === 'pangnirtung' && w.a1 - w.a0 > 10_000) continue
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
     // Maumee River at the swing span. The wide water triangles sample
@@ -7808,7 +7809,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       : ringContains(w.rings[0], -1522, 329) ? placer.line(-1568.5)
       : ringContains(w.rings[0], 2289, -305) ? placer.line(2510.5) : undefined
     const platte = kit.id === 'denver-union' && ringContains(w.rings[0], 1390, 415)
-    const maxE = channel ? 24 : genesee || platte ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
+    const iqaluitInland = kit.id === 'iqaluit' && w.a1 - w.a0 <= 10_000
+    const maxE = channel || iqaluitInland ? 24 : genesee || platte ? 12 : overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M
     const maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))

@@ -2032,13 +2032,28 @@ export class WorldStreamer {
       biomeNow.fjordWeight * 0.65
     )
     const lake = legLakeOverStop(trainS)
+    let activeMeasuredLake = false
     if (lake === undefined) {
       this.waterMesh.visible = maxCoastRiverMarsh > 0.06 && !isBelowWaterPlane(trainS)
       this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
+    } else if (lake === null) {
+      const prevLake = legLakeOverStop(trainS - 60)
+      const nextLake = legLakeOverStop(trainS + 60)
+      if (typeof prevLake === 'number' && typeof nextLake === 'number') {
+        activeMeasuredLake = true
+        this.waterMesh.visible = true
+        this.waterMesh.position.y = evaluateElevation(legScapeStopS(trainS + 60)) + nextLake
+        this.uWaterActive.value = 1
+      } else {
+        this.waterMesh.visible = false
+        this.waterMesh.position.y = waterY
+        this.uWaterActive.value = 0
+      }
     } else {
-      this.waterMesh.visible = lake !== null
-      this.waterMesh.position.y = lake === null ? waterY : evaluateElevation(legScapeStopS(trainS)) + lake
-      this.uWaterActive.value = lake === null ? 0 : 1
+      activeMeasuredLake = true
+      this.waterMesh.visible = true
+      this.waterMesh.position.y = evaluateElevation(legScapeStopS(trainS)) + lake
+      this.uWaterActive.value = 1
     }
     const davisM = davisMetres(trainS)
     if (davisM >= 0 && davisM <= davisLength) {
@@ -2048,7 +2063,7 @@ export class WorldStreamer {
     }
     this.updateTrench(trainS, davisM)
     this.uWaterY.value = this.waterMesh.position.y
-    const measured = legLineAt(trainS, 1)?.line, kind: WaterKind = lake != null
+    const measured = legLineAt(trainS, 1)?.line, kind: WaterKind = activeMeasuredLake
       ? measuredLineWaterKind(measured)
       : wLeft.marsh > Math.max(0.14, wLeft.coast, wLeft.riverForest) ? 'still' : wLeft.riverForest > wLeft.coast ? 'river' : 'sea'
     this.waterMesh.userData.water = WATER_LOOKS[kind]

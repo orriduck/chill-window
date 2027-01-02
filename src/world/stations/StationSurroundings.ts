@@ -220,7 +220,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'sea', qikiqtarjuaq: 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'lake', qikiqtarjuaq: 'lake', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -1443,8 +1443,12 @@ export class StationSurroundingsSystem {
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
-    add(waterMesh(own.water, KIT_WATER[kit.id] ?? 'city', `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay'))
-    if (own.slopes) add(own.slopes)
+    const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq'
+    const mesh = waterMesh(own.water, KIT_WATER[kit.id] ?? 'city', `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay')
+    // Baffin coastal/tundra beds slope naturally into the water without vertical quay walls or landMask cutouts.
+    if (arcticKit) mesh.userData.noLandCut = true
+    add(mesh)
+    if (own.slopes && !arcticKit) add(own.slopes)
     if (!own.walls) return
     const walls = new THREE.Mesh(own.walls, this.mats.road)
     walls.name = `${name}_quays`

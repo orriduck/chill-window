@@ -833,11 +833,14 @@ export class ConcentricTerrainSystem {
             const ns = nearestSArr[vIdx]
             const [stripMin, stripMax] = this.surface.stripRange(ns)
             if (stripMax > stripMin) {
-              const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)
+              // Finish the -22 m recess before RING0_MAX_LATERAL_M - RING1_GRID_STEP_M * sqrt(2) (~174.7 m)
+              // so Ring 1 triangles crossing Ring 0's outer edge (220 m) stay at true elevation with zero shoreline cut.
+              const deepMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 96.0, RING0_MAX_LATERAL_M - 48.0, absLat)
+              const seamBias = (1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)) * 0.12
               const sInMask =
                 smoothstep(stripMin + 8.0, stripMin + 56.0, ns) *
                 (1.0 - smoothstep(stripMax - 56.0, stripMax - 8.0, ns))
-              renderedY -= latMask * sInMask * RING1_INNER_RECESS_M
+              renderedY -= (deepMask * RING1_INNER_RECESS_M + seamBias) * sInMask
             }
           }
           if (isOuterX || isOuterZ) {

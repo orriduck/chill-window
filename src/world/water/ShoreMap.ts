@@ -176,7 +176,7 @@ export class ShoreMap {
         let p = this.proxies.get(src)
         if (p && p.geometry !== src.geometry) { p.removeFromParent(); p = undefined }
         if (!p) {
-          p = new THREE.Mesh(src.geometry, src.userData.quay ? this.quayMat : src.userData.laid ? this.bedMat : mat)
+          p = new THREE.Mesh(src.geometry, src.userData.quay ? this.quayMat : src.userData.laid && !src.userData.noLandCut ? this.bedMat : mat)
           p.frustumCulled = false
           p.matrixAutoUpdate = false
           this.proxies.set(src, p)
