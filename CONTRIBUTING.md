@@ -134,7 +134,7 @@ Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end 
 <!-- docs:begin regions -->
 | Region | Id | Stations | Art wave | Own art |
 | --- | --- | --- | --- | --- |
-| Alps | `alps` | 1–4, 211 | baseline | no |
+| Alps | `alps` | 1–4, 213 | baseline | no |
 | Danube | `danube` | 5–8 | 5 | no |
 | Balkans | `balkans` | 9–15 | 5 | no |
 | Anatolia | `anatolia` | 16–22 | 5 | no |
@@ -157,8 +157,8 @@ Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end 
 | US Northeast | `us-northeast` | 159–163 | 3 | no |
 | Maritimes | `maritimes` | 164–179 | 4 | no |
 | North Atlantic | `north-atlantic` | 180–198 | 4 | no |
-| Britain | `britain` | 199–205 | 5 | no |
-| France | `france` | 206–210 | 5 | no |
+| Britain | `britain` | 199–207 | 5 | no |
+| France | `france` | 208–212 | 5 | no |
 <!-- docs:end regions -->
 
 ## Deployment

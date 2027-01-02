@@ -1,4 +1,5 @@
 import { DavisCrossing } from './polar/DavisCrossing'
+import { UkFirstLandingStreamer } from './uk/UkFirstLandingStreamer'
 import { borderM, davisMetres, davisTundra, lengthM as davisLength } from './polar/davisRoute'
 import { VAULT, davisHalfBore } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
@@ -489,6 +490,7 @@ export class WorldStreamer {
   /** The lake, the sea or the general water level around the train. */
   private readonly waterMesh: THREE.Mesh
   private readonly davis: DavisCrossing | null
+  private readonly ukLanding: UkFirstLandingStreamer | null
   private readonly trench = uniform(new THREE.Vector4(0, 0, 1, 0))
   private readonly trenchHalf = uniform(new THREE.Vector2((VAULT + 130) / 2 + 1, 10))
   private trenchWater?: THREE.MeshBasicNodeMaterial
@@ -614,6 +616,8 @@ export class WorldStreamer {
     this.assets = assets ?? null
     this.davis = assets ? new DavisCrossing(assets) : null
     if (this.davis) this.group.add(this.davis.group)
+    this.ukLanding = assets ? new UkFirstLandingStreamer(assets) : null
+    if (this.ukLanding) this.group.add(this.ukLanding.group)
     this.terrainArraySize = options?.terrainArraySize
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
@@ -2006,6 +2010,7 @@ export class WorldStreamer {
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
     this.davis?.update(this.spline, trainS)
+    this.ukLanding?.update(this.spline, trainS)
     if (this.assets && this.regionAssets && (!Number.isFinite(this.lastRegionModelCheckS) || Math.abs(trainS - this.lastRegionModelCheckS) >= 500)) {
       this.lastRegionModelCheckS = trainS
       for (const regionId of this.regionAssets.getStats().wantedRegions) {
@@ -3597,6 +3602,7 @@ export class WorldStreamer {
     this.shoreMap.dispose()
     this.shoreDressing.dispose()
     this.davis?.dispose()
+    this.ukLanding?.dispose()
     this.trenchWater?.dispose()
     this.waterMesh.geometry.dispose()
     this.waterTowns?.dispose()

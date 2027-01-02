@@ -139,6 +139,14 @@ const BORDER_PAIR_OVERRIDES: Readonly<Record<string, BorderPairOverride>> = {
   'qikiqtarjuaq->sisimiut': {
     style: 'subsea-tunnel',
     borderLocalS: DAVIS_BORDER
+  },
+  'hofn->torshavn': {
+    id: 'is-fo-iceland-faroe-ridge',
+    style: 'subsea-tunnel'
+  },
+  'torshavn->lerwick': {
+    id: 'fo-uk-wyville-thomson',
+    style: 'subsea-tunnel'
   }
 }
 

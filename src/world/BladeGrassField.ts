@@ -936,7 +936,8 @@ export class BladeGrassField {
     const s = proj.s
     const lateral = proj.lateralM
     const dm = davisMetres(s)
-    if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland' || (dm >= 68 && dm <= davisLengthM - 490)) return 0
+    const c = countryAtS(s)
+    if (isTerminusReturnS(s) || c === 'Greenland' || c === 'Iceland' || c === 'Faroe Islands' || (dm >= 68 && dm <= davisLengthM - 490)) return 0
     const absLat = Math.abs(lateral)
     if (proj.viaductFactor > 0.22 && absLat < 32) return 0
     if (proj.tunnelFactor > 0.14 && absLat < 22) return 0

@@ -287,9 +287,9 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
     expect(computeTunnelStyle(mtMidS)).toBe('mountain')
 
     // Closed non-surveyed viaduct/bridge segment retains computeViaductFactor & mainBridge
-    const iceland = GLOBAL_LEGS.find((l) => l.fromStationId === 'reykjavik')!
-    expect(computeViaductFactor(iceland.startS + (iceland.viaductRangeInLeg[0] + iceland.viaductRangeInLeg[1]) * 0.5)).toBeGreaterThan(0.9)
-    expect(mainBridge(iceland)).toEqual(iceland.viaductRangeInLeg)
+    const highlands = GLOBAL_LEGS.find((l) => l.fromStationId === 'inverness')!
+    expect(computeViaductFactor(highlands.startS + (highlands.viaductRangeInLeg[0] + highlands.viaductRangeInLeg[1]) * 0.5)).toBeGreaterThan(0.9)
+    expect(mainBridge(highlands)).toEqual(highlands.viaductRangeInLeg)
 
     // Bridge segment sets gorgeCarve: true by default (measured legs clear synthetic segments and use surveyed bridges)
     const watervilleLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'waterville-me')!

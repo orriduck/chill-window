@@ -1,0 +1,154 @@
+{
+  "from": "tasiilaq",
+  "to": "reykjavik",
+  "legM": 794359,
+  "rawGeodesicAlignmentKm": 758.697,
+  "epsg": 32626,
+  "heightDatum": "East Greenland: AWS Terrain Tiles Terrarium z10 minus ArcticDEM fjord sea-level fit (+50.77 m at Tasiilaq). Iceland/Reykjavik: Copernicus DEM GLO-30 (EGM2008 orthometric MSL, N64_W022 & N64_W023). Subsea cruise floor estimated relative to MSL.",
+  "railCredit": "Proposed Denmark Strait subsea crossing; coastline/roads/buildings \u00a9 OpenStreetMap contributors (Geofabrik Greenland 2027-01-01 & Iceland 2027-01-02, ODbL 1.0).",
+  "openSide": 1,
+  "leadM": 0,
+  "crossingPacing": {
+    "planner": "planGenericOceanCrossing",
+    "safePadM": 5200,
+    "viaductRangeInLeg": [
+      5200,
+      6020
+    ],
+    "tunnelRangeInLeg": [
+      12000,
+      782359
+    ],
+    "borderLocalS": 397179.5,
+    "borderCountries": [
+      "Greenland",
+      "Iceland"
+    ],
+    "sillDepthM": 620.0,
+    "subseaCruiseMslM": -80.57,
+    "diveRampM": 10000.0
+  },
+  "anchors": {
+    "from": {
+      "id": "tasiilaq",
+      "latLon": [
+        65.61,
+        -37.64
+      ],
+      "tableElevationM": 18.0,
+      "demElevationM": 127.2,
+      "padElevMslM": 76.4,
+      "railElevationM": 137.2,
+      "railElevMslM": 86.4,
+      "geoidOffsetM": 50.77,
+      "travelBearingDeg": 82.7,
+      "platformSide": 1,
+      "iana": "America/Nuuk",
+      "roadConnection": {
+        "wayId": "way/879479954",
+        "street": "Ujuaap Aqq.",
+        "latLon": [
+          65.6134687,
+          -37.6333927
+        ]
+      },
+      "status": "locked (preserved from origin/main GlobalRailNetwork.ts & PR #979 skjoldungen-tasiilaq)"
+    },
+    "to": {
+      "id": "reykjavik",
+      "latLon": [
+        64.1365,
+        -21.914
+      ],
+      "tableElevationM": 22.0,
+      "padElevMslM": 20.7,
+      "railElevMslM": 22.0,
+      "travelBearingDeg": 100.0,
+      "returnBearingDeg": 280.0,
+      "platformSide": 1,
+      "iana": "Atlantic/Reykjavik",
+      "utcOffsetHours": 0,
+      "clearancesM": {
+        "minCoastInlandBoxM": 1037.0,
+        "minBuildingBoxM": 80.4,
+        "nearestBuildingCenterM": 80.4,
+        "nearestRkvRunwayM": 1205.0,
+        "glo30BoxRangeM": [
+          18.8,
+          25.5
+        ]
+      },
+      "roadConnection": {
+        "primary": {
+          "wayId": "way/517407227",
+          "street": "Miklabraut",
+          "highway": "trunk",
+          "surface": "asphalt",
+          "lanes": 2,
+          "distanceM": 56.7,
+          "latLon": [
+            64.135736,
+            -21.914502
+          ],
+          "elevMslM": 22.4
+        }
+      },
+      "status": "locked dry-land Klambratun park terrace (reconciled 0.00 m delta with reykjavik-hofn)"
+    }
+  },
+  "arrive": {
+    "surveyM": 794359,
+    "fitM": [
+      10000,
+      784359
+    ],
+    "easeOutM": 10000,
+    "railLevelM": 22.0
+  },
+  "fieldFence": false,
+  "biomes": {
+    "greenlandSide": "east-greenland-arctic (treeless, snow, Precambrian granite, icebergs)",
+    "icelandSide": "iceland-volcanic-basalt-tundra (dark basalt cliffs, sparse moss/dwarf scrub, colorful corrugated iron/Nordic timber houses, zero lush jungle)"
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "Denmark Strait crossing from Tasiilaq (Kong Oscar Havn) to Reykjav\u00edk (S\u00e6braut waterfront)",
+    "reachM": 794359,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "kitCoverM": 0,
+    "kitEndCoverM": 0,
+    "sigmaM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 794359,
+    "stepM": 200,
+    "lakes": [
+      {
+        "names": [
+          "Denmark Strait / Faxafl\u00f3i"
+        ],
+        "levelM": 0.0,
+        "overStopM": -86.4,
+        "fromM": 200,
+        "toM": 794359
+      }
+    ]
+  },
+  "towns": {
+    "looks": [
+      [
+        0,
+        "greenland_clapboard"
+      ],
+      [
+        397180,
+        "iceland_corrugated"
+      ]
+    ]
+  }
+}

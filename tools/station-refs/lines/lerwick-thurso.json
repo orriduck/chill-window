@@ -1,0 +1,21 @@
+{
+  "from": "lerwick",
+  "to": "thurso",
+  "legM": 229440,
+  "openSide": 0,
+  "leadM": 0,
+  "heightDatum": "Designed early-dive subsea crossing from Shetland via Orkney and Pentland Firth into Thurso Far North Line terminus (AWS Terrain Tiles z12/z14)",
+  "railCredit": "Shetland-Scotland subsea crossing (Lerwick to Thurso THS ground terminus)",
+  "trace": {
+    "stop": "lerwick",
+    "source": "terrarium",
+    "via": [
+      [60.162, -1.174],
+      [59.88, -1.62],
+      [59.56, -2.18],
+      [59.22, -2.68],
+      [58.9, -3.12],
+      [58.5901577, -3.5276192]
+    ]
+  }
+}

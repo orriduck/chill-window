@@ -92,6 +92,11 @@ export const STATION_KIT_IDS: readonly string[] = [
   'prins-christian-sund',
   'skjoldungen-halt',
   'tasiilaq',
+  'reykjavik',
+  'hofn',
+  'torshavn',
+  'lerwick',
+  'thurso',
   'denver-union'
 ]
 
