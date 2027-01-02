@@ -204,6 +204,8 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
   // The Northern Land branch and freight sidings fan out west of the junction.
   if (COMPACT_STATIONS[safe - 1].id === 'emeril-junction') return -1
+  // Both closed Baffin stops use left platforms in the northbound frame.
+  if (['pangnirtung', 'qikiqtarjuaq'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -254,6 +256,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'baffin-island'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -963,6 +966,32 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  // Estimated colder Baffin coast, using the treeless ground treatment from #974.
+  'baffin-island': {
+    region: 'north-atlantic',
+    operator: 'Baffin Island Rail (proposed)',
+    trunkName: 'Pangnirtung – Qikiqtarjuaq',
+    climateZone: 'Polar Tundra',
+    regionName: 'Nunavut',
+    corridorSubtitle: 'Akshayuk Pass · North Pangnirtung Fiord · Broughton Island',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.49, marsh: 0.04, riverForest: 0, steppe: 0.09, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -26, julMeanC: 6, normalsElevM: 25,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   'north-atlantic': {
     region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
@@ -1472,6 +1501,19 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     tz: -4, iana: 'America/Goose_Bay', profile: 'maritime-atlantic',
     region: 'maritimes', tier: 'halt', style: 'alpine-halt',
     operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
+    inKind: 'wilderness-overland'
+  },
+  // Closed #611 stops between the provisional links to Menihek and Nuuk.
+  {
+    id: 'pangnirtung', name: 'Pangnirtung', localName: 'ᐸᖕᓂᖅᑑᖅ', country: 'Canada',
+    lat: 66.1573, lon: -65.6635, elevM: 25,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'halt',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'qikiqtarjuaq', name: 'Qikiqtarjuaq', country: 'Canada',
+    lat: 67.56518, lon: -64.0173261, elevM: 12,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'regional',
     inKind: 'wilderness-overland'
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
@@ -2065,6 +2107,17 @@ export function getLegAtDistance(s: number): LegDistanceLookup {
   }
 }
 
+function corridorTransitionSpan(lengthM: number): number {
+  return Math.min(CORRIDOR_TRANSITION_M, Math.max(1200, lengthM - STATION_CORRIDOR_HOLD_M * 2))
+}
+
+/** Match the primary corridor climate without sampling the whole landscape per blade. */
+export function aboveTreeLine({ leg, localS }: LegDistanceLookup): boolean {
+  const span = corridorTransitionSpan(leg.lengthM)
+  const index = localS < STATION_CORRIDOR_HOLD_M + span / 2 ? leg.fromStationIndex : leg.toStationIndex
+  return GLOBAL_STATIONS[index].treeDensity === 0
+}
+
 /** Speed limit (km/h) of the station zone, `distBehindM` after the last stop and `distAheadM` before the next one. */
 export function stationZoneCapKmh(distBehindM: number, distAheadM: number): number {
   const d = Math.min(distBehindM, distAheadM - STATION_ZONE_LEAD_M)
@@ -2301,7 +2354,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
   // Corridor climate transitions smoothly over [480 m .. 480 + 3,600 m] after leaving `prevStation`
   // so every station stop + 310 m platform sits 100% anchored inside its native corridor!
   const holdM = STATION_CORRIDOR_HOLD_M
-  const transSpan = Math.min(CORRIDOR_TRANSITION_M, Math.max(1200, leg.lengthM - holdM * 2))
+  const transSpan = corridorTransitionSpan(leg.lengthM)
 
   let corridorStation = nextStation
   let blendStation = nextStation

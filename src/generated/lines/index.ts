@@ -424,6 +424,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./osceola-galesburg/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'pangnirtung-qikiqtarjuaq',
+    from: 'pangnirtung',
+    to: 'qikiqtarjuaq',
+    openSide: 0,
+    leadM: 0,
+    legM: 197136,
+    startLiftM: 13.2,
+    loadProfile: () => import('./pangnirtung-qikiqtarjuaq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./pangnirtung-qikiqtarjuaq/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 197136, fitM: [40000,80000], easeOutM: 10000 },
+    scapeToM: 197100,
+    loadScape: () => import('./pangnirtung-qikiqtarjuaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,32000,-25],[57500,66000,350],[108500,197136,-25]] })),
+    loadCrossings: () => import('./pangnirtung-qikiqtarjuaq/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./pangnirtung-qikiqtarjuaq/rivers').then((m) => m.RIVERS),
+    towns: () => import('./pangnirtung-qikiqtarjuaq/towns').then((m) => m.TOWNS),
+    roads: () => import('./pangnirtung-qikiqtarjuaq/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'penn-new-haven',
     from: 'new-york-penn',
     to: 'new-haven-union',

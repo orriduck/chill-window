@@ -238,6 +238,9 @@ def trace(line, roads, water):
             k = 1 if end == 0 else len(way["p"]) - 2
 
     found = []
+    # A single permafrost deck may span several braided channels. The
+    # surveyed polygon opening owns the deck across the entire floodplain.
+    floodplains = {span_at(line.bridges, mid, 0) for mid in cfg.get("polygonOpenings", [])} if cfg.get("continuousFloodplains") else set()
     for w in ways + streams:
         # A long motorway tunnel under the line is out of sight: legroads.py ends the road at its mouths.
         if "signs" in line.cfg["roads"] and w["tunnel"] and not w.get("water") and w["cls"] <= 1 and np.hypot(*np.diff(w["p"], axis=0).T).sum() > 120:
@@ -251,7 +254,7 @@ def trace(line, roads, water):
             # keep a local abutment opening under each crossing street instead.
             wide_viaduct = span is not None and (span[1] - span[0]) > 400
             if w.get("water"):
-                kind = WATER if span and not w["tunnel"] else None
+                kind = WATER if span and span not in floodplains and not w["tunnel"] else None
             else:
                 here_xy = w["p"][i] + (w["p"][i + 1] - w["p"][i]) * t
                 near_lc = bool(len(level_pts) and np.hypot(*(level_pts - here_xy).T).min() < 20)
@@ -1055,9 +1058,19 @@ def main(name, profile, roads, water, windows=None):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
     tunnels = street_mouths(line, streets, nodes)
-    openings = [span_at(line.bridges, s, 0) for s in line.cfg["crossings"].get("polygonOpenings", [])]
+    # Keep the parent opening's tide datum when a long deck is split into
+    # streamable sections. Integral abutments give exact half-metre centres.
+    openings = []
+    for centre in line.cfg["crossings"].get("polygonOpenings", []):
+        a, b = span_at(line.bridges, centre, 0)
+        if step := line.cfg["crossings"].get("waterDeckSectionM"):
+            # Distribute the remainder so the last slice cannot be a sliver.
+            ends = np.rint(np.linspace(a, b, math.ceil((b - a) / step) + 1)).astype(int).tolist()
+            openings.extend((x, y, centre) for x, y in zip(ends, ends[1:]))
+        else:
+            openings.append((a, b, centre))
     samples = [tuple(p) for c in crossings for p in c["p"]] + [tuple(p) for _, _, *q in tunnels for p in q]
-    for a, b in openings:
+    for a, b, _ in openings:
         i = np.searchsorted(line.at, (a + b) / 2)
         samples.append((line.e[i], line.n[i]))
     ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, samples)
@@ -1118,7 +1131,7 @@ def main(name, profile, roads, water, windows=None):
     # A lake or inlet may have a shoreline but no OSM waterway centreline.
     # Use the abutments from the surveyed polygon intersection. The short
     # transverse section represents the opening, not a new mapped stream.
-    for (a, b), centre in zip(openings, line.cfg["crossings"].get("polygonOpenings", [])):
+    for a, b, centre in openings:
         if any(c["kind"] in (WATER, UNDER) and a <= c["s"] <= b for c, _ in rows):
             raise ValueError(f"Duplicate water opening at {centre}")
         mid = (a + b) / 2
