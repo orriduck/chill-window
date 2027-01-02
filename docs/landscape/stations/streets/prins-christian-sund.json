@@ -1,0 +1,142 @@
+{
+  "v": 1,
+  "id": "prins-christian-sund",
+  "name": "Prins Christian Sund",
+  "source": "Geofabrik Greenland OSM extract (2027-01-01T21:22:00Z)",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "frame": {
+    "origin": [
+      60.0570577,
+      -43.1634052
+    ],
+    "travelBearingDeg": 130
+  },
+  "ways": [
+    {
+      "id": "way/1302562015",
+      "class": "track",
+      "tracktype": "grade3",
+      "surface": "gravel",
+      "widthM": 4,
+      "pts": [
+        [
+          -274.42,
+          -274.76
+        ],
+        [
+          -222.04,
+          -278.71
+        ],
+        [
+          -181.17,
+          -290.75
+        ],
+        [
+          -161.47,
+          -304.01
+        ],
+        [
+          -110.53,
+          -289.31
+        ],
+        [
+          -100.04,
+          -282.08
+        ],
+        [
+          -97.73,
+          -267.67
+        ],
+        [
+          -75.32,
+          -248.66
+        ],
+        [
+          -57.87,
+          -229.54
+        ],
+        [
+          -42.95,
+          -215.07
+        ],
+        [
+          -42.44,
+          -199.67
+        ],
+        [
+          -45.39,
+          -188.5
+        ],
+        [
+          -57.24,
+          -177.62
+        ]
+      ]
+    },
+    {
+      "id": "way/1302562016",
+      "class": "track",
+      "tracktype": null,
+      "surface": "gravel",
+      "widthM": 4,
+      "pts": [
+        [
+          -219.81,
+          -304.1
+        ],
+        [
+          -177.58,
+          -317.53
+        ],
+        [
+          -165.93,
+          -311.46
+        ],
+        [
+          -161.47,
+          -304.01
+        ]
+      ]
+    },
+    {
+      "id": "virtual/prins-christian-sund-station-access",
+      "class": "service",
+      "surface": "gravel",
+      "widthM": 6,
+      "lengthM": 142.1,
+      "gradePct": 0.94,
+      "pts": [
+        [
+          -67.67,
+          -35.9
+        ],
+        [
+          -64.2,
+          -83.13
+        ],
+        [
+          -60.72,
+          -130.39
+        ],
+        [
+          -57.24,
+          -177.62
+        ]
+      ]
+    }
+  ],
+  "joins": [
+    {
+      "way": "virtual/prins-christian-sund-station-access",
+      "targetWay": "way/1302562015",
+      "targetName": "Local service track (grade3)",
+      "targetLatLon": [
+        60.0561667,
+        -43.1662468
+      ],
+      "lengthM": 142.1,
+      "gradePct": 0.94
+    }
+  ]
+}
