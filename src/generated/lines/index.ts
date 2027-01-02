@@ -157,7 +157,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 166197,
     loadProfile: () => import('./emeril-junction-menihek/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./emeril-junction-menihek/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
-    arrive: { surveyM: 166197, fitM: [10000,156197], easeOutM: 55000 },
+    arrive: { surveyM: 166197, fitM: [10000,156197], easeOutM: 8000 },
     secondTrack: [[0,0]],
     scapeToM: 165900,
     loadScape: () => import('./emeril-junction-menihek/scape').then((m) => ({ ...m.SCAPE, lakes: [[115000,165997,-62]] })),
@@ -349,6 +349,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"plains_town"]],
     roads: () => import('./mccook-hastings-ne/roads').then((m) => m.ROADS),
     landmarks: () => import('./mccook-hastings-ne/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
+    id: 'menihek-schefferville',
+    from: 'menihek',
+    to: 'schefferville',
+    openSide: 0,
+    leadM: 0,
+    legM: 46863,
+    loadProfile: () => import('./menihek-schefferville/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./menihek-schefferville/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 46863, fitM: [8000,38863], easeOutM: 56000 },
+    scapeToM: 46600,
+    loadScape: () => import('./menihek-schefferville/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./menihek-schefferville/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./menihek-schefferville/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./menihek-schefferville/roads').then((m) => m.ROADS),
+    fieldFence: false
   },
   {
     id: 'new-haven-providence',

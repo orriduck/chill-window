@@ -160,6 +160,8 @@ function median(xs) {
 function findStationBuilding(feats, st, resolved) {
   // The Tshiuetin hall beside the platform has only building=yes on the map.
   if (st.id === 'sept-iles') return feats.find((f) => f.id === 'way/72655232' && f.kind === 'area') ?? null
+  // The named passenger hall, rather than the older office by the south platform.
+  if (st.id === 'schefferville') return feats.find((f) => f.id === 'way/1524136341' && f.kind === 'area') ?? null
   const wanted = [st.name, st.localName, resolved.osmName].filter(Boolean)
   let best = null
   for (const f of feats) {

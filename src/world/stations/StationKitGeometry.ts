@@ -6359,6 +6359,13 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
       { half: 2.25, colour: rgb(0xab9e88), lift: FOOTWAY_LIFT_M + .025 }]
     yield* ribbons(placer, ex, acc, [pts, lane].map(pts => ({ pts, bands, noBallastCut: true })), maxDistM, 5, { skirts: true })
   }
+  if (kit.id === 'schefferville') {
+    // Gravel drop-off apron from Chemin de la Gare to the hall's landside door.
+    const pts: [number, number][] = [[120, -70.2], [139, -61], [164, -57], [184, -59], [205, -69.2]]
+    const bands = [{ half: 3.7, colour: rgb(0x827563), lift: FOOTWAY_LIFT_M },
+      { half: 2.9, colour: rgb(0xab9e88), lift: FOOTWAY_LIFT_M + .025 }]
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'menihek') {
     // Approximate the gravel lane east of the two tracks from the aerial.
     const pts: [number, number][] = [[-360, -49], [-180, -48], [-96, -45], [-48, -47], [60, -43], [102, -33], [116, -18]]
@@ -6439,6 +6446,8 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
     for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'schefferville') {
+    for (const a of [154, 160, 166, 172]) bollard(a, -53.8, FOOTWAY_LIFT_M)
   } else if (kit.id === 'menihek') {
     for (const a of [-88, -80, -72, -64]) bollard(a, -48 - (a + 96) / 24, FOOTWAY_LIFT_M)
   } else if (kit.id === 'emeril-junction') {

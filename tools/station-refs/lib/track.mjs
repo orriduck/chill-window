@@ -25,6 +25,10 @@ const LINE_VIA = {
   },
   // CanVec nodes in the remote Menihek approaches have coarse-angle joins.
   menihek: { maxTurnDeg: 28, maxRate: 5e-5 },
+  schefferville: {
+    straightM: [188, 40], rampM: 48, maxTurnDeg: 32,
+    inbound: [54.722673, -66.7561416]
+  },
   // Both ends of this short freight branch lie inside the 10 km search.
   'baie-comeau': {
     inbound: [49.2131364, -68.222296], outbound: [49.2327957, -68.1353521],
@@ -491,11 +495,16 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     out.outbound.kappa = bins.map(Math.round)
   }
   if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, fitLimit)
-  if (st.id === 'quebec-city' && terminus && settle) {
+  if (st.id === 'schefferville' && terminus && settle) {
+    // The crossover ends 456 m south of the stop. Keep its inbound
+    // reference tangent through the next bin so no yaw bleeds into it.
+    out.inbound.kappa.fill(0, 0, 58)
+  }
+  if ((st.id === 'quebec-city' || st.id === 'schefferville') && terminus && settle) {
     // Fit the tight opposing curves as a pair. Preserve the 490 m shared stub
     // and the inbound VIA table, and check the rounded fit on the actual spline.
     const fit = JSON.parse(execFileSync('uv', ['run', join(ROOT, 'tools/station-refs/charlevoixFit.py')], {
-      input: JSON.stringify(out.outbound), encoding: 'utf8'
+      input: JSON.stringify({ ...out.outbound, tightReturn: st.id === 'schefferville' }), encoding: 'utf8'
     }))
     out.outbound.kappa.splice(Math.ceil((TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M) / REAL_STEP_M), fit.length, ...fit)
     out.settled.outbound.afterM = settle(structuredClone(out), { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE).outbound.beforeM

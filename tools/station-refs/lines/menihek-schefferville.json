@@ -1,0 +1,122 @@
+{
+  "from": "menihek",
+  "to": "schefferville",
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles relative relief; design stop levels 489/521 m, estimated rail grades",
+  "railCredit": "Mapped Tshiuetin Menihek Subdivision, \u00a9 OpenStreetMap contributors (ODbL 1.0)",
+  "openSide": 0,
+  "leadM": 0,
+  "fieldFence": false,
+  "trace": {
+    "stop": "menihek",
+    "source": "terrarium",
+    "maxGrade": 18,
+    "via": [
+      [
+        54.4585219,
+        -66.5987006
+      ],
+      [
+        54.8152016,
+        -66.8352623
+      ]
+    ],
+    "stopElevationsM": [
+      489,
+      521
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "Mapped Tshiuetin main way 189707451 then main way 1481173739 to passenger track 409613031 beside station building 1524136341",
+    "reachM": 46863,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 100,
+    "kitCoverM": 0,
+    "kitEndCoverM": 250
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 46613,
+    "stepM": 100,
+    "box": [
+      638000,
+      6030000,
+      659000,
+      6084000
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 45363,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [
+      [
+        0,
+        "new_england"
+      ]
+    ],
+    "rivers": {},
+    "riversFromM": 1500,
+    "riversToM": 45363
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, estimated relative relief",
+    "over": [
+      [
+        1500,
+        45363
+      ]
+    ],
+    "under": [
+      [
+        1500,
+        45363
+      ]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "mappedRiverBridges": true,
+    "polygonOpenings": [16375],
+    "gradeSeparatedRoadsOnly": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 45363,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [
+      [
+        0,
+        700
+      ],
+      [
+        45363,
+        900
+      ]
+    ]
+  },
+  "legM": 46863,
+  "arrive": {
+    "surveyM": 46863,
+    "fitM": [
+      8000,
+      38863
+    ],
+    "easeOutM": 56000
+  }
+}

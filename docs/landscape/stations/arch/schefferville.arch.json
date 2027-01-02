@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "id": "schefferville",
+  "name": "Schefferville",
+  "tier": "tier2-regional",
+  "layout": "through-reverse",
+  "routeStationNumber": 179,
+  "travelBearingDeg": 323.8,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -211,
+    "alongMaxM": 183,
+    "leftMinM": -55,
+    "leftMaxM": -1.68
+  },
+  "platforms": [
+    {
+      "name": "platform0",
+      "role": "player",
+      "alongMin": -205,
+      "alongMax": 28,
+      "leftMin": -6.5,
+      "leftMax": -1.68
+    }
+  ],
+  "excludeBoxes": [
+    {
+      "name": "platform0",
+      "alongMin": -211,
+      "alongMax": 34,
+      "leftMin": -6.5,
+      "leftMax": -1.65
+    },
+    {
+      "name": "old_office",
+      "alongMin": -69,
+      "alongMax": -47,
+      "leftMin": -23,
+      "leftMax": -11.5
+    },
+    {
+      "name": "passenger_hall",
+      "alongMin": 145,
+      "alongMax": 183,
+      "leftMin": -55,
+      "leftMax": -34
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/1524136341",
+    "style": "Mapped passenger hall footprint; pale corrugated cladding and pitched snow roof estimated. Older trackside office way 409613011 uses William Davies 2011 photo: blue lower cladding, cream upper storey, shallow gable.",
+    "plinthDepthM": -2.4,
+    "eaveM": 5.9,
+    "roofTopM": 7.4
+  },
+  "signageAndFurniture": {
+    "operator": "Transport ferroviaire Tshiuetin",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Schefferville_Railway_Station._-_49894669637.jpg",
+    "signStyle": "via-rail-canada",
+    "trackLabels": [
+      "Voie 1"
+    ],
+    "verified": "estimated"
+  }
+}
