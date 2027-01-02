@@ -202,6 +202,9 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
   // The port service road runs along the south (right) rail shoulder.
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
+  // The platforms face the hamlet at Kimmirut and the city at Iqaluit.
+  if (COMPACT_STATIONS[safe - 1].id === 'kimmirut') return 1
+  if (COMPACT_STATIONS[safe - 1].id === 'iqaluit') return -1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
   return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
@@ -252,6 +255,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'baffin-island'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -961,6 +965,32 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  // ECCC 1991–2020 Iqaluit composite, a coastal proxy for the peninsula.
+  'baffin-island': {
+    region: 'north-atlantic',
+    operator: 'Baffin Island Rail (proposed)',
+    trunkName: 'Kimmirut – Iqaluit',
+    climateZone: 'Polar Tundra',
+    regionName: 'Nunavut',
+    corridorSubtitle: 'Meta Incognita Peninsula · Frobisher Bay',
+    continentBand: 'North America',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#617482',
+    baseTrackElevationM: 11.8,
+    hillAmplitudeM: 60,
+    bridgeVariant: 'box-girder',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.16,
+    landformAffinity: { woodland: 0, mountain: 0.22, marsh: 0.2, riverForest: 0, steppe: 0.2, coast: 0.38 },
+    treeSpecies: [['tundra-pine', 1]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: -26, julMeanC: 8.1, normalsElevM: 34,
+      snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
+      weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
   'north-atlantic': {
     region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
@@ -1455,6 +1485,19 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     tier: 'halt',
     operator: 'Transport ferroviaire Tshiuetin',
     trunk: 'Québec North Shore and Labrador',
+    inKind: 'wilderness-overland'
+  },
+  // Closed #611 stops. The Hudson Strait leg owns the inbound route at Kimmirut.
+  {
+    id: 'kimmirut', name: 'Kimmirut', country: 'Canada',
+    lat: 62.8495, lon: -69.855, elevM: 35,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'halt',
+    inKind: 'wilderness-overland'
+  },
+  {
+    id: 'iqaluit', name: 'Iqaluit', localName: 'ᐃᖃᓗᐃᑦ', country: 'Canada',
+    lat: 63.7645, lon: -68.601, elevM: 34,
+    tz: -5, iana: 'America/Iqaluit', profile: 'baffin-island', tier: 'hub',
     inKind: 'wilderness-overland'
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },

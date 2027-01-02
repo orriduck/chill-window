@@ -221,6 +221,8 @@ def drawn_streets(name):
         run = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
         at = np.linspace(0, run[-1], max(2, round(run[-1] / STREET_STEP_M) + 1))
         out.append(np.column_stack([np.interp(at, run, p[:, 0]), np.interp(at, run, p[:, 1]), np.full(len(at), half)]))
+    if not out:
+        return {}
     points = np.vstack(out)
     cell = np.floor(points[:, :2] / STREET_CELL_M).astype(int)
     order = np.lexsort(cell.T)
@@ -392,14 +394,16 @@ def main(name, profile, buildings, rivers=None, *, buildings_supplement=None, ov
             rows.append((along, lat, turn, lu, lv, tall, flags | (WING if drawn else 0)))
             drawn += 1
         extra += max(0, drawn - 1)
-    a = np.array(sorted(rows))
-    first = a[0, 0]
+    # Offshore legs still load the street and bridge tiles through the town
+    # module, even when both settlements fit entirely inside the station kits.
+    a = np.array(sorted(rows)).reshape(-1, 7)
+    first = a[0, 0] if len(a) else 0
     small = lambda v, unit: np.clip(np.round(v / unit), 1, 255).astype("u1")
     step = np.diff(np.round((a[:, 0] - first) / ALONG_M), prepend=0).astype(int)
     # A gap too long for one byte, as over a tunnel, takes rows without a house.
     fill = (step - 1).clip(0) // 255
     where = np.cumsum(fill + 1) - 1
-    steps = np.full(where[-1] + 1, 255)
+    steps = np.full(where[-1] + 1 if len(where) else 0, 255)
     steps[where] = step - 255 * fill
     spread = lambda v: np.bincount(where, v, len(steps)).astype(v.dtype)
     parts = [steps.astype("u1"), spread(np.round(a[:, 1] / SIDE_M).astype("<i2")).view("u1").reshape(-1, 2).T.ravel(),

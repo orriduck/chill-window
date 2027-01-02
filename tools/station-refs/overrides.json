@@ -1,4 +1,16 @@
 {
+  "kimmirut": {
+    "lat": 62.8495,
+    "lon": -69.855,
+    "travelBearingDeg": 20,
+    "note": "Proposed #611 halt on the rock shelf across the inlet east of Kimmirut. No mapped railway."
+  },
+  "iqaluit": {
+    "lat": 63.7645,
+    "lon": -68.601,
+    "travelBearingDeg": 25,
+    "note": "Proposed #611 through station west of Iqaluit Airport above the tidal shore. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

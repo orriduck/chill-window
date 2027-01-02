@@ -274,6 +274,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
+    id: 'kimmirut-iqaluit',
+    from: 'kimmirut',
+    to: 'iqaluit',
+    openSide: 0,
+    leadM: 0,
+    legM: 139110,
+    startLiftM: 23.2,
+    loadProfile: () => import('./kimmirut-iqaluit/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./kimmirut-iqaluit/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 139110, fitM: [40000,80000], easeOutM: 10000 },
+    scapeToM: 139100,
+    loadScape: () => import('./kimmirut-iqaluit/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,9000,-35],[25100,27300,273.6],[27300,30800,274.3],[115000,139110,-35]] })),
+    loadCrossings: () => import('./kimmirut-iqaluit/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./kimmirut-iqaluit/towns').then((m) => m.TOWNS),
+    roads: () => import('./kimmirut-iqaluit/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'la-malbaie-tadoussac',
     from: 'la-malbaie',
     to: 'tadoussac',

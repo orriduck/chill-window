@@ -586,6 +586,15 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
     Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
+  // The bay and its tidal pool meet the same sea plane. The two approach
+  // ponds are separate basins on the shelf above it (GLO-30, project metres).
+  if (id === 'iqaluit') placer.waterLevel = w => {
+    if (geomMod.ringContains(w.rings[0], -5923, -1248) ||
+        geomMod.ringContains(w.rings[0], -1452, 163)) return -34
+    if (geomMod.ringContains(w.rings[0], -401, 251)) return 26.9 - 34
+    if (geomMod.ringContains(w.rings[0], -377, -123)) return 26.5 - 34
+    return undefined
+  }
   // At the port the 18 km St Lawrence polygon meets a 21.4 m shelf.
   // Its sea level is independent of the inland lakes on the mill plateau.
   if (id === 'baie-comeau') placer.waterLevel = w =>

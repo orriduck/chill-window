@@ -84,6 +84,7 @@ export const STATION_KIT_IDS: readonly string[] = [
 // Districts retain the playable yard and its platform furniture. Some also
 // carry the station envelope in the baked scene, without a separate hero GLB.
 export const STATION_DISTRICT_IDS: readonly string[] = [
+  'iqaluit',
   'paris-gare-de-lyon', 'boston-south', 'new-york-penn', 'shanghai-hongqiao', 'beijing-south', 'suzhou-north'
 ]
 
