@@ -77,9 +77,9 @@ import { uOutsideView } from '../world/trackBedPattern'
 import { WorldSpline, getSegmentLevelCrossingS, type SplineSample } from '../world/WorldSpline'
 import { bridgeUnderLine, crossingsOf, PATH_CLS, type Crossing } from '../world/crossings'
 import { surveyedLines, surveyPast } from '../world/surveyedRail'
-import { bellForRoad, bellReach } from '../audio/stationSignals'
+import type { bellForRoad, bellReach } from '../audio/stationSignals'
 import { inPhaseBreak } from '../world/phaseBreaks'
-import { trackBed } from '../audio/railAcoustics'
+import type { trackBed } from '../audio/railAcoustics'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { legScapeShare, loadScapes } from '../world/legScape'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
@@ -815,6 +815,11 @@ export class Engine {
 
   private portlandMotionClass: typeof PortlandMotion | null = null
   private portlandLeg: 'west' | 'north' | null = null
+  private railAudioHelpers: {
+    bellForRoad: typeof bellForRoad
+    bellReach: typeof bellReach
+    trackBed: typeof trackBed
+  } | null = null
 
   /** The real place of the train. The Portland line is not at the same distance on the world loop. */
   private locationAt(s: number): GlobalLocationSample {
@@ -825,11 +830,13 @@ export class Engine {
   }
 
   private readRailAudioLocation(loc: GlobalLocationSample, motion: TrainAudioMotion): void {
+    const audio = this.railAudioHelpers
+    if (!audio) return
     const { heading, s, speedMs } = this.stationMotion
-    const reach = bellReach(this.consist.frontAheadM(s, heading), speedMs)
+    const reach = audio.bellReach(this.consist.frontAheadM(s, heading), speedMs)
     const crossing = loc.prevStation.levelCrossingLocalS
-    motion.levelCrossing = crossing !== null && bellForRoad((crossing - loc.localS) * heading, reach)
-    motion.trackBed = trackBed(loc.activeCountry, loc.nextStation.trunkName)
+    motion.levelCrossing = crossing !== null && audio.bellForRoad((crossing - loc.localS) * heading, reach)
+    motion.trackBed = audio.trackBed(loc.activeCountry, loc.nextStation.trunkName)
     if (this.spline.portland) {
       motion.levelCrossing = this.spline.portland.levelCrossingWithin(s, reach * heading)
       return
@@ -840,7 +847,7 @@ export class Engine {
       if (l.line.from !== loc.prevStation.id || l.line.to !== loc.nextStation.id) continue
       const past = loc.localS - (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0)
       if (l.line.id === 'sargans-innsbruck') {
-        motion.trackBed = trackBed(loc.activeCountry, loc.nextStation.trunkName, surveyPast(l, past))
+        motion.trackBed = audio.trackBed(loc.activeCountry, loc.nextStation.trunkName, surveyPast(l, past))
       } else if (l.line.crossings) {
         // Rebuild only when a line's loaded survey changes. Footpaths and
         // bridges do not ring the bell. The same window works in reverse.
@@ -849,7 +856,7 @@ export class Engine {
           this.audioCrossings = rows
           this.levelMetres = rows.filter(c => c.kind === 'level' && c.cls !== PATH_CLS).map(c => c.points[c.mid].past)
         }
-        for (const m of this.levelMetres) if (bellForRoad((m - past) * heading, reach)) {
+        for (const m of this.levelMetres) if (audio.bellForRoad((m - past) * heading, reach)) {
           motion.levelCrossing = true
           break
         }
@@ -969,8 +976,17 @@ export class Engine {
     if (this.disposed) return
     const store = useTrainStore.getState()
     store.registerActions(this.entryActions)
-    const soundscapeReady = import('../audio/Soundscape').then(({ Soundscape: SoundscapeCtor }) => {
+    const soundscapeReady = Promise.all([
+      import('../audio/Soundscape'),
+      import('../audio/stationSignals'),
+      import('../audio/railAcoustics')
+    ]).then(([{ Soundscape: SoundscapeCtor }, signals, acoustics]) => {
       if (this.disposed) return
+      this.railAudioHelpers = {
+        bellForRoad: signals.bellForRoad,
+        bellReach: signals.bellReach,
+        trackBed: acoustics.trackBed
+      }
       this.soundscape = new SoundscapeCtor()
       this.audioControl = createEngineAudioController({
         soundscape: this.soundscape,
