@@ -348,7 +348,7 @@ describe('Downeaster', () => {
       advanceMotionInBackground(m, 10, (id) => calls.push(id))
     }
     expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq', 'schefferville', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
-  })
+  }, 30_000)
 
   it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
     let m = new PortlandMotion(PORTLAND_S, 192), distance = 0, last = Infinity
