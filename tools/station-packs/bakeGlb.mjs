@@ -65,6 +65,8 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const streetsPath = join(rootDir, 'docs/landscape/stations/streets', `${id}.json`)
   if (!existsSync(streetsPath)) return null
   const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
+  // Object-form survey notes ship the drivable polylines in kit.roads.
+  if (streets.ways?.length && !Array.isArray(streets.ways[0])) return null
   if (id === 'la-malbaie') {
     // Shift the three arms of Rue du Quai together, clear of the longer
     // boarding platform. Keep the survey intact. The hero carries the

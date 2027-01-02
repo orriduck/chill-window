@@ -1,4 +1,11 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 145418, "stepM": 500, "lakes": [{"fromM": 0, "toM": 145418, "overStopM": -26.0}]},
+  "startLiftM": 14,
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 145418, "fitM": [10000, 135418], "easeOutM": 10000, "railLevelM": 50.0},
+  "leadM": 0,
+  "openSide": 0,
   "from": "sisimiut",
   "to": "kangerlussuaq",
   "legM": 145418,
@@ -6,7 +13,7 @@
   "heightDatum": "AWS Terrarium z11 ArcticDEM-to-MSL (+26.20 m Sisimiut ocean mode -> +28.84 m Kangerlussuaq fjord; BGSF 50.0 m MSL matches fjord z14 at 0.13-0.41 m / z12 at 0.47-0.51 m); not a surveyed rail datum",
   "railCredit": "\u00a9 OpenStreetMap contributors, Geofabrik Greenland 2027-01-01T21:22:00Z (ODbL 1.0)",
   "demCredit": "AWS Open Data Terrain Tiles (Terrarium) zoom 12/14",
-  "status": "provisional-closed",
+  "status": "proposed",
   "anchors": {
     "from": {
       "id": "sisimiut",

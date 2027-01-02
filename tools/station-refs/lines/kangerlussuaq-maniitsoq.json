@@ -1,4 +1,10 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 228819, "stepM": 500, "lakes": [{"fromM": 0, "toM": 228819, "overStopM": -50.0}]},
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 228819, "fitM": [10000, 218819], "easeOutM": 10000, "railLevelM": 85.0},
+  "leadM": 0,
+  "openSide": 0,
   "from": "kangerlussuaq",
   "to": "maniitsoq",
   "legM": 228819,
@@ -6,7 +12,7 @@
   "heightDatum": "AWS Terrarium z11 ArcticDEM-to-MSL (+28.84 m Kangerlussuaq fjord / BGSF +28.01..+28.32 m -> +26.39 m Maniitsoq z11 ocean band); preserves legacy Maniitsoq 75/85 m lock pending unified integration",
   "railCredit": "Provisional Sukkertoppen west fjord & granite tunnel alignment (Issue #611 item 207)",
   "demCredit": "AWS Open Data Terrain Tiles (terrarium z10/z12/z14), https://registry.opendata.aws/terrain-tiles/",
-  "status": "provisional",
+  "status": "proposed",
   "anchors": {
     "from": {
       "id": "kangerlussuaq",

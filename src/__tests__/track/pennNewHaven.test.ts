@@ -50,13 +50,13 @@ const stop = getStationStopS(penn + 1)
 describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Syracuse, Albany-Rensselaer, Poughkeepsie, Penn and New Haven', () => {
   beforeAll(loadScapes)
   it('offers both directions and keeps unfinished legs closed', () => {
-    const polar = ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut'].map(id => GLOBAL_STATIONS.findIndex(st => st.id === id))
+    const polar = ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'kangerlussuaq', 'maniitsoq', 'nuuk-greenland', 'paamiut', 'qaqortoq', 'prins-christian-sund', 'skjoldungen-halt', 'tasiilaq'].map(id => GLOBAL_STATIONS.findIndex(st => st.id === id))
     const toGreenland = [denver, fortMorgan, mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq, ...polar]
     for (const [i, start] of toGreenland.entries()) {
       expect(sectionAhead(start, 1)).toEqual(toGreenland.slice(i))
       expect(sectionAhead(start, -1)).toEqual(toGreenland.slice(0, i + 1).reverse())
     }
-    const sisimiut = polar[polar.length - 1]
+    const tasiilaq = polar[polar.length - 1]
     expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(isStationOpen(denver - 1)).toBe(false)
     expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
@@ -66,7 +66,7 @@ describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Sy
     expect(sectionAhead(waterville, -1)).toEqual([waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(sectionAhead(jackman, -1)).toEqual([jackman, waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(sectionAhead(quebec, -1)).toEqual([quebec, saintGeorges, jackman, waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
-    expect(isStationOpen(sisimiut + 1)).toBe(false)
+    expect(isStationOpen(tasiilaq + 1)).toBe(false)
     expect(isRideOpen(getStationStopS(toledo + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(cleveland + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(erie + 1) + 40_000)).toBe(true)
@@ -89,7 +89,7 @@ describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Sy
     expect(isRideOpen(getStationStopS(menihek + 1) + 1_000)).toBe(true)
     expect(isRideOpen(getStationStopS(schefferville + 1) + 1_000)).toBe(true)
     expect(isRideOpen(getStationStopS(kuujjuaq + 1) + 1_000)).toBe(true)
-    expect(isRideOpen(getStationStopS(sisimiut + 1) + 1_000)).toBe(false)
+    expect(isRideOpen(getStationStopS(tasiilaq + 1) + 1_000)).toBe(false)
   })
 
   it('keeps survey distances without shortening the Boston approach', async () => {

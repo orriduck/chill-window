@@ -1,3 +1,5 @@
+import { ASSET_MANIFEST } from '../../core/Assets'
+
 import type { LegSegmentSpec } from '../GlobalRailNetwork'
 
 /**
@@ -107,7 +109,7 @@ export const KANGERLUSSUAQ_CLEARANCES_M = {
  * Never mutate the GLB or its textures; clone only CoastalEnamel for town tinting.
  */
 export const KANGERLUSSUAQ_STATION_KIT = {
-  modelUrl: '/models/world/greenland_station_kit.glb',
+  modelUrl: ASSET_MANIFEST['greenland-station-kit'].url,
   manifestKey: 'greenland-station-kit',
   enamelMaterialName: 'CoastalEnamel',
   enamelHex: KANGERLUSSUAQ_LOCKED_ANCHOR.enamelHex,

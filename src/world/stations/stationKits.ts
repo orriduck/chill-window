@@ -84,6 +84,14 @@ export const STATION_KIT_IDS: readonly string[] = [
   'kuujjuaq',
   'qikiqtarjuaq',
   'sisimiut',
+  'kangerlussuaq',
+  'maniitsoq',
+  'nuuk-greenland',
+  'paamiut',
+  'qaqortoq',
+  'prins-christian-sund',
+  'skjoldungen-halt',
+  'tasiilaq',
   'denver-union'
 ]
 

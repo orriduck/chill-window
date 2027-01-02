@@ -1,3 +1,5 @@
+import { ASSET_MANIFEST } from '../../core/Assets'
+
 import type { LegSegmentSpec } from '../GlobalRailNetwork'
 
 /**
@@ -125,7 +127,7 @@ export const QAQORTOQ_CLEARANCES_M = {
  * Never mutate the GLB or its textures; clone only `CoastalEnamel` per town instance.
  */
 export const QAQORTOQ_STATION_KIT = {
-  modelUrl: '/models/world/greenland_station_kit.glb',
+  modelUrl: ASSET_MANIFEST['greenland-station-kit'].url,
   manifestKey: 'greenland-station-kit',
   expectedSha256Prefix: '03528f00',
   enamelMaterialName: 'CoastalEnamel',

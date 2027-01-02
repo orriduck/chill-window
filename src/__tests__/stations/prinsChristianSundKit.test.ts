@@ -13,7 +13,7 @@ const terrain = JSON.parse(readFileSync('docs/landscape/stations/provisional/pri
 
 describe('Prins Christian Sund elevated station kit, climate and house palette', () => {
   it('reuses the unmodified greenland_station_kit.glb read-only', () => {
-    const bytes = readFileSync('public' + PRINS_CHRISTIAN_SUND_STATION_KIT.modelUrl)
+    const bytes = readFileSync('public' + PRINS_CHRISTIAN_SUND_STATION_KIT.modelUrl.split('?')[0])
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
     expect(hash).toBe(PRINS_CHRISTIAN_SUND_STATION_KIT.expectedSha256Prefix)
     expect(PRINS_CHRISTIAN_SUND_STATION_KIT.enamelMaterialName).toBe('CoastalEnamel')

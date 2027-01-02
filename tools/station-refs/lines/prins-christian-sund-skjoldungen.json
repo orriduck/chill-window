@@ -1,4 +1,10 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 396857, "stepM": 500, "lakes": [{"fromM": 0, "toM": 396857, "overStopM": -76.8}]},
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 396857, "fitM": [10000, 386857], "easeOutM": 10000, "railLevelM": 29.6},
+  "leadM": 0,
+  "openSide": 0,
   "id": "prins-christian-sund-skjoldungen",
   "from": "prins-christian-sund",
   "to": "skjoldungen-halt",

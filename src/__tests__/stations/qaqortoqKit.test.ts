@@ -13,7 +13,7 @@ const terrain = JSON.parse(readFileSync('docs/landscape/stations/provisional/qaq
 
 describe('Qaqortoq elevated station kit, climate and colorful house palette', () => {
   it('reuses the unmodified greenland_station_kit.glb read-only with cobalt tint', () => {
-    const bytes = readFileSync('public' + QAQORTOQ_STATION_KIT.modelUrl)
+    const bytes = readFileSync('public' + QAQORTOQ_STATION_KIT.modelUrl.split('?')[0])
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
     expect(hash).toBe(QAQORTOQ_STATION_KIT.expectedSha256Prefix)
     expect(QAQORTOQ_STATION_KIT.enamelMaterialName).toBe('CoastalEnamel')

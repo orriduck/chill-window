@@ -80,7 +80,8 @@
       10000,
       388724
     ],
-    "easeOutM": 0
+    "easeOutM": 10000,
+    "railLevelM": 86.43
   },
   "fieldFence": false,
   "scape": {

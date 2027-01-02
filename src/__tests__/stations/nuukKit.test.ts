@@ -13,7 +13,7 @@ const terrain = JSON.parse(readFileSync('docs/landscape/stations/provisional/nuu
 
 describe('Nuuk elevated station kit, climate and house palette', () => {
   it('reuses the unmodified greenland_station_kit.glb read-only with Nuuk Fjord Red', () => {
-    const bytes = readFileSync('public' + NUUK_STATION_KIT.modelUrl)
+    const bytes = readFileSync('public' + NUUK_STATION_KIT.modelUrl.split('?')[0])
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
     expect(hash).toBe('03528f00')
     expect(NUUK_STATION_KIT.enamelMaterialName).toBe('CoastalEnamel')

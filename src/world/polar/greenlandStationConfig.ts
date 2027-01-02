@@ -1,3 +1,5 @@
+import { ASSET_MANIFEST } from '../../core/Assets'
+
 /**
  * Read-only placement, road-access, and high-Arctic climate metadata for the East Greenland
  * corridor (`skjoldungen-halt` -> `tasiilaq`).
@@ -7,7 +9,7 @@
  */
 
 export const GREENLAND_STATION_KIT_KEY = 'greenland-station-kit' as const
-export const GREENLAND_STATION_KIT_URL = '/models/world/greenland_station_kit.glb' as const
+export const GREENLAND_STATION_KIT_URL = ASSET_MANIFEST[GREENLAND_STATION_KIT_KEY].url
 
 export interface GreenlandRoadLink {
   readonly osmWayId: string

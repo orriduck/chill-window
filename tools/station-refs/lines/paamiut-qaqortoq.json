@@ -1,4 +1,10 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 266959, "stepM": 500, "lakes": [{"fromM": 0, "toM": 266959, "overStopM": -32.0}]},
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 266959, "fitM": [10000, 256959], "easeOutM": 10000, "railLevelM": 37.1},
+  "leadM": 0,
+  "openSide": 0,
   "id": "paamiut-qaqortoq",
   "from": "paamiut",
   "to": "qaqortoq",

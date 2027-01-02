@@ -1411,7 +1411,7 @@ export class StationSurroundingsSystem {
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
     // An ordinary quay drops only 1.1 m. Carry the bank all the way from
     // the graded polar station pads to the mapped coastline at sea level.
-    const polar = kit.id === 'sisimiut' || kit.id === 'qikiqtarjuaq'
+    const polar = kit.id === 'qikiqtarjuaq' || GLOBAL_STATIONS[getStationIndexById(kit.id) - 1].country === 'Greenland'
     const bankGrade = polar ? (x: number, z: number) => {
       if (Math.hypot(x, z) > 850) return undefined
       return this.surface.sampleTerrainHeight(kit.anchor.x + x, kit.anchor.z + z) - kit.anchor.y

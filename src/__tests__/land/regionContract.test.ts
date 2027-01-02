@@ -21,7 +21,7 @@ import {
 const TREE_SPECIES = ['nordic-spruce', 'scots-pine', 'autumn-maple', 'silver-birch', 'tundra-pine', 'riparian-willow', 'weeping-willow', 'street-linden']
 
 const PLAN_TABLE: Record<RegionId, string> = {
-  alps: '1-4, 205',
+  alps: '1-4, 211',
   danube: '5-8',
   balkans: '9-15',
   anatolia: '16-22',
@@ -43,9 +43,9 @@ const PLAN_TABLE: Record<RegionId, string> = {
   'great-lakes': '150-158',
   'us-northeast': '159-163',
   maritimes: '164-179',
-  'north-atlantic': '180-192',
-  britain: '193-199',
-  france: '200-204'
+  'north-atlantic': '180-198',
+  britain: '199-205',
+  france: '206-210'
 }
 
 const SPEC_KEYS: (keyof RegionSpec)[] = [

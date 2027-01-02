@@ -116,7 +116,7 @@ describe('closed city skyline rings', () => {
       for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
       const minBuildingShare = kit.b.length < 500 ? 0 : kit.b.length < 1_000 ? 0.4 : 0.5 // small and remote stops close the ring with hills
       const share = covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH
-      if (id === 'kuujjuaq' || id === 'sisimiut') {
+      if (['kuujjuaq', 'sisimiut', 'maniitsoq', 'qaqortoq'].includes(id)) {
         // Keep the village sector visible and most of the estuary or fjord open.
         expect(share).toBeGreaterThan(1 / 8)
         expect(share).toBeLessThan(1 / 3)

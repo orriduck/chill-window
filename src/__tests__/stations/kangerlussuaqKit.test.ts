@@ -14,7 +14,7 @@ const osm = JSON.parse(readFileSync('docs/landscape/stations/osm/kangerlussuaq.j
 
 describe('Kangerlussuaq elevated station kit, climate and house palette', () => {
   it('reuses the unmodified greenland_station_kit.glb read-only', () => {
-    const bytes = readFileSync('public' + KANGERLUSSUAQ_STATION_KIT.modelUrl)
+    const bytes = readFileSync('public' + KANGERLUSSUAQ_STATION_KIT.modelUrl.split('?')[0])
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
     expect(hash).toBe('03528f00')
     expect(KANGERLUSSUAQ_STATION_KIT.enamelMaterialName).toBe('CoastalEnamel')

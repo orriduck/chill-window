@@ -1,4 +1,10 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 164536, "stepM": 500, "lakes": [{"fromM": 0, "toM": 164536, "overStopM": -85.0}]},
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 164536, "fitM": [10000, 154536], "easeOutM": 10000, "railLevelM": 24.0},
+  "leadM": 0,
+  "openSide": 0,
   "from": "maniitsoq",
   "to": "nuuk-greenland",
   "legM": 164536,
@@ -6,7 +12,7 @@
   "heightDatum": "AWS Terrarium z11 ArcticDEM-to-MSL (+26.39 m Maniitsoq band -> +25.69 m Nuuk ocean peak), aligned with PR #985 Nuuk & preserving PR #980 Maniitsoq 85 m rail pending PR #980 refinement",
   "railCredit": "Provisional West Greenland fjord viaduct & granite tunnel alignment (Issue #611 item 207)",
   "demCredit": "AWS Open Data Terrain Tiles (terrarium z10/z12/z14), https://registry.opendata.aws/terrain-tiles/",
-  "status": "provisional",
+  "status": "proposed",
   "anchors": {
     "from": {
       "id": "maniitsoq",

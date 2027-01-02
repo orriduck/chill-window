@@ -1,4 +1,10 @@
 {
+  "scape": {"lazy": true, "fromM": 0, "toM": 193317, "stepM": 500, "lakes": [{"fromM": 0, "toM": 193317, "overStopM": -37.1}]},
+  "towns": {"looks": [[0, "greenland_clapboard"]]},
+  "fieldFence": false,
+  "arrive": {"surveyM": 193317, "fitM": [10000, 183317], "easeOutM": 10000, "railLevelM": 76.8},
+  "leadM": 0,
+  "openSide": 0,
   "id": "qaqortoq-prins-christian-sund",
   "from": "qaqortoq",
   "to": "prins-christian-sund",

@@ -6414,8 +6414,12 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
     yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
   }
   if (kit.id === 'paamiut') {
-    // Paved connector from PolarForecourt exit (-26.32, -35.9) directly into Qipoqqaq Aqq. (OSM way/182082469).
-    const pts = buildPaamiutAccessRoadLocal()
+    // Lead from the rotated forecourt on the shared elevated kit to the
+    // surveyed Paamiut connector into Qipoqqaq Aqq. (OSM way/182082469).
+    const pts: [number, number][] = [
+      [-118, -40.1], [-111, -47], [-95, -48], [-62, -48], [-42, -45],
+      ...buildPaamiutAccessRoadLocal()
+    ]
     const bands = [
       { half: 4.0, colour: rgb(0x52565a), lift: FOOTWAY_LIFT_M },
       { half: 3.1, colour: rgb(0x3f4348), lift: FOOTWAY_LIFT_M + 0.025 }
@@ -6491,7 +6495,10 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
   }
-  if (kit.id === 'oreway') {
+  if (kit.id === 'skjoldungen-halt' || kit.id === 'tasiilaq') {
+    // Guard both shoulders of the forecourt drive beyond the apron.
+    for (const a of [-73.6, -66.4]) bollard(a, 41, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'oreway') {
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
     for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)

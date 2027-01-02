@@ -1,3 +1,5 @@
+import { ASSET_MANIFEST } from '../../core/Assets'
+
 import type { LegSegmentSpec } from '../GlobalRailNetwork'
 
 /**
@@ -101,7 +103,7 @@ export const NUUK_CLEARANCES_M = {
  * Nuuk Fjord Red (#B9382D) is the kit default documented in greenland-elevated-station.md.
  */
 export const NUUK_STATION_KIT = {
-  modelUrl: '/models/world/greenland_station_kit.glb',
+  modelUrl: ASSET_MANIFEST['greenland-station-kit'].url,
   manifestKey: 'greenland-station-kit',
   enamelMaterialName: 'CoastalEnamel',
   enamelHex: NUUK_LOCKED_ANCHOR.enamelHex,

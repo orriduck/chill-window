@@ -81,11 +81,15 @@ function rideThrough(section: readonly string[]) {
   return { calls, jumps }
 }
 
-it.each(OPEN_SECTIONS.map((section) => [section.join(' – '), section] as const))('goes on through each stop without a turn or a jump: %s', (_, section) => {
-  const { calls, jumps } = rideThrough(section)
-  expect(jumps).toEqual([])
-  expect(calls).toEqual([...section.slice(1), ...section.slice(0, -1).reverse()])
-}, 300_000)
+// The long section now includes a further 4,212 km per round trip. Give
+// each stop time for both approaches without skipping any simulation frames.
+for (const section of OPEN_SECTIONS) {
+  it(`goes on through each stop without a turn or a jump: ${section.join(' – ')}`, () => {
+    const { calls, jumps } = rideThrough(section)
+    expect(jumps).toEqual([])
+    expect(calls).toEqual([...section.slice(1), ...section.slice(0, -1).reverse()])
+  }, Math.max(300_000, section.length * 12_000))
+}
 
 it.each([['from Providence', false], ['from Portland', true]])('keeps South Station standing when the train %s goes on', async (_, onBranch) => {
   const branch = new PortlandMotion(SOUTH_S, 192), line = { s: SOUTH_S, bostonDeparture: false }

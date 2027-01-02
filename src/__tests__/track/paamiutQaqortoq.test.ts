@@ -30,7 +30,7 @@ function haversineM(a: readonly [number, number], b: readonly [number, number]):
 }
 
 describe('Paamiut -> Qaqortoq SW Greenland final corridor (Segment 8/8)', () => {
-  it('shares exact locked anchors from PR #985 (Paamiut) and PR #984 (Qaqortoq) and keeps both closed', () => {
+  it('shares exact locked anchors from PR #985 (Paamiut) and PR #984 (Qaqortoq) and opens both', () => {
     expect(PAAMIUT_LOCKED_ANCHOR).toMatchObject({
       id: 'paamiut',
       lat: 61.9934685,
@@ -66,7 +66,8 @@ describe('Paamiut -> Qaqortoq SW Greenland final corridor (Segment 8/8)', () => 
 
     for (const id of ['paamiut', 'qaqortoq']) {
       const idx = GLOBAL_STATIONS.findIndex((s) => s.id === id)
-      if (idx >= 0) expect(isStationOpen(idx)).toBe(false)
+      expect(idx).toBeGreaterThanOrEqual(0)
+      expect(isStationOpen(idx)).toBe(true)
     }
   })
 
@@ -120,7 +121,7 @@ describe('Paamiut -> Qaqortoq SW Greenland final corridor (Segment 8/8)', () => 
   })
 
   it('enforces read-only Greenland station kit, treeless high-Arctic climate, clapboard palette and town roads', () => {
-    const bytes = readFileSync('public' + PAAMIUT_QAQORTOQ_STATION_KIT.modelUrl)
+    const bytes = readFileSync('public' + PAAMIUT_QAQORTOQ_STATION_KIT.modelUrl.split('?')[0])
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
     expect(hash).toBe(PAAMIUT_QAQORTOQ_STATION_KIT.expectedSha256Prefix)
     expect(PAAMIUT_QAQORTOQ_STATION_KIT.enamelMaterialName).toBe('CoastalEnamel')

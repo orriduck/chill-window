@@ -45,10 +45,10 @@ describe('Prins Christian Sund -> Skjoldungen SE Greenland corridor', () => {
       region: 'north-atlantic'
     })
 
-    // Both stations stay provisional / closed on main
     for (const id of ['prins-christian-sund', 'skjoldungen-halt']) {
       const idx = GLOBAL_STATIONS.findIndex((s) => s.id === id)
-      if (idx >= 0) expect(isStationOpen(idx)).toBe(false)
+      expect(idx).toBeGreaterThanOrEqual(0)
+      expect(isStationOpen(idx)).toBe(true)
     }
   })
 
