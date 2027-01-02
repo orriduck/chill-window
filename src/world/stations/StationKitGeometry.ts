@@ -961,7 +961,13 @@ function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, c
   let low = g.low
   if (corners) {
     const step = xs.length <= 16 ? 1 : Math.max(1, Math.floor(xs.length / 16))
-    for (let i = 0; i < xs.length; i += step) low = Math.min(low, placer.ground(xs[i], zs[i]).low)
+    for (let i = 0; i < xs.length; i += step) {
+      low = Math.min(low, placer.ground(xs[i], zs[i]).low)
+      const j = (i + step) % xs.length
+      if (Math.hypot(xs[j] - xs[i], zs[j] - zs[i]) > 14) {
+        low = Math.min(low, placer.ground((xs[i] + xs[j]) * 0.5, (zs[i] + zs[j]) * 0.5).low)
+      }
+    }
   }
   return { base: low - 1.2, top: g.mid }
 }
@@ -1652,6 +1658,9 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const eave = floorY + h - roofH
     const resLevels = (na || polarNunavik) && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - floorY) / 3.0))) : 0
     const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
+    const naSlopeExtra = (isFaroe(country) || isIceland(country) || kit.id === 'lerwick')
+      ? Math.max(3.5, Math.max(0, g.top - g.base) * 0.8 + 2.5)
+      : 0
     if (stilts) {
       emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
@@ -1659,7 +1668,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
       walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else {
-      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
+      walls(acc, p.xs, p.zs, g.base - Math.max(p.radius * 0.15, naSlopeExtra), () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
     const gl = isGreenland(country) || isIceland(country)
     const fo = isFaroe(country)
@@ -1816,8 +1825,11 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
     const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
+    const naSlopeExtra = (isFaroe(country) || isIceland(country) || kit.id === 'lerwick')
+      ? Math.max(4.5, Math.max(0, g.top - g.base) * 0.9 + 3.0)
+      : 0
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : polarNunavik ? pick(NUNAVIK_WALLS, i * 5 + 1) : isIceland(country) ? pick(ICELAND_CORRUGATED_WALLS, i * 5 + 1) : isFaroe(country) ? pick(FAROE_CLAPBOARD_WALLS, i * 5 + 1) : isScotlandUk(country) ? pick(SCOTLAND_STONE_WALLS, i * 5 + 1) : pick(plasterOf(kit), i * 5 + 1))
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
+    walls(acc, p.xs, p.zs, g.base - Math.max(p.radius * 0.1, naSlopeExtra), () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : isFaroe(country) ? ROOF_FAROE_TURF_SLATE : isScotlandUk(country) ? ROOF_SLATE : !na && !isNorthAtlanticIsland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
   }
 }
@@ -1868,6 +1880,8 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const corridorTiles = new Set((kit.ct ?? []).map(([ti, tj]) => `${ti},${tj}`))
   for (let i = 0; i < kit.c.length; i++) {
     const [along, left, foot, meanDm, p90Dm, , count] = kit.c[i]
+    const naIsland = kit.id === 'torshavn' || kit.id === 'hofn' || kit.id === 'lerwick' || kit.id === 'reykjavik'
+    if (naIsland && count < 4) continue
     if (corridorTiles.size > 0 && corridorTiles.has(`${Math.floor(along / kit.tileM)},${Math.floor(left / kit.tileM)}`)) continue
     const n = Math.max(1, Math.min(4, Math.round(count / 6)))
     const full = Math.min(half * 0.9, Math.sqrt(foot / n))
@@ -1888,7 +1902,11 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
       if (tooSteep(placer, g, p.radius, TILE_BOX_MAX_SLOPE)) continue
-      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 1.8, g.top + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
+      if (naIsland && g.top - g.base - 1.2 > 0.12 * p.radius) continue
+      const naHillSkirt = naIsland
+        ? Math.max(8.0, Math.max(0, g.top - g.base) * 1.1 + 5.0)
+        : 1.8
+      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - naHillSkirt, g.top + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
       out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     }
     if ((i & 15) === 15) yield
@@ -1899,6 +1917,7 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[]): Generator<void, void, void> {
   for (let i = 0; i < kit.d.length; i++) {
     const [along, left, h, area] = kit.d[i]
+    if (!(typeof h === 'number' && h > 0)) continue
     const side = Math.max(8, Math.min(60, Math.sqrt(area || 200)))
     const local: [number, number][] = [[along - side / 2, left - side / 2], [along + side / 2, left - side / 2], [along + side / 2, left + side / 2], [along - side / 2, left + side / 2]]
     const p = placeOutline(local, placer)
@@ -1906,7 +1925,10 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(along, left))) continue
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
-    box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 2.8, g.top + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
+    const naHillSkirt = (kit.id === 'torshavn' || kit.id === 'hofn' || kit.id === 'lerwick' || kit.id === 'reykjavik')
+      ? Math.max(8.0, Math.max(0, g.top - g.base) * 1.1 + 5.0)
+      : 2.8
+    box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - naHillSkirt, g.top + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
     out.push({ ring: 'D', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
