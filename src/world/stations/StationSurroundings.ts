@@ -1609,7 +1609,7 @@ export class StationSurroundingsSystem {
       mesh.userData.kitRoadPaint = kit.roadPaint
       mesh.userData.kitBrickShare = kit.brickShare
       if (typeof mesh.userData?.spanScale === 'number') mesh.userData.kitSpanScale = mesh.userData.spanScale
-      if (!isInst && ring !== 'roads') castFromAbove(mesh)
+      if (!isInst && ring !== 'roads' && ring !== 'Bfar') castFromAbove(mesh)
       kit.ringMeshes[ring].push(mesh)
       if (isInst) {
         this.registerStreetPropCache(kit, mesh, true)
@@ -1820,7 +1820,7 @@ export class StationSurroundingsSystem {
       mesh.userData.kitRoadPaint = kit.roadPaint
       mesh.userData.kitBrickShare = kit.brickShare
       if (cullM !== undefined) mesh.userData.kitDetailCullM = cullM
-      if (ring !== 'roads') castFromAbove(mesh)
+      if (ring !== 'roads' && ring !== 'Bfar') castFromAbove(mesh)
       kit.ringMeshes[ring].push(mesh)
       kit.ringStats[ring].triangles += geom.index!.count / 3
       kit.ringStats[ring].meshes++

@@ -7,6 +7,9 @@ const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
 material.name = 'CastFromAbove'
 material.maskShadowNode = shown.greaterThan(0.5)
 
+/** On while a high camera looks. */
+export const highView = { on: false }
+
 /** Lets a mesh throw a shadow in a high view only. The caster is a child, so it comes and goes with the mesh. */
 export function castFromAbove(mesh: THREE.Mesh): void {
   const caster = new THREE.Mesh(mesh.geometry, material)

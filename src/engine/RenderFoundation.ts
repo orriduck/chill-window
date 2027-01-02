@@ -287,7 +287,7 @@ export class RenderFoundation {
 
     camera.getWorldDirection(this.look)
     const nearestM = nearestInViewM(camera.getWorldPosition(this.eye).y - trackY, -Math.asin(THREE.MathUtils.clamp(this.look.y, -1, 1)), camera.fov)
-    if (nearestM === 0 || Math.abs(nearestM - this.nearestM) > CSM_KEEP_M) this.nearestM = nearestM
+    if (nearestM === 0 || Math.abs(nearestM - this.nearestM) > CSM_KEEP_M) this.nearestM = nearestM < CSM_KEEP_M ? 0 : nearestM
     this.shadowPolicy = computeZoomShadowPolicy(this.nearestM, cameraMode, profile)
     csmShadowNode?.applyZoomShadowPolicy(this.shadowPolicy)
 

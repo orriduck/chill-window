@@ -75,6 +75,7 @@ npm run verify:route-stability
 
 - Do not add a shadow range for one camera. Change `nearestInViewM` or the reach per metre.
 - Houses and trees that only a high camera needs as casters go on `CSM_FROM_ABOVE_LAYER`. The shadow cameras draw that layer only from above, so the seat view pays nothing. For a mesh use `castFromAbove(mesh)`.
+- Never let the simple far copy of a building cast while the detailed one shows. The copy is a little higher, and its shadow turns the whole roof dark. The far blocks of a station (`Bfar`) start at 1,300 m, where the ranges end, so they do not cast.
 - A caster needs the fade-in of its building. Without it the shadow of a house lies on the grass before the house is there.
 - The shadow pass ignores `opacityNode`. Give a leaf card its alpha in `colorNode`, and never the screen dither. `cameraPosition` is the light there, so turn a card with the sun direction.
 - Longer ranges need a larger `normalBias` and a deeper light box (`fitMapsToRanges`).

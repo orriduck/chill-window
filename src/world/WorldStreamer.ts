@@ -1,5 +1,6 @@
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
+import { highView } from '../atmosphere/castFromAbove'
 import { InstanceStage } from '../core/instanceStage'
 import { breathe, finishSteps, liveMs, LOADING_SLICE_MS, runSteps, spareMs, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -1929,7 +1930,8 @@ export class WorldStreamer {
     const t1 = performance.now()
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
-    this.forestLod.fromAboveM = atmosphereInfo.shadowPolicy?.nearestM ? atmosphereInfo.shadowPolicy.maxFarM : 0
+    highView.on = Boolean(atmosphereInfo.shadowPolicy?.nearestM)
+    this.forestLod.fromAboveM = highView.on ? atmosphereInfo.shadowPolicy!.maxFarM : 0
     this.forestLod.update(
       trainS,
       elapsed,

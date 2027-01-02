@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { castFromAbove, highView } from '../../atmosphere/castFromAbove'
 import { accToGeometry, buildTownHouse, newAcc, pick, SURF_PLAIN, type Acc, type TownLook } from './StationKitGeometry'
 import type { TownHouse } from './LegTowns'
 import { matchUsUrbanSlot, type FootprintObb2D as Box, type UsUrbanSlot } from './usUrbanMatch'
@@ -213,6 +214,7 @@ export class UsTownLots {
       const m = (p.far = new THREE.Mesh(accToGeometry(p.fallback), material))
       m.name = this.name + '_far'
       m.userData.kitBrickShare = 1
+      castFromAbove(m)
       this.group.add(m)
       p.fallback = newAcc()
     }
@@ -261,7 +263,7 @@ export class UsTownLots {
       }
       const near = away < 540 && !!p.models
       if (p.far) p.far.visible = !near
-      const cast = near && away < 340
+      const cast = near && (away < 340 || highView.on)
       // Loose frames and the wall behind them must enter the shadow map together.
       if (p.nearShell) {
         p.nearShell.visible = near
