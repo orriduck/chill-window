@@ -1,5 +1,5 @@
 import { DavisCrossing } from './polar/DavisCrossing'
-import { borderM, davisMetres, lengthM as davisLength } from './polar/davisRoute'
+import { borderM, davisMetres, davisTundra, lengthM as davisLength } from './polar/davisRoute'
 import { HALF_BORE, VAULT } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
@@ -487,6 +487,7 @@ export class WorldStreamer {
   private readonly uWaterActive = uniform(0.0)
   private readonly uTrainCenter = uTrainCenter
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
+  private readonly uDavisTundra = uniform(0)
   private readonly uSnowLineM = uniform(4000)
   private readonly uElevDatumM = uniform(0)
   private readonly uFreshSnow = uniform(0)
@@ -1192,6 +1193,10 @@ export class WorldStreamer {
       const lawn = smoothstep(float(0.60), float(0.68), midN).mul(0.8)
       groundVegetated.assign(mix(groundVegetated, paving, pavedM.mul(float(1.0).sub(lawn))))
 
+      // Keep the existing granite grain under wind-scoured snow patches.
+      const scree = mix(color('#544f4c'), color('#8f806c'), macroN).mul(triRock.mul(0.74).add(0.56))
+      groundVegetated.assign(mix(groundVegetated, scree, this.uDavisTundra))
+
       // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
       const snowMicroH = driftBand.mul(0.42).add(macroN.mul(0.36)).add(snowSample.r.mul(0.22)).toVar()
       const snowHeightBlend = buildHeightBlendMask(turfMicroH.mul(0.62).add(ridges.mul(0.38)), snowMicroH, snowM, 0.22)
@@ -1851,6 +1856,7 @@ export class WorldStreamer {
     const liveSnow = typeof atmosphereInfo.snowCover === 'number' ? atmosphereInfo.snowCover : biomeNow.snowCover
     const liveWetness = typeof atmosphereInfo.wetness === 'number' ? atmosphereInfo.wetness : 0.05
     this.uGlobalSnowBoost.value = liveSnow
+    this.uDavisTundra.value = davisTundra(trainS)
     this.uSnowLineM.value = atmosphereInfo.snowLineM ?? 4000
     this.uFreshSnow.value = Math.max(0, liveSnow - (atmosphereInfo.seasonSnow ?? liveSnow))
     this.uWetness.value = uTrackWet.value = liveWetness

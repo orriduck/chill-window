@@ -40,12 +40,16 @@ const STONE = rgb(0x8c867a), COPING = rgb(0xa39d90)
 let bankGroundCache: [number, number, number][] | null = null
 const bankGround = () => (bankGroundCache ??= [rgb(0x6c6556), rgb(0x61594a), rgb(0x574f41), rgb(0x4d4537), rgb(0x3d372b), rgb(0x2b2820)])
 
+// Use the street material's crushed-stone range throughout the slope.
+// Greyer tints identify parking lots and would paint bays on the rocks.
+const graniteBank = [0x69645f, 0x66605a, 0x57534d, 0x48443f, 0x393731, 0x2c2924].map(c => rgb(c))
+
 type BankGrade = (x: number, z: number) => number | undefined
 
 type P = readonly [x: number, y: number, z: number]
 
 /** Takes every water triangle out of a street geometry. `matrix` leads from the geometry to metres around the stop. */
-export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false, bankGrade?: BankGrade): KitWater | null {
+export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false, bankGrade?: BankGrade, polar = false): KitWater | null {
   const tint = geometry.getAttribute('tint'), pos = geometry.getAttribute('position'), index = geometry.index
   if (!tint || !index) return null
   const wet = (i: number) => Math.round(tint.getW(i) * 255) === SURF_GLASS, dry: number[] = [], tris: number[] = []
@@ -68,7 +72,7 @@ export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matri
   }
   const idx = tris.map(weld), contains = testOf(points, idx), open = joinAreas(points, idx, contains)
   const banks: number[] = []
-  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks, bankGrade) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
+  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks, bankGrade, polar) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
 }
 
 function testOf(points: readonly P[], idx: readonly number[]): KitWater['contains'] {
@@ -204,21 +208,21 @@ function corners(shores: readonly Shore[]): Map<P, [number, number]> {
   return turn
 }
 
-function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[], bankGrade?: BankGrade): THREE.BufferGeometry | null {
+function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[], bankGrade?: BankGrade, polar = false): THREE.BufferGeometry | null {
   const acc = newAcc(), turn = corners(shores)
   for (const { a, b, out, len } of shores) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
     const grade = bankGrade?.(x, z)
     const highBank = grade !== undefined && grade > (a[1] + b[1]) / 2 + COPING_UP_M
     if (!highBank && (Math.hypot(x, z) < CITY_M || dense(x, z))) wall(acc, a, b, out, len, turn.get(a)!, turn.get(b)!)
-    else bank(acc, a, b, turn.get(a)!, turn.get(b)!, len, banks, bankGrade)
+    else bank(acc, a, b, turn.get(a)!, turn.get(b)!, len, banks, bankGrade, polar)
   }
   return acc.idx.length > 0 ? accToGeometry(acc) : null
 }
 
 const roll = (x: number, z: number) => { const v = Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233) * 43758.5453; return v - Math.floor(v) }
 
-function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: readonly [number, number], len: number, banks: number[], bankGrade?: BankGrade): void {
+function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: readonly [number, number], len: number, banks: number[], bankGrade?: BankGrade, polar = false): void {
   const n = Math.max(1, Math.round(len / BANK_PIECE_M))
   let before: number[] | null = null
   for (let k = 0; k <= n; k++) {
@@ -228,11 +232,20 @@ function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: reado
     // fixed waterline. The ungraded profile is for low natural banks.
     const grade = bankGrade?.(at(0), at(2))
     const rise = grade === undefined ? 0 : grade - at(1)
+    // High polar pads need a talus slope instead of a nearly vertical quay.
+    // Keep a level lip under the gravel shoulder (up to 0.7 m past the
+    // mapped edge) and taper it away as the pad descends to sea level.
+    const run = polar ? Math.min(18, Math.max(0, rise - 1) * 1.2) : 0
+    const lip = Math.min(1, run / 8) * (1 + wide)
+    const ground = polar ? graniteBank : bankGround()
     const row = BANK_M.map(([into, up], i) => {
-      const d = into <= 0 ? into : into * wide
+      const depth = Math.min(1, Math.max(0, into) / BANK_M[3][0])
+      const d = into < 0 ? into : into * wide + lip + (run - lip) * depth
       const x = at(0) - ox * d, z = at(2) - oz * d
-      const lift = rise * Math.max(0, 1 - Math.max(0, into) / BANK_M[3][0])
-      return pushVert(acc, x, at(1) + lift + up, z, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
+      // Break the fall with an uneven rock shelf, keeping both end levels.
+      const shelf = i === 2 ? run * (wide - 0.7) * 0.17 : 0
+      const lift = rise * (1 - depth) + shelf
+      return pushVert(acc, x, at(1) + lift + up, z, -ox * 0.3, 0.95, -oz * 0.3, ground[i], SURF_PLAIN)
     })
     // ShoreDressing roots shrubs at most 1.1 m above water. Steep banks
     // would bury their crowns in the terrain.

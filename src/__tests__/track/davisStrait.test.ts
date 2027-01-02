@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
+import { GlobalClimateClock } from '../../atmosphere/GlobalClimateClock'
 import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, sampleGlobalLocation } from '../../world/GlobalRailNetwork'
 import { sampleBorderCrossingAtS } from '../../world/borderCrossing'
 import { isStationOpen } from '../../world/openStations'
@@ -90,4 +91,13 @@ it('seals both vault crowns without cutting into either train envelope', () => {
   }
   collar.geometry.dispose()
   collar.material.dispose()
+})
+
+it('retains ground snow on both treeless coasts on a clear July day', () => {
+  const clock = new GlobalClimateClock({ initialWeather: 'clear', clockProvider: () => Date.UTC(2026, 6, 1, 16) })
+  for (const s of [leg.startS, leg.endS, leg.startS + GLOBAL_LOOP_LENGTH_M]) {
+    const snapshot = clock.step(0, sampleGlobalLocation(s))
+    expect(snapshot.seasonSnow).toBeGreaterThan(0.35)
+    expect(snapshot.season.grassDormant).toBe(1)
+  }
 })

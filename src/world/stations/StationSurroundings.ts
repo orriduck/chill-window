@@ -1413,7 +1413,7 @@ export class StationSurroundingsSystem {
           (Math.abs(along + 1568.5) > 170 && Math.abs(along - 2510.5) > 170)) return undefined
       return surface.height - kit.anchor.y
     } : undefined
-    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)), bankGrade)
+    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)), bankGrade, polar)
     if (!own) return
     kit.waters.push(own.contains)
     kit.banks.push(own.banks)

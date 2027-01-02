@@ -11,6 +11,12 @@ export function davisMetres(s: number): number {
   return d - Math.round(d / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M
 }
 
+/** Treeless coast through both 10 km station envelopes, fading inland. */
+export function davisTundra(s: number): number {
+  const m = davisMetres(s)
+  return 1 - ease(10_000, 14_000, Math.max(-m, m - lengthM))
+}
+
 export function davisGround(s: number, lateral: number, general: number): number {
   const m = davisMetres(s)
   if (m < -800 || m > lengthM + 800) return general

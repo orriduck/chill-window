@@ -1,3 +1,4 @@
+import { davisTundra } from './polar/davisRoute'
 import { groundShadeBySurface } from './ForestGroundShade'
 import { framesWhileHidden } from '../core/hiddenFrames'
 import * as THREE from 'three/webgpu'
@@ -1634,7 +1635,9 @@ export class ForestLodSystem {
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
     const framingMid = sampleRegionFraming(regionMidW)
-    const candidates = Math.round(
+    // Neither procedural forests nor mapped street rows grow above the tree line.
+    const treeless = !route && davisTundra(sMid) === 1
+    const candidates = treeless ? 0 : Math.round(
       370 * biomeMid.primary.treeDensity * sampleRegionScalar(regionMidW, 'treeDensityScale')
     )
     const legLookup = getLegAtDistance(sMid)
@@ -1963,7 +1966,7 @@ export class ForestLodSystem {
     const citySpruceIdx = this.speciesIndexById.get('nordic-spruce') ?? cityIdx
     const cityPineIdx = this.speciesIndexById.get('scots-pine') ?? cityIdx
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
-      if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
+      if (treeless || insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)

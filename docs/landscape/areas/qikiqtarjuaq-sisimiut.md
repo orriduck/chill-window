@@ -29,21 +29,44 @@ The rounded Canadian point fell in water. Move the stop north of town and leave 
 | Building | 512948347 / 60.9 | 181707508 / 17.1 |
 | Street | 512896918 / 21.5 | 181707517 / 37.3 |
 
-The east coast margin is small. Verify the graded edge against the rendered shoreline before opening. The following site-specific alternative keeps the [#954 access convention](../greenland-station-access.geojson) and its original corridor anchor. The 165.6 m proposal starts at the forecourt drive (+38, +24 in kit X,Z) and bends around a building on the direct path. Its mapped clearance to buildings and water exceeds 4 m. Road grade, right of way and construction remain pending.
+The [#954 access sketch](../greenland-station-access.geojson) uses an earlier corridor anchor. At the current station the fictional 173.9 m access starts at the six-metre opening of the apron (+38, +24 in the Blender design, +35.9 m left after the exporter subtracts 2.1 m), follows the shore inside the mapped houses and joins the existing end of Tiinasip Aqquserna on its tangent. The first 12 m rise from the 6 cm apron to the 19.2 cm residential road bed above the graded pad. The alignment below is for the game only. It implies no real right of way.
 
 ```json
 {
   "type": "Feature",
   "properties": {
-    "name": "Sisimiut → Tiinasip Aqquserna (proposed)",
+    "name": "Sisimiut → Tiinasip Aqquserna (in game)",
     "kind": "station_access_road", "station": "sisimiut", "stationNumber": 22,
-    "status": "proposed", "alignment": "illustrative", "corridorAnchor": [-53.6736, 66.9394],
+    "status": "fictional", "alignment": "in-game", "corridorAnchor": [-53.6769466, 66.9366488],
     "connection": "Tiinasip Aqquserna", "targetKind": "town_street",
     "osmWay": "https://www.openstreetmap.org/way/85811454"
   },
   "geometry": {
     "type": "LineString",
-    "coordinates": [[-53.6786738, 66.9368754], [-53.6756890, 66.9369447], [-53.6751301, 66.9371677]]
+    "coordinates": [
+      [-53.6786721, 66.9368572],
+      [-53.6786762, 66.9368663],
+      [-53.6786752, 66.9368847],
+      [-53.6786562, 66.9369016],
+      [-53.6786223, 66.9369143],
+      [-53.6785785, 66.9369210],
+      [-53.6784485, 66.9369300],
+      [-53.6783908, 66.9369312],
+      [-53.6783309, 66.9369276],
+      [-53.6779372, 66.9368817],
+      [-53.6770502, 66.9368791],
+      [-53.6761752, 66.9369030],
+      [-53.6758813, 66.9369233],
+      [-53.6756592, 66.9369478],
+      [-53.6755335, 66.9369793],
+      [-53.6754404, 66.9370314],
+      [-53.6753759, 66.9370952],
+      [-53.6753240, 66.9371353],
+      [-53.6752751, 66.9371560],
+      [-53.6752394, 66.9371649],
+      [-53.6751991, 66.9371685],
+      [-53.6751312, 66.9371678]
+    ]
   }
 }
 ```
@@ -72,7 +95,9 @@ Use the station pack library with `only: ['qikiqtarjuaq', 'sisimiut']` and `bake
 | ID | Kit bytes | Terrain bytes | Scene raw / gzip bytes | Pack raw / gzip bytes |
 | --- | ---: | ---: | ---: | ---: |
 | qikiqtarjuaq | 22,441 | 29,282 | 76,456 / 42,507 | 128,179 / 69,599 |
-| sisimiut | 88,852 | 29,282 | 342,192 / 214,939 | 460,326 / 268,568 |
+| sisimiut | 88,923 | 29,282 | 343,280 / 215,671 | 461,485 / 269,339 |
+
+Both coastal stations share an art-directed treeless tundra with residual summer drifts. The snow line affects ground cover while the weather clock retains local temperature normals. The warm red, ochre, cobalt, green and white palette applies to untagged Sisimiut homes.
 
 Node decoded all eight GLBs and sampled both platforms, both portal transitions and the centre. The centre window contained 87 rings per side and one seam. Leaving the leg released the instances. The scoped asset check covers these two packs only. The approach banks, simplified seabed and longitudinal island scaling need visual review. A missing regional GLB can leave a gap in the bespoke structures.
 

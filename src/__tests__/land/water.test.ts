@@ -72,16 +72,28 @@ describe('water and its shores', () => {
 
   it('closes the Sisimiut bank between the sea and the elevated forecourt', () => {
     const acc = newAcc()
-    for (const [x, z] of [[45, -80], [80, -80], [80, -55], [45, -55]]) {
+    // Sample the straight shoreline between two bends, away from the
+    // mitres where a harbour corner shortens both adjoining banks.
+    for (const [x, z] of [[45, -120], [145, -120], [145, -20], [45, -20], [45, -45], [45, -90]]) {
       pushVert(acc, x, -26, z, 0, 1, 0, [0, 0, 0], SURF_GLASS)
     }
-    acc.idx.push(0, 2, 1, 0, 3, 2)
-    const shore = takeKitWater(accToGeometry(acc), new THREE.Matrix4(), true, () => false, () => -10)!
+    acc.idx.push(1, 3, 2, 1, 4, 3, 1, 5, 4, 1, 0, 5)
+    const shore = takeKitWater(accToGeometry(acc), new THREE.Matrix4(), true, () => false, () => -10, true)!
     shore.walls!.computeBoundingBox()
     const box = shore.walls!.boundingBox!
     expect(box.max.y + 26).toBeGreaterThanOrEqual(16)
     expect(box.min.y + 26).toBeLessThan(0)
     expect(box.min.x).toBeGreaterThan(40)
+    const bank = new THREE.Mesh(shore.walls!, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    const height = (x: number) => new THREE.Raycaster(new THREE.Vector3(x, 0, -68), new THREE.Vector3(0, -1, 0))
+      .intersectObject(bank)[0].point.y + 26
+    // The gravel shoulder crosses the mapped contour at the bend. The
+    // slope must support it before falling gradually to the water.
+    expect(height(45.7)).toBeCloseTo(16, 0)
+    expect(height(56)).toBeGreaterThan(5)
+    expect(height(56)).toBeLessThan(13)
+    bank.geometry.dispose()
+    bank.material.dispose()
   })
 
   it('drops interior bank seams where two station water polygons overlap', () => {
