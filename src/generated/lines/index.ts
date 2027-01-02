@@ -149,6 +149,26 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./denver-union-fort-morgan/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'emeril-junction-menihek',
+    from: 'emeril-junction',
+    to: 'menihek',
+    openSide: -1,
+    leadM: 0,
+    legM: 166197,
+    loadProfile: () => import('./emeril-junction-menihek/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./emeril-junction-menihek/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 166197, fitM: [10000,156197], easeOutM: 55000 },
+    secondTrack: [[0,0]],
+    scapeToM: 165900,
+    loadScape: () => import('./emeril-junction-menihek/scape').then((m) => ({ ...m.SCAPE, lakes: [[115000,165997,-62]] })),
+    loadCrossings: () => import('./emeril-junction-menihek/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./emeril-junction-menihek/rivers').then((m) => m.RIVERS),
+    towns: () => import('./emeril-junction-menihek/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./emeril-junction-menihek/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'erie-buffalo',
     from: 'erie',
     to: 'buffalo-depew',

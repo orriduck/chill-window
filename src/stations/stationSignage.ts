@@ -471,6 +471,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'The historical camp source does not establish the current board. Lettering and furniture are estimates.'
   },
+  menihek: {
+    id: 'menihek',
+    style: 'via-rail-canada',
+    primary: 'Menihek',
+    secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN',
+    trackTag: 'VOIE 1',
+    wayfinding: 'MENIHEK · LABRADOR',
+    photoRef: 'https://nlhydro.com/good-to-know/menihek-hydroelectric-generating-station-marks-70-years/',
+    verified: 'estimated',
+    note: 'Site aerial only. Nameplate, shelters and island boarding layout are game adaptations pending platform photographs.'
+  },
   'sept-iles': {
     id: 'sept-iles',
     style: 'via-rail-canada',

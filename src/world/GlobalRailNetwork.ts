@@ -1466,6 +1466,14 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     operator: 'Transport ferroviaire Tshiuetin', trunk: 'QNS&L · Tshiuetin',
     inKind: 'wilderness-overland'
   },
+  {
+    id: 'menihek', name: 'Menihek', country: 'Canada',
+    lat: 54.4585219, lon: -66.5987006, elevM: 489,
+    tz: -4, iana: 'America/Goose_Bay', profile: 'maritime-atlantic',
+    region: 'maritimes', tier: 'halt', style: 'alpine-halt',
+    operator: 'Transport ferroviaire Tshiuetin', trunk: 'Menihek Subdivision',
+    inKind: 'wilderness-overland'
+  },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },

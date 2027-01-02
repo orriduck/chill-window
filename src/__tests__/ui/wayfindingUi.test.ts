@@ -46,7 +46,8 @@ describe('wayfinding station directory', () => {
     expect(row('la-malbaie')).toContain('To Tadoussac')
     expect(row('sept-iles')).toContain('To Oreway')
     expect(row('oreway')).toContain('To Emeril Junction')
-    expect(row('emeril-junction')).toContain('Back to Oreway')
+    expect(row('emeril-junction')).toContain('To Menihek')
+    expect(row('menihek')).toContain('Back to Emeril Junction')
   })
 
   it('finds countries and local names, ignoring accents and case without changing route order', () => {
