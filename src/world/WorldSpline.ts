@@ -545,8 +545,8 @@ export function evaluateElevation(s: number): number {
   if (m >= -300 && m <= davisLength + 320) return davisRail(m, davisLength, borderM)
   if (m > -3500 && m < davisLength + 3500) {
     const w = ease(320, 3500, Math.max(-m, m - davisLength))
-    // The western ramp meets the Akshayuk survey, the eastern ramp the unsurveyed line.
-    const approach = m < 0 ? surveyedElevation(s, evaluateBaseElevation) : evaluateBaseElevation(s)
+    // Both ramps meet the adjacent profiles.
+    const approach = surveyedElevation(s, evaluateBaseElevation)
     return davisRail(m, davisLength, borderM) * (1 - w) + approach * w
   }
   const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)

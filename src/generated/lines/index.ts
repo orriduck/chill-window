@@ -312,6 +312,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
+    id: 'kangerlussuaq-maniitsoq',
+    from: 'kangerlussuaq',
+    to: 'maniitsoq',
+    openSide: 0,
+    leadM: 0,
+    legM: 228819,
+    loadProfile: () => import('./kangerlussuaq-maniitsoq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 228819, fitM: [10000,218819], easeOutM: 10000, railLevelM: 85 },
+    scapeToM: 228500,
+    loadScape: () => import('./kangerlussuaq-maniitsoq/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,228819,-50]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
+  },
+  {
     id: 'kangirsuk-quaqtaq-portal',
     from: 'kangirsuk',
     to: 'quaqtaq-portal',
@@ -406,6 +420,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./lincoln-ne-omaha/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'maniitsoq-nuuk-greenland',
+    from: 'maniitsoq',
+    to: 'nuuk-greenland',
+    openSide: 0,
+    leadM: 0,
+    legM: 164536,
+    loadProfile: () => import('./maniitsoq-nuuk-greenland/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 164536, fitM: [10000,154536], easeOutM: 10000, railLevelM: 24 },
+    scapeToM: 165000,
+    loadScape: () => import('./maniitsoq-nuuk-greenland/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,164536,-85]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
+  },
+  {
     id: 'mccook-hastings-ne',
     from: 'mccook',
     to: 'hastings-ne',
@@ -461,6 +489,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./new-haven-providence/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'nuuk-greenland-paamiut',
+    from: 'nuuk-greenland',
+    to: 'paamiut',
+    openSide: -1,
+    leadM: 0,
+    legM: 311216,
+    loadProfile: () => import('./nuuk-greenland-paamiut/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 311216, fitM: [10000,301216], easeOutM: 10000, railLevelM: 32 },
+    scapeToM: 311500,
+    loadScape: () => import('./nuuk-greenland-paamiut/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,311216,-24]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
+  },
+  {
     id: 'omaha-osceola',
     from: 'omaha',
     to: 'osceola',
@@ -514,6 +556,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"plains_town"],[95000,"midwest_town"]],
     roads: () => import('./osceola-galesburg/roads').then((m) => m.ROADS),
     landmarks: () => import('./osceola-galesburg/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
+    id: 'paamiut-qaqortoq',
+    from: 'paamiut',
+    to: 'qaqortoq',
+    openSide: 0,
+    leadM: 0,
+    legM: 266959,
+    loadProfile: () => import('./paamiut-qaqortoq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 266959, fitM: [10000,256959], easeOutM: 10000, railLevelM: 37.1 },
+    scapeToM: 267000,
+    loadScape: () => import('./paamiut-qaqortoq/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,266959,-32]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
   },
   {
     id: 'pangnirtung-qikiqtarjuaq',
@@ -600,6 +656,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./poughkeepsie-penn/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'prins-christian-sund-skjoldungen',
+    from: 'prins-christian-sund',
+    to: 'skjoldungen-halt',
+    openSide: 0,
+    leadM: 0,
+    legM: 396857,
+    loadProfile: () => import('./prins-christian-sund-skjoldungen/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 396857, fitM: [10000,386857], easeOutM: 10000, railLevelM: 29.6 },
+    scapeToM: 397000,
+    loadScape: () => import('./prins-christian-sund-skjoldungen/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,396857,-76.8]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
+  },
+  {
     id: 'providence-boston',
     from: 'providence',
     to: 'boston-south',
@@ -618,6 +688,20 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     roads: () => import('./providence-boston/roads').then((m) => m.ROADS),
     landmarks: () => import('./providence-boston/landmarks').then((m) => m.LANDMARKS),
     valleys: [{"midM":45347,"halfSpanM":120,"depthM":12.2,"sideM":110}]
+  },
+  {
+    id: 'qaqortoq-prins-christian-sund',
+    from: 'qaqortoq',
+    to: 'prins-christian-sund',
+    openSide: 0,
+    leadM: 0,
+    legM: 193317,
+    loadProfile: () => import('./qaqortoq-prins-christian-sund/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 193317, fitM: [10000,183317], easeOutM: 10000, railLevelM: 76.8 },
+    scapeToM: 193500,
+    loadScape: () => import('./qaqortoq-prins-christian-sund/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,193317,-37.1]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
   },
   {
     id: 'qikiqtarjuaq-sisimiut',
@@ -761,6 +845,39 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"new_england"]],
     roads: () => import('./sept-iles-oreway/roads').then((m) => m.ROADS),
     bendSpread: {"fromM":29000,"toM":34000,"fullM":500}
+  },
+  {
+    id: 'sisimiut-kangerlussuaq',
+    from: 'sisimiut',
+    to: 'kangerlussuaq',
+    openSide: 0,
+    leadM: 0,
+    legM: 145418,
+    startLiftM: 14,
+    loadProfile: () => import('./sisimiut-kangerlussuaq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 145418, fitM: [10000,135418], easeOutM: 10000, railLevelM: 50 },
+    scapeToM: 145000,
+    loadScape: () => import('./sisimiut-kangerlussuaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[0,145418,-26]] })),
+    looks: [[0,"greenland_clapboard"]],
+    fieldFence: false
+  },
+  {
+    id: 'skjoldungen-tasiilaq',
+    from: 'skjoldungen-halt',
+    to: 'tasiilaq',
+    openSide: 1,
+    leadM: 0,
+    legM: 398724,
+    loadProfile: () => import('./skjoldungen-tasiilaq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./skjoldungen-tasiilaq/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 398724, fitM: [10000,388724], easeOutM: 10000, railLevelM: 86.43 },
+    scapeToM: 398800,
+    loadScape: () => import('./skjoldungen-tasiilaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,398724,-29.6]] })),
+    loadCrossings: () => import('./skjoldungen-tasiilaq/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./skjoldungen-tasiilaq/towns').then((m) => m.TOWNS),
+    looks: [[0,"greenland_clapboard"]],
+    roads: () => import('./skjoldungen-tasiilaq/roads').then((m) => m.ROADS),
+    fieldFence: false
   },
   {
     id: 'south-bend-toledo',

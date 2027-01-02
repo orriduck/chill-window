@@ -55,6 +55,12 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
       const septIles = line.id === 'port-cartier-sept-iles'
       expect(publicRoads.length).toBeGreaterThanOrEqual(septIles ? 76 : 40)
       expect(lengthM).toBeGreaterThan(septIles ? 37_000 : 20_500)
+    } else if (line.id === 'skjoldungen-tasiilaq') {
+      // The coastal alignment is roadless between settlements. The only
+      // public roads here are in the Tasiilaq station kit.
+      expect(publicRoads).toHaveLength(0)
+      const town = JSON.parse(readFileSync('public/stations/tasiilaq.json', 'utf8'))
+      expect(town.roads.length).toBeGreaterThan(100)
     } else expect(publicRoads.length).toBeGreaterThanOrEqual(FEW_PUBLIC_ROADS[line.id] ?? 601)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
@@ -442,7 +448,8 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
   const place = { world: (past: number, lat: number) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M, ground: land, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity }
 
   it('leaves room for the trains and for the traffic below them', () => {
-    expect(list.length).toBeGreaterThanOrEqual(FEW_CROSSINGS[line.id] ?? 45)
+    if (line.id === 'skjoldungen-tasiilaq') expect(list).toHaveLength(0)
+    else expect(list.length).toBeGreaterThanOrEqual(FEW_CROSSINGS[line.id] ?? 45)
     const faults: string[] = []
     const clear = (at: string, from: number, to: number, build: (acc: Built) => void) => faults.push(...inTrain(from - 60, to + 60, build).slice(0, 1).map((hit) => `${at} stands in the way of a train: ${hit}`))
     for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, m.past, m.past, (acc) => buildMouth(acc, m, place))

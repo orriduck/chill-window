@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { ASSET_MANIFEST, type AssetRegistry, type ModelKey } from '../../core/Assets'
 import type { WorldSpline } from '../WorldSpline'
 import { DOUBLE_TRACK_CENTER_LAT_M } from '../GlobalRailNetwork'
-import { borderM, davisMetres, lengthM } from './davisRoute'
+import { borderM, davisMetres, greenlandStop, lengthM } from './davisRoute'
 import {
   EAST_DECK, HALF_BORE, ISLAND, ISLAND_SCALE, MARINE_RAIL, RINGS_PER_SIDE,
   STATION_CENTRE, WEST_DECK
@@ -46,16 +46,20 @@ export function crossingMatrices(line: Sample, start: number, at: number) {
       put('fence', fit(a, a + 12, 12, 0).multiply(new THREE.Matrix4().makeTranslation(0, 0, 6)))
     }
   }
-  if (Math.abs(at - lengthM) < 2100) {
-    const mid = lengthM + STATION_CENTRE
+  const stop = greenlandStop(at, 2100)
+  if (stop || Math.abs(at - lengthM) < 2100) {
+    const mid = (stop?.m ?? lengthM) + STATION_CENTRE
     const station = fit(mid - 108, mid + 108, 216, 0, true)
     put('station', station)
-    put('lot', station)
+    const lot = station.clone()
+    if (stop?.rotated) lot.multiply(new THREE.Matrix4().makeTranslation(-4.2, 0, 0)).multiply(new THREE.Matrix4().makeRotationY(Math.PI))
+    put('lot', lot)
     for (let a = 108; a < 396; a += 24) {
       put('span', fit(mid - a - 24, mid - a, 24, 0, true))
       put('span', fit(mid + a, mid + a + 24, 24, 0, true))
     }
   }
+  if (stop) return out
   for (const side of [-1, 1]) {
     const joint = borderM + side * HALF_BORE
     const tip = joint + side * ISLAND
@@ -106,13 +110,14 @@ export function vaultCollar() {
 
 interface Batch { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }
 
-/** Own only the instance buffers and Sisimiut enamel. Region templates retain their node transforms and materials. */
+/** Own only the instance buffers and station enamel. Region templates retain their node transforms and materials. */
 export class DavisCrossing {
   readonly group = new THREE.Group()
   private readonly batches = new Map<Part, Batch[]>()
   private readonly wanted = new Set<ModelKey>()
   private readonly paint = new Map<THREE.Material, THREE.MeshStandardNodeMaterial>()
   private last = NaN
+  private colour = 0xe89d1c
   private rebase = -1
   private origin = new THREE.Vector3()
 
@@ -142,7 +147,7 @@ export class DavisCrossing {
       if (mat.name === 'CoastalEnamel') {
         if (!this.paint.has(mat)) {
           const ochre = mat.clone()
-          ochre.color.set('#e89d1c')
+          ochre.color.setHex(this.colour)
           this.paint.set(mat, ochre)
         }
         mat = this.paint.get(mat)!
@@ -160,11 +165,15 @@ export class DavisCrossing {
 
   update(line: WorldSpline, s: number) {
     const m = davisMetres(s)
-    if (m < -5000 || m > lengthM + 5000) {
+    const stop = greenlandStop(m, 5000)
+    if (!stop && (m < -5000 || m > lengthM + 5000)) {
       if (this.wanted.size) this.dispose()
       return
     }
+    this.colour = stop?.colour ?? 0xe89d1c
+    for (const mat of this.paint.values()) mat.color.setHex(this.colour)
     for (const key of keys) {
+      if (stop && key !== 'greenland-station-kit') continue
       if (this.wanted.has(key)) continue
       this.wanted.add(key)
       void this.assets.loadRegionAsset(url(key)).then(() => {

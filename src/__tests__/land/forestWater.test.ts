@@ -24,7 +24,7 @@ function forestAt(s: number) {
 }
 
 it('keeps the Arctic stations treeless even with a street planting on the pad', () => {
-  for (const id of ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut']) {
+  for (const id of ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'kangerlussuaq', 'maniitsoq', 'nuuk-greenland', 'paamiut', 'qaqortoq', 'prins-christian-sund', 'skjoldungen-halt', 'tasiilaq']) {
     const s = getGlobalStationById(id).stationDistanceM
     const { forest, pos, worldPos, trees } = forestAt(s)
     try {

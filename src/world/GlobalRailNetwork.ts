@@ -208,8 +208,8 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   // The Chemin de la Gare passenger hall stands east (right) of the inbound railway.
   if (COMPACT_STATIONS[safe - 1].id === 'schefferville') return -1
   // Use the platform side in each polar station’s survey frame.
-  if (['quaqtaq-portal', 'kimmirut', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
-  if (['kangirsuk', 'iqaluit'].includes(COMPACT_STATIONS[safe - 1].id)) return -1
+  if (['quaqtaq-portal', 'kimmirut', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'kangerlussuaq', 'maniitsoq', 'skjoldungen-halt', 'tasiilaq'].includes(COMPACT_STATIONS[safe - 1].id)) return 1
+  if (['kangirsuk', 'iqaluit', 'paamiut', 'qaqortoq', 'prins-christian-sund'].includes(COMPACT_STATIONS[safe - 1].id)) return -1
   if (COMPACT_STATIONS[safe - 1].id === 'kuujjuaq') return 1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
   // North Atlantic corridor stops change ahead of Nuuk.
@@ -263,6 +263,7 @@ type ProfileId =
   | 'maritime-atlantic'
   | 'nunavik'
   | 'baffin-island'
+  | 'greenland-arctic'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -1001,7 +1002,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
   // Estimated colder Baffin coast, using the treeless ground treatment from #974.
   'baffin-island': {
     region: 'north-atlantic',
-    operator: 'Polar Corridor (proposed)',
+    operator: 'Polar Corridor',
     trunkName: 'Kangirsuk – Qikiqtarjuaq',
     climateZone: 'Polar Tundra',
     regionName: 'Nunavik · Nunavut',
@@ -1022,6 +1023,38 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       janMeanC: -26, julMeanC: 6, normalsElevM: 25,
       snowTendency: 0.72, wetTendency: 0.54, autumnWeight: 0.10, frozenWater: 0.75, auroraFactor: 0.9,
       weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
+    }
+  },
+  'greenland-arctic': {
+    region: 'north-atlantic',
+    operator: 'Polar Corridor',
+    trunkName: 'Greenland Fjord & Glacier Line',
+    climateZone: 'High-Arctic Maritime',
+    regionName: 'North Atlantic Islands & Subsea Bores',
+    corridorSubtitle: 'Glacial Fjords, Granite Scree & Aurora',
+    continentBand: 'North Atlantic',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#b9382d',
+    baseTrackElevationM: 12.0,
+    hillAmplitudeM: 75.0,
+    bridgeVariant: 'stone-viaduct',
+    mountainTunnel: true,
+    snowShed: false,
+    sinuosity: 1.08,
+    landformAffinity: { woodland: 0, mountain: 0.42, marsh: 0.02, riverForest: 0, steppe: 0.08, coast: 0.48 },
+    treeSpecies: [['tundra-pine', 1.0]],
+    treeDensity: 0,
+    climate: {
+      // Estimated coastal climate for the proposed Greenland line.
+      janMeanC: -6.8,
+      julMeanC: 6.5,
+      normalsElevM: 20,
+      snowTendency: 0.88,
+      wetTendency: 0.65,
+      autumnWeight: 0.02,
+      frozenWater: 0.72,
+      auroraFactor: 0.92,
+      weatherWeights: { clear: 0.28, mist: 0.28, rain: 0.10, snow: 0.34 }
     }
   },
   'north-atlantic': {
@@ -1591,12 +1624,50 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   {
     id: 'sisimiut', name: 'Sisimiut', country: 'Greenland',
     lat: DAVIS_WAY[7][1], lon: DAVIS_WAY[7][2], elevM: EAST_RAIL,
-    tz: -2, iana: 'America/Nuuk', profile: 'north-atlantic', region: 'north-atlantic',
-    tier: 'regional', inKind: 'subsea-tunnel', operator: 'Polar Corridor (proposed)',
+    tz: -2, iana: 'America/Nuuk', profile: 'greenland-arctic', style: 'granite-terminal', region: 'north-atlantic',
+    tier: 'regional', inKind: 'subsea-tunnel', operator: 'Polar Corridor',
     specialLink: 'Davis Strait Crossing'
   },
-  { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'wilderness-overland', hasPier: true },
-  { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
+  {
+    id: 'kangerlussuaq', name: 'Kangerlussuaq', country: 'Greenland',
+    lat: 67.0093174, lon: -50.6859802, elevM: 50, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'regional', style: 'granite-terminal', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'maniitsoq', name: 'Maniitsoq', country: 'Greenland',
+    lat: 65.419308, lon: -52.901297, elevM: 85, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'regional', style: 'granite-terminal', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland',
+    lat: 64.18, lon: -51.72, elevM: 24, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'regional', style: 'granite-terminal', inKind: 'wilderness-overland', hasPier: true
+  },
+  {
+    id: 'paamiut', name: 'Paamiut', country: 'Greenland',
+    lat: 61.9934685, lon: -49.6503634, elevM: 32, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'regional', style: 'granite-terminal', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'qaqortoq', name: 'Qaqortoq', country: 'Greenland',
+    lat: 60.7260431, lon: -46.0398853, elevM: 37.1, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'regional', style: 'granite-terminal', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'prins-christian-sund', name: 'Prins Christian Sund', country: 'Greenland',
+    lat: 60.0570577, lon: -43.1634052, elevM: 76.8, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'skjoldungen-halt', name: 'Skjoldungen', country: 'Greenland',
+    lat: 63.22, lon: -41.4, elevM: 70, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland'
+  },
+  {
+    id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland',
+    lat: 65.61, lon: -37.64, elevM: 18, tz: -2, iana: 'America/Nuuk',
+    profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland'
+  },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
   { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
   { id: 'torshavn', name: 'Tórshavn', country: 'Faroe Islands', lat: 62.01, lon: -6.77, tz: 0, iana: 'Atlantic/Faroe', elevM: 16, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Iceland–Faroe Subsea Tunnel', hasPier: true },
@@ -1904,10 +1975,13 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
           : toProfile.sinuosity
 
     const rawKm = haversineDistanceKm(fromRow.lat, fromRow.lon, toRow.lat, toRow.lon)
-    // Keep the existing scenery origin at Portland and Nuuk. These two
-    // controls also keep saved journeys and terrain seeds past Maine fixed.
+    // Divide the old Sisimiut–Nuuk and Nuuk–Tasiilaq scenery spans in
+    // proportion to the new distances. Keep the old station seeds on both ends.
     const sceneryM = fromRow.id === 'boston-south' ? 176435
-      : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
+      : toRow.id === 'nuuk-greenland' ? 39_859_424 - sceneryStartS
+      : toRow.id === 'tasiilaq' ? 40_649_905 - sceneryStartS
+      : fromRow.country === 'Greenland' && toRow.country === 'Greenland'
+        ? Math.round(measuredLegM(fromRow.id, toRow.id)! * (i < NUUK_INDEX - 1 ? 127_507 / 538_773 : 790_481 / 1_567_073))
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
     const davis = fromRow.id === 'qikiqtarjuaq' && toRow.id === 'sisimiut'
     const legM = davis ? DAVIS_LENGTH : measuredLegM(fromRow.id, toRow.id)
@@ -2094,7 +2168,10 @@ export function findLegIndexAtLoopS(loopS: number): number {
 export const SCENERY_LOOP_M = GLOBAL_LEGS.reduce((sum, leg) => sum + leg.sceneryM, 0)
 /** Out to here from both stops of a measured leg the scenery is not stretched. */
 const SCENERY_HOLD_M = 20_000
-const sceneryHoldM = (leg: GlobalLegSpec): number => Math.min(SCENERY_HOLD_M, leg.lengthM * 0.3)
+function sceneryHoldM(leg: GlobalLegSpec): number {
+  const hold = Math.min(SCENERY_HOLD_M, leg.lengthM * 0.3)
+  return GLOBAL_STATIONS[leg.fromStationIndex].country === 'Greenland' ? Math.min(hold, leg.sceneryM * 0.25) : hold
+}
 
 /**
  * Route distance as if no leg had a measured length. Everything that is made up from a distance (hills, trees, bends,
@@ -2105,6 +2182,12 @@ export function sceneryS(s: number): number {
   const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M), loopS = s - lap * GLOBAL_LOOP_LENGTH_M, leg = GLOBAL_LEGS[findLegIndexAtLoopS(loopS)]
   const longer = leg.lengthM - leg.sceneryM, hold = sceneryHoldM(leg)
   const base = s - lap * (GLOBAL_LOOP_LENGTH_M - SCENERY_LOOP_M) - (leg.startS - leg.sceneryStartS)
+  // A quintic blend would run backwards in the middle of a greatly
+  // extended leg. Keep the mapping invertible for saved rides on those legs.
+  if (longer * 1.875 >= leg.lengthM - 2 * hold) {
+    const span = leg.lengthM - 2 * hold
+    return base - longer * Math.max(0, Math.min(1, (loopS - leg.startS - hold) / span))
+  }
   return longer === 0 ? base : base - longer * smootherstep((loopS - leg.startS - hold) / (leg.lengthM - 2 * hold))
 }
 
@@ -2113,6 +2196,7 @@ export function sceneryRate(s: number): number {
   const loopS = s - Math.floor(s / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M, leg = GLOBAL_LEGS[findLegIndexAtLoopS(loopS)]
   const longer = leg.lengthM - leg.sceneryM, hold = sceneryHoldM(leg), span = leg.lengthM - 2 * hold
   const t = Math.min(1, Math.max(0, (loopS - leg.startS - hold) / span))
+  if (longer * 1.875 >= span && t > 0 && t < 1) return 1 - longer / span
   return 1 - (longer / span) * 30 * t * t * (1 - t) * (1 - t)
 }
 

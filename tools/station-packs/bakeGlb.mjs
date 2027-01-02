@@ -65,6 +65,8 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const streetsPath = join(rootDir, 'docs/landscape/stations/streets', `${id}.json`)
   if (!existsSync(streetsPath)) return null
   const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
+  // Object-form survey notes ship the drivable polylines in kit.roads.
+  if (streets.ways?.length && !Array.isArray(streets.ways[0])) return null
   if (id === 'la-malbaie') {
     // Shift the three arms of Rue du Quai together, clear of the longer
     // boarding platform. Keep the survey intact. The hero carries the
@@ -609,11 +611,16 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     return undefined
   }
   // The large coastal rings and the small southeast inlet at Sisimiut share
-  // the Davis Strait sea plane. Inland ponds still follow their local banks.
+  // the Davis Strait sea plane. Pin the inland basin east of the stop to its
+  // flat -0.3 m level so shore vertices beside the east tunnel portal do not
+  // climb onto the synthetic tunnel overburden and slice through the bore.
   if (id === 'sisimiut' || id === 'qikiqtarjuaq') {
     const tide = -net.GLOBAL_STATIONS[stationIdx - 1].elevationM
-    placer.waterLevel = w => w.a1 - w.a0 > 4000 ||
-      (id === 'sisimiut' && w.l1 < -2100) ? tide : undefined
+    placer.waterLevel = w => {
+      if (w.a1 - w.a0 > 4000 || (id === 'sisimiut' && w.l1 < -2100)) return tide
+      if (id === 'sisimiut' && geomMod.ringContains(w.rings[0], 1150, -230)) return -0.3
+      return undefined
+    }
   }
   // Keep Pangnirtung Fjord at project sea zero below the +25 m halt.
   if (id === 'pangnirtung') placer.waterLevel = w => w.a1 - w.a0 > 10_000 ? -25 : undefined

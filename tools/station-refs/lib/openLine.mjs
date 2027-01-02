@@ -177,8 +177,13 @@ export async function layOut({ m }, leg) {
   const towns = new m.towns.LegTowns(spline, surface, new (await three()).MeshStandardNodeMaterial(), new (await three()).MeshStandardNodeMaterial(), () => own)
   const baseS = middleS - middle.past
   towns.line = middle.line
-  towns.load(middle.line, middle.toGame, baseS)
-  while (!towns.houses) await new Promise((r) => setTimeout(r, 5))
+  // As in LegTowns.update, station-only settlements have no open-line loader.
+  if (middle.line.towns) {
+    towns.load(middle.line, middle.toGame, baseS)
+    while (!towns.houses) await new Promise((r) => setTimeout(r, 5))
+  } else {
+    towns.houses = []
+  }
   return { spline, surface, towns, baseS, legKey, goTo }
 }
 

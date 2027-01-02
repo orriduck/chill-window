@@ -2497,8 +2497,8 @@ export class StationManager {
       const desc = getStationDescriptor(idx)
       const portland = this.spline.portland
       if (portland && (portland.leg === 'north' || desc.stationId !== 'boston-south')) continue
-      // Both Davis Strait stations stream their dual-platform buildings with the crossing.
-      if (desc.stationId === 'qikiqtarjuaq' || desc.stationId === 'sisimiut') continue
+      // The polar streamer owns the customs stop and elevated Greenland platforms.
+      if (desc.stationId === 'qikiqtarjuaq' || desc.country === 'Greenland') continue
       if (Math.abs(desc.stopS - trainS) <= 2200) {
         keepIndices.add(idx)
       }

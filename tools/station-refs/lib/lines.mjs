@@ -24,7 +24,7 @@ export function linesIndex() {
     if (c.legM) row.push(`legM: ${c.legM}`)
     if (c.startLiftM) row.push(`startLiftM: ${c.startLiftM}`)
     if (has('profile')) {
-      const { sharedM, partM, releaseM, lowM } = c.profile
+      const { sharedM = 0, partM = 0, releaseM, lowM = 0 } = c.profile
       const meta = `sharedM: ${sharedM}, partM: ${partM}, ${releaseM ? `releaseM: ${JSON.stringify(releaseM)}, ` : ''}lowM: ${lowM}`
       row.push(`loadProfile: () => import('./${id}/profile').then((m) => ({ ${meta}, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES }))`)
     }

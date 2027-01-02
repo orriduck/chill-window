@@ -328,7 +328,7 @@ describe('Downeaster', () => {
     const coastS = getStationStopS(getStationIndexById('la-malbaie'))
     expect(PortlandMotion.serves(coastS)).toBe(true)
     expect(PortlandMotion.serves(coastS + 10)).toBe(true)
-    const portStopS = getStationStopS(getStationIndexById('sisimiut'))
+    const portStopS = getStationStopS(getStationIndexById('tasiilaq'))
     expect(PortlandMotion.serves(portStopS)).toBe(true)
     expect(PortlandMotion.serves(portStopS + 10)).toBe(false)
 
@@ -341,19 +341,19 @@ describe('Downeaster', () => {
     expect(fwd.getNextStation().stationId).toBe('waterville-me')
 
     // Arriving at Brunswick from Freeport hands off to mainline heading north to Waterville, Jackman & Saint-Georges,
-    // and returning from Sisimiut hands off back to the Portland branch heading south to Freeport.
+    // and returning from Tasiilaq hands off back to the Portland branch heading south to Freeport.
     const m = new PortlandMotion(FREEPORT_S, 192)
     const calls: string[] = []
-    for (let i = 0; i < 60_000 && calls.length < 44; i++) {
+    for (let i = 0; i < 90_000 && calls.length < 60; i++) {
       advanceMotionInBackground(m, 10, (id) => calls.push(id))
     }
-    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq', 'kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'qikiqtarjuaq', 'pangnirtung', 'iqaluit', 'kimmirut', 'quaqtaq-portal', 'kangirsuk', 'kuujjuaq', 'schefferville', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
+    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq', 'kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'kangerlussuaq', 'maniitsoq', 'nuuk-greenland', 'paamiut', 'qaqortoq', 'prins-christian-sund', 'skjoldungen-halt', 'tasiilaq', 'skjoldungen-halt', 'prins-christian-sund', 'qaqortoq', 'paamiut', 'nuuk-greenland', 'maniitsoq', 'kangerlussuaq', 'sisimiut', 'qikiqtarjuaq', 'pangnirtung', 'iqaluit', 'kimmirut', 'quaqtaq-portal', 'kangirsuk', 'kuujjuaq', 'schefferville', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
   }, 30_000)
 
   it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
     let m = new PortlandMotion(PORTLAND_S, 192), distance = 0, last = Infinity
     const calls: string[] = [], steps: string[] = []
-    for (let i = 0; i < 45 * 60_000 && m.stage !== 'north'; i++) {
+    for (let i = 0; i < 45 * 90_000 && m.stage !== 'north'; i++) {
       if (m.bostonDeparture && m.stage !== steps.at(-1)) {
         steps.push(m.stage)
         const before = m
@@ -373,7 +373,7 @@ describe('Downeaster', () => {
       if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
       last = snap.distanceToNextStationM
     }
-    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq', 'kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'qikiqtarjuaq', 'pangnirtung', 'iqaluit', 'kimmirut', 'quaqtaq-portal', 'kangirsuk', 'kuujjuaq', 'schefferville', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
+    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq', 'kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut', 'kangerlussuaq', 'maniitsoq', 'nuuk-greenland', 'paamiut', 'qaqortoq', 'prins-christian-sund', 'skjoldungen-halt', 'tasiilaq', 'skjoldungen-halt', 'prins-christian-sund', 'qaqortoq', 'paamiut', 'nuuk-greenland', 'maniitsoq', 'kangerlussuaq', 'sisimiut', 'qikiqtarjuaq', 'pangnirtung', 'iqaluit', 'kimmirut', 'quaqtaq-portal', 'kangirsuk', 'kuujjuaq', 'schefferville', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
     expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
     expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')

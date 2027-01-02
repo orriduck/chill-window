@@ -113,5 +113,17 @@
     "lon": -53.6769466,
     "travelBearingDeg": 80,
     "note": "Proposed elevated stop south of the harbour, 94 m beyond the centre of the hall."
+  },
+  "paamiut": {
+    "lat": 61.994161,
+    "lon": -49.651396,
+    "travelBearingDeg": 145.0,
+    "note": "Issue 611 SW Greenland elevated station on dry granite terrace east of Paamiut town beside Qipoqqaq Aqq. (OSM way/182082469), 716 m from coast, 2.13 km from Mittarfik Paamiut (BGPT). Pad +22 m MSL, rail datum +32 m MSL."
+  },
+  "skjoldungen-halt": {
+    "lat": 63.22,
+    "lon": -41.4,
+    "travelBearingDeg": 45.0,
+    "note": "Verified dry-land Saqqisikuik south coastal terrace on Skjoldungen Island (177 m inland, ice-free, 60.1 m pad / 70.1 m rail, 97.2 m clear of mapped ruins). Issue #611 anchor (63.2333, -41.4833) sits 567 m offshore in fjord water."
   }
 }

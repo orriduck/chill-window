@@ -538,6 +538,62 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Proposed station. The board identifies the elevated Greenland terminal.'
   },
+  'kangerlussuaq': {
+    id: 'kangerlussuaq', style: 'granite-terminal', primary: 'Kangerlussuaq',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kangerlussuaq,_Greenland.jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'maniitsoq': {
+    id: 'maniitsoq', style: 'granite-terminal', primary: 'Maniitsoq',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Maniitsoq_(52675689990).jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'nuuk-greenland': {
+    id: 'nuuk-greenland', style: 'granite-terminal', primary: 'Nuuk',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Cathedrale_Nuuk_2023_(cropped).jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'paamiut': {
+    id: 'paamiut', style: 'granite-terminal', primary: 'Paamiut',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Paamiut_Zentrum.jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'qaqortoq': {
+    id: 'qaqortoq', style: 'granite-terminal', primary: 'Qaqortoq',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Qaqortoq_Market_Square.jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'prins-christian-sund': {
+    id: 'prins-christian-sund', style: 'alpine-halt', primary: 'Prins Christian Sund',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Prins_Christian_Sund.jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'skjoldungen-halt': {
+    id: 'skjoldungen-halt', style: 'alpine-halt', primary: 'Skjoldungen',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:20190627_Tini_Havn_1882_(48493664857).jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
+  'tasiilaq': {
+    id: 'tasiilaq', style: 'alpine-halt', primary: 'Tasiilaq',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Tasiilaq,_Greenland_(51787876912).jpg',
+    verified: 'estimated',
+    note: 'Proposed elevated stop. The reference shows the regional setting.'
+  },
   schefferville: {
     id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',
     secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN', trackTag: 'VOIE 1 / TRACK 1',
