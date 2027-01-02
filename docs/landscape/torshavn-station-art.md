@@ -6,15 +6,15 @@ Item 216B · Bespoke Blender 5.3 station hero for **Tórshavn, Faroe Islands**, 
 
 - **Path:** `public/models/world/torshavn_station_hero.glb`
 - **Manifest key:** `torshavn-station-hero` (`wave: 'region'`, `region: 'north-atlantic'`, `category: 'world'`, strictly outside the boot asset set)
-- **SHA-256 prefix (`src/generated/assetHashes.ts`):** `9d2a603e`
-- **Size:** **300,832 B** (`293.8 KB` raw / **`166.7 KB` gzip**) — inside the `120–280 KB` gzip target
-- **Geometry & draw budget:** **12,827 tris** (`<= 14,000`) · **10 draw calls** (`<= 10`) · **14 sockets**
-- **Compression & textures:** `EXT_meshopt_compression` + `KHR_mesh_quantization` (16-bit positions, 8-bit normals/colors, 12-bit UVs) + `EXT_texture_webp` (**13 embedded WebP images**, `72.4 KB` total):
-  - 4 seamless `256×256` PBR texture trios (**albedo + packed metallicRoughness `[G=roughness, B=metallic]` + tangent-space normal**):
-    - `wood_timber_tarred` (`tarred_timber_*`) — dark coal-tarred vertical board-and-batten Nordic timber, rafters & wooden gutters
-    - `roof_turf` (`living_turf_*`) — mossy olive-emerald Faroese living turf (*torvtak*) with grass-blade relief
-    - `stone_basalt` (`basalt_stone_*`) — heavy coursed dark volcanic basalt / fieldstone plinth & retaining walls
-    - `paving_basalt` (`basalt_paving_*`) — cut Nordic basalt platform flagstones with damp North Atlantic sheen
+- **SHA-256 prefix (`src/generated/assetHashes.ts`):** `efd2edaa`
+- **Size:** **332,144 B** (`324.4 KB` raw / **`194.0 KB` gzip**) — inside the `120–250 KB` gzip target
+- **Geometry & draw budget:** **13,091 tris** (`<= 14,000`) · **10 draw calls** (`<= 10`) · **14 sockets**
+- **Compression & textures:** `EXT_meshopt_compression` + `KHR_mesh_quantization` (16-bit positions, 8-bit normals/colors, 12-bit UVs) + `EXT_texture_webp` (**13 embedded WebP images**, `102.7 KB` total):
+  - 4 seamless PBR texture trios (**albedo + packed metallicRoughness `[G=roughness, B=metallic]` + tangent-space normal**):
+    - `wood_timber_tarred` (`256×256`, `tarred_timber_*`) — dark coal-tarred vertical board-and-batten Nordic timber, rafters, wooden gutters & shared deduped oak bench grain (`furniture_timber`)
+    - `roof_turf` (`384×384`, `living_turf_*`) — weathered Faroese living sod (*torvtak*) with damp moss/peat pockets, grass-blade relief & dry straw thatch breakup seated behind timber *torvhald* retaining boards
+    - `stone_basalt` (`384×384`, `basalt_stone_*`) — heavy coursed dark volcanic basalt / fieldstone plinth & retaining walls with per-block tonal breakup and mossy base AO
+    - `paving_basalt` (`256×256`, `basalt_paving_*`) — cut Nordic basalt platform flagstones with damp North Atlantic sheen
   - 1 crisp `1024×512` embedded WebP signage, departures, timetable & clock atlas (`sign_board`, `flipY = false`):
     - Minimal clean **`TÓRSHAVN`** enamel fascia & hanging boards (`FØROYAR · SPOR 1 · YVIRI VIÐ STROND`, official `11:8` Merkið emblem)
     - Live departures display board (`FRÁFERÐIR · DEPARTURES`: `14:15 HÖFN (IS)`, `15:02 LERWICK (UK)`, `16:40 REYKJAVÍK (IS)`, `17:25 THURSO (UK)`)

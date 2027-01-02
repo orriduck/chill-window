@@ -238,6 +238,37 @@ class MeshBucket:
         self.quad(v101, v100, v110, v111, color)  # +X
         self.quad(v000, v001, v011, v010, color)  # -X
 
+    def box_grad_y(
+        self,
+        x0: float,
+        x1: float,
+        y0: float,
+        y1: float,
+        z0: float,
+        z1: float,
+        color_bot: tuple[float, float, float, float],
+        color_top: tuple[float, float, float, float],
+        bottom: bool = False,
+        top: bool = True,
+    ):
+        """Box with zero-extra-tri vertical per-vertex weathering/AO gradient (damp moss base -> weathered top)."""
+        v000 = (x0, y0, z0)
+        v100 = (x1, y0, z0)
+        v110 = (x1, y1, z0)
+        v010 = (x0, y1, z0)
+        v001 = (x0, y0, z1)
+        v101 = (x1, y0, z1)
+        v111 = (x1, y1, z1)
+        v011 = (x0, y1, z1)
+        if top:
+            self.quad(v010, v011, v111, v110, color_top)
+        if bottom:
+            self.quad(v000, v100, v101, v001, color_bot)
+        self.quad(v001, v101, v111, v011, [color_bot, color_bot, color_top, color_top])
+        self.quad(v100, v000, v010, v110, [color_bot, color_bot, color_top, color_top])
+        self.quad(v101, v100, v110, v111, [color_bot, color_bot, color_top, color_top])
+        self.quad(v000, v001, v011, v010, [color_bot, color_bot, color_top, color_top])
+
     def prism_ramp_z(
         self,
         x0: float,
@@ -365,26 +396,27 @@ def build_station(tex_dir: str) -> bpy.types.Object:
 
     # 10 draw calls total (strictly <= 10), combining embedded WebP PBR textures + crisp vertex tinting
     m_timber = make_pbr_vc_material("wood_timber_tarred", tex_dir, "tarred_timber", normal_strength=0.95)
-    m_turf = make_pbr_vc_material("roof_turf", tex_dir, "living_turf", normal_strength=1.15)
-    m_basalt = make_pbr_vc_material("stone_basalt", tex_dir, "basalt_stone", normal_strength=1.05)
+    m_turf = make_pbr_vc_material("roof_turf", tex_dir, "living_turf", normal_strength=1.45)
+    m_basalt = make_pbr_vc_material("stone_basalt", tex_dir, "basalt_stone", normal_strength=1.20)
     m_platform = make_pbr_vc_material("paving_basalt", tex_dir, "basalt_paving", normal_strength=0.75)
     m_white = make_vc_material("timber_trim_white", roughness=0.58, metallic=0.0)
     m_iron = make_vc_material("iron_dark", roughness=0.40, metallic=0.76)
     m_glass = make_vc_material("glass_glazing", roughness=0.08, metallic=0.14, alpha=0.34)
     m_glow = make_vc_material("lamp_glow", roughness=0.22, emissive=(1.0, 0.72, 0.34), emissive_strength=1.35)
     m_sign = make_sign_material("sign_board", os.path.join(tex_dir, "torshavn_signs.png"))
-    m_furn = make_vc_material("furniture_timber", roughness=0.62, metallic=0.06)
+    # Reuse tarred_timber PBR wood grain maps (deduped at 0 extra texture bytes!) for natural oak bench grain & roughness breakup
+    m_furn = make_pbr_vc_material("furniture_timber", tex_dir, "tarred_timber", normal_strength=0.45)
 
     basalt = MeshBucket("TorshavnBasaltPlinth", m_basalt, uv_scale=2.0)
     timber = MeshBucket("TorshavnTarredTimber", m_timber, uv_scale=1.8)
-    turf = MeshBucket("TorshavnTurfRoof", m_turf, uv_scale=2.2)
+    turf = MeshBucket("TorshavnTurfRoof", m_turf, uv_scale=1.8)
     platform = MeshBucket("TorshavnPlatform", m_platform, uv_scale=2.4)
     white_trim = MeshBucket("TorshavnWhiteTrim", m_white, uv_scale=1.5)
     iron = MeshBucket("TorshavnIronwork", m_iron, uv_scale=1.0)
     glass = MeshBucket("TorshavnGlazing", m_glass, uv_scale=2.0)
     glow = MeshBucket("TorshavnWarmGlow", m_glow, uv_scale=1.0)
     signs = MeshBucket("TorshavnSignage", m_sign, uv_scale=1.0)
-    furniture = MeshBucket("TorshavnPlatformFurniture", m_furn, uv_scale=1.0)
+    furniture = MeshBucket("TorshavnPlatformFurniture", m_furn, uv_scale=0.95)
 
     # Authentic Tinganes & Faroe Islands color palette (sRGB vertex colors)
     C_TAR_WALL = srgb("#231F1D")         # deep black-brown coal tar timber
@@ -398,31 +430,35 @@ def build_station(tex_dir: str) -> bpy.types.Object:
     C_OAK_INT = srgb("#C9965B")          # warm glowing Nordic oak interior panelling
     C_OAK_CEIL = srgb("#D7A96D")         # warm slatted interior ceiling
     C_BASALT_DARK = srgb("#393D42")      # heavy dark volcanic Faroese basalt plinth
-    C_BASALT_MID = srgb("#474B50")       # lighter coursed basalt & coping
-    C_BASALT_CAP = srgb("#5A5E62")       # dressed basalt ledge/coping
+    C_BASALT_MOSS_AO = srgb("#232925")   # damp mossy splash-zone base AO on basalt plinths
+    C_BASALT_MID = srgb("#4B5056")       # weathered mid-tone coursed basalt
+    C_BASALT_CAP = srgb("#60656A")       # dressed basalt ledge/coping
     C_PAVING = srgb("#4E5358")           # wet Nordic basalt platform flagstones
     C_COPING = srgb("#73787D")           # pale basalt platform safety coping
     C_TACTILE_YELLOW = srgb("#E0B82C")   # high-visibility safety yellow tactile warning strip
     C_IRON = srgb("#1C2126")             # matte dark architectural iron
+    C_BRASS = srgb("#A88B4A")            # warm weathered brass door hardware
     C_HEATER_STEEL = srgb("#7A828A")     # satin brushed interior convector heater strip
     C_GLASS = srgb("#324E60")            # subtle cool North Atlantic glazing tint
     C_WARM_GLOW = srgb("#FFB85C")        # warm 2700K amber glow
-    C_BENCH_WOOD = srgb("#A87444")       # warm outdoor oak slats
+    C_BENCH_WOOD = srgb("#826142")       # toned weathered Nordic oiled oak slats (no bright peach!)
+    C_BENCH_WOOD_ALT = srgb("#735438")   # subtle slat-to-slat oak grain breakup
     C_BIN_BODY = srgb("#2A3036")         # charcoal recycling bin housing
     C_BIN_GREEN = srgb("#3B7A4A")        # glass/organic bin slot accent
     C_BIN_BLUE = srgb("#2A68A4")         # paper/plastic recycling slot accent
-    C_TURF_SOIL = srgb("#3B3626")        # peat/sod underside at overhanging turf edge
+    C_TURF_SOIL = srgb("#2C291E")        # dark damp peat/sod soil along eave retainer
 
     def turf_color(u_norm: float, v_norm: float, ridge_prox: float, seed_val: float) -> tuple[float, float, float, float]:
-        """Authentic moody Faroese mossy olive-emerald living turf with subtle golden-ochre meadow variation."""
-        wave = math.sin(u_norm * 6.8 + seed_val) * math.cos(v_norm * 4.9 - seed_val * 0.7)
-        ochre = max(0.0, math.sin(u_norm * 11.2 - v_norm * 8.4 + seed_val * 1.6)) * 0.065
-        moss = 0.5 + 0.5 * math.sin(u_norm * 13.0 + v_norm * 9.0 + seed_val * 1.9)
-        # Deeper mossy olive near eaves/gutters, sun-warmed olive-emerald with golden grass tips near crest
-        r = 0.21 + 0.08 * ridge_prox + 0.035 * wave + ochre - 0.015 * moss
-        g = 0.30 + 0.09 * ridge_prox + 0.045 * wave + ochre * 0.55 - 0.025 * moss
-        b = 0.13 + 0.025 * ridge_prox + 0.015 * wave - 0.01 * moss
-        return (max(0.11, min(0.46, r)), max(0.19, min(0.50, g)), max(0.07, min(0.24, b)), 1.0)
+        """Authentic weathered Faroese sod: darker damp moss/soil along eaves & valleys, olive & dry straw breakup on slopes."""
+        wave = math.sin(u_norm * 7.4 + seed_val) * math.cos(v_norm * 5.6 - seed_val * 0.7)
+        thatch = max(0.0, math.sin(u_norm * 13.5 - v_norm * 9.8 + seed_val * 1.9)) ** 1.6
+        moss_patch = 0.5 + 0.5 * math.sin(u_norm * 10.2 + v_norm * 12.1 + seed_val * 2.3)
+        # Dampness darkening right near eaves (ridge_prox -> 0) and gentle straw/olive lightening toward sun-exposed ridge
+        eave_damp = 0.66 + 0.34 * min(1.0, ridge_prox * 2.2)
+        r = (0.20 + 0.08 * ridge_prox + 0.04 * wave + 0.13 * thatch - 0.03 * moss_patch) * eave_damp
+        g = (0.27 + 0.08 * ridge_prox + 0.045 * wave + 0.07 * thatch - 0.02 * moss_patch) * eave_damp
+        b = (0.11 + 0.02 * ridge_prox + 0.015 * wave + 0.02 * thatch - 0.02 * moss_patch) * eave_damp
+        return (max(0.09, min(0.46, r)), max(0.14, min(0.46, g)), max(0.05, min(0.22, b)), 1.0)
 
     def add_sculpted_turf_roof_z(
         x0: float,
@@ -432,18 +468,19 @@ def build_station(tex_dir: str) -> bpy.types.Object:
         z0: float,
         z1: float,
         overhang_x: float = 0.68,
-        overhang_z: float = 0.55,
+        overhang_z_neg: float = 0.55,
+        overhang_z_pos: float = 0.55,
         turf_thick: float = 0.42,
         nx_half: int = 7,
         nz: int = 12,
         seed_offset: float = 0.0,
     ):
         """
-        Sculpt a thick, softly contoured living green turf pitched roof with:
-          - Rounded grass crest over the ridge (never a razor-sharp angle)
-          - Gentle organic pillowing / sod undulation across both slopes
-          - Exposed warm timber rafters & weathered dark fascia + wooden gutters beneath
-          - Thick rounded turf eaves with natural draped edge grass tufts!
+        Sculpt a thick, softly contoured living green turf pitched roof seated cleanly behind
+        consistent Faroese timber turf-retaining boards (torvhald) & clean dark bargeboards:
+          - Rounded grass crest over the ridge (never a knife edge)
+          - Smooth organic sod pillowing with damp moss darkening along eaves & dry straw breakup
+          - Zero sawtooth eave overhang, zero hairline white bargeboard sliver, zero gable corner pinching!
         """
         xm = 0.5 * (x0 + x1)
         half_w = (x1 - x0) * 0.5
@@ -453,11 +490,10 @@ def build_station(tex_dir: str) -> bpy.types.Object:
         xe0 = x0 - overhang_x
         xe1 = x1 + overhang_x
         ye = y_eave - overhang_x * slope
-        ze0 = z0 - overhang_z
-        ze1 = z1 + overhang_z
+        ze0 = z0 - overhang_z_neg
+        ze1 = z1 + overhang_z_pos
 
-        # 1. Warm timber roof boarding / dark fascia & projecting warm rafters beneath the turf
-        # Thin structural timber roof deck (so underside looks solid & warm)
+        # 1. Warm timber roof boarding, consistent turf-retaining fascia (torvhald) & projecting rafters
         deck_t = 0.14
         for side in (-1, 1):
             xs = xe0 if side < 0 else xe1
@@ -469,12 +505,12 @@ def build_station(tex_dir: str) -> bpy.types.Object:
             else:
                 timber.quad(pts_bot[0], pts_bot[1], pts_bot[2], pts_bot[3], C_RAFTER)
                 timber.quad(pts_top[0], pts_top[3], pts_top[2], pts_top[1], C_FASCIA)
-            # Weathered dark fascia board along the eave
+            # Consistent timber turf-retaining board (torvhald) + dark drip edge along the full eave!
             timber.box(
-                xs - (0.04 if side < 0 else 0.08),
-                xs + (0.08 if side < 0 else 0.04),
-                ye - deck_t - 0.12,
-                ye + 0.08,
+                xs - (0.06 if side < 0 else 0.04),
+                xs + (0.04 if side < 0 else 0.06),
+                ye - deck_t - 0.06,
+                ye + 0.19,
                 ze0,
                 ze1,
                 C_FASCIA,
@@ -488,90 +524,85 @@ def build_station(tex_dir: str) -> bpy.types.Object:
             timber.beam((xm, y_ridge - 0.16, rz), (xe0 - 0.12, ye - 0.18, rz), 0.11, 0.18, C_RAFTER)
             timber.beam((xm, y_ridge - 0.16, rz), (xe1 + 0.12, ye - 0.18, rz), 0.11, 0.18, C_RAFTER)
 
-        # Gable bargeboards (weathered dark fascia + subtle white inner fillet!)
-        for gz in (ze0 + 0.04, ze1 - 0.04):
-            timber.beam((xm, y_ridge + 0.06, gz), (xe0 - 0.04, ye - 0.04, gz), 0.11, 0.28, C_FASCIA)
-            timber.beam((xm, y_ridge + 0.06, gz), (xe1 + 0.04, ye - 0.04, gz), 0.11, 0.28, C_FASCIA)
-            white_trim.beam((xm, y_ridge - 0.12, gz), (xe0 + 0.06, ye - 0.14, gz), 0.06, 0.08, C_WHITE)
-            white_trim.beam((xm, y_ridge - 0.12, gz), (xe1 - 0.06, ye - 0.14, gz), 0.06, 0.08, C_WHITE)
+        # Clean substantial weathered dark bargeboards on free gable verges (NO thin white sliver!)
+        barge_zs = []
+        if overhang_z_neg > 0.05:
+            barge_zs.append(ze0 + 0.05)
+        if overhang_z_pos > 0.05:
+            barge_zs.append(ze1 - 0.05)
+        for gz in barge_zs:
+            timber.beam((xm, y_ridge + 0.10, gz), (xe0 - 0.05, ye + 0.02, gz), 0.12, 0.34, C_FASCIA)
+            timber.beam((xm, y_ridge + 0.10, gz), (xe1 + 0.05, ye + 0.02, gz), 0.12, 0.34, C_FASCIA)
 
         # Authentic Faroese carved wooden rain gutters suspended cleanly below projecting rafter tails + iron brackets
         for side, gx in ((-1, xe0 - 0.14), (1, xe1 + 0.14)):
-            gy = ye - 0.34
-            # Trough bottom + outer lip + inner lip
-            timber.box(gx - 0.085, gx + 0.085, gy - 0.05, gy, ze0 - 0.05, ze1 + 0.05, C_GUTTER, bottom=True)
-            timber.box(gx + side * 0.065 - 0.025, gx + side * 0.065 + 0.025, gy, gy + 0.11, ze0 - 0.05, ze1 + 0.05, C_GUTTER)
-            timber.box(gx - side * 0.065 - 0.02, gx - side * 0.065 + 0.02, gy, gy + 0.09, ze0 - 0.05, ze1 + 0.05, C_GUTTER)
-            # Dark iron gutter brackets every ~2.2 m
+            gy = ye - 0.32
+            timber.box(gx - 0.085, gx + 0.085, gy - 0.05, gy, ze0, ze1, C_GUTTER, bottom=True)
+            timber.box(gx + side * 0.065 - 0.025, gx + side * 0.065 + 0.025, gy, gy + 0.11, ze0, ze1, C_GUTTER)
+            timber.box(gx - side * 0.065 - 0.02, gx - side * 0.065 + 0.02, gy, gy + 0.09, ze0, ze1, C_GUTTER)
             n_br = max(3, int(round((z1 - z0) / 2.4)))
             for bi in range(n_br + 1):
                 bz = z0 + (z1 - z0) * (bi / n_br)
                 iron.box(gx - 0.095, gx + 0.095, gy - 0.075, gy - 0.04, bz - 0.02, bz + 0.02, C_IRON, bottom=True)
 
-        # 2. Thick, softly contoured living turf blanket across BOTH slopes (continuous over soft crest!)
+        # 2. Thick, softly contoured living turf blanket tucked neatly behind the torvhald retaining board
         nx_total = nx_half * 2
         grid_top: list[list[tuple[float, float, float]]] = []
         grid_bot: list[list[tuple[float, float, float]]] = []
         grid_col: list[list[tuple[float, float, float, float]]] = []
-        tuft_eave_l: list[tuple[float, float, float]] = []
-        tuft_eave_r: list[tuple[float, float, float]] = []
 
-        span_x = xe1 - xe0
+        # Seat turf flush inside the outer retaining board face so corners NEVER pinch or clip
+        tx0 = xe0 - 0.03
+        tx1 = xe1 + 0.03
+        span_x = tx1 - tx0
         span_z = ze1 - ze0
 
         for iz in range(nz + 1):
             vz = iz / nz
             zz = ze0 + vz * span_z
+            # Smoothly taper any slight edge pillow to 0 at gable verges so bargeboard joins stay razor-clean
+            end_fade = math.sin(min(1.0, min(vz, 1.0 - vz) * 6.0) * math.pi * 0.5)
             row_t = []
             row_b = []
             row_c = []
             for ix in range(nx_total + 1):
-                ux = ix / nx_total  # 0 = left eave, 0.5 = ridge, 1 = right eave
-                xx = xe0 + ux * span_x
+                ux = ix / nx_total
+                xx = tx0 + ux * span_x
                 dist_from_ridge = abs(xx - xm)
                 base_y = y_ridge - dist_from_ridge * slope
 
-                # Softly rounded ridge crest (quadratic smooth rounding within 0.85 m of ridge)
                 if dist_from_ridge < 0.85:
                     t_r = 1.0 - dist_from_ridge / 0.85
-                    ridge_round = -0.14 * (t_r * t_r)
+                    ridge_round = -0.13 * (t_r * t_r)
                 else:
                     ridge_round = 0.0
 
-                # Thick organic turf pillowing (soft multi-octave sod contour waves)
-                eave_taper = math.sin(min(1.0, min(ux, 1.0 - ux) * 5.0) * math.pi * 0.5)
+                eave_taper = math.sin(min(1.0, min(ux, 1.0 - ux) * 4.5) * math.pi * 0.5)
                 contour = (
-                    0.068 * math.sin(xx * 0.85 + zz * 0.55 + seed_offset)
-                    + 0.044 * math.cos(xx * 1.6 - zz * 1.15 + seed_offset * 1.7)
-                    + 0.026 * math.sin(zz * 2.3 + xx * 0.9 - seed_offset)
-                ) * (0.45 + 0.55 * eave_taper)
+                    0.058 * math.sin(xx * 0.85 + zz * 0.55 + seed_offset)
+                    + 0.038 * math.cos(xx * 1.6 - zz * 1.15 + seed_offset * 1.7)
+                    + 0.022 * math.sin(zz * 2.3 + xx * 0.9 - seed_offset)
+                ) * (0.35 + 0.65 * eave_taper) * (0.30 + 0.70 * end_fade)
 
-                # Turf thickness pillows thicker over middle & softly drapes/rounds at eaves
-                local_thick = turf_thick * (0.76 + 0.34 * eave_taper) + contour
+                # Softly pillowed living sod resting cleanly above the torvhald retaining board (y = ye + 0.19)
+                local_thick = turf_thick * (0.64 + 0.40 * eave_taper) + contour
                 drape_x = 0.0
-                drape_y = 0.0
                 if ix == 0:
-                    drape_x = -0.13 - 0.05 * math.sin(zz * 2.1 + seed_offset)
-                    drape_y = -0.05 - 0.04 * abs(math.sin(zz * 2.7 + seed_offset))
+                    drape_x = (-0.05 - 0.025 * math.sin(zz * 2.0 + seed_offset)) * end_fade
                 elif ix == nx_total:
-                    drape_x = 0.13 + 0.05 * math.cos(zz * 2.0 - seed_offset)
-                    drape_y = -0.05 - 0.04 * abs(math.cos(zz * 2.5 - seed_offset))
+                    drape_x = (0.05 + 0.025 * math.cos(zz * 1.9 - seed_offset)) * end_fade
 
-                row_t.append((xx + drape_x, base_y + ridge_round + local_thick + drape_y, zz))
-                row_b.append((xx, base_y + ridge_round - 0.02, zz))
+                row_t.append((xx + drape_x, base_y + ridge_round + local_thick, zz))
+                # Bottom edge sits cleanly at the top of the timber retaining board (no dark drooping skirt!)
+                row_b.append((xx, base_y + ridge_round + 0.12, zz))
                 ridge_prox = 1.0 - abs(ux - 0.5) * 2.0
                 row_c.append(turf_color(ux, vz, ridge_prox, seed_offset))
 
             grid_top.append(row_t)
             grid_bot.append(row_b)
             grid_col.append(row_c)
-            # Natural hanging grass edge tufts at both eaves (kept above wooden gutter so rafters & gutter show!)
-            tuft_drop_l = 0.07 + 0.07 * abs(math.sin(zz * 3.3 + seed_offset))
-            tuft_drop_r = 0.07 + 0.07 * abs(math.cos(zz * 3.1 - seed_offset))
-            tuft_eave_l.append((row_t[0][0] - 0.04, row_b[0][1] - tuft_drop_l, zz))
-            tuft_eave_r.append((row_t[-1][0] + 0.04, row_b[-1][1] - tuft_drop_r, zz))
 
-        # Emit smooth per-vertex-colored contoured top turf surface + thick rounded sod fascia skirts
+        # Smooth contoured living turf surface + clean rolled sod tuck into timber retaining boards
         for iz in range(nz):
             for ix in range(nx_total):
                 p00 = grid_top[iz][ix]
@@ -584,30 +615,13 @@ def build_station(tex_dir: str) -> bpy.types.Object:
                 c01 = grid_col[iz + 1][ix]
                 turf.quad(p00, p01, p11, p10, [c00, c01, c11, c10])
 
-            # Thick mossy eave lips + natural organic overhanging edge tufts
+            # Clean rolled mossy sod shoulder meeting the timber turf-retaining board (zero sawtooth!)
             cl0, cl1 = grid_col[iz][0], grid_col[iz + 1][0]
             cr0, cr1 = grid_col[iz][-1], grid_col[iz + 1][-1]
-            turf.quad(grid_top[iz][0], tuft_eave_l[iz], tuft_eave_l[iz + 1], grid_top[iz + 1][0], [cl0, cl0, cl1, cl1])
-            turf.quad(tuft_eave_l[iz], grid_bot[iz][0], grid_bot[iz + 1][0], tuft_eave_l[iz + 1], C_TURF_SOIL)
-            turf.quad(grid_top[iz + 1][-1], tuft_eave_r[iz + 1], tuft_eave_r[iz], grid_top[iz][-1], [cr1, cr1, cr0, cr0])
-            turf.quad(tuft_eave_r[iz + 1], grid_bot[iz + 1][-1], grid_bot[iz][-1], tuft_eave_r[iz], C_TURF_SOIL)
+            turf.quad(grid_top[iz][0], grid_bot[iz][0], grid_bot[iz + 1][0], grid_top[iz + 1][0], [cl0, C_TURF_SOIL, C_TURF_SOIL, cl1])
+            turf.quad(grid_top[iz + 1][-1], grid_bot[iz + 1][-1], grid_bot[iz][-1], grid_top[iz][-1], [cr1, C_TURF_SOIL, C_TURF_SOIL, cr0])
 
-            # Draped triangular organic grass tuft clusters along both eaves (breaks straight-line CGI edge!)
-            for side, p_a, p_b, col_t in (
-                (-1, tuft_eave_l[iz], tuft_eave_l[iz + 1], cl0),
-                (1, tuft_eave_r[iz], tuft_eave_r[iz + 1], cr0),
-            ):
-                zm_t = 0.5 * (p_a[2] + p_b[2])
-                xm_t = 0.5 * (p_a[0] + p_b[0]) + side * (0.05 + 0.04 * abs(math.sin(zm_t * 4.3 + seed_offset)))
-                ym_t = 0.5 * (p_a[1] + p_b[1]) - (0.08 + 0.09 * abs(math.sin(zm_t * 5.7 + seed_offset * 1.3)))
-                # Subtle golden-olive tip on hanging tuft
-                tip_col = (min(0.50, col_t[0] + 0.05), min(0.54, col_t[1] + 0.04), col_t[2], 1.0)
-                if side < 0:
-                    turf.face([p_a, (xm_t, ym_t, zm_t), p_b], [col_t, tip_col, col_t])
-                else:
-                    turf.face([p_b, (xm_t, ym_t, zm_t), p_a], [col_t, tip_col, col_t])
-
-        # Gable end turf thickness caps (north ze0 and south ze1)
+        # Clean gable end turf thickness caps sealed flush onto the bargeboards
         for ix in range(nx_total):
             c_n0, c_n1 = grid_col[0][ix], grid_col[0][ix + 1]
             c_s0, c_s1 = grid_col[nz][ix], grid_col[nz][ix + 1]
@@ -633,39 +647,38 @@ def build_station(tex_dir: str) -> bpy.types.Object:
         ye = y_eave - overhang_z * slope
         xe0, xe1 = x0, x1 + overhang_x
 
-        # Rafters + bargeboard + wooden gutters
+        # Rafters + clean dark bargeboards + torvhald retaining board + wooden gutters (NO white bargeboard sliver!)
         for rx in (x0 + 0.3, 0.5 * (x0 + x1), x1, xe1 - 0.08):
             timber.beam((rx, y_ridge - 0.12, zm), (rx, ye - 0.12, ze0 - 0.05), 0.09, 0.14, C_RAFTER)
             timber.beam((rx, y_ridge - 0.12, zm), (rx, ye - 0.12, ze1 + 0.05), 0.09, 0.14, C_RAFTER)
-        timber.beam((xe1, y_ridge + 0.04, zm), (xe1, ye - 0.04, ze0 - 0.04), 0.10, 0.22, C_FASCIA)
-        timber.beam((xe1, y_ridge + 0.04, zm), (xe1, ye - 0.04, ze1 + 0.04), 0.10, 0.22, C_FASCIA)
-        white_trim.beam((xe1 - 0.03, y_ridge - 0.10, zm), (xe1 - 0.03, ye - 0.12, ze0 + 0.04), 0.05, 0.07, C_WHITE)
-        white_trim.beam((xe1 - 0.03, y_ridge - 0.10, zm), (xe1 - 0.03, ye - 0.12, ze1 - 0.04), 0.05, 0.07, C_WHITE)
-        # Wooden gutters along north/south porch eaves
-        for side, gz in ((-1, ze0 - 0.08), (1, ze1 + 0.08)):
-            timber.box(xe0, xe1 + 0.04, ye - 0.24, ye - 0.12, gz - 0.06, gz + 0.06, C_GUTTER, bottom=True)
+        timber.beam((xe1, y_ridge + 0.08, zm), (xe1, ye + 0.01, ze0 - 0.04), 0.11, 0.28, C_FASCIA)
+        timber.beam((xe1, y_ridge + 0.08, zm), (xe1, ye + 0.01, ze1 + 0.04), 0.11, 0.28, C_FASCIA)
+        # Consistent turf-retaining boards & wooden gutters along north/south porch eaves
+        for side, gz in ((-1, ze0), (1, ze1)):
+            timber.box(xe0, xe1 + 0.04, ye - 0.12, ye + 0.16, gz - 0.04, gz + 0.04, C_FASCIA, bottom=True)
+            timber.box(xe0, xe1 + 0.04, ye - 0.26, ye - 0.14, gz + side * 0.08 - 0.06, gz + side * 0.08 + 0.06, C_GUTTER, bottom=True)
 
-        # Contoured turf mesh along X/Z with smooth per-vertex shading
+        # Contoured turf mesh along X/Z seated cleanly behind the retaining board
         nz_half, nx = 5, 5
         nz_tot = nz_half * 2
         g_top, g_bot, g_col = [], [], []
         for ix in range(nx + 1):
             ux = ix / nx
             xx = xe0 + ux * (xe1 - xe0)
+            end_fade = math.sin(min(1.0, (1.0 - ux) * 5.0) * math.pi * 0.5)
             rt, rb, rc = [], [], []
             for iz in range(nz_tot + 1):
                 uz = iz / nz_tot
                 zz = ze0 + uz * (ze1 - ze0)
                 dr = abs(zz - zm)
                 by = y_ridge - dr * slope
-                rr = -0.10 * ((1.0 - dr / 0.65) ** 2) if dr < 0.65 else 0.0
-                et = math.sin(min(1.0, min(uz, 1.0 - uz) * 5.0) * math.pi * 0.5)
-                cont = 0.045 * math.sin(zz * 1.4 + xx * 0.9 + 3.1)
-                lt = turf_thick * (0.78 + 0.30 * et) + cont
-                dz = -0.10 if iz == 0 else (0.10 if iz == nz_tot else 0.0)
-                dy = -0.05 if iz in (0, nz_tot) else 0.0
-                rt.append((xx, by + rr + lt + dy, zz + dz))
-                rb.append((xx, by + rr - 0.02, zz))
+                rr = -0.09 * ((1.0 - dr / 0.65) ** 2) if dr < 0.65 else 0.0
+                et = math.sin(min(1.0, min(uz, 1.0 - uz) * 4.5) * math.pi * 0.5)
+                cont = 0.04 * math.sin(zz * 1.4 + xx * 0.9 + 3.1) * (0.4 + 0.6 * end_fade)
+                lt = turf_thick * (0.64 + 0.38 * et) + cont
+                dz = (-0.04 if iz == 0 else (0.04 if iz == nz_tot else 0.0)) * end_fade
+                rt.append((xx, by + rr + lt, zz + dz))
+                rb.append((xx, by + rr + 0.10, zz))
                 rc.append(turf_color(uz, ux, 1.0 - abs(uz - 0.5) * 2.0, 4.2))
             g_top.append(rt)
             g_bot.append(rb)
@@ -804,11 +817,11 @@ def build_station(tex_dir: str) -> bpy.types.Object:
     #    YELLOW TACTILE WARNING STRIP, ACCESSIBLE RAMP & FORECOURT PLAZA
     # ════════════════════════════════════════════════════════════════════════
     # Main boarding platform deck: X in [+1.72, +7.60], Z in [-82.0, +82.0], top exact Y = 0.96 m
-    # Heavy dark basalt retaining base plunges to Y = -2.00 m (-2.0 m skirt!)
-    basalt.box(1.74, 7.62, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.10, -82.0, 82.0, C_BASALT_DARK)
+    # Heavy dark basalt retaining base plunges to Y = -2.00 m (-2.0 m skirt!) with damp mossy base AO gradient
+    basalt.box_grad_y(1.74, 7.62, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.10, -82.0, 82.0, C_BASALT_MOSS_AO, C_BASALT_MID)
     # Stepped coastal basalt buttresses along outer retaining wall so sloped terrain stays rock-solid
     for bz in (-74.0, -58.0, -42.0, -26.0, 44.0, 60.0, 74.0):
-        basalt.box(7.55, 8.05, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.12, bz - 0.65, bz + 0.65, C_BASALT_MID)
+        basalt.box_grad_y(7.55, 8.05, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.12, bz - 0.65, bz + 0.65, C_BASALT_MOSS_AO, C_BASALT_MID)
 
     # Platform top paving slab (0.10 m thick, top exactly PLATFORM_TOP_Y = 0.96 m)
     platform.box(2.08, 7.60, PLATFORM_TOP_Y - 0.10, PLATFORM_TOP_Y, -82.0, 82.0, C_PAVING)
@@ -867,35 +880,38 @@ def build_station(tex_dir: str) -> bpy.types.Object:
 
     # ════════════════════════════════════════════════════════════════════════
     # 2. HEAVY DARK BASALT / FIELDSTONE FOUNDATION PLINTH UNDER ALL VOLUMES (-2.0 m)
+    #    Zero coplanar faces + bottom-edge dampness/moss AO gradient!
     # ════════════════════════════════════════════════════════════════════════
-    # Main Tinganes Hall plinth: X in [+7.10, +16.40], Z in [-10.6, +9.6], Y in [-2.00, +1.36]
-    basalt.box(7.10, 16.40, PLINTH_BOT_Y, 1.36, -10.6, 9.6, C_BASALT_DARK)
+    # Main Tinganes Hall plinth: X in [+7.10, +16.40], Z in [-10.6, +9.6], Y in [-2.00, +1.34]
+    basalt.box_grad_y(7.10, 16.40, PLINTH_BOT_Y, 1.34, -10.6, 9.6, C_BASALT_MOSS_AO, C_BASALT_MID)
     basalt.box(7.02, 16.48, 1.34, 1.46, -10.68, 9.68, C_BASALT_CAP)  # weathered basalt drip ledge
 
-    # North Gable Wing plinth: X in [+7.50, +15.20], Z in [-17.6, -10.6], Y in [-2.00, +1.32]
-    basalt.box(7.50, 15.20, PLINTH_BOT_Y, 1.32, -17.6, -10.6, C_BASALT_DARK)
-    basalt.box(7.42, 15.28, 1.30, 1.42, -17.68, -10.55, C_BASALT_CAP)
+    # North Gable Wing plinth: X in [+7.50, +15.20], Z in [-17.6, -10.6], Y in [-2.00, +1.30]
+    basalt.box_grad_y(7.50, 15.20, PLINTH_BOT_Y, 1.30, -17.6, -10.6, C_BASALT_MOSS_AO, C_BASALT_MID)
+    basalt.box(7.42, 15.28, 1.30, 1.42, -17.68, -10.60, C_BASALT_CAP)
 
-    # South Heated Glazed Waiting Hall Pavilion plinth: X in [+6.00, +14.70], Z in [+9.5, +15.8], Y in [-2.00, +0.96]
-    basalt.box(5.96, 14.78, PLINTH_BOT_Y, PLATFORM_TOP_Y + 0.02, 9.4, 15.88, C_BASALT_DARK)
+    # South Heated Glazed Waiting Hall Pavilion plinth: X in [+6.00, +14.70], Z in [+9.5, +15.8], Y in [-2.00, +0.92]
+    basalt.box_grad_y(5.96, 14.78, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.04, 9.4, 15.88, C_BASALT_MOSS_AO, C_BASALT_MID)
     # Low basalt kneewall along the south & east base of the glazed pavilion (Y = 0.96..1.34 m)
-    basalt.box(5.98, 14.72, PLATFORM_TOP_Y, 1.34, 15.48, 15.84, C_BASALT_MID)
-    basalt.box(14.36, 14.72, PLATFORM_TOP_Y, 1.34, 9.5, 15.84, C_BASALT_MID)
+    basalt.box_grad_y(5.98, 14.72, PLATFORM_TOP_Y, 1.34, 15.48, 15.84, C_BASALT_DARK, C_BASALT_MID)
+    basalt.box_grad_y(14.36, 14.72, PLATFORM_TOP_Y, 1.34, 9.5, 15.84, C_BASALT_DARK, C_BASALT_MID)
 
     # East Forecourt Entrance Porch plinth & basalt entry steps down to GROUND_Y (-0.58 m)
-    basalt.box(16.20, 18.60, PLINTH_BOT_Y, PLATFORM_TOP_Y, -3.8, 3.8, C_BASALT_DARK)
-    platform.box(16.20, 18.60, PLATFORM_TOP_Y - 0.06, PLATFORM_TOP_Y, -3.8, 3.8, C_COPING)
+    # Strictly below PLATFORM_TOP_Y - 0.06 so the basalt coping slab on top has ZERO coplanar Z-fighting!
+    basalt.box_grad_y(16.20, 18.60, PLINTH_BOT_Y, PLATFORM_TOP_Y - 0.08, -3.8, 3.8, C_BASALT_MOSS_AO, C_BASALT_MID)
+    basalt.box(16.20, 18.66, PLATFORM_TOP_Y - 0.08, PLATFORM_TOP_Y, -3.86, 3.86, C_BASALT_CAP)
     # 9 crisp basalt steps descending east from X = 18.60 (Y = 0.96) to X = 21.12 (Y = -0.58)
     n_steps = 9
     for si in range(n_steps):
         sx0 = 18.60 + si * 0.28
         sy_top = PLATFORM_TOP_Y - (si + 1) * ((PLATFORM_TOP_Y - GROUND_Y) / n_steps)
-        basalt.box(sx0, sx0 + 0.30, PLINTH_BOT_Y, sy_top, -2.5, 2.5, C_BASALT_MID)
+        basalt.box_grad_y(sx0, sx0 + 0.30, PLINTH_BOT_Y, sy_top, -2.5, 2.5, C_BASALT_MOSS_AO, C_BASALT_MID)
     # Cheek walls & iron handrails flanking the east steps
     for sz in (-2.65, 2.65):
-        basalt.box(18.55, 21.20, GROUND_Y - 0.10, PLATFORM_TOP_Y + 0.28, sz - 0.18, sz + 0.18, C_BASALT_DARK)
+        basalt.box_grad_y(18.58, 21.20, GROUND_Y - 0.10, PLATFORM_TOP_Y + 0.22, sz - 0.18, sz + 0.18, C_BASALT_MOSS_AO, C_BASALT_MID)
+        basalt.box(18.56, 21.22, PLATFORM_TOP_Y + 0.22, PLATFORM_TOP_Y + 0.30, sz - 0.21, sz + 0.21, C_BASALT_CAP)
         iron.beam((18.65, PLATFORM_TOP_Y + 0.92, sz), (21.10, GROUND_Y + 0.92, sz), 0.04, 0.04, C_IRON)
-        iron.cylinder_y(18.65, sz, PLATFORM_TOP_Y + 0.28, PLATFORM_TOP_Y + 0.94, 0.025, 0.022, 6, C_IRON)
+        iron.cylinder_y(18.65, sz, PLATFORM_TOP_Y + 0.30, PLATFORM_TOP_Y + 0.94, 0.025, 0.022, 6, C_IRON)
         iron.cylinder_y(21.10, sz, GROUND_Y, GROUND_Y + 0.94, 0.025, 0.022, 6, C_IRON)
 
     # ════════════════════════════════════════════════════════════════════════
@@ -978,17 +994,45 @@ def build_station(tex_dir: str) -> bpy.types.Object:
     timber.box(ep_x0, ep_x1, PLATFORM_TOP_Y, ep_eave, ep_z1 - 0.26, ep_z1, C_TAR_WALL)
     timber.box(ep_x1 - 0.24, ep_x1, 3.18, ep_eave, ep_z0, ep_z1, C_TAR_WALL)
     timber.face([(ep_x1, ep_eave, ep_z1), (ep_x1, ep_eave, ep_z0), (ep_x1, ep_ridge, 0.0)], C_TAR_WALL)
-    # Crisp white entry portal frame & glazed double town doors
-    white_trim.box(ep_x1 - 0.14, ep_x1 + 0.06, PLATFORM_TOP_Y, 3.18, -1.65, -1.48, C_WHITE)
-    white_trim.box(ep_x1 - 0.14, ep_x1 + 0.06, PLATFORM_TOP_Y, 3.18, 1.48, 1.65, C_WHITE)
-    white_trim.box(ep_x1 - 0.14, ep_x1 + 0.06, 3.04, 3.22, -1.65, 1.65, C_WHITE)
-    white_trim.box(ep_x1 - 0.08, ep_x1 + 0.03, PLATFORM_TOP_Y, 3.06, -0.05, 0.05, C_WHITE)
+    # Crisp white entry portal frame & authentic recessed paneled/glazed wooden double doors (NO flat yellow slab!)
+    white_trim.box(ep_x1 - 0.18, ep_x1 + 0.06, PLATFORM_TOP_Y, 3.20, -1.65, -1.48, C_WHITE)
+    white_trim.box(ep_x1 - 0.18, ep_x1 + 0.06, PLATFORM_TOP_Y, 3.20, 1.48, 1.65, C_WHITE)
+    white_trim.box(ep_x1 - 0.18, ep_x1 + 0.06, 3.08, 3.24, -1.65, 1.65, C_WHITE)
+    white_trim.box(ep_x1 - 0.14, ep_x1 + 0.02, 2.74, 2.86, -1.52, 1.52, C_WHITE)  # door transom bar
+    # Transom fanlight mullions (4 lites above double doors)
+    for tz in (-0.74, 0.0, 0.74):
+        white_trim.box(ep_x1 - 0.12, ep_x1 - 0.04, 2.86, 3.08, tz - 0.025, tz + 0.025, C_WHITE)
+    # Recessed double wooden door leaves (seated cleanly 10 cm back inside portal reveal)
+    dx_door = ep_x1 - 0.10
+    # Iron threshold sill plate
+    iron.box(ep_x1 - 0.18, ep_x1 + 0.04, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 0.04, -1.50, 1.50, C_IRON)
+    # Each door leaf: dark tarred wooden stiles/rails + lower recessed timber panel + upper 6-pane white muntin glazing!
+    for z_a, z_b, h_z in ((-1.46, -0.04, -0.18), (0.04, 1.46, 0.18)):
+        zm_d = 0.5 * (z_a + z_b)
+        # Outer white door leaf stiles & bottom/mid/top rails
+        white_trim.box(dx_door - 0.06, dx_door + 0.02, PLATFORM_TOP_Y + 0.04, 2.74, z_a, z_a + 0.12, C_WHITE)
+        white_trim.box(dx_door - 0.06, dx_door + 0.02, PLATFORM_TOP_Y + 0.04, 2.74, z_b - 0.12, z_b, C_WHITE)
+        white_trim.box(dx_door - 0.06, dx_door + 0.02, PLATFORM_TOP_Y + 0.04, 1.72, z_a + 0.10, z_b - 0.10, C_WHITE)
+        white_trim.box(dx_door - 0.06, dx_door + 0.02, 2.60, 2.74, z_a + 0.10, z_b - 0.10, C_WHITE)
+        # Recessed dark-timber lower kick-panel inside white door frame
+        timber.box(dx_door - 0.04, dx_door + 0.03, PLATFORM_TOP_Y + 0.16, 1.58, z_a + 0.18, z_b - 0.18, C_TAR_WALL)
+        # Upper 6-pane white muntins (2 cols x 3 rows) matching trackside & gable windows
+        white_trim.box(dx_door - 0.04, dx_door + 0.01, 1.72, 2.62, zm_d - 0.022, zm_d + 0.022, C_WHITE)
+        for ry_m in (2.02, 2.32):
+            white_trim.box(dx_door - 0.04, dx_door + 0.01, ry_m - 0.02, ry_m + 0.02, z_a + 0.10, z_b - 0.10, C_WHITE)
+        # Brass/dark vertical door pull handle on each leaf
+        iron.box(dx_door + 0.02, dx_door + 0.09, 1.80, 1.84, h_z - 0.02, h_z + 0.02, C_IRON)
+        iron.box(dx_door + 0.02, dx_door + 0.09, 2.26, 2.30, h_z - 0.02, h_z + 0.02, C_IRON)
+        iron.cylinder_y(dx_door + 0.09, h_z, 1.78, 2.32, 0.022, 0.022, 8, C_BRASS)
+    # Recessed warm Nordic timber vestibule interior behind the upper door glass & fanlight (NO flat yellow slab!)
+    c_vest_bot = srgb("#3E2A19")
+    c_vest_top = srgb("#9E6A36")
+    white_trim.quad((dx_door - 0.16, 1.70, 1.44), (dx_door - 0.16, 1.70, -1.44), (dx_door - 0.16, 3.08, -1.44), (dx_door - 0.16, 3.08, 1.44), [c_vest_bot, c_vest_bot, c_vest_top, c_vest_top])
+    glow.quad((dx_door - 0.15, 2.88, 1.10), (dx_door - 0.15, 2.88, -1.10), (dx_door - 0.15, 3.00, -1.10), (dx_door - 0.15, 3.00, 1.10), C_WARM_GLOW)
+    glass.quad((dx_door - 0.01, 1.72, 1.44), (dx_door - 0.01, 1.72, -1.44), (dx_door - 0.01, 3.08, -1.44), (dx_door - 0.01, 3.08, 1.44), C_GLASS)
     # Side sidelight frames
     for dz in (-2.5, 2.5):
         add_faroese_window_x(ep_x1, +1.0, dz, 1.60, 1.15, 1.55, panes_x=2, panes_y=2, lit=True)
-    # Warm glazed entrance doors
-    glow.quad((ep_x1 - 0.18, PLATFORM_TOP_Y + 0.10, 1.44), (ep_x1 - 0.18, PLATFORM_TOP_Y + 0.10, -1.44), (ep_x1 - 0.18, 3.02, -1.44), (ep_x1 - 0.18, 3.02, 1.44), C_WARM_GLOW)
-    glass.quad((ep_x1 - 0.04, PLATFORM_TOP_Y + 0.10, 1.44), (ep_x1 - 0.04, PLATFORM_TOP_Y + 0.10, -1.44), (ep_x1 - 0.04, 3.02, -1.44), (ep_x1 - 0.04, 3.02, 1.44), C_GLASS)
     for cz in (ep_z0, ep_z1):
         white_trim.box(ep_x1 - 0.08, ep_x1 + 0.08, PLATFORM_TOP_Y, ep_eave, cz - 0.08, cz + 0.08, C_WHITE)
     add_wall_lantern_x(ep_x1, +1.0, 2.75, -1.85)
@@ -1098,32 +1142,47 @@ def build_station(tex_dir: str) -> bpy.types.Object:
 
     # ════════════════════════════════════════════════════════════════════════
     # 7. AUTHENTIC THICK, SOFTLY CONTOURED LIVING GREEN TURF PITCHED ROOFS
+    #    (Flush gable junctions: overhang ONLY on free gable ends -> zero valley pinching!)
     # ════════════════════════════════════════════════════════════════════════
-    # Main Hall turf roof
-    add_sculpted_turf_roof_z(mh_x0, mh_x1, mh_eave, mh_ridge, mh_z0, mh_z1, overhang_x=0.72, overhang_z=0.58, turf_thick=0.46, nx_half=6, nz=12, seed_offset=0.3)
-    # North Gable Wing turf roof
-    add_sculpted_turf_roof_z(nw_x0, nw_x1, nw_eave, nw_ridge, nw_z0, nw_z1 + 0.35, overhang_x=0.64, overhang_z=0.50, turf_thick=0.42, nx_half=5, nz=7, seed_offset=2.1)
-    # South Heated Glazed Waiting Hall Pavilion turf roof (eave lifted +0.18 m to clear canopy cleanly)
-    add_sculpted_turf_roof_z(wh_x_front, 14.60, wh_eave + 0.16, wh_ridge + 0.12, 9.35, wh_z1, overhang_x=0.64, overhang_z=0.55, turf_thick=0.43, nx_half=5, nz=7, seed_offset=5.4)
+    # Main Hall turf roof (free overhangs on both ends; clean bargeboards!)
+    add_sculpted_turf_roof_z(mh_x0, mh_x1, mh_eave, mh_ridge, mh_z0, mh_z1, overhang_x=0.72, overhang_z_neg=0.52, overhang_z_pos=0.52, turf_thick=0.45, nx_half=6, nz=12, seed_offset=0.3)
+    # North Gable Wing turf roof (tucks cleanly into Main Hall at nw_z1 = -10.50 with 0.0 overhang!)
+    add_sculpted_turf_roof_z(nw_x0, nw_x1, nw_eave, nw_ridge, nw_z0, nw_z1, overhang_x=0.62, overhang_z_neg=0.50, overhang_z_pos=0.0, turf_thick=0.42, nx_half=5, nz=7, seed_offset=2.1)
+    # South Heated Glazed Waiting Hall Pavilion turf roof (tucks cleanly into Main Hall at Z = 9.50 with 0.0 overhang!)
+    add_sculpted_turf_roof_z(wh_x_front, 14.60, wh_eave + 0.16, wh_ridge + 0.12, 9.50, wh_z1, overhang_x=0.62, overhang_z_neg=0.0, overhang_z_pos=0.52, turf_thick=0.43, nx_half=5, nz=7, seed_offset=5.4)
     # East Forecourt Porch cross-gable turf roof
     add_sculpted_turf_cross_gable_x(ep_x0 - 0.35, ep_x1, ep_z0, ep_z1, ep_eave, ep_ridge, overhang_z=0.52, overhang_x=0.46, turf_thick=0.38)
 
     # ════════════════════════════════════════════════════════════════════════
     # 8. COVERED TIMBER WALKWAY CANOPY (X in [+2.15, +6.05], Z in [-35.2, +28.0])
-    #    Track-clear (+2.15 > +1.62 m!) with cantilevered center over waiting hall doors!
+    #    Track-clear (+2.15 > +1.62 m!) with standing-seam zinc roof ribs & flashing!
     # ════════════════════════════════════════════════════════════════════════
     can_x0, can_x1 = 2.15, 6.08
     can_z0, can_z1 = -35.2, 28.0
     can_y_track = 3.74  # High on track side so rain drains smoothly away from train to rear wooden gutter
     can_y_rear = 3.44
 
-    # Sloped canopy roof deck (dark weathered zinc top + warm oiled Nordic timber soffit underside)
-    timber.quad((can_x0, can_y_track + 0.14, can_z0), (can_x0, can_y_track + 0.14, can_z1), (can_x1, can_y_rear + 0.14, can_z1), (can_x1, can_y_rear + 0.14, can_z0), C_CANOPY_ROOF)
+    # Sloped canopy roof deck: transverse standing-seam UVs (u along Z so ribs run across X!) + warm timber soffit
+    uv_canopy = [(can_z0 / 1.8, can_x0 / 1.8), (can_z1 / 1.8, can_x0 / 1.8), (can_z1 / 1.8, can_x1 / 1.8), (can_z0 / 1.8, can_x1 / 1.8)]
+    timber.quad(
+        (can_x0, can_y_track + 0.14, can_z0),
+        (can_x0, can_y_track + 0.14, can_z1),
+        (can_x1, can_y_rear + 0.14, can_z1),
+        (can_x1, can_y_rear + 0.14, can_z0),
+        C_CANOPY_ROOF,
+        uvs=uv_canopy,
+    )
     timber.quad((can_x0, can_y_track, can_z1), (can_x0, can_y_track, can_z0), (can_x1, can_y_rear, can_z0), (can_x1, can_y_rear, can_z1), C_CANOPY_SOFFIT)
+    # Crisp dark-zinc standing-seam roof battens & perimeter flashing cap along canopy top!
+    iron.box(can_x0 - 0.05, can_x0 + 0.10, can_y_track + 0.14, can_y_track + 0.24, can_z0 - 0.06, can_z1 + 0.06, C_IRON)
+    seam_z = can_z0
+    while seam_z <= can_z1 + 0.05:
+        iron.beam((can_x0 + 0.08, can_y_track + 0.16, seam_z), (can_x1 - 0.02, can_y_rear + 0.16, seam_z), 0.045, 0.045, C_IRON)
+        seam_z += 3.2
     # Crisp dark timber fascia along track edge & canopy ends
-    timber.box(can_x0 - 0.04, can_x0 + 0.06, can_y_track - 0.06, can_y_track + 0.22, can_z0, can_z1, C_FASCIA, bottom=True)
-    timber.box(can_x0, can_x1, can_y_rear, can_y_track + 0.18, can_z0 - 0.06, can_z0 + 0.06, C_FASCIA, bottom=True)
-    timber.box(can_x0, can_x1, can_y_rear, can_y_track + 0.18, can_z1 - 0.06, can_z1 + 0.06, C_FASCIA, bottom=True)
+    timber.box(can_x0 - 0.04, can_x0 + 0.06, can_y_track - 0.06, can_y_track + 0.16, can_z0, can_z1, C_FASCIA, bottom=True)
+    timber.box(can_x0, can_x1, can_y_rear, can_y_track + 0.16, can_z0 - 0.06, can_z0 + 0.06, C_FASCIA, bottom=True)
+    timber.box(can_x0, can_x1, can_y_rear, can_y_track + 0.16, can_z1 - 0.06, can_z1 + 0.06, C_FASCIA, bottom=True)
     # Rear wooden gutter along canopy back edge
     timber.box(can_x1 - 0.02, can_x1 + 0.14, can_y_rear - 0.14, can_y_rear + 0.02, can_z0, can_z1, C_GUTTER, bottom=True)
 
@@ -1141,9 +1200,12 @@ def build_station(tex_dir: str) -> bpy.types.Object:
         timber.box(5.24, 5.46, PLATFORM_TOP_Y + 0.22, can_y_rear + 0.02, pz - 0.11, pz + 0.11, C_TAR_BATTEN)
         # Angled timber knee braces supporting cantilever toward Track 1
         timber.beam((5.28, can_y_rear - 0.88, pz), (3.85, can_y_track - 0.20, pz), 0.09, 0.12, C_RAFTER)
-        # Downspout on select posts
-        if pz in (-28.8, -16.0, 22.4):
-            iron.cylinder_y(5.58, pz + 0.14, PLATFORM_TOP_Y, can_y_rear - 0.08, 0.04, 0.04, 6, C_IRON)
+        # Clean bracketed downspout tucked flush against back face of select north posts (removed from foreground pz=22.4!)
+        if pz in (-28.8, -16.0):
+            iron.cylinder_y(5.50, pz, PLATFORM_TOP_Y, can_y_rear - 0.22, 0.036, 0.036, 6, C_IRON)
+            iron.beam((5.50, can_y_rear - 0.22, pz), (can_x1 + 0.06, can_y_rear - 0.10, pz), 0.06, 0.06, C_IRON)
+            for by_strap in (1.55, 2.45):
+                iron.box(5.44, 5.56, by_strap - 0.02, by_strap + 0.02, pz - 0.06, pz + 0.06, C_IRON)
 
     # Warm linear under-canopy LED strips (subtle Nordic architectural lighting)
     for lz_a, lz_b in ((-33.0, -29.6), (-20.4, -17.0), (-8.2, -4.4), (1.0, 5.4), (17.2, 21.2), (23.6, 26.8)):
@@ -1256,13 +1318,15 @@ def build_station(tex_dir: str) -> bpy.types.Object:
             furniture.box(xc - 0.26, xc + 0.26, y0, y0 + 0.44, lz - 0.04, lz + 0.04, C_IRON, bottom=True)
             back_x = xc + 0.22 if facing_track else xc - 0.22
             furniture.box(back_x - 0.035, back_x + 0.035, y0 + 0.44, y0 + 0.88, lz - 0.035, lz + 0.035, C_IRON)
-        # Warm oak seat slats
-        for sx in (-0.16, 0.0, 0.16):
-            furniture.box(xc + sx - 0.065, xc + sx + 0.065, y0 + 0.44, y0 + 0.50, z0, z1, C_BENCH_WOOD, bottom=True)
+        # Toned weathered Nordic oak seat slats with subtle per-slat tonal & grain breakup
+        for si_s, sx in enumerate((-0.16, 0.0, 0.16)):
+            slat_col = C_BENCH_WOOD if si_s != 1 else C_BENCH_WOOD_ALT
+            furniture.box(xc + sx - 0.065, xc + sx + 0.065, y0 + 0.44, y0 + 0.50, z0, z1, slat_col, bottom=True)
         # Slatted oak backrest
         bx = xc + 0.19 if facing_track else xc - 0.19
-        for sy in (0.64, 0.80):
-            furniture.box(bx - 0.03, bx + 0.03, y0 + sy - 0.055, y0 + sy + 0.055, z0, z1, C_BENCH_WOOD)
+        for si_b, sy in enumerate((0.64, 0.80)):
+            back_col = C_BENCH_WOOD_ALT if si_b == 0 else C_BENCH_WOOD
+            furniture.box(bx - 0.03, bx + 0.03, y0 + sy - 0.055, y0 + sy + 0.055, z0, z1, back_col)
 
     def add_recycling_station(xc: float, zc: float):
         """Twin segregated Nordic trash & recycling bin unit strictly seated at PLATFORM_TOP_Y."""

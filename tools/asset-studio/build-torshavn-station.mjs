@@ -80,37 +80,48 @@ function sampleSurface(kind, u, v, size) {
       return [base, base * 0.97, base * 0.93, rough, 0.0, h]
     }
     case 'living_turf': {
-      // Lush mossy olive-emerald Faroese living turf / grass blades with organic clumps & peat micro-shadow
-      const bladeA = fbm(u, v, 44, 16)
-      const bladeB = fbm(u + 0.37, v + 0.19, 20, 48)
-      const clump = fbm(u * 1.1 + 0.13, v * 1.1 + 0.27, 9)
-      const moss = smooth(clamp(clouds * 1.1 + patch * 0.45 - 0.18))
-      const blades = clamp(bladeA * 0.52 + bladeB * 0.48)
-      const dryTip = smooth(clamp(clump * 1.4 + blades * 0.45 - 0.92))
-      const r = clamp(0.68 + 0.22 * blades + 0.16 * dryTip - 0.14 * moss + 0.08 * grit)
-      const g = clamp(0.78 + 0.20 * blades + 0.06 * dryTip + 0.04 * moss + 0.06 * grit)
-      const b = clamp(0.56 + 0.14 * blades - 0.10 * moss + 0.05 * grit)
-      const rough = clamp(0.88 + 0.09 * (1 - blades) + 0.03 * grit)
-      const h = 1.15 * blades + 0.55 * clump + 0.28 * grit
+      // Rich Faroese living sod: dense wind-swept grass filaments, damp dark moss/peat hollows & dry straw thatch
+      const fineA = fbm(u, v, 56, 18)
+      const fineB = fbm(u + 0.31, v + 0.47, 22, 64)
+      const fineC = fbm(u + 0.67, v + 0.13, 38, 38)
+      const clump = fbm(u * 1.0 + 0.19, v * 1.0 + 0.27, 8)
+      const tuft = fbm(u * 1.0 + 0.53, v * 1.0 + 0.71, 16)
+      const blades = clamp(fineA * 0.42 + fineB * 0.38 + fineC * 0.20)
+      const dampMoss = smooth(clamp((1 - clump) * 1.15 + (1 - patch) * 0.45 - 0.52))
+      const dryThatch = smooth(clamp(clump * 1.25 + tuft * 0.65 + blades * 0.35 - 1.28))
+      const peatHollow = smooth(clamp(1.0 - blades * 1.65 - tuft * 0.45))
+      // Rich non-flat albedo: dark mossy peat pockets, textured olive blades, warm golden-straw dry tips
+      const r = clamp(0.56 + 0.26 * blades + 0.34 * dryThatch - 0.22 * dampMoss - 0.26 * peatHollow + 0.08 * grit)
+      const g = clamp(0.68 + 0.24 * blades + 0.16 * dryThatch - 0.14 * dampMoss - 0.28 * peatHollow + 0.06 * grit)
+      const b = clamp(0.42 + 0.14 * blades + 0.04 * dryThatch - 0.16 * dampMoss - 0.20 * peatHollow + 0.05 * grit)
+      const rough = clamp(0.82 + 0.14 * dryThatch - 0.12 * dampMoss + 0.08 * (1 - blades) + 0.04 * grit)
+      const h = 1.45 * blades + 0.75 * tuft + 0.48 * clump - 0.65 * peatHollow + 0.30 * grit
       return [r, g, b, rough, 0.0, h]
     }
     case 'basalt_stone': {
-      // Coursed dark Faroese volcanic basalt & fieldstone blocks with deep mortar joints
-      const rows = 5
+      // Coursed dark Faroese volcanic basalt & fieldstone blocks with strong per-block tonal breakup & damp weathering
+      const rows = 6
       const ry = v * rows
       const rowIdx = Math.floor(ry)
-      const stagger = (rowIdx % 2) * 0.5 + 0.15 * hashNoise(rowIdx / rows, 0.5, rows, 2)
-      const cols = 3
+      const stagger = (rowIdx % 2) * 0.48 + 0.18 * hashNoise(rowIdx / rows, 0.5, rows, 2)
+      const cols = 4
       const cx = u * cols + stagger
-      const stoneVar = hashNoise(Math.floor(cx) / cols, rowIdx / rows, cols, rows)
-      const hJoint = clamp(1 - edge(ry) * 22)
-      const vJoint = clamp(1 - edge(cx) * 26)
+      const colIdx = Math.floor(cx)
+      const blockVar = hashNoise(colIdx / cols, rowIdx / rows, cols, rows)
+      const blockWarm = hashNoise((colIdx + 3) / cols, (rowIdx + 5) / rows, cols, rows)
+      const hJoint = clamp(1 - edge(ry) * 24)
+      const vJoint = clamp(1 - edge(cx) * 28)
       const mortar = Math.max(hJoint, vJoint)
-      const chip = fbm(u, v, 16)
-      const val = clamp((0.80 + 0.20 * stoneVar + 0.12 * chip + 0.08 * grit) * (1 - 0.42 * mortar))
-      const rough = clamp(0.76 + 0.16 * mortar + 0.10 * (1 - chip) + 0.05 * grit)
-      const h = (0.75 + 0.35 * chip + 0.18 * grit) * (1 - mortar) - 0.75 * mortar
-      return [val, val * 1.01, val * 1.03, rough, 0.0, h]
+      const chip = fbm(u, v, 18)
+      const stain = smooth(clamp(fbm(u, v, 6, 3) * 1.15 - 0.45))
+      const lichen = smooth(clamp(fbm(u + 0.41, v + 0.23, 28) * 1.45 - 1.05))
+      const tone = 0.68 + 0.34 * blockVar + 0.14 * chip - 0.16 * stain + 0.09 * grit
+      const r = clamp((tone + 0.05 * (blockWarm - 0.5) + 0.06 * lichen) * (1 - 0.46 * mortar))
+      const g = clamp((tone + 0.03 * (blockWarm - 0.5) + 0.10 * lichen) * (1 - 0.46 * mortar))
+      const b = clamp((tone - 0.03 * (blockWarm - 0.5) + 0.04 * lichen) * (1 - 0.44 * mortar))
+      const rough = clamp(0.74 + 0.18 * mortar + 0.10 * (1 - chip) - 0.14 * stain + 0.05 * grit)
+      const h = (0.85 + 0.42 * chip + 0.20 * grit) * (1 - mortar) - 0.85 * mortar
+      return [r, g, b, rough, 0.0, h]
     }
     case 'basalt_paving': {
       // Cut Nordic basalt platform flagstones with damp North Atlantic patches
@@ -130,8 +141,8 @@ function sampleSurface(kind, u, v, size) {
 async function generatePbrTextures(dir) {
   const specs = [
     { kind: 'tarred_timber', size: 256, qCol: 76, qMr: 66, qNrm: 78 },
-    { kind: 'living_turf', size: 256, qCol: 78, qMr: 66, qNrm: 80 },
-    { kind: 'basalt_stone', size: 256, qCol: 76, qMr: 66, qNrm: 78 },
+    { kind: 'living_turf', size: 384, qCol: 80, qMr: 68, qNrm: 82 },
+    { kind: 'basalt_stone', size: 384, qCol: 78, qMr: 68, qNrm: 80 },
     { kind: 'basalt_paving', size: 256, qCol: 74, qMr: 66, qNrm: 76 },
   ]
   const webpBuffers = new Map()
