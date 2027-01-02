@@ -14,7 +14,7 @@
       ],
       "elevationM": 546.5,
       "osm": "node/3728572187",
-      "status": "provisional closed upstream handoff"
+      "status": "shared Emeril main junction"
     },
     "to": {
       "latLon": [
@@ -55,7 +55,7 @@
       10000,
       156197
     ],
-    "easeOutM": 10000
+    "easeOutM": 55000
   },
   "secondTrack": [
     [
@@ -81,8 +81,8 @@
         "names": [
           "Menihek Lakes"
         ],
-        "levelM": 472,
-        "overStopM": -74.5,
+        "levelM": 484.5,
+        "overStopM": -62,
         "fromM": 115000,
         "toM": 165997
       }
@@ -148,6 +148,7 @@
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
+    "polygonOpenings": [113535],
     "trimLevelBridges": true,
     "trackSpacingM": 4.2
   },

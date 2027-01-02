@@ -51,6 +51,11 @@ def main(source, target):
     samples = np.array(data["samples"])
     x, h = samples[:, 0], samples[:, 5]
     grade = cfg["trace"]["maxGrade"] / 1000
+    # The northern Terrarium tile steps down to 472 m inside a continuous
+    # 484.5 m GLO-30 water plateau. Keep a 3 m estimated embankment and
+    # carry the grade limit smoothly back into the southern approach.
+    lake = cfg["scape"]["lakes"][0]
+    h = np.maximum(h, lake["levelM"] + 3 - grade * np.maximum(lake["fromM"] - x, 0))
     for distance, level in ((x, cfg["anchors"]["from"]["elevationM"]),
                             (d[-1]-x, cfg["anchors"]["to"]["elevationM"])):
         reach = np.maximum(0, distance-400) * grade

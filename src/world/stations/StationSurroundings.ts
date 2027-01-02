@@ -217,7 +217,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -1398,7 +1398,13 @@ export class StationSurroundingsSystem {
     const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
-    const bankGrade = kit.id === 'new-haven-union' ? (x: number, z: number) => {
+    // The dam separates two water levels by 18.5 m. Carry each shore up
+    // to the local ground, including the high tailrace banks below the crest.
+    const bankGrade = kit.id === 'menihek' ? (x: number, z: number) => {
+      if (Math.hypot(x, z) > 3000) return undefined
+      const { height } = this.surface.evaluateWorldSurface(kit.anchor.x + x, kit.anchor.z + z)
+      return height == null ? undefined : height - kit.anchor.y
+    } : kit.id === 'new-haven-union' ? (x: number, z: number) => {
       const radius = Math.hypot(x, z)
       if (Math.abs(radius - 1557) > 180 && Math.abs(radius - 2310) > 180) return undefined
       const surface = this.surface.evaluateWorldSurface(kit.anchor.x + x, kit.anchor.z + z)

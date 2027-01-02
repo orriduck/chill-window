@@ -14,6 +14,6 @@ it('preserves the northern Menihek crossing when a southern window is rebaked', 
     starts: JSON.parse(/  starts: (\[[^\n]*\]),/.exec(merged)![1]) as [number, number][]
   }
   const crossings = decodeCrossings(data, m => m, true)
-  expect(crossings).toHaveLength(3)
+  expect(crossings).toHaveLength(4)
   expect(Math.abs(crossings[2].points[crossings[2].mid].past - 97_517)).toBeLessThan(1)
 })

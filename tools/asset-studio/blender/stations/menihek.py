@@ -37,8 +37,18 @@ def build(out):
         for z in (centre-3.6, centre+3.6):
             box(steel,-6.55,-2.21,1.3,1.4,z-.055,z+.055)
             box(steel,-6.55,-2.21,3.52,3.62,z-.055,z+.055)
-            box(glass,-6.45,-2.31,1.42,3.5,z-.022,z+.022)
-        box(glass,-6.54,-6.50,1.42,3.5,centre-3.55,centre+3.55)
+            # Wind panels with a dark kick plate and open sightline over
+            # the top. Place the name board above the eye-level glazing.
+            box(iron,-6.45,-2.31,1.4,1.68,z-.04,z+.04)
+            for x in (-5.76,-4.38,-3.0):
+                box(glass,x-.64,x+.64,1.68,2.53,z-.022,z+.022)
+                box(steel,x-.69,x+.69,2.53,2.6,z-.04,z+.04)
+                box(iron,x-.69,x-.64,1.68,2.6,z-.045,z+.045)
+        box(iron,-6.54,-6.50,1.42,1.68,centre-3.55,centre+3.55)
+        for offset in (-2.64,-.88,.88,2.64):
+            box(glass,-6.54,-6.50,1.68,2.53,centre+offset-.84,centre+offset+.84)
+            box(steel,-6.58,-6.46,1.68,3.52,centre+offset-.88,centre+offset-.84)
+        box(steel,-6.58,-6.46,2.53,2.61,centre-3.55,centre+3.55)
         box(steel,-6.59,-6.45,1.3,1.4,centre-3.6,centre+3.6)
         for z in (centre-3.8,centre+3.8):
             beam(roof,(-6.9,3.81,z),(-4.38,4.25,z),.16,.2,True)

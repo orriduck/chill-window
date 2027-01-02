@@ -72,7 +72,7 @@ describe('the download of the next leg', () => {
     motion.resumeAtDistance(motion.s)
     const planned: string[] = [], run: string[] = [], cameFrom: string[] = []
     let at = ''
-    for (let i = 0; i < 80_000 && run.length < 36; i++) {
+    for (let i = 0; i < 80_000 && run.length < 38; i++) {
       const next = motion.getNextStation().stationId
       if (next !== at) {
         if (at) {
@@ -85,7 +85,7 @@ describe('the download of the next leg', () => {
       advanceMotionInBackground(motion, 5)
     }
     expect(run).toEqual([
-      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me',
+      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'la-malbaie', 'tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway', 'emeril-junction', 'menihek', 'emeril-junction', 'oreway', 'sept-iles', 'port-cartier', 'baie-comeau', 'tadoussac', 'la-malbaie', 'quebec-city', 'saint-georges-qc', 'jackman-me',
       'waterville-me', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'
     ])
     expect(planned.slice(0, run.length)).toEqual(run)

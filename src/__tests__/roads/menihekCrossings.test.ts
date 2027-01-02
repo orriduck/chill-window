@@ -5,6 +5,13 @@ import { decodeCrossings } from '../../world/crossings'
 import { decodeRoads } from '../../world/stations/legRoads'
 
 describe('Menihek wilderness crossings', () => {
+  it('opens the lake inlet below the second railway bridge', () => {
+    const channels = decodeCrossings(CROSSINGS, m => m, true).filter(c => c.kind === 'water')
+    expect(channels).toHaveLength(2)
+    const inlet = channels[1]
+    expect(Math.abs(inlet.points[inlet.mid].past - 113_535)).toBeLessThan(5)
+  })
+
   it('keeps the northern access road at its mapped chainage after a 70 km gap', () => {
     const crossings = decodeCrossings(CROSSINGS, m => m, true)
     const river = crossings.find(c => c.kind === 'water')!
