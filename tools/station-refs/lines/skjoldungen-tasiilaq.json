@@ -3,10 +3,18 @@
   "to": "tasiilaq",
   "legM": 398724,
   "epsg": 32624,
-  "heightDatum": "AWS Terrain Tiles (Terrarium z10 corridor, z12 station anchors), estimated rail grades; not a surveyed rail datum",
+  "heightDatum": "AWS Terrain Tiles (Terrarium z10 corridor, z12 station anchors), orthometric MSL derived by subtracting local ArcticDEM fjord sea level (+40.5 m at Skjoldungen to +50.8 m at Tasiilaq); not a surveyed rail datum",
   "railCredit": "Proposed coastal alignment; coastline/fjords/glaciers \u00a9 OpenStreetMap contributors, Geofabrik Greenland 2027-01-01 (ODbL 1.0)",
   "openSide": 1,
   "leadM": 0,
+  "geoidOffsetM": {
+    "skjoldungen": 40.5,
+    "tasiilaq": 50.77,
+    "linearFit": {
+      "interceptM": -232.748,
+      "slopePerDegLat": 4.321
+    }
+  },
   "anchors": {
     "from": {
       "latLon": [
@@ -15,6 +23,8 @@
       ],
       "padElevationM": 60.1,
       "elevationM": 70.1,
+      "padElevMslM": 19.6,
+      "railElevMslM": 29.6,
       "travelBearingDeg": 45.0,
       "status": "verified dry-land Saqqisikuik south coastal terrace (177 m inland, ice-free, 97 m clear of mapped ruins)"
     },
@@ -24,16 +34,32 @@
         -37.64
       ],
       "tableElevationM": 18.0,
-      "demElevationM": 108.4,
+      "demElevationM": 127.2,
+      "padElevMslM": 76.4,
+      "railElevationM": 137.2,
+      "railElevMslM": 86.4,
       "roadConnection": {
         "wayId": "way/879479954",
         "street": "Ujuaap Aqq.",
         "latLon": [
           65.6134687,
           -37.6333927
-        ]
+        ],
+        "demZ12M": 77.5,
+        "elevMslM": 26.7,
+        "forecourtLatLon": [
+          65.6135,
+          -37.6336
+        ],
+        "forecourtDemZ12M": 79.1,
+        "forecourtElevMslM": 28.3,
+        "directDistanceM": 490.7,
+        "elevationDropM": 49.7,
+        "directGradePct": 10.1,
+        "recommendedCurvedRampM": 629,
+        "maxWinterGradePct": 7.9
       },
-      "status": "preserved existing main tasiilaq anchor"
+      "status": "preserved existing main tasiilaq anchor (elevM 18 harbor approximation retained in GlobalRailNetwork.ts)"
     }
   },
   "profile": {
@@ -68,7 +94,7 @@
           "Denmark Strait / SE Greenland fjords"
         ],
         "levelM": 0.0,
-        "overStopM": -70.1,
+        "overStopM": -29.6,
         "fromM": 200,
         "toM": 398724
       }

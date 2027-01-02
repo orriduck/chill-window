@@ -18,6 +18,20 @@ export interface GreenlandRoadLink {
   readonly note: string
 }
 
+export interface GreenlandApproachRamp {
+  readonly directDistanceM: number
+  readonly elevationDropM: number
+  readonly directGradePct: number
+  readonly curvedRampLengthM: number
+  readonly maxWinterGradePct: number
+  readonly forecourtLat: number
+  readonly forecourtLon: number
+  readonly forecourtDemZ12M: number
+  readonly forecourtElevMslM: number
+  readonly targetDemZ12M: number
+  readonly targetElevMslM: number
+}
+
 export interface GreenlandStationConfig {
   readonly id: string
   readonly name: string
@@ -25,6 +39,9 @@ export interface GreenlandStationConfig {
   readonly lon: number
   readonly padElevM: number
   readonly railElevM: number
+  readonly padElevMslM: number
+  readonly railElevMslM: number
+  readonly geoidOffsetM: number
   readonly tableElevM: number
   readonly travelBearingDeg: number
   readonly ianaTimeZone: 'America/Nuuk'
@@ -36,6 +53,7 @@ export interface GreenlandStationConfig {
   readonly treeDensity: 0
   readonly broadleafTreesAllowed: false
   readonly roadLink: GreenlandRoadLink
+  readonly approachRamp?: GreenlandApproachRamp
   readonly dryLandVerified: true
   readonly coastSetbackM: number
 }
@@ -44,6 +62,11 @@ export interface GreenlandStationConfig {
  * Locked East Greenland anchors for `skjoldungen-halt -> tasiilaq` (Item 207, Issue #611).
  * `skjoldungen-halt` is shifted from the offshore Issue #611 coordinate (63.2333, -41.4833,
  * 567 m into fjord water) onto the verified dry-land Saqqisikuik south coastal terrace.
+ *
+ * `padElevM` / `railElevM` retain AWS Terrarium z12 ellipsoidal values for anchor parity
+ * with `prins-christian-sund-skjoldungen`; `padElevMslM` / `railElevMslM` subtract the
+ * fitted ArcticDEM fjord sea-level geoid offset (`+40.5 m` at Skjoldungen, `+50.8 m` at
+ * Tasiilaq) so `profile.ts` and `scape.ts` agree on exact orthometric sea level (`0.0 m`).
  */
 export const GREENLAND_EAST_STATIONS: Readonly<Record<'skjoldungen-halt' | 'tasiilaq', GreenlandStationConfig>> = {
   'skjoldungen-halt': {
@@ -53,6 +76,9 @@ export const GREENLAND_EAST_STATIONS: Readonly<Record<'skjoldungen-halt' | 'tasi
     lon: -41.4,
     padElevM: 60.1,
     railElevM: 70.1,
+    padElevMslM: 19.6,
+    railElevMslM: 29.6,
+    geoidOffsetM: 40.5,
     tableElevM: 70,
     travelBearingDeg: 45.0,
     ianaTimeZone: 'America/Nuuk',
@@ -81,7 +107,10 @@ export const GREENLAND_EAST_STATIONS: Readonly<Record<'skjoldungen-halt' | 'tasi
     lon: -37.64,
     padElevM: 127.2,
     railElevM: 137.2,
-    tableElevM: 18, // preserved existing main GlobalRailNetwork elevM
+    padElevMslM: 76.4,
+    railElevMslM: 86.4,
+    geoidOffsetM: 50.8,
+    tableElevM: 18, // preserved existing main GlobalRailNetwork elevM (harbor-level approximation)
     travelBearingDeg: 82.7,
     ianaTimeZone: 'America/Nuuk',
     tzOffsetHours: -2,
@@ -99,7 +128,20 @@ export const GREENLAND_EAST_STATIONS: Readonly<Record<'skjoldungen-halt' | 'tasi
       targetKind: 'town_street',
       lat: 65.6134687,
       lon: -37.6333927,
-      note: 'Paved asphalt secondary town street beside Kong Oscar Havn; 490.9 m NE of preserved route anchor (65.61, -37.64).'
+      note: 'Paved asphalt secondary town street beside Kong Oscar Havn; 490.7 m NE of preserved route anchor (65.61, -37.64).'
+    },
+    approachRamp: {
+      directDistanceM: 490.7,
+      elevationDropM: 49.7,
+      directGradePct: 10.1,
+      curvedRampLengthM: 629,
+      maxWinterGradePct: 7.9,
+      forecourtLat: 65.6135,
+      forecourtLon: -37.6336,
+      forecourtDemZ12M: 79.1,
+      forecourtElevMslM: 28.3,
+      targetDemZ12M: 77.5,
+      targetElevMslM: 26.7
     }
   }
 }

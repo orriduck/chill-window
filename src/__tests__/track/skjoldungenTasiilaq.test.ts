@@ -67,6 +67,10 @@ describe('Skjoldungen -> Tasiilaq East Greenland corridor', () => {
     expect(ta.roadLink.osmWayId).toBe('way/879479954')
     expect(ta.roadLink.streetName).toBe('Ujuaap Aqq.')
     expect(ta.roadLink.targetKind).toBe('town_street')
+    expect(ta.railElevM).toBeCloseTo(137.2, 1)
+    expect(ta.padElevMslM).toBeCloseTo(76.4, 1)
+    expect(ta.railElevMslM).toBeCloseTo(86.4, 1)
+    expect(ta.approachRamp?.maxWinterGradePct).toBeLessThanOrEqual(8.0)
 
     // Verify greenland_clapboard Nordic clapboard hues exist (red/ochre/cobalt/teal/white)
     expect(TOWN_LOOKS.greenland_clapboard.walls.length).toBeGreaterThanOrEqual(6)
@@ -74,7 +78,7 @@ describe('Skjoldungen -> Tasiilaq East Greenland corridor', () => {
     expect(GREENLAND_CLAPBOARD_HEX).toHaveLength(6)
   })
 
-  it('ships lazy-loaded measured line data with <= 18‰ peak grade and zero forest cover', async () => {
+  it('ships lazy-loaded measured line data with <= 18‰ peak grade, smooth vertical curves, non-overlapping structures, and zero forest cover', async () => {
     const line = MEASURED_LINES.find((l) => l.id === 'skjoldungen-tasiilaq')
     expect(line).toBeDefined()
     expect(line!.from).toBe('skjoldungen-halt')
@@ -89,13 +93,33 @@ describe('Skjoldungen -> Tasiilaq East Greenland corridor', () => {
     const profile = await line!.loadProfile!()
     expect(profile.cm.length).toBeGreaterThan(3500)
     let peakPm = 0
+    let maxD2Cm = 0
     for (let i = 1; i < profile.cm.length; i++) {
       const pm = Math.abs(profile.cm[i] - profile.cm[i - 1]) / 100 / 100 * 1000
       if (pm > peakPm) peakPm = pm
+      if (i >= 2) {
+        const d2 = Math.abs(profile.cm[i] - 2 * profile.cm[i - 1] + profile.cm[i - 2])
+        if (d2 > maxD2Cm) maxD2Cm = d2
+      }
     }
-    expect(peakPm).toBeLessThanOrEqual(18.05)
+    expect(peakPm).toBeLessThanOrEqual(18.0)
+    expect(maxD2Cm).toBeLessThanOrEqual(20)
+    // Level departure and arrival platform pads
+    expect(profile.cm.slice(0, 5).every((v) => v === 0)).toBe(true)
+    const endCm = profile.cm.at(-1)!
+    expect(profile.cm.slice(-7).every((v) => v === endCm)).toBe(true)
+    // Matches Tasiilaq elevated PolarStation pad relative to Skjoldungen MSL datum (+56.83 m)
+    expect(endCm).toBeCloseTo(5683, -1)
+
+    // Zero overlaps between tunnels and bridges/viaducts
+    for (const [ta, tb] of profile.tunnels) {
+      for (const [ba, bb] of profile.bridges) {
+        expect(Math.max(ta, ba) < Math.min(tb, bb)).toBe(false)
+      }
+    }
 
     const scape = await line!.loadScape!()
+    expect(scape.lakes[0][2]).toBeCloseTo(-29.6, 1)
     const cover = Uint8Array.from(atob(scape.cover), (c) => c.charCodeAt(0))
     const hasForest = cover.some((b) => (b & 7) > 0)
     const hasWater = cover.some((b) => (b & 32) !== 0)
@@ -104,6 +128,8 @@ describe('Skjoldungen -> Tasiilaq East Greenland corridor', () => {
 
     const cfg = JSON.parse(readFileSync('tools/station-refs/lines/skjoldungen-tasiilaq.json', 'utf8'))
     expect(cfg.anchors.from.latLon).toEqual([63.22, -41.4])
+    expect(cfg.anchors.to.railElevationM).toBe(137.2)
     expect(cfg.anchors.to.roadConnection.wayId).toBe('way/879479954')
+    expect(cfg.scape.lakes[0].overStopM).toBeCloseTo(-29.6, 1)
   })
 })

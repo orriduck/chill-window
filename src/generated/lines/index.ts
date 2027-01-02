@@ -618,7 +618,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadBends: () => import('./skjoldungen-tasiilaq/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 398724, fitM: [10000,388724], easeOutM: 0 },
     scapeToM: 398800,
-    loadScape: () => import('./skjoldungen-tasiilaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,398724,-70.1]] })),
+    loadScape: () => import('./skjoldungen-tasiilaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,398600,-29.6]] })),
     loadCrossings: () => import('./skjoldungen-tasiilaq/crossings').then((m) => m.CROSSINGS),
     towns: () => import('./skjoldungen-tasiilaq/towns').then((m) => m.TOWNS),
     looks: [[0,"greenland_clapboard"]],
