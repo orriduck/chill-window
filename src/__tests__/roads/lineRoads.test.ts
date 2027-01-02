@@ -26,6 +26,9 @@ import { decodeTowns, resolveHouseStreetOverlaps, type TownHouse } from '../../w
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
+// Forest, mountain and northern lines have few streets and crossings. These are the counts in their OpenStreetMap extracts.
+const FEW_PUBLIC_ROADS: Record<string, number> = { 'jackman-me-saint-georges-qc': 350, 'la-malbaie-tadoussac': 221, 'sept-iles-oreway': 58, 'oreway-emeril-junction': 0, 'emeril-junction-menihek': 1, 'menihek-schefferville': 8, 'pangnirtung-qikiqtarjuaq': 1 }
+const FEW_CROSSINGS: Record<string, number> = { 'jackman-me-saint-georges-qc': 20, 'la-malbaie-tadoussac': 26, 'port-cartier-sept-iles': 14, 'sept-iles-oreway': 14, 'oreway-emeril-junction': 4, 'emeril-junction-menihek': 4, 'menihek-schefferville': 4 }
 
 describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the open line $id', (line) => {
   it('keeps off the tracks, except over a tunnel and at a crossing', async () => {
@@ -36,13 +39,8 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     const data = raw.registration ? { ...raw, registration: undefined } : raw
     const { roads } = decodeRoads(data), { tunnels, bridges } = line.profile!
     // Check the public street network; pruning yard service spurs must not satisfy this guard.
-    // `jackman-me-saint-georges-qc` crosses the 12 km Boundary Mountains Tunnel and Maine–Québec forest (379 OSM public roads).
-    const minPublicRoads = line.id === 'jackman-me-saint-georges-qc' ? 350 : 600
-    // The proposed Saguenay line runs mostly under forest and water. Pin
-    // its public network to the Québec extract, excluding service roads.
     const publicRoads = roads.filter((road) => road.cls < 9)
-    if (line.id === 'la-malbaie-tadoussac') expect(publicRoads.length).toBeGreaterThanOrEqual(221)
-    else if (line.id === 'baie-comeau-port-cartier' || line.id === 'port-cartier-sept-iles') {
+    if (line.id === 'baie-comeau-port-cartier' || line.id === 'port-cartier-sept-iles') {
       // The bay crossing leaves town immediately. The forest reach has 40 public
       // street runs outside the station kits and separately modelled crossings.
       // Check coverage too, so splitting a road cannot hide a lost stretch.
@@ -57,14 +55,16 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
       const septIles = line.id === 'port-cartier-sept-iles'
       expect(publicRoads.length).toBeGreaterThanOrEqual(septIles ? 76 : 40)
       expect(lengthM).toBeGreaterThan(septIles ? 37_000 : 20_500)
-    } else expect(publicRoads.length).toBeGreaterThan(minPublicRoads)
+    } else expect(publicRoads.length).toBeGreaterThanOrEqual(FEW_PUBLIC_ROADS[line.id] ?? 601)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
     for (const road of roads) road.points.forEach(([past, side], i) => {
       const before = road.points[i - 1]
       const near = Math.abs(side) - road.halfM < (side > 0 ? 10 : 6) || (before && before[1] * side < 0)
       // A line without the list was baked when a street under a bridge of the line still crossed the bed.
-      const crossing = data.levelM ? data.levelM.some((m) => Math.abs(past - m) < PASSAGE_M) : inside(bridges, past, PASSAGE_M)
+      // `viaductRoads` puts a street through an opening of a rail viaduct.
+      const throughViaduct = data.direct?.some((d) => d[2] === road.points[0][0] && d[3] === road.points[0][1]) && inside(bridges, past, PASSAGE_M)
+      const crossing = throughViaduct || (data.levelM ? data.levelM.some((m) => Math.abs(past - m) < PASSAGE_M) : inside(bridges, past, PASSAGE_M))
       if (near && !inside(tunnels, past, PORTAL_M) && !crossing) faults.push(`${Math.round(past)} m, ${side} m to the side`)
     })
     expect(faults.slice(0, 5)).toEqual([])
@@ -442,9 +442,7 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
   const place = { world: (past: number, lat: number) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M, ground: land, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity }
 
   it('leaves room for the trains and for the traffic below them', () => {
-    // `jackman-me-saint-georges-qc` crosses the 12 km Boundary Mountains Tunnel and Maine–Québec forest (23 OSM crossings).
-    const minimum = line.id === 'port-cartier-sept-iles' ? 14 : line.id === 'la-malbaie-tadoussac' ? 26 : line.id === 'jackman-me-saint-georges-qc' ? 20 : 45
-    expect(list.length).toBeGreaterThanOrEqual(minimum)
+    expect(list.length).toBeGreaterThanOrEqual(FEW_CROSSINGS[line.id] ?? 45)
     const faults: string[] = []
     const clear = (at: string, from: number, to: number, build: (acc: Built) => void) => faults.push(...inTrain(from - 60, to + 60, build).slice(0, 1).map((hit) => `${at} stands in the way of a train: ${hit}`))
     for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, m.past, m.past, (acc) => buildMouth(acc, m, place))

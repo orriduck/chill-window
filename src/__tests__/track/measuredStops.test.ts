@@ -8,6 +8,9 @@ import { evaluateElevation, evaluateSurveyLift } from '../../world/WorldSpline'
 // @ts-expect-error plain JS tool
 import { STOPS_INDEX, stopsIndex } from '../../../tools/station-refs/lib/stops.mjs'
 
+// The lines at Oreway are drawn with `maxGrade` 18 per mille.
+const STEEPEST: Record<string, number> = { oreway: 0.018 }
+
 describe('stops with a rail height on both sides', () => {
   beforeAll(loadScapes)
   it('have an index that matches their settings', () => {
@@ -25,7 +28,7 @@ describe('stops with a rail height on both sides', () => {
     for (let s = stop + m.fromM - m.easeM[0] - 500; s < stop + end + m.easeM[1] + 500; s += 50) {
       const y = evaluateElevation(s)
       low = Math.min(low, y)
-      expect(Math.abs(evaluateElevation(s + 50) - y) / 50).toBeLessThan(0.0125)
+      expect(Math.abs(evaluateElevation(s + 50) - y) / 50).toBeLessThan(STEEPEST[id] ?? 0.0125)
     }
     expect(low).toBeGreaterThan(12)
   })

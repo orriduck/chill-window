@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { REAL_TRACK_LINE_DELTAS } from '../../generated/realTrackLines'
-import { decodeRealTrackBin, setRealTrackLine } from '../../world/realTrack'
+import { decodeRealTrackBin, hasRealTrackLine, setRealTrackLine } from '../../world/realTrack'
 
 function undelta(text: string): number[] {
   const out: number[] = []
@@ -27,7 +27,7 @@ if (existsSync(indexPath)) {
 }
 
 for (const [id, l] of Object.entries(REAL_TRACK_LINE_DELTAS)) {
-  if (!existsSync(indexPath)) {
+  if (!hasRealTrackLine(id)) {
     setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
   }
 }
