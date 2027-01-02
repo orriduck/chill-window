@@ -5,7 +5,7 @@ import { tslFbm3Pair, tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
 import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
 import { onStationKitPanoramaEvicted, type StationKitPanorama } from '../../stations/stationKits'
-import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, getLegAtDistance, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import {
   HORIZON_BANDS,
   HORIZON_IMAGE_HEIGHT,
@@ -411,7 +411,7 @@ class ProceduralRing {
     const cover = edge.mul(float(RIDGE_COVER_GAIN).add(coverRidges.mul(RIDGE_TOP_GAIN - RIDGE_COVER_GAIN - 0.01)))
     const nearLine = ridgeNear.mul(relief)
     const farLine = max(ridgeFar.mul(relief), cover)
-    const aa = top.mul(0.012)
+    const aa = max(float(0.5), top.mul(0.012))
     const nearMask = float(1).sub(smoothstep(nearLine.sub(aa), nearLine.add(aa), y))
     const farMask = float(1).sub(smoothstep(farLine.sub(aa), farLine.add(aa), y))
 
@@ -546,7 +546,19 @@ class ProceduralRing {
   update(trainS: number, dt: number, snap = false): void {
     const b = sampleBiomeAt(trainS)
     const hill = b.primary.hillAmplitudeM
-    this.biomeRelief = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M)
+    const loc = getLegAtDistance(trainS)
+    const hudsonOpenSea = loc.leg.fromStationId === 'quaqtaq-portal'
+    let seaSuppress = 1
+    if (hudsonOpenSea) {
+      // Keep open Hudson Strait (between Ungava and Baffin coasts) free of synthetic far mountains
+      // even when passing the low artificial subsea-portal islands mid-strait.
+      const coastSouth = 1 - THREE.MathUtils.smoothstep(loc.localS, 8_000, 14_000)
+      const coastNorth = THREE.MathUtils.smoothstep(loc.localS, loc.leg.lengthM - 18_000, loc.leg.lengthM - 12_000)
+      let maxRidge = 0
+      for (let c = 0; c < RING_SEGMENTS; c++) if (this.target[c] > maxRidge) maxRidge = this.target[c]
+      seaSuppress = Math.max(coastSouth, coastNorth) * THREE.MathUtils.smoothstep(maxRidge, 12, 60)
+    }
+    this.biomeRelief = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M) * seaSuppress
     const target = Math.max(this.biomeRelief, Math.min(RIDGE_CAP_M, fillRelief(this.target)))
     const ease = Math.min(1, dt * PROCEDURAL_RELIEF_EASE_PER_S)
     if (!Number.isFinite(this.relief) || dt <= 0 || snap) this.relief = target

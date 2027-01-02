@@ -1398,10 +1398,12 @@ export class WorldStreamer {
         if (near0 || near1) {
           const p = near0 ? p0 : p1
           const into = near0 ? 1 : -1
-          a = centre(s - localS + p - into * 30)
-          b = centre(s - localS + p + into * 230)
-          halfAlong = 132
-          halfAcross = 14
+          // Span the full above-water dive throat inside the armoured granite mole (p-25..p+1250 m)
+          // so sea level y=0 never slices through the bore between the portal and belowSubsea cutoff.
+          a = centre(s - localS + p - into * 25)
+          b = centre(s - localS + p + into * 1250)
+          halfAlong = 640
+          halfAcross = 9.5
         }
       }
     }

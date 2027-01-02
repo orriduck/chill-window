@@ -1413,7 +1413,10 @@ export class LegTowns {
         place.track2 = runningTrack
       }
       const tidalSpan = (baffin || this.line?.id === 'port-cartier-sept-iles') && c.kind === 'water' && !!c.span
-      this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, tidalSpan, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      const openA = past + cOff0, openB = past + cOff1
+      const joinStart = tidalSpan && this.crossings.some((o) => o !== c && o.kind === 'water' && !!o.span && Math.abs(o.points[o.mid].past + openingOf(o)[1] - openA) < 2.5)
+      const joinEnd = tidalSpan && this.crossings.some((o) => o !== c && o.kind === 'water' && !!o.span && Math.abs(o.points[o.mid].past + openingOf(o)[0] - openB) < 2.5)
+      this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, tidalSpan, joinStart, joinEnd, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     kit?.mount(tile.group)
     for (const m of this.mouths) {

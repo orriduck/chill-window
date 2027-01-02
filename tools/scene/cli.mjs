@@ -61,7 +61,7 @@ if (!command || flag('help')) { console.log(HELP); process.exit(0) }
 if (command === 'draw') { await draw(words.slice(1)); process.exit(0) }
 const COMMANDS = { where, refs, guide, roads, buildings, layers, scan, shot, fps, all }
 if (!COMMANDS[command] || !name) { console.error(HELP); process.exit(1) }
-const scene = await openScene(name), half = number('half', 150), [km, left = 0] = option('at') ? numbers('at') : [Number(option('from', NaN))]
+const scene = await openScene(name), half = number('half', 150), [km, left = 0] = option('at') ? numbers('at') : option('kms') ? [numbers('kms')[0]] : [Number(option('from', NaN))]
 if (!Number.isFinite(km)) throw new Error('Say the place: --at KM[,LEFT]')
 const dir = resolve(option('out', join(ROOT, '.verify/scene', legName(scene.leg), `${km.toFixed(3)}${left ? `_${left}` : ''}`))), sources = [], notes = []
 if (!relative(ROOT, dir).startsWith('..') && !/^\.(verify|cache)(\/|$)/.test(relative(ROOT, dir))) throw new Error('Write the pictures to .verify or outside the repository')
@@ -236,7 +236,8 @@ async function layers() {
 async function scan() {
   const views = String(option('views', 'left,right,chase,ground,high')).split(','), hours = numbers('hours', '13'), step = number('step', 250) / 1_000, last = number('to', km), places = []
   for (const v of views) if (!VIEWS[v]) throw new Error(`No view ${v}. Known: ${Object.keys(VIEWS).join(', ')}`)
-  for (let d = km; d <= last + 1e-9; d += step) for (const hour of hours) places.push({ km: Number(d.toFixed(3)), hour })
+  const kms = option('kms') ? numbers('kms') : (() => { const list = []; for (let d = km; d <= last + 1e-9; d += step) list.push(Number(d.toFixed(3))); return list })()
+  for (const d of kms) for (const hour of hours) places.push({ km: Number(d.toFixed(3)), hour })
   const jobs = Math.min(number('jobs', 2), places.length), first = await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => openGame({ url: first.url, width: viewW, height: viewH }))))], share = Math.ceil(places.length / games.length), cells = []
   try {
     await Promise.all(games.map(async (g, j) => {

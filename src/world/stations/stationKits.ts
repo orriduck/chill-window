@@ -688,13 +688,24 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
       // Preserve real coastal bluffs & rock headlands outside the graded station terrace:
       // 1) Use a natural ~1:1 rock-cut batter slope [9 m -> 38 m] along open approaches so deep cuts
       //    don't form sheer 8 m vertical canyon walls.
-      // 2) Hold the portal crossing row (tunnel >= 0.45, innerMassif ~ 0) behind the +8.2 m concrete
-      //    portal headwall (zero sky window through the deleted portal quad), then rise smoothly up
-      //    to the full GLO-30 mountain crest over the intact inner-massif rows (4..68 m inside bore).
+      // 2) Close the ridge roof cleanly immediately behind the portal headwall (tunnel >= 0.45) so
+      //    the dark rock tunnel cylinder never protrudes above the hill on the Quaqtaq or Kimmirut bores.
+      // 3) Across Kimmirut's Glasgow Inlet bridge span (-1540..-340 m), depress the channel cleanly
+      //    below sea level across all lateral offsets instead of raising an earth causeway in the water.
       const cutBatter = ease((lat - 9) / 29)
-      const boreClose = foot?.tunnel && foot.tunnel >= 0.45 ? computeTunnelInnerMassif(s) : 0
-      if (foot?.tunnel && foot.tunnel >= 0.45 && lat < 14) target = Math.max(target, trackElev + 8.15)
-      w = Math.max(cutBatter, boreClose) * (1 - polarPadFlat)
+      const innerMassif = foot?.tunnel && foot.tunnel >= 0.45 ? computeTunnelInnerMassif(s) : 0
+      const portalCap = foot?.tunnel && foot.tunnel >= 0.45 ? ease((foot.tunnel - 0.45) / 0.16) : 0
+      if (portalCap > 0) {
+        const crownLat = 1 - ease((lat - 11) / 14)
+        const portalCrown = trackElev + 8.75
+        // On the crossing row right behind the headwall (innerMassif = 0), hold the terrain
+        // cleanly at +8.75 m (above the +8.5 m black rock bore yet behind the +9.5 m stone headwall
+        // so the deleted Ring 0 portal quad never opens a sky window above the arch), then rise
+        // smoothly to the full GLO-30 mountain crest over the intact innerMassif rows.
+        const cappedHill = target > portalCrown ? portalCrown + (target - portalCrown) * innerMassif : portalCrown
+        target = target + (cappedHill - target) * crownLat
+      }
+      w = Math.max(cutBatter * (1 - polarPadFlat), portalCap)
     } else if (foot && terrain.trackDatum) {
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))

@@ -4,9 +4,9 @@ import { hasStationKitTerrainSourceWater, legWaterDepth, stationKitTerrainShore,
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
-import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, getLegAtDistance, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
-import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover, legLineAt, legWaterY } from './legScape'
+import { applyLegScape, blendStationTerrain, hudsonMoleHeight, isEarthCover, isFreeCover, legLineAt, legWaterY } from './legScape'
 import { applyCrossings } from './crossings'
 import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
@@ -391,19 +391,54 @@ export class UnifiedWorldSurface {
     const measuredSubsea = this.isMeasuredSubseaBore(s, tunnelFactor)
     const line = applyLegScape(y, s, lateralM, trackElev, wx, wz, measuredSubsea || (tunnelFactor > 0 && isFreeCover(s)) ? 0 : tunnelFactor, this.cache)
     const station = applyStationKitFlatten(line, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    const land = blendStationTerrain(station, line, s, lateralM)
+    let land = blendStationTerrain(station, line, s, lateralM)
+    // On Hudson Strait:
+    // 1) Smoothly taper both artificial portal-island shoulders down into the sea at the bridge abutments
+    //    (p0 - 98 m and p1 + 98 m) so the bridge deck never cuts origami cliff spikes.
+    // 2) Across Kimmirut's Glasgow Inlet viaduct (211.92..213.11 km), carve the true deep fjord channel
+    //    (-7.5 m seabed) and grade a wide natural coastal headland slope at the far Kimmirut bank
+    //    (213.05..213.11 km) so the water is genuinely deep & opaque and no trapezoidal shore notch forms.
+    const hudsonHit = legLineAt(s, 0)
+    if (hudsonHit?.line.id === 'quaqtaq-portal-kimmirut') {
+      const { leg: hudsonLeg, localS } = getLegAtDistance(s)
+      const range = hudsonLeg.tunnelRangeInLeg
+      const seaY = legWaterY(s)
+      if (range && Number.isFinite(seaY)) {
+        const [p0, p1] = range
+        const outSouth = (p0 - 98) - localS
+        const outNorth = localS - (p1 + 98)
+        const outM = Math.max(outSouth, outNorth)
+        if (outM > 0 && outM < 130) {
+          const rollW = smoothstep(0, 42, outM)
+          const seabed = seaY - 4.8
+          if (land > seabed) land = land + (seabed - land) * rollW
+        }
+      }
+      if (Number.isFinite(seaY) && localS > 211_860 && localS < 213_145) {
+        const fjordW = Math.min(smoothstep(211_870, 211_940, localS), 1 - smoothstep(213_035, 213_112, localS))
+        if (fjordW > 0) {
+          const latC = Math.abs(lateralM - 2.1)
+          const chanLatW = 1 - smoothstep(55, 115, latC)
+          const seabed = seaY - 7.5
+          if (land > seabed) land = land + (seabed - land) * fjordW * chanLatW
+        }
+      }
+    }
     const river = this.dry ? null : riverSpot(s, lateralM)
     const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
     const ground = this.dry ? wet : applyCrossings(wet, s, lateralM, trackElev)
-    // On a measured subsea portal island (Hudson Strait), cap the narrow bore roof cleanly into the sculpted rock island
-    // while keeping the entire open-strait subsea span cleanly below sea level.
-    if (measuredSubsea && tunnelFactor >= BORE_FROM) {
+    // On Hudson Strait's measured subsea bore, wrap the descending concrete vault in a smoothly domed
+    // granite-armoured coastal protection mole until the crown submerges cleanly below sea level
+    // (eliminating the exposed 1.3 km concrete pipe while keeping the portal mouth open).
+    if (measuredSubsea && tunnelFactor >= 0.45) {
       const seaY = legWaterY(s)
-      const islandRock = applyLegScape(y, s, lateralM >= 0 ? 32 : -32, trackElev, wx, wz, 0, this.cache)
-      if (Number.isFinite(seaY) && islandRock > seaY + 2.5) {
-        const capH = Math.min(islandRock, trackElev + coverRoof(lateralM) + 2.0)
-        const closeW = smoothstep(BORE_FROM, 0.78, tunnelFactor) * (1 - smoothstep(10, 26, Math.abs(lateralM)))
-        return Math.max(ground, ground + (capH - ground) * closeW)
+      if (Number.isFinite(seaY)) {
+        if (trackElev + 9.4 > seaY - 2.0) {
+          const moleSlope = hudsonMoleHeight(trackElev, lateralM, wx, wz)
+          const closeW = smoothstep(0.45, 0.62, tunnelFactor)
+          const blendH = Math.max(ground, moleSlope)
+          return ground + (blendH - ground) * closeW
+        }
       }
       return ground
     }

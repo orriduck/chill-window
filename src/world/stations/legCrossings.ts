@@ -28,6 +28,9 @@ export interface CrossingPlace {
   steelBridges?: boolean
   /** Open tidal decks with wind screens and paired concrete columns. */
   tidalSpan?: boolean
+  /** Contiguous marine span join at the start/end of this crossing slice (omits interior abutment wall & overlap). */
+  joinStart?: boolean
+  joinEnd?: boolean
   /** Electrified overhead catenary territory (adds wire-protection screens on road overbridges). Defaults to true. */
   electrified?: boolean
   /** Suppress generic rail bridge girders, abutments, and piers when a dedicated sculpted bridge landmark GLB spans this crossing. */
@@ -49,7 +52,7 @@ export interface CrossingPlace {
 type Vec3 = [number, number, number]
 interface Sample { past: number; lat: number; h: number; run: number; x: number; z: number; /** Unit vectors along the street and to its side. */ ux: number; uz: number; /** Metres right of the line for one metre to that side. */ sideLat: number; rail: number }
 
-const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), CAP = rgb(0xb8b4ab), GRANITE = rgb(0x88837b), SOFFIT = rgb(0x55534f), SOFFIT_STEEL = rgb(0x3a4347), STEEL_GIRDER = rgb(0x435158), STEEL = rgb(0x4d555a), SCREEN = rgb(0xa3aaab), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
+const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), CAP = rgb(0xb8b4ab), GRANITE = rgb(0x88837b), WET_MARINE = rgb(0x262f37), SUBMERGED_MARINE = rgb(0x111a22), WATERLINE_FOAM = rgb(0xe4eff6), WATERLINE_FROTH = rgb(0x98b5c9), SOFFIT = rgb(0x55534f), SOFFIT_STEEL = rgb(0x3a4347), STEEL_GIRDER = rgb(0x435158), STEEL = rgb(0x4d555a), SCREEN = rgb(0x5c676f), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
 const RED = rgb(0xb5261e), WHITE = rgb(0xe9e7e0), POST = rgb(0xc9cac6), LAMP = rgb(0x1b1c1e)
 const STEP_M = 3
 /** Outside its bridge a street goes over onto the land within this distance. */
@@ -127,6 +130,31 @@ function chamferRing(ring: readonly { x: number; z: number }[], cutRatio = 0.22)
   return out
 }
 
+/** Sloped collar skirt between an inner ring at `yTop` and an outer ring at `yBot` (tilted normals stay clear of flat-ground paving). */
+function slopedCollar(
+  acc: Acc,
+  inner: readonly { x: number; z: number }[],
+  outer: readonly { x: number; z: number }[],
+  yTop: number,
+  yBot: number,
+  colour: Vec3,
+  code: number
+): void {
+  const n = Math.min(inner.length, outer.length)
+  if (n < 3) return
+  let cx = 0, cz = 0
+  for (let i = 0; i < n; i++) { cx += inner[i].x; cz += inner[i].z }
+  cx /= n; cz /= n
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const a = inner[i], b = inner[j], c = outer[j], d = outer[i]
+    const mx = (c.x + d.x) * 0.5 - cx, mz = (c.z + d.z) * 0.5 - cz
+    const ml = Math.hypot(mx, mz) || 1
+    const nx = (mx / ml) * 0.92, nz = (mz / ml) * 0.92
+    quad(acc, [[a.x, yTop, a.z], [b.x, yTop, b.z], [c.x, yBot, c.z], [d.x, yBot, d.z]], [nx, 0.38, nz], colour, code)
+  }
+}
+
 /** Emits a solid proportioned concrete/masonry pier with stepped footing collar and overhanging pier cap.
  * Wide, tall road overbridge piers automatically become multi-column octagonal concrete bents with a heavy
  * continuous bent cap beam so sunlight rolls cleanly across columns instead of flat drywall walls. */
@@ -138,7 +166,7 @@ export function emitSolidPier(
   colour: Vec3,
   code: number,
   capColour: Vec3 = CAP,
-  opts?: { footGrow?: number; footH?: number; capGrow?: number; capH?: number; allowBent?: boolean; groundY?: number }
+  opts?: { footGrow?: number; footH?: number; capGrow?: number; capH?: number; allowBent?: boolean; groundY?: number; waterY?: number }
 ): void {
   const h = y1 - y0
   if (h < 0.25) return
@@ -175,6 +203,12 @@ export function emitSolidPier(
       const bentCapH = Math.min(Math.max(capH, 0.78), h * 0.24)
       block(acc, growRing(ring, capGrow), y1 - bentCapH, y1, capColour, code, true)
       const colShaftTop = y1 - bentCapH + 0.06
+      const waterY = opts.waterY
+      const hasIcePlinth = waterY !== undefined && Number.isFinite(waterY) && waterY > y0 + 0.5 && waterY < colShaftTop - 4.0
+      if (hasIcePlinth && colShaftTop - waterY > 24.0) {
+        const strutMid = (waterY + 3.0 + colShaftTop) * 0.5
+        block(acc, growRing(ring, -0.18), strutMid - 0.7, strutMid + 0.7, colour, code, true)
+      }
       for (let k = 0; k < cols; k++) {
         const along = endInset + (usable * k) / (cols - 1)
         const cx = a0.x + lx * along + sx * colHalfShort
@@ -185,10 +219,30 @@ export function emitSolidPier(
           { x: cx + lx * colHalfLong + sx * colHalfShort, z: cz + lz * colHalfLong + sz * colHalfShort },
           { x: cx - lx * colHalfLong + sx * colHalfShort, z: cz - lz * colHalfLong + sz * colHalfShort }
         ]
-        if (hasFooting) {
-          block(acc, growRing(colRing, footGrow), y0, y0 + footH, colour, code)
+        if (hasIcePlinth) {
+          // Dark submerged base below y=0 (no bright concrete shafts/footings showing through fjord water),
+          // darkened wet-marine tide splash collar (0..1.48 m), weathered dry granite cutwater (1.48..3.15 m),
+          // and crisp dual-ring waterline contact foam skirt where Arctic swells break against each pier.
+          const subRing = chamferRing(growRing(colRing, 0.66), 0.38)
+          const wetRing = chamferRing(growRing(colRing, 0.60), 0.36)
+          const dryRing = chamferRing(growRing(colRing, 0.48), 0.34)
+          if (y0 < waterY - 0.10) {
+            block(acc, subRing, y0, waterY - 0.08, SUBMERGED_MARINE, EDGE_STONE_CODE)
+          }
+          block(acc, wetRing, waterY - 0.12, waterY + 1.85, WET_MARINE, EDGE_STONE_CODE)
+          block(acc, dryRing, waterY + 1.80, waterY + 3.45, GRANITE, EDGE_STONE_CODE)
+          const foamInner = chamferRing(growRing(colRing, 0.58), 0.36)
+          const foamMid = chamferRing(growRing(colRing, 1.15), 0.48)
+          const foamOuter = chamferRing(growRing(colRing, 1.65), 0.60)
+          slopedCollar(acc, foamInner, foamMid, waterY + 0.22, waterY + 0.03, WATERLINE_FOAM, SURF_PLAIN)
+          slopedCollar(acc, foamMid, foamOuter, waterY + 0.06, waterY - 0.09, WATERLINE_FROTH, SURF_PLAIN)
+          block(acc, chamferRing(colRing, 0.26), waterY + 3.35, colShaftTop, colour, code)
+        } else {
+          if (hasFooting) {
+            block(acc, growRing(colRing, footGrow), y0, y0 + footH, colour, code)
+          }
+          block(acc, chamferRing(colRing, 0.26), shaftY0, colShaftTop, colour, code)
         }
-        block(acc, chamferRing(colRing, 0.26), shaftY0, colShaftTop, colour, code)
       }
       return
     }
@@ -1570,9 +1624,14 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     const lo = Math.min(...offsets), hi = Math.max(...offsets)
     return { at: (lo + hi) / 2, half: half + (hi - lo) / 2 }
   })
-  for (const seg of segments) {
+  for (let si = 0; si < segments.length; si++) {
+    const seg = segments[si]
+    const joinedA = si === 0 && Boolean(at.joinStart)
+    const joinedB = si === segments.length - 1 && Boolean(at.joinEnd)
+    const padA = joinedA ? 0 : seg.padA
+    const padB = joinedB ? 0 : seg.padB
     const a = seg.a - here, b = seg.b - here
-    const start = a - seg.padA, end = b + seg.padB
+    const start = a - padA, end = b + padB
     const n = Math.max(1, Math.ceil((end - start) / 6)), offs = Array.from({ length: n + 1 }, (_, i) => start + ((end - start) * i) / n)
     for (const [lat, f] of [[left, -1], [right, 1]] as const) for (let i = 1; i < offs.length; i++) {
       const p = place(lat, offs[i - 1]), q = place(lat, offs[i]), len = Math.hypot(q.x - p.x, q.z - p.z) || 1
@@ -1582,17 +1641,17 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
       if (c.yard?.includes(f)) continue
       quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, beamCol, SURF_PLAIN)
       quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], capCol, SURF_PLAIN)
-      // The tidal spans use open steel wind screens. Gaps between the slats
-      // and a low top rail keep the water visible from a seated window.
-      const top = at.tidalSpan ? 1.72 : RAIL_TOP_M - 0.1
-      const rails = at.tidalSpan ? [0.23, 0.54, 0.85, 1.16, 1.47, top] : [0.45, top]
-      const thickness = at.tidalSpan ? 0.15 : 0.05
+      // The tidal spans use sleek dark-steel coastal wind screens that keep the
+      // open strait seascape clear from a seated passenger window.
+      const top = at.tidalSpan ? 1.38 : RAIL_TOP_M - 0.1
+      const rails = at.tidalSpan ? [0.22, 0.58, 0.96, top] : [0.45, top]
+      const thickness = at.tidalSpan ? 0.085 : 0.05
       for (const h of rails) {
         const face = [move(p, -0.15, h - thickness), move(q, -0.15, h - thickness), move(q, -0.15, h), move(p, -0.15, h)]
         for (const normal of [o, inner]) quad(acc, face, normal, at.tidalSpan && h !== top ? SCREEN : STEEL, SURF_PLAIN)
       }
-      if (at.tidalSpan) quad(acc, [move(p, -0.26, top), move(q, -0.26, top), move(q, -0.04, top), move(p, -0.04, top)], [0, 1, 0], STEEL, SURF_PLAIN)
-      const post = at.tidalSpan ? 0.08 : 0.03
+      if (at.tidalSpan) quad(acc, [move(p, -0.24, top), move(q, -0.24, top), move(q, -0.06, top), move(p, -0.06, top)], [0, 1, 0], STEEL, SURF_PLAIN)
+      const post = at.tidalSpan ? 0.075 : 0.03
       for (let u = 0; u < len; u += at.tidalSpan ? len / 2 : 2) {
         const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
         block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * post, z: z + l * post })), y - 0.08, y + top, STEEL, SURF_PLAIN)
@@ -1608,7 +1667,7 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
       const wR = [place(rightIn, o0), place(rightIn, o1), place(right, o1), place(right, o0)]
       const full = [place(left, o0), place(left, o1), place(right, o1), place(right, o0)]
       quad(acc, wL.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
-      quad(acc, bed.map((v) => [v.x, v.y - DECK_BED_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+      quad(acc, bed.map((v) => [v.x, v.y - DECK_BED_M, v.z]), [0, 1, 0], at.tidalSpan ? SOFFIT : CONCRETE, SURF_PLAIN)
       quad(acc, wR.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
       // Vertical curb risers connecting the recessed ballast trough up to each outer service walkway.
       const cL0 = wL[3], cL1 = wL[2], cR0 = wR[0], cR1 = wR[1]
@@ -1622,17 +1681,9 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + start && s.past + u < here + end ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))
     const lowest = Math.min(low, ...under)
     const baseFoot = at.railY(here) - anchor.y + lowest - 1.6
-    for (const [front, back] of [[a, seg.padA > 0 ? start : a + 1.2], [b, seg.padB > 0 ? end : b - 1.2]]) {
-      const ring = [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)]
-      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
-      block(acc, ring, Math.min(baseFoot, seat - 2), seat, abutCol, abutCode)
-    }
-    const count = Math.ceil((b - a) / (at.tidalSpan ? 32 : PIER_PITCH_M)) - 1
-    for (let k = 1; k <= count; k++) {
-      let off = a + ((b - a) * k) / (count + 1)
+    const tidalWaterY = at.tidalSpan ? at.dryM - anchor.y : undefined
+    const emitPierAt = (off: number) => {
       const pierHalf = at.tidalSpan ? 1.35 : 0.85
-      for (const s of streets) if (Math.abs(off - s.at) < s.half + 0.35) off = off < s.at ? s.at - s.half - 0.35 : s.at + s.half + 0.35
-      if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half + 0.25)) continue
       const ring = [place(left + 0.75, off - pierHalf), place(right - 0.75, off - pierHalf), place(right - 0.75, off + pierHalf), place(left + 0.75, off + pierHalf)]
       const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.28
       emitSolidPier(
@@ -1644,9 +1695,57 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
         EDGE_CONCRETE_CODE,
         capCol,
         at.tidalSpan
-          ? { allowBent: true, footGrow: 0.65, footH: 2.2, capGrow: 0.6, capH: 1.6 }
+          ? { allowBent: true, footGrow: 0.65, footH: 2.2, capGrow: 0.6, capH: 1.6, waterY: tidalWaterY }
           : { footGrow: 0.34, footH: 1.3, capGrow: 0.26, capH: 0.7 }
       )
+    }
+    const emitShoreAbutment = (edgeOff: number, outerOff: number, inlandDir: -1 | 1) => {
+      const ring = [place(left + 0.02, edgeOff), place(right - 0.02, edgeOff), place(right - 0.02, outerOff), place(left + 0.02, outerOff)]
+      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
+      const footY = Math.min(baseFoot, seat - 2)
+      block(acc, ring, footY, seat, abutCol, abutCode)
+      if (!at.tidalSpan) return
+      // Flared concrete shore headwall + stepped granite riprap revetment shoulders closing any coastal shore notch.
+      const hwA = edgeOff - inlandDir * 1.2
+      const hwB = edgeOff + inlandDir * 6.0
+      const hwRing = [place(left - 6.0, hwA), place(right + 6.0, hwA), place(right + 6.0, hwB), place(left - 6.0, hwB)]
+      block(acc, hwRing, footY, seat + 0.35, CONCRETE, EDGE_CONCRETE_CODE)
+      // Flared retaining wingwalls stepping out cleanly into both rocky coastal shore slopes
+      const w0 = edgeOff + inlandDir * 0.5
+      const w1 = edgeOff + inlandDir * 14.0
+      for (const [latIn, latOut] of [[left - 5.2, left - 14.0], [right + 5.2, right + 14.0]] as const) {
+        const wingRing = [place(latIn, w0), place(latOut, w0), place(latOut, w1), place(latIn, w1)]
+        block(acc, wingRing, footY, seat - 0.8, GRANITE, EDGE_STONE_CODE)
+      }
+      // Sloped granite riprap armour embankment apron anchoring the abutment cleanly into the fjord bank
+      const ripInner = [place(left - 5.8, edgeOff - inlandDir * 2.5), place(right + 5.8, edgeOff - inlandDir * 2.5), place(right + 13.5, w1), place(left - 13.5, w1)]
+      const ripOuter = [place(left - 16.0, edgeOff - inlandDir * 12.0), place(right + 16.0, edgeOff - inlandDir * 12.0), place(right + 22.0, w1 + inlandDir * 6.0), place(left - 22.0, w1 + inlandDir * 6.0)]
+      const waterY = tidalWaterY
+      const ripTop = seat - 1.8
+      const ripBot = waterY !== undefined && Number.isFinite(waterY) ? waterY - 2.2 : footY
+      if (ripTop > ripBot + 1.0) {
+        slopedCollar(acc, ripInner, ripOuter, ripTop, ripBot, GRANITE, EDGE_STONE_CODE)
+        if (waterY !== undefined && Number.isFinite(waterY) && waterY < ripTop - 0.5) {
+          const tSplash = Math.max(0, Math.min(1, (ripTop - (waterY + 1.85)) / (ripTop - ripBot)))
+          const lerpRing = (t: number) => ripInner.map((p, i) => ({ x: p.x + (ripOuter[i].x - p.x) * t, z: p.z + (ripOuter[i].z - p.z) * t }))
+          slopedCollar(acc, lerpRing(tSplash), ripOuter, waterY + 1.85, ripBot, WET_MARINE, EDGE_STONE_CODE)
+        }
+      }
+    }
+    if (!joinedA) {
+      emitShoreAbutment(a, padA > 0 ? start : a + 1.2, -1)
+    } else {
+      emitPierAt(a)
+    }
+    if (!joinedB) {
+      emitShoreAbutment(b, padB > 0 ? end : b - 1.2, 1)
+    }
+    const count = Math.ceil((b - a) / (at.tidalSpan ? 32 : PIER_PITCH_M)) - 1
+    for (let k = 1; k <= count; k++) {
+      let off = a + ((b - a) * k) / (count + 1)
+      for (const s of streets) if (Math.abs(off - s.at) < s.half + 0.35) off = off < s.at ? s.at - s.half - 0.35 : s.at + s.half + 0.35
+      if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half + 0.25)) continue
+      emitPierAt(off)
     }
   }
 }
