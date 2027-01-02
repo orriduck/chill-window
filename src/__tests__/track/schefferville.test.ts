@@ -31,15 +31,12 @@ it('arrives at the mapped Schefferville passenger stop with the hall on the righ
   expect(profile.bridges).toHaveLength(2)
 })
 
-it('returns through the Schefferville yard at the inbound rail height', async () => {
+it('continues north through the same Schefferville platform without reversing', async () => {
   await loadScapes()
   const index = getGlobalStationById('schefferville').stationNumber
   const stop = getStationStopS(index)
-  const { foldS } = terminusFoldForStop(index, stop)!
-  expect(evaluateElevation(foldS)).toBeCloseTo(evaluateElevation(stop), 2)
-  for (const metres of [34, 768, 2200, 3958, 4922, 9600]) {
-    expect(evaluateElevation(foldS + metres)).toBeCloseTo(evaluateElevation(foldS - metres), 2)
-  }
+  expect(terminusFoldForStop(index, stop)).toBeNull()
+  expect(evaluateElevation(stop - 1)).toBeCloseTo(evaluateElevation(stop + 1), 2)
 })
 
 it('keeps the departure above Menihek Lakes past the north end of the dam', async () => {

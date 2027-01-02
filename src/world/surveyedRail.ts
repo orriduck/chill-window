@@ -176,7 +176,7 @@ export function stopLevel(id: string, base: (s: number) => number): number {
     const stop = MEASURED_STOPS.find((m) => m.id === id), l = stop ? null : arrivalAt(id)
     const dep = stop || l ? null : surveyedLines().find((s) => s.line.from === id && s.line.startLiftM)
     y = l
-      ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM))
+      ? l.line.arrive?.railLevelM ?? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM))
       : base(getStationStopS(getStationIndexById(id))) + (stop?.overM ?? dep?.line.startLiftM ?? 0)
     levels.set(id, y)
   }
@@ -215,6 +215,8 @@ export function surveyedElevation(s: number, base: (s: number) => number): numbe
         if (w > 0) return meet(l, past, y, end - start) * (1 - w) + (end + heightAlong(stop.m.cm, 0)) * w
       }
       if (MEASURED_STOPS.some((m) => m.id === l.line.to)) return meet(l, past, y, end - start)
+      // Spread any upstream datum offset across the fitted open line, clear of both platforms.
+      if (l.line.arrive.railLevelM != null) y = meet(l, past, y, end - start)
       return end + (y - end) * ease(...LEVEL_M, l.lengthM - past)
     }
     const w = p.releaseM ? ease(p.releaseM[0], p.releaseM[1], past) : 0

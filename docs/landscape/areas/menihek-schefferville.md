@@ -10,7 +10,7 @@ Part of [#611](https://github.com/orriduck/chill-window/issues/611). Scheffervil
 | Schefferville boarding stop | **54.8152016, −66.8352623**, named stop **7172889783**, `railway:position=mi:357.6`, at platform **409613004**. This is the railway stop, rather than the rounded town coordinate in #611. |
 | Stop levels | **489.0 / 521 m**, estimated. The dam crest stays above the 484.5 m reservoir. The station pack places tailwater at 466 m. |
 | Station frame | Bearing **323.8°**, right-hand platform. Passenger hall **1524136341**, 850 Chemin de la Gare, remains at its mapped position about 167 m ahead and 43 m right. |
-| Service / layout | Tshiuetin Menihek Subdivision passenger-service terminus; mapped freight tracks continue north. `through-reverse` models the return without inventing buffers on the continuing main. Its return needs the calibration below. |
+| Service / layout | Tshiuetin passenger service ends here. Mapped freight tracks continue north. The proposed [Nunavik line](schefferville-kuujjuaq.md) runs through the same platform in the game. |
 | Time zones | Menihek `America/Goose_Bay`; Schefferville `America/Toronto`. |
 
 ## 2. Inputs
@@ -53,13 +53,13 @@ The station hero is a **Leg** asset: **49,372 bytes** meshopt, **7,802 bytes** g
 
 ## 7. Joining the surveys
 
-The incoming profile holds the stop elevation through the first 4 m before the departure survey takes over. Its fallback fades over 8 km, clear of the Schefferville return. At Schefferville the passenger return shares the surveyed arrival height for 10 km, then blends out over 4 km. The straight crossover has a common tangent and the outbound curvature fit follows the bend south of the yard. The 56 km transition beyond the terminal is provisional until the next surveyed line opens.
+The Menihek arrival meets the 521 m Schefferville stop by spreading the upstream datum difference across its 8–38.863 km fit. The mapped arrival retains its right-hand platform and hall. The fictional Nunavik departure follows the 323.8° tangent without a reversal.
 
 ## 8. Reproduction
 
 1. Crop Québec and Newfoundland/Labrador PBFs to `-67.09,54.30,-66.25,54.97` with `osmium extract -s complete_ways`; merge, then `osmium time-filter`. Export `w/railway=rail` as linestring GeoJSON sequence with `-a id,type`.
 2. Run `uv run tools/station-refs/schefferville.py RAIL.jsonl PROFILE.json.gz`, `node tools/station-refs/lib/railProfile.mjs menihek-schefferville PROFILE.json.gz`, and `uv run tools/station-refs/rideways.py menihek-schefferville PROFILE.json.gz`.
-3. Run station `osm --rederive`, `streets`, `rails`, `track --terminus schefferville`, `corridor`, `kit`, each with `--only schefferville`; use `--keep-extracts`. Track settling uses CPU/Vite SSR, not a browser.
+3. Regenerate the source station data with the station tools. Preserve the mapped inbound table. Run [the Nunavik generator](schefferville-kuujjuaq.md#rebuild-only-this-segment) before writing the real-track registry and regenerating the corridor and kit with `--only schefferville --keep-extracts`.
    Run `node tools/station-refs/scheffervilleGrove.mjs` after generating the kit.
 4. Run `node tools/station-refs/rebakeLeg.mjs menihek-schefferville --profile PROFILE.json.gz --extract MERGED.osm.pbf --steps crossings,roads,towns,scape`. Keep the generated index scoped to this leg.
 5. Build `node tools/asset-studio/build-station-hero.mjs --only schefferville`. Use the exported `buildPacks({ only: ['schefferville'], ... })` and `bakeStationGlb` API for a single-station bake; the global `bake.mjs` CLI has no `--only` option. Required clearance remains enabled for a pass.

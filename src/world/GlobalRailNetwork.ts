@@ -970,7 +970,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
-  // Estimated colder Baffin coast, using the treeless ground treatment from #974.
+  // Estimated subarctic transition to the exposed heath along the Koksoak.
   'nunavik': {
     region: 'north-atlantic',
     operator: 'Nunavik (proposed)',
@@ -996,6 +996,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.30, mist: 0.26, rain: 0.15, snow: 0.29 }
     }
   },
+  // Estimated colder Baffin coast, using the treeless ground treatment from #974.
   'baffin-island': {
     region: 'north-atlantic',
     operator: 'Baffin Island Rail (proposed)',

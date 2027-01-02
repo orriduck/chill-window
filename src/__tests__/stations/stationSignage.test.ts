@@ -8,15 +8,23 @@ import { resolvePlatformPidSpec } from '../../stations/StationDwellCraft'
 describe('Open station photo-backed signage & US PID boards', () => {
   const openIds = OPEN_SECTIONS.flat()
 
-  it('gives every open station a photo-verified nameplate with authentic operator styling and track/wayfinding text', () => {
+  it('distinguishes proposed or estimated boards from photo-verified platform signs', () => {
+    // Regional photographs can establish a setting without showing a legible sign.
+    const estimates = new Set(['tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway',
+      'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq'])
     for (const id of openIds) {
       const desc = getStationDescriptor(getStationIndexById(id))
       const cfg = resolveStationSignageConfig(id, desc)
       expect(cfg, `${id} should have a signage config`).not.toBeNull()
       expect(OPEN_STATION_SIGNAGE[id], `${id} should be explicitly registered`).toBeDefined()
       expect(cfg!.primary.trim().length, `${id} primary nameplate text`).toBeGreaterThan(2)
-      expect(cfg!.verified, `${id} photo verification status`).toBe('photo')
-      expect(cfg!.photoRef, `${id} Wikimedia Commons photo ref`).toContain('commons.wikimedia.org')
+      const estimated = estimates.has(id)
+      expect(cfg!.verified, `${id} photo verification status`).toBe(estimated ? 'estimated' : 'photo')
+      if (estimated) expect(cfg!.note?.trim().length, `${id} design rationale`).toBeGreaterThan(0)
+      const ref = new URL(cfg!.photoRef)
+      expect(ref.protocol).toBe('https:')
+      const host = id === 'oreway' ? 'museevirtuel.schefferville.ca' : id === 'menihek' ? 'nlhydro.com' : 'commons.wikimedia.org'
+      expect(ref.hostname, `${id} sign or setting reference`).toBe(host)
     }
     expect(OPEN_STATION_SIGNAGE['zurich-hb'].style).toBe('sbb-cobalt')
     expect(OPEN_STATION_SIGNAGE['salzburg-hbf'].style).toBe('oebb-blue')

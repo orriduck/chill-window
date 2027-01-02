@@ -61,7 +61,7 @@ export interface StationSignageConfig {
 }
 
 /**
- * Photo-verified signage specifications for ALL 17 currently open stations in `src/world/openStations.ts`.
+ * Photo references and explicitly marked design estimates for open stations in `src/world/openStations.ts`.
  */
 export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>> = {
   'zurich-hb': {
@@ -412,9 +412,9 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     secondary: 'CÔTE-NORD',
     trackTag: 'VOIE 1 / TRACK 1',
     wayfinding: 'PASSERELLE / FOOTBRIDGE',
-    photoRef: '',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Port_Cartier_2.jpg',
     verified: 'estimated',
-    note: 'Proposed passenger stop on the Cartier freight line. Bilingual Canadian layout adapted for the game.'
+    note: 'The local landscape reference shows the setting. The passenger stop and bilingual board are proposed.'
   },
   'quebec-city': {
     id: 'quebec-city',
@@ -481,6 +481,13 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     photoRef: 'https://nlhydro.com/good-to-know/menihek-hydroelectric-generating-station-marks-70-years/',
     verified: 'estimated',
     note: 'Site aerial only. Nameplate, shelters and island boarding layout are game adaptations pending platform photographs.'
+  },
+  kuujjuaq: {
+    id: 'kuujjuaq', style: 'via-rail-canada', primary: 'Kuujjuaq, QC',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kuujjuaq_vue_generale.jpg',
+    verified: 'estimated',
+    note: 'Proposed stop. The village panorama informs the palette. The platform board is a design estimate.'
   },
   schefferville: {
     id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',

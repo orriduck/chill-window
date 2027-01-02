@@ -13,12 +13,12 @@ const kit = JSON.parse(readFileSync('public/stations/kuujjuaq.json', 'utf8'))
 const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'schefferville')!
 beforeAll(loadScapes)
 
-it('keeps both Nunavik stops closed and meets the Kuujjuaq handoff on the map and at the platform', () => {
+it('opens the Nunavik line and meets the Kuujjuaq handoff on the map and at the platform', () => {
   const east = getGlobalStationById('kuujjuaq')
   expect(leg.toStationId).toBe(east.id)
-  expect(isStationOpen(leg.fromStationIndex)).toBe(false)
-  expect(isStationOpen(leg.toStationIndex)).toBe(false)
-  expect(east).toMatchObject({ latDeg: 58.1163, lonDeg: -68.3696, ianaTimeZone: 'America/Toronto', region: 'north-atlantic' })
+  expect(isStationOpen(leg.fromStationIndex)).toBe(true)
+  expect(isStationOpen(leg.toStationIndex)).toBe(true)
+  expect(east).toMatchObject({ latDeg: 58.1163, lonDeg: -68.3696, ianaTimeZone: 'America/Toronto', region: 'north-atlantic', treeDensity: 0 })
   expect(kit.travelBearingDeg).toBe(350)
   expect(WORLD_LEG_WAYPOINTS[leg.index].at(-1)).toEqual([east.lonDeg, east.latDeg])
   expect(evaluateElevation(leg.startS)).toBeCloseTo(521, 1)

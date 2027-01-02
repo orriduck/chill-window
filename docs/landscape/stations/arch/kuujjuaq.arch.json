@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "kuujjuaq",
+  "name": "Kuujjuaq",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 180,
+  "travelBearingDeg": 350,
+  "platformSideInGame": 1,
+  "realTrackCount": 0,
+  "realPlatformCount": 0,
+  "signageAndFurniture": {
+    "operator": "Nunavik (proposed)",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Kuujjuaq_vue_generale.jpg",
+    "signStyle": "via-rail-canada",
+    "trackLabels": [
+      "Voie 1"
+    ],
+    "verified": "estimated"
+  }
+}

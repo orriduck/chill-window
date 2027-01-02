@@ -32,8 +32,8 @@ export function linesIndex() {
       row.push(`loadBends: () => import('./${id}/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS }))`)
     }
     if (c.arrive) {
-      const { surveyM, fitM, easeOutM, trackside: t } = c.arrive
-      row.push(`arrive: { surveyM: ${surveyM}, fitM: ${JSON.stringify(fitM)}, easeOutM: ${easeOutM}${t ? `, trackside: { fromM: ${t.fromM}, toM: ${t.toM} }` : ''} }`)
+      const { surveyM, fitM, easeOutM, railLevelM, trackside: t } = c.arrive
+      row.push(`arrive: { surveyM: ${surveyM}, fitM: ${JSON.stringify(fitM)}, easeOutM: ${easeOutM}${railLevelM != null ? `, railLevelM: ${railLevelM}` : ''}${t ? `, trackside: { fromM: ${t.fromM}, toM: ${t.toM} }` : ''} }`)
     }
     if (c.secondTrack) row.push(`secondTrack: ${JSON.stringify(c.secondTrack)}`)
     if (c.secondTrackUnder) row.push(`secondTrackUnder: ${JSON.stringify(c.secondTrackUnder)}`)

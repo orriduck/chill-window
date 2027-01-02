@@ -359,7 +359,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 46863,
     loadProfile: () => import('./menihek-schefferville/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./menihek-schefferville/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
-    arrive: { surveyM: 46863, fitM: [8000,38863], easeOutM: 56000 },
+    arrive: { surveyM: 46863, fitM: [8000,38863], easeOutM: 56000, railLevelM: 521 },
     scapeToM: 46600,
     loadScape: () => import('./menihek-schefferville/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     loadCrossings: () => import('./menihek-schefferville/crossings').then((m) => m.CROSSINGS),

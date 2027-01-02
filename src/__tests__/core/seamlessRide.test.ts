@@ -35,7 +35,7 @@ function rideThrough(section: readonly string[]) {
   const inner = new Set(section.slice(1, -1))
   let last: ReturnType<typeof place> | null = null, world = spline.getFrameVersion(), press = false
   for (let i = 0; calls.length < 2 * section.length - 2; i++) {
-    if (i > 3_000_000) throw Error('The train does not arrive')
+    if (i > 100_000 * section.length) throw Error('The train does not arrive')
     const { stationId } = motion.getCurrentStation() ?? motion.getNextStation(), snap = motion.getSnapshot()
     const near = motion.phase === 'dwelling' || snap.distanceToNextStationM < NEAR_M || (motion.phase === 'departing' && motion.getCurrentStation() !== null)
     if (!near) {
