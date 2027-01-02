@@ -11,14 +11,14 @@ Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall 
 | `maniitsoq` | `65.4193080, -52.9012970` | `+85.00` | `+75.00` | `180° / 000°` | `America/Nuuk` (UTC−2) | `#245EAA` cobalt | Locked by PR #980 |
 | `nuuk-greenland` | `64.1800000, -51.7200000` | `+24.00` | `+14.00` | `180° / 000°` | `America/Nuuk` (UTC−2) | `#B9382D` fjord red | Existing `main` anchor preserved |
 
-### Elevation datum note
+### Elevation datum note (Reverse Refinement #6 — ArcticDEM/MSL reconciled)
 
-AWS Terrain Tiles (Terrarium z12) over West Greenland blend coastal bathymetry and ArcticDEM/DSM geoid offsets:
+AWS Terrain Tiles (Terrarium z11/z12/z14) over West Greenland blend negative offshore bathymetry and ArcticDEM ellipsoidal sea level:
 
-- **Maniitsoq harbour baseline** (per PR #980): **−11.45 m** (z12) / **−11.55 m** (z14).
-- **Nuuk published land-reference calibration (z12)**: Mittarfik Nuuk (`BGGH`) Runway 04/22 (published `86 m` MSL) reads mean `96.4 m` (`+10.4 m`); `Ukkusissat` (`772 m`) reads `779.2 m` (`+7.2 m`); `Quassussuaq` (`443 m`) reads `459.5 m` (`+16.5 m`); `Isikkivik` (`688 m`) reads `702.0 m` (`+14.0 m`). Mean land-reference offset = **`+12.0 m`**.
-- The corridor profile linearly blends the Terrarium z12 datum offset from **−11.45 m** (Maniitsoq) to **+12.00 m** (Nuuk).
-- At the locked `main` `nuuk-greenland` anchor (`64.18, -51.72`), raw Terrarium z12 reads **`42.6 m`** (`baseM = 24.0 m` preserved verbatim to match `GlobalRailNetwork.ts` `elevM: 24`, `padElevationM = 14.0 m`). Immediately east of the anchor lies an industrial flat (`32–38 m` raw z14 / `~20–26 m` MSL), while a narrow N–S Precambrian gneiss knob rises immediately west (`~72–75 m` raw z14) between the station forecourt and `400-rtalik` (`46.9 m` raw z14). That local terrain cut / retaining wall must be checked in integration and WebGPU captures.
+- **Maniitsoq datum warning for PR #980:** PR #980's **`−11.45 m`** harbour baseline (`BGMQ` = `-10.14 m`, harbor S = `-12.31 m`, fjord W = `-10.95 m`) is **open-sea bathymetry**, not ArcticDEM sea level! The `lat 65.2–65.6°N` `z11` ocean band peaks at **`+26.39 m`** (giving downtown `Narsannguaq` `30.39 − 26.39 = +4.0 m MSL` and the anchor `68.38 − 26.39 = +42.0 m` `z14` / `+48.5 m` `z12` / `+56.7 m` `z11` MSL — well below legacy `pad 75.0 / rail 85.0 m`, preserved here until PR #980 refines next).
+- **Nuuk datum (aligned with PR #985):** `z11 (729,543)` and `z12 (1459,1087)` ocean peaks both read **`+25.69 m`** (`std 0.44 m`, `1,639 px`; `BGGH` airport `108.45 − 86 = +22.45 m`). Subtracting `+25.69 m` places `(64.18, -51.72)` at `18.0 m` (`z14`) / `21.7 m` (`z12`) / `19.2 m` (`z11`) MSL — matching preserved `main` `railElevM = +24.0 m` MSL (`pad = 14.0 m`).
+- **West gneiss knob transect (`64.180845, -51.720785` → `400-rtalik` `64.180787, -51.722358`, `76.5 m`):** Raw `z14` drops `72.0 → 67.1 → 62.6 → 54.9 → 46.5 m` (`46.3 → 20.8 m MSL`, **`25.5 m` drop = `33.3%` ungraded!**). Requires a rock-cut retaining wall / graded ramp meeting `400-rtalik` (`20.8 m` MSL) cleanly during integration/pack bake, alongside reviewing the 2 low-rise industrial footprints (`way/504333172`, `way/2077788132`) under the elevated deck.
+- **Provisional `nuuk-greenland.terrain.json`:** Keeps `baseM = 24.0 m` (`center = 0.0 m`) and clamps all **`3,359`** seabed bathymetry cliffs (previously down to `-84.9 m`) cleanly to `-2.0 m` MSL.
 
 ## 2. Nuuk footprint & clearance survey
 
@@ -61,17 +61,21 @@ Orienting Nuuk true `180°/000°` reduces under-deck building overlaps from `11`
 
 Follows the **Maniitsoq** south departure → **Hamborgerland** archipelago viaducts → **Kangerluarsuk** granite narrows → **Finnefjeld / Tasiusaq** inner skerries → **Fiskefjord (Qeqertarsuatsiaat Kangerluat)** ridge flank → **Niaqunngunaq** granite headland tunnel → **Akia (Nordlandet)** coastal ridge → outer **Godthåbsfjorden (Nuup Kangerlua)** crossing → north approach onto the **Nuuk** peninsula (`180.00°` true). Full sampled profile and 55 continuous segments live in `tools/station-refs/lines/maniitsoq-nuuk-greenland.json`.
 
-| Metric | Value |
-| --- | ---: |
-| Rail length | `164,536 m` (`164.536 km`, ~2.6% under Issue #611's `~169 km` estimate) |
-| Geodesic anchor separation | `148,715 m` (`148.715 km`) |
-| Sinuosity | `1.106` |
-| Departure / arrival bearings | `180.00°` / `180.00°` |
-| Rail elevation range | `+24.00 m` .. `+284.12 m MSL` |
-| Peak grade | `15.50 ‰` (`1.550%`, under `18 ‰` limit) |
-| Rail / viaduct / tunnel share | `24.0%` (`39,536 m`) / `54.7%` (`90,000 m`) / `21.3%` (`35,000 m`) |
-| Segments | `55` continuous (`gorgeCarve: false` on every viaduct) |
-| Peak DEM clearance / cover (500 m z12) | `+166.2 m` / `−359.7 m` |
+| Metric | Before (PR #982 initial) | After (Refined `z11` ArcticDEM→MSL) |
+| --- | ---: | ---: |
+| Rail length / Geodesic | `164,536 m` / `148,715 m` | **`164,536 m`** / `148,715 m` |
+| Departure / arrival bearings | `180.00°` / `180.00°` | **`180.00°` / `180.00°`** |
+| Rail elevation range (MSL) | `+24.00 .. +284.12 m` | **`+24.00 .. +85.00 m`** (level pads at both ends) |
+| Peak grade | `15.50‰` (instant cliff pads) | **`14.90‰`** (`<= 18.0‰` limit) |
+| Max grade jump / `500 m` (`|d2|` equiv) | `27.16‰` (`54.3 cm/100m²`) | **`3.46‰` (`6.9 cm/100m²`)** |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Tunnel portals `< 8 m` cover | `0 / 18` | **`0 / 17`** (start min `+14.2 m`, end min `+14.2 m`) |
+| Buried `> 14 m` outside tunnel | `5` (`max 24.5 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | `2` (`max 84.0 m`) | **`0`** |
+| Sea/low shore outside structures | `1` | **`0`** |
+| Ground bathymetry pits `< 0 m` | `48` (`min -57.9 m`) | **`0`** (`minSeaClr = 22.37 m`, water `32.3%`) |
+| `nuuk-greenland.terrain.json` cliffs `< -2 m` | `3,359` (`min -84.9 m`) | **`0`** (`min -2.0 m` MSL) |
+| Segments (`gorgeCarve: false`) | `55` | **`65`** (`17` tun `42.50 km` / `23` via `66.50 km` / `25` rail `55.54 km`) |
 
 ## 6. Scoped artifacts & sizes
 

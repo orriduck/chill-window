@@ -64,13 +64,31 @@ describe('Maniitsoq → Nuuk corridor alignment', () => {
 
     const prof = line.profile as [number, number, number, number, number][]
     let maxGradePermille = 0
+    const grades: number[] = []
     for (let i = 1; i < prof.length; i++) {
       const ds = prof[i][0] - prof[i - 1][0]
       expect(ds).toBeGreaterThan(0)
-      const gradePermille = (Math.abs(prof[i][4] - prof[i - 1][4]) / ds) * 1000
-      if (gradePermille > maxGradePermille) maxGradePermille = gradePermille
+      expect(prof[i][3]).toBeGreaterThanOrEqual(0)
+      const gradePermille = ((prof[i][4] - prof[i - 1][4]) / ds) * 1000
+      grades.push(gradePermille)
+      if (Math.abs(gradePermille) > maxGradePermille) maxGradePermille = Math.abs(gradePermille)
     }
+    expect(grades.slice(0, 2).every((g) => Math.abs(g) < 0.01)).toBe(true)
+    expect(grades.slice(-2).every((g) => Math.abs(g) < 0.01)).toBe(true)
     expect(maxGradePermille).toBeLessThanOrEqual(18.0)
+    let maxDg = 0
+    for (let i = 1; i < grades.length; i++) maxDg = Math.max(maxDg, Math.abs(grades[i] - grades[i - 1]))
+    expect(maxDg).toBeLessThanOrEqual(5.0)
+
+    const tuns = line.segments.filter((s: { kind: string }) => s.kind === 'tunnel')
+    const vias = line.segments.filter((s: { kind: string }) => s.kind === 'viaduct')
+    for (const t of tuns) {
+      for (const b of vias) expect(Math.max(t.startM, b.startM) < Math.min(t.endM, b.endM)).toBe(false)
+      const inTun = prof.filter(([s]) => s >= t.startM && s < t.endM)
+      expect(inTun[0][3] - inTun[0][4]).toBeGreaterThanOrEqual(8.0)
+      expect(inTun.at(-1)![3] - inTun.at(-1)![4]).toBeGreaterThanOrEqual(8.0)
+    }
+
     expect(line.corridorStats.maxRailM).toBeLessThanOrEqual(580.0)
     expect(line.corridorStats.minRailM).toBeGreaterThanOrEqual(24.0)
   })

@@ -135,6 +135,10 @@ export const NUUK_ACCESS_ROAD = {
   widthM: 6.0,
   surface: 'asphalt' as const,
   apronTopElevationM: 14.06,
+  /** West gneiss knob raw z14 transect: 72.0 m (forecourt exit) -> 46.5 m (400-rtalik), ~25.5 m drop (33.3% ungraded). Needs rock-cut retaining wall / graded ramp during pack bake. */
+  westKnobRawZ14ExitM: 72.0,
+  westKnobRawZ14JoinM: 46.5,
+  westKnobCutRequiredM: 25.5,
   /** Distance from existing `main` anchor (64.18, -51.72) to stop 25 in greenland-station-access.geojson (Imaneq, way/85628068). */
   referenceStop25OffsetM: 1071.0,
   /** WGS84 [lat, lon] polyline from west forecourt exit to the exact OSM centerline T-junction (0.014 m). */
@@ -188,14 +192,19 @@ export const MANIITSOQ_NUUK_META = {
   geodesicM: 148_715,
   sinuosity: 1.106,
   minRailM: 24.0,
-  maxRailM: 284.12,
-  peakGradePermille: 15.5,
+  maxRailM: 85.0,
+  peakGradePermille: 14.9,
+  maxGradeJumpPer500m: 3.46,
+  maniitsoqZ11BandMedM: 26.39,
   maniitsoqHarbourOffsetZ12M: -11.45,
+  maniitsoqEstPadMslM: 42.0,
+  nuukZ11Z12PeakM: 25.69,
   nuukLandDatumOffsetZ12M: 12.0,
+  waterSharePct: 32.3,
   shares: {
-    rail: 0.24,
-    viaduct: 0.547,
-    tunnel: 0.213
+    rail: 0.3375,
+    viaduct: 0.4042,
+    tunnel: 0.2583
   }
 } as const
 
