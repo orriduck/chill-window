@@ -672,6 +672,7 @@ interface CachedTreeSlice {
  * - Near (`46–86m`): 3D baked GLB trees (zero shadow casting) with screen-space IGN dither fade-out
  * - Mid (`64–420m`): Lean volumetric multi-plane textured foliage clusters (zero shadow casting)
  * - Far (`335–1800m`): upright camera-facing impostors with aerial perspective horizon blend
+ * - From above: every tree in the shadow ranges throws a shadow from one card that faces the sun (`packFromAbove`)
  *
  * Uses per-slice cached placement (`Map<number, CachedTreeSlice>`), 1-slice-per-frame incremental
  * cruising build (<2ms/frame!), and 4-quadrant spatial frustum culling so off-screen trees never
