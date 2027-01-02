@@ -11,6 +11,9 @@ export const CSM_MAX_FAR = 300
 export const CSM_LIGHT_MARGIN = 180
 /** Meshes on this layer render into the cascade maps only, never into the main view. */
 export const CSM_SHADOW_ONLY_LAYER = 1
+/** Casters that only a high camera needs: whole towns and forests, in the maps from above and nowhere else. */
+export const CSM_FROM_ABOVE_LAYER = 2
+const LONGEST_LIGHT_M = 3000
 
 export const CSM_BLEND_BAND_01_M = 8.0
 export const CSM_BLEND_BAND_12_M = 24.0
@@ -140,6 +143,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     CSM_CASCADE_SPLITS_M[2]
   ]
   private activeFarGrounding = 0.14
+  private nearestM = 0
   private readonly updateEvery: [number, number, number] = [1, 1, 2]
 
   private readonly uSplit0 = uniform(CSM_CASCADE_SPLITS_M[0])
@@ -194,6 +198,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     this.activeSplitsM[2] = s2
     this.maxFar = policy.maxFarM
     this.activeFarGrounding = policy.farGroundingStrength
+    this.nearestM = policy.nearestM
     for (let i = 0; i < 3; i++) this.updateEvery[i] = Math.max(1, policy.cascadeUpdateEvery[i])
 
     this.uSplit0.value = s0
@@ -213,8 +218,22 @@ export class RailCSMShadowNode extends CSMShadowNode {
       this.lastFrustumMaxFar = this.maxFar
       this.lastFrustumSplit0 = s0
       this.lastFrustumSplit1 = s1
+      this.fitMapsToRanges()
       this.updateFrustums()
       this.forceUpdateAllCascades()
+    }
+  }
+
+  /** A longer range has coarser texels and a deeper box. From a seat the tuned values stay exactly as they are. */
+  private fitMapsToRanges(): void {
+    for (let i = 0; i < this.lights.length; i++) {
+      const lShadow = this.lights[i].shadow
+      if (!lShadow) continue
+      const tuning = CSM_CASCADE_TUNING[i], grow = this.nearestM > 0 ? this.activeSplitsM[i] / tuning.splitFarM : 1
+      lShadow.normalBias = tuning.normalBias * grow
+      lShadow.camera.far = Math.max(tuning.cameraFar, Math.min(LONGEST_LIGHT_M, tuning.cameraFar * grow))
+      if (this.nearestM > 0) lShadow.camera.layers.enable(CSM_FROM_ABOVE_LAYER)
+      else lShadow.camera.layers.disable(CSM_FROM_ABOVE_LAYER)
     }
   }
 
@@ -272,6 +291,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     this.lastFrustumMaxFar = this.maxFar
     this.lastFrustumSplit0 = this.activeSplitsM[0]
     this.lastFrustumSplit1 = this.activeSplitsM[1]
+    this.fitMapsToRanges()
     this.updateFrustums()
   }
 

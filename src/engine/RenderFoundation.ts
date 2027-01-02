@@ -14,7 +14,12 @@ export const RENDER_CAMERA_NEAR_MIN_M = 0.09
 export const RENDER_CAMERA_NEAR_MAX_M = 2.8
 
 export const CSM_BASE_SPLITS_M = [35, 120, 300] as const
-export const CSM_ZOOM_MAX_FAR_M = 420
+/** The roofs and crowns that stand this high over the track are the nearest things a high camera sees. */
+const HIGHEST_NEAR_M = 45
+/** How far each shadow range moves out for each metre between the camera and the nearest thing in view. */
+const CSM_REACH = [1.9, 2.7, 3.94] as const
+/** The ranges keep still until the nearest view changes by this much: each move redraws every shadow edge. */
+const CSM_KEEP_M = 24
 export const CSM_UPDATE_EVERY_WINDOW = [1, 4, 8] as const
 export const CSM_UPDATE_EVERY_OUTSIDE = [1, 1, 2] as const
 
@@ -28,6 +33,8 @@ export interface CameraClipPlanes {
 }
 
 export interface ZoomShadowPolicy {
+  /** Distance to the nearest thing in view from a high camera, 0 from a seat or a platform. */
+  nearestM: number
   maxFarM: number
   splitsM: readonly [number, number, number]
   blendBand01M: number
@@ -156,53 +163,32 @@ export function computeAdaptiveCameraClip(
   }
 }
 
+/** View depth of the nearest roof or crown in the picture, for a camera `heightM` over the track that looks down by `pitchRad`. */
+export function nearestInViewM(heightM: number, pitchRad: number, fovDeg: number): number {
+  const half = THREE.MathUtils.degToRad(fovDeg / 2), down = pitchRad + half
+  return heightM <= HIGHEST_NEAR_M || down <= 0.02 ? 0 : ((heightM - HIGHEST_NEAR_M) / Math.sin(Math.min(down, Math.PI / 2))) * Math.cos(half)
+}
+
 /**
- * Multi-scale zoom-adaptive CSM shadow & far-distance grounding policy (`computeZoomShadowPolicy`):
- * - Preserves tight close-up `[35, 120, 300] m` cascades in cabin/window/close exterior views
- * - Smoothly extends Cascade 2 reach up to `420 m` (and redistributes Cascade 0/1 splits) as exterior
- *   camera zooms out from `55 m -> 340 m` so the full 301 m 16-car train and viaduct stay grounded
- * - Drives asymmetric structure shadow range covering the full train behind `trainS` (Car 02 -> Car 16 tail)
- * - Supplies a smooth analytical `farGroundingStrength` so surfaces beyond Cascade 2 never snap flat
+ * One rule for all cameras: the three shadow ranges start from the seat view (35, 120 and 300 m) and move out with the
+ * nearest thing in view. Beyond the last range a constant shade takes over.
  */
-export function computeZoomShadowPolicy(
-  cameraDistanceM: number,
-  cameraMode: CameraMode = 'exterior',
-  viewpointProfile?: ViewpointProfile
-): ZoomShadowPolicy {
-  const dist = sanitizeDistance(cameraDistanceM)
-  const profile = viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(cameraMode))
-  if (profile.id === 'platform') {
-    return {
-      maxFarM: profile.lod.shadowSplitsM[2],
-      splitsM: [profile.lod.shadowSplitsM[0], profile.lod.shadowSplitsM[1], profile.lod.shadowSplitsM[2]],
-      blendBand01M: 8.0,
-      blendBand12M: 22.0,
-      farFadeOutM: 38.0,
-      structureShadowBackM: profile.lod.structureShadowBackM,
-      structureShadowAheadM: profile.lod.structureShadowAheadM,
-      farGroundingStrength: profile.lod.farGroundingStrength,
-      cascadeUpdateEvery: profile.lod.shadowUpdateEvery
-    }
-  }
-  const isExterior = profile.id === 'exterior'
-  const zoomT = isExterior ? smoothstep(50.0, 320.0, dist) : 0.0
-
-  const s0 = Math.round(lerp(CSM_BASE_SPLITS_M[0], 78.0, zoomT))
-  const s1 = Math.round(lerp(CSM_BASE_SPLITS_M[1], 215.0, zoomT))
-  const s2 = Math.round(lerp(CSM_BASE_SPLITS_M[2], CSM_ZOOM_MAX_FAR_M, zoomT))
-
+export function computeZoomShadowPolicy(nearestM: number, cameraMode: CameraMode = 'exterior', viewpointProfile?: ViewpointProfile): ZoomShadowPolicy {
+  const { lod } = viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(cameraMode))
+  const near = Number.isFinite(nearestM) ? Math.max(0, nearestM) : 0
+  const splitsM = lod.shadowSplitsM.map((m, i) => Math.round(m + near * CSM_REACH[i])) as [number, number, number]
+  const grow = splitsM[2] / lod.shadowSplitsM[2]
   return {
-    maxFarM: s2,
-    splitsM: [s0, s1, s2],
-    blendBand01M: Math.round(lerp(8.0, 16.0, zoomT) * 10) / 10,
-    blendBand12M: Math.round(lerp(24.0, 38.0, zoomT) * 10) / 10,
-    farFadeOutM: Math.round(lerp(42.0, 52.0, zoomT) * 10) / 10,
-    // Keep tight 150m shadow-caster envelope in interior views for a steady frame rate;
-    // expand asymmetrically in exterior mode to cover the full 301m 16-car train + viaduct!
-    structureShadowBackM: isExterior ? Math.round(lerp(325.0, 425.0, zoomT)) : 150,
-    structureShadowAheadM: isExterior ? Math.round(lerp(185.0, 275.0, zoomT)) : 150,
-    farGroundingStrength: isExterior ? Math.round(lerp(0.14, 0.25, zoomT) * 1000) / 1000 : 0.08,
-    cascadeUpdateEvery: profile.id === 'window' ? CSM_UPDATE_EVERY_WINDOW : CSM_UPDATE_EVERY_OUTSIDE
+    nearestM: near,
+    maxFarM: splitsM[2],
+    splitsM,
+    blendBand01M: lod.shadowBlendM[0] * grow,
+    blendBand12M: lod.shadowBlendM[1] * grow,
+    farFadeOutM: lod.shadowBlendM[2] * grow,
+    structureShadowBackM: lod.structureShadowBackM + near,
+    structureShadowAheadM: lod.structureShadowAheadM + near,
+    farGroundingStrength: lod.farGroundingStrength,
+    cascadeUpdateEvery: lod.shadowUpdateEvery
   }
 }
 
@@ -266,14 +252,18 @@ export class RenderFoundation {
     uFoliageLodScale: uniform(1.0)
   }
 
+  private nearestM = 0
+  private readonly eye = new THREE.Vector3()
+  private readonly look = new THREE.Vector3()
   private profileId: ViewpointProfileId = 'window'
   private clip: CameraClipPlanes = computeAdaptiveCameraClip(18.0, 'window')
-  private shadowPolicy: ZoomShadowPolicy = computeZoomShadowPolicy(18.0, 'window')
+  private shadowPolicy: ZoomShadowPolicy = computeZoomShadowPolicy(0, 'window')
   private lodState: LodState = computeLodState(18.0, 54, 'window')
 
   public update(params: {
     camera: THREE.PerspectiveCamera
     cameraDistanceM: number
+    trackY: number
     cameraMode: CameraMode
     viewpointProfile?: ViewpointProfile
     csmShadowNode?: ZoomShadowPolicyConsumer | null
@@ -282,7 +272,7 @@ export class RenderFoundation {
     shadowPolicy: ZoomShadowPolicy
     lodState: LodState
   } {
-    const { camera, cameraDistanceM, cameraMode, viewpointProfile, csmShadowNode } = params
+    const { camera, cameraDistanceM, trackY, cameraMode, viewpointProfile, csmShadowNode } = params
     const profile = viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(cameraMode))
     this.profileId = profile.id
 
@@ -296,7 +286,10 @@ export class RenderFoundation {
       camera.updateProjectionMatrix()
     }
 
-    this.shadowPolicy = computeZoomShadowPolicy(cameraDistanceM, cameraMode, profile)
+    camera.getWorldDirection(this.look)
+    const nearestM = nearestInViewM(camera.getWorldPosition(this.eye).y - trackY, -Math.asin(THREE.MathUtils.clamp(this.look.y, -1, 1)), camera.fov)
+    if (nearestM === 0 || Math.abs(nearestM - this.nearestM) > CSM_KEEP_M) this.nearestM = nearestM
+    this.shadowPolicy = computeZoomShadowPolicy(this.nearestM, cameraMode, profile)
     csmShadowNode?.applyZoomShadowPolicy(this.shadowPolicy)
 
     this.lodState = computeLodState(cameraDistanceM, camera.fov, cameraMode)

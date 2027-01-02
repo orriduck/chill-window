@@ -3796,6 +3796,7 @@ export class Engine {
     return this.renderFoundation.update({
       camera: this.cameraRig.camera,
       cameraDistanceM,
+      trackY: this.spline.sampleLocal(this.stationMotion.getSnapshot().s).pos.y,
       cameraMode,
       viewpointProfile: viewpointProfile ?? this.getActiveViewpointProfile(),
       csmShadowNode: this.atmosphere.csmShadowNode

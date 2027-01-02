@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { castFromAbove } from '../../atmosphere/castFromAbove'
 import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
@@ -1223,6 +1224,7 @@ export class LegTowns {
         const far = new THREE.Mesh(geometry, this.material)
         far.name = `LegHousesFar_${n}`
         far.userData.kitBrickShare = 0
+        castFromAbove(far)
         this.add(tile, far)
         return far
       })
@@ -1458,7 +1460,10 @@ export class LegTowns {
     mesh.receiveShadow = material === this.roadMaterial
     const country = lineCountry(this.line)
     if (mesh.receiveShadow) mesh.userData.kitRoadPaint = this.line!.roadPaint ?? roadMarkingColours(country)
-    else mesh.userData.kitBrickShare = this.line!.brickShare ?? (isBrickCountry(country) ? 1 : 0)
+    else {
+      mesh.userData.kitBrickShare = this.line!.brickShare ?? (isBrickCountry(country) ? 1 : 0)
+      castFromAbove(mesh)
+    }
     this.add(tile, mesh)
   }
 

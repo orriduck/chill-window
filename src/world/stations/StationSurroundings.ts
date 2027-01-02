@@ -93,6 +93,7 @@ import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
 import { sidingDeckAt } from '../crossings'
 import { LANGSTRASSE, LANGSTRASSE_ROOF, onLangstrasseRoof } from './langstrasse'
+import { castFromAbove } from '../../atmosphere/castFromAbove'
 import { CSM_SHADOW_ONLY_LAYER } from '../../atmosphere/RailCSMShadowNode'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
@@ -1608,6 +1609,7 @@ export class StationSurroundingsSystem {
       mesh.userData.kitRoadPaint = kit.roadPaint
       mesh.userData.kitBrickShare = kit.brickShare
       if (typeof mesh.userData?.spanScale === 'number') mesh.userData.kitSpanScale = mesh.userData.spanScale
+      if (!isInst && ring !== 'roads') castFromAbove(mesh)
       kit.ringMeshes[ring].push(mesh)
       if (isInst) {
         this.registerStreetPropCache(kit, mesh, true)
@@ -1818,6 +1820,7 @@ export class StationSurroundingsSystem {
       mesh.userData.kitRoadPaint = kit.roadPaint
       mesh.userData.kitBrickShare = kit.brickShare
       if (cullM !== undefined) mesh.userData.kitDetailCullM = cullM
+      if (ring !== 'roads') castFromAbove(mesh)
       kit.ringMeshes[ring].push(mesh)
       kit.ringStats[ring].triangles += geom.index!.count / 3
       kit.ringStats[ring].meshes++
@@ -1887,6 +1890,7 @@ export class StationSurroundingsSystem {
           far.matrixAutoUpdate = false
           far.userData.kitReveal = kit.reveal
           far.userData.kitBrickShare = kit.brickShare
+          castFromAbove(far)
           group.add(far)
           return far
         })

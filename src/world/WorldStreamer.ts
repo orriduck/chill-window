@@ -1929,6 +1929,7 @@ export class WorldStreamer {
     const t1 = performance.now()
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
+    this.forestLod.fromAboveM = atmosphereInfo.shadowPolicy?.nearestM ? atmosphereInfo.shadowPolicy.maxFarM : 0
     this.forestLod.update(
       trainS,
       elapsed,

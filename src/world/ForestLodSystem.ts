@@ -96,7 +96,7 @@ import {
   WATER_LEVEL_Y
 } from './UnifiedWorldSurface'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
-import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
+import { CSM_FROM_ABOVE_LAYER, CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
@@ -586,12 +586,16 @@ interface SpeciesPool {
   midTrunk: THREE.InstancedMesh
   midCanopy: THREE.InstancedMesh
   farImpostor: THREE.InstancedMesh
+  fromAbove: THREE.InstancedMesh
   ownedGeoms: THREE.BufferGeometry[]
   ownedMats: THREE.Material[]
   ownedTextures: THREE.Texture[]
 }
 
 const MAX_SHADOW_PROXY = 400
+const MAX_FROM_ABOVE = 6000
+/** A tree this far outside the picture can still throw its shadow into it. */
+const SHADOW_INTO_VIEW_M = 90
 const MAX_NEAR_UNSHADOW = 1400
 const MAX_MID = 5200
 const MAX_FAR = 12800
@@ -724,6 +728,9 @@ export class ForestLodSystem {
   private shadowCenterS = 0
   private lastPackShadowCenterS = 0
   private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
+  /** How far from a high camera the trees throw shadows; 0 in every other view. */
+  public fromAboveM = 0
+  private lastFromAboveM = 0
   private treeJs: TreeJsForestLayer | null = null
   private treeJsHandled: boolean[] = []
   private leaves = 0.25
@@ -1142,7 +1149,15 @@ export class ForestLodSystem {
     const mOut = float(1.0).sub(smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), mDist))
     midBarkMat.opacityNode = step(float(1.0).sub(mIgn), mIn).mul(step(mIgn, mOut))
 
-    ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat, shadowProxyMat)
+    // From above, one upright card per tree that faces the sun.
+    const fromAboveMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.28 })
+    fromAboveMat.colorNode = vec4(vec3(0.0, 0.0, 0.0), proxyAlpha)
+    const stem = instanceMatrix.mul(vec4(0, 0, 0, 1)).xz
+    const acrossSun = vec2(this.uSunDir.z, this.uSunDir.x.negate()).div(this.uSunDir.xz.length().max(0.001))
+    const cardPoint = stem.add(acrossSun.mul(positionLocal.xz.sub(stem).length().mul(uv().x.sub(0.5).sign())))
+    fromAboveMat.castShadowPositionNode = vec3(cardPoint.x, positionLocal.y, cardPoint.y)
+
+    ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat, shadowProxyMat, fromAboveMat)
 
     const makeInst = (
       name: string,
@@ -1164,10 +1179,13 @@ export class ForestLodSystem {
 
     const shadowProxy = makeInst(`ForestShadowProxy_${spec.id}`, midCanopyGeom, shadowProxyMat, MAX_SHADOW_PROXY, true, false)
     shadowProxy.layers.set(CSM_SHADOW_ONLY_LAYER)
+    const fromAbove = makeInst(`ForestFromAbove_${spec.id}`, farGeom, fromAboveMat, MAX_FROM_ABOVE, true, false)
+    fromAbove.layers.set(CSM_FROM_ABOVE_LAYER)
 
     return {
       spec,
       shadowProxy,
+      fromAbove,
       nearTrunk: makeInst(`ForestNearTrunk_${spec.id}`, ext.trunkGeom, nearBarkMat, MAX_NEAR_UNSHADOW, false, true),
       nearUnshadowCanopy: makeInst(`ForestNearCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_UNSHADOW, false, true),
       midTrunk: makeInst(`ForestMidTrunk_${spec.id}`, midTrunkGeom, midBarkMat, MAX_MID, false, false),
@@ -1279,7 +1297,7 @@ export class ForestLodSystem {
   public forceAllSpeciesVisibleForWarmup(): void {
     for (let i = 0; i < this.poolList.length; i++) {
       const p = this.poolList[i]
-      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor, ...(p.spec.isConifer ? [] : [p.midTrunk])]) {
+      for (const im of [p.shadowProxy, p.fromAbove, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor, ...(p.spec.isConifer ? [] : [p.midTrunk])]) {
         if (im.count === 0) im.count = 1
         im.visible = true
       }
@@ -1482,6 +1500,11 @@ export class ForestLodSystem {
         this.needsRepack = true
         this.sliceWork = null
       } while (this.sliceWork && performance.now() < end)
+    }
+
+    if (this.fromAboveM !== this.lastFromAboveM) {
+      this.lastFromAboveM = this.fromAboveM
+      this.needsRepack = true
     }
 
     // Re-pack frustum-visible tree instances whenever slices change or camera moves/rotates noticeably
@@ -2378,6 +2401,38 @@ export class ForestLodSystem {
     this.stats.mid = totalMid
     this.stats.far = totalFar
     this.stats.shadowCasting = totalShadow
+    this.packFromAbove()
+  }
+
+  private packFromAbove(): void {
+    const counts = new Array<number>(this.poolList.length).fill(0)
+    const { x: ox, z: oz } = this.spline.originOffset, eye = this.tmpCamWorldPos, reach = this.fromAboveM
+    if (reach > 0) for (const slice of this.sliceCache.values()) for (const bucket of slice.buckets) {
+      if (bucket.count === 0) continue
+      this.tmpSphere.center.set(bucket.sphereWX - ox, bucket.sphereWY, bucket.sphereWZ - oz)
+      this.tmpSphere.radius = bucket.sphereRadius + SHADOW_INTO_VIEW_M
+      if (this.tmpSphere.distanceToPoint(eye) > reach || !this.frustum.intersectsSphere(this.tmpSphere)) continue
+      const { worldXYZ, basis9, speciesIdx } = bucket
+      for (let i = 0; i < bucket.count; i++) {
+        const sp = speciesIdx[i], n = counts[sp]
+        if (n >= MAX_FROM_ABOVE) continue
+        counts[sp]++
+        const out = this.poolList[sp].fromAbove.instanceMatrix.array as Float32Array, o = n * 16, b = i * 9
+        for (let c = 0; c < 3; c++) {
+          for (let r = 0; r < 3; r++) out[o + c * 4 + r] = basis9[b + c * 3 + r]
+          out[o + c * 4 + 3] = 0
+        }
+        out[o + 12] = worldXYZ[i * 3] - ox
+        out[o + 13] = worldXYZ[i * 3 + 1]
+        out[o + 14] = worldXYZ[i * 3 + 2] - oz
+        out[o + 15] = 1
+      }
+    }
+    for (const [i, { fromAbove }] of this.poolList.entries()) {
+      fromAbove.count = counts[i]
+      fromAbove.visible = counts[i] > 0
+      if (counts[i] > 0) this.markInstanceMatrixRange(fromAbove.instanceMatrix, counts[i])
+    }
   }
 
   public dispose(): void {
