@@ -34,6 +34,7 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, '../../src/world/trackAudit.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/kitTrackLay.ts')))
   .update(readFileSync(join(__dirname, 'yardGrass.mjs')))
+  .update(readFileSync(join(__dirname, 'arcticProps.mjs')))
   // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/roadSurfaceSurvey.ts')))

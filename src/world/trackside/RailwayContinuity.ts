@@ -345,7 +345,8 @@ export class RailwayContinuitySystem {
       const smp = ctx.sampleLocal(s)
       if (prevSmp) {
         const isSteelTruss = prevSmp.viaductFactor > 0.35 && prevSmp.bridgeVariant === 'steel-truss'
-        if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && (isCityCover(s) || (prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28)) && !isSteelTruss) {
+        const wireMaxTunnel = smp.tunnelStyle === 'subsea' || prevSmp.tunnelStyle === 'subsea' ? 0.50 : 0.28
+        if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && (isCityCover(s) || (prevSmp.tunnelFactor <= wireMaxTunnel && smp.tunnelFactor <= wireMaxTunnel)) && !isSteelTruss) {
           const t2A = ctx.track2LateralM(prevSmp.s)
           const t2B = ctx.track2LateralM(smp.s)
           const oneTrack = t2A < SINGLE_TRACK_M || t2B < SINGLE_TRACK_M || surveyedSecondTrackDrop(s) > 0

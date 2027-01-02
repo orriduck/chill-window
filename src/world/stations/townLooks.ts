@@ -9,20 +9,20 @@ const GRAVEL = photo(0x8c8a85, 0x7d7b77, 0x969590), TIMBER = photo(0x6b4d33, 0x7
  * colours follow the tags of OpenStreetMap within 600 m of Innsbruck–Salzburg. Eaves, timber gables and balconies are estimated.
  */
 export const TOWN_LOOKS = {
-  /** Nunavik & Hudson Strait (Ungava Bay / Baffin): vibrant Arctic corrugated & timber siding (oxide red, ochre yellow, Hudson cobalt, spruce teal, white) under standing-seam metal roofs. */
+  /** Nunavik & Hudson Strait (Ungava Bay / Baffin): weathered Nordic/Arctic corrugated & timber siding (iron-oxide red, muted ochre, slate blue, grey-green, frost grey) under dark standing-seam metal roofs. */
   ungava: {
-    walls: photo(0xb4392c, 0xd49c2e, 0x2f5e8c, 0x2e706b, 0xe4dfd3, 0x9c3227, 0x3b6e9e, 0xc98a22, 0xd8d2c4),
-    industrialWalls: photo(0x3b6e9e, 0xb4392c, 0x73828c, 0xd49c2e, 0xc8c7bf),
-    roofs: photo(0x2f363d, 0x3c4d5c, 0x7a2f26, 0x454c52, 0x646e75),
+    walls: photo(0x7e3f35, 0xa3844e, 0x495f70, 0x4c6057, 0xbab6ad, 0x6f3932, 0x526776, 0x93784a, 0xa6a49d),
+    industrialWalls: photo(0x526470, 0x76423a, 0x69747c, 0x937b52, 0x9e9f9a),
+    roofs: photo(0x2f363d, 0x3b454f, 0x5a342e, 0x454c52, 0x565f66),
     hipped: 0.02, flat: 0.08, flatRoofs: GRAVEL, timber: TIMBER
   },
-  /** Nunavut / Baffin coastal communities (Iqaluit, Pangnirtung, Qikiqtarjuaq): vibrant Arctic siding over raised permafrost pilings and standing-seam metal roofs. */
+  /** Nunavut / Baffin coastal communities (Iqaluit, Pangnirtung, Qikiqtarjuaq): weathered Nordic/Arctic siding over raised permafrost pilings and standing-seam metal roofs. */
   nunavut: {
-    walls: photo(0xc43b2c, 0xe4a330, 0x2c64a0, 0x2f725a, 0xeae3d4, 0x4f7889, 0xb54b38, 0xd6b05c),
-    clapboardWalls: photo(0xc43b2c, 0xe4a330, 0x2c64a0, 0x2f725a, 0xeae3d4, 0x4f7889),
-    industrialWalls: photo(0x88939c, 0xb8b8b0, 0x526474, 0xa86442),
-    roofs: photo(0x3a434c, 0x525c66, 0x2d3c4a, 0x62352e, 0x454a4f),
-    hipped: 0.04, flat: 0.18, flatRoofs: photo(0x525860, 0x646a70, 0x454b52), timber: TIMBER
+    walls: photo(0x7e3f35, 0xa3844e, 0x495f70, 0x4c6057, 0xbab6ad, 0x596c75, 0x73423a, 0x96825b),
+    clapboardWalls: photo(0x7e3f35, 0xa3844e, 0x495f70, 0x4c6057, 0xbab6ad, 0x596c75),
+    industrialWalls: photo(0x6e7880, 0x949690, 0x4d5b66, 0x7c5c4a),
+    roofs: photo(0x343c44, 0x485159, 0x2c3844, 0x543631, 0x41464b),
+    hipped: 0.04, flat: 0.18, flatRoofs: photo(0x4b5158, 0x5c6268, 0x41474e), timber: TIMBER
   },
   /** Of the tagged roofs 47 % are gables, 33 % flat, most in the city blocks, and 8 % hipped. Most are grey. */
   tirol: {

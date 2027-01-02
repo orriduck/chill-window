@@ -170,38 +170,49 @@ export function createStructureMaterials(
   dryConcreteMat.colorNode = mix(concRain.mul(vec3(2.3, 2.1, 1.85)), color('#e6eef6'), concSnowTop)
   dryConcreteMat.roughnessNode = mix(concWetRough, float(0.70), concSnowTop)
 
-  // Weathered dark-slate marine concrete shared monolithically across subsea portal headwalls,
-  // parapets, aprons, and sloped wingwalls (avoids stark white snow-cap contrast on sloped wing tops).
+  // Weathered textured marine concrete shared across subsea portal headwalls, beveled coping,
+  // arch voussoirs, parapets, aprons, and deeply buried wingwalls (lift out of pitch-black crush
+  // and add concrete form-tie lifts + vertical drip/ice stains below coping & arch crown).
   const subseaPortalMat = new THREE.MeshStandardNodeMaterial({
-    color: '#6b747d',
+    color: '#9ea7b0',
     normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
-    normalScale: new THREE.Vector2(0.88, 0.88),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     roughnessMap: concreteSet.roughness,
-    roughness: 0.86,
-    metalness: 0.05
+    roughness: 0.88,
+    metalness: 0.04
   })
-  const portalGrime = tslFbm3(worldXZ().mul(0.095).add(vec2(1.7, -2.3)))
+  const portalGrime = tslFbm3(worldXZ().mul(0.11).add(vec2(1.7, -2.3)))
+  const portalDrip = tslFbm3(vec2(positionWorld.x.add(positionWorld.z).mul(0.42), positionWorld.y.mul(0.065)))
+  const portalLiftLine = smoothstep(float(0.90), float(0.99), abs(sin(positionLocal.y.mul(Math.PI / 1.45))))
   const portalTex = concreteSet.albedo
-    ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#707a84'))
-    : color('#636d76')
-  const portalAo = applyWallGroundAndEaveAo(portalTex.mul(float(0.86).add(portalGrime.mul(0.24))), {
+    ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#a8b1ba'))
+    : color('#9aa3ac')
+  const portalWeathered = portalTex
+    .mul(float(0.84).add(portalGrime.mul(0.24)))
+    .mul(float(1.0).sub(portalLiftLine.mul(0.14)))
+    .mul(float(1.0).sub(smoothstep(float(0.55), float(0.86), portalDrip).mul(0.18)))
+  const portalAo = applyWallGroundAndEaveAo(portalWeathered, {
     heightAboveBase: positionLocal.y.max(float(0.0)),
     normalY: normalWorld.y,
     uWetness,
     tilePitchM: 10.0,
-    baseDarken: 0.30,
-    baseDesat: 0.22,
-    overhangDarken: 0.32,
-    tonalAmp: 0.10
+    baseDarken: 0.22,
+    baseDesat: 0.16,
+    overhangDarken: 0.22,
+    tonalAmp: 0.09
   })
-  const portalSnowDust = smoothstep(float(0.84), float(0.98), normalWorld.y).mul(uSnowCover).mul(0.08)
+  const portalSnowDust = smoothstep(float(0.76), float(0.96), normalWorld.y).mul(uSnowCover).mul(0.32)
+  const portalIceStreak = smoothstep(float(0.68), float(0.88), portalDrip)
+    .mul(smoothstep(float(5.5), float(9.2), positionLocal.y))
+    .mul(float(1.0).sub(abs(normalWorld.y)))
+    .mul(0.26)
   const portalLit = applyWeatherWetnessAlbedo(portalAo, {
     uWetness,
     snowMask: portalSnowDust,
-    darkenStrength: 0.26
+    darkenStrength: 0.24
   })
-  subseaPortalMat.colorNode = mix(portalLit, color('#cad4de'), portalSnowDust)
-  subseaPortalMat.roughnessNode = mix(concWetRough.max(float(0.68)), float(0.76), portalSnowDust)
+  subseaPortalMat.colorNode = mix(mix(portalLit, color('#cad8e6'), portalIceStreak), color('#dce6f0'), portalSnowDust)
+  subseaPortalMat.roughnessNode = mix(mix(concWetRough.max(float(0.74)), float(0.34), portalIceStreak), float(0.78), portalSnowDust)
 
   // Angular split Canadian Shield granite armour boulders for coastal breakwater moles,
   // colour-matched to Shield terrain gneiss with triplanar UVs and a darkened wet-rock splash band at y = 0..1.55 m.
@@ -1286,10 +1297,10 @@ export function buildSubseaTunnelSegment(
     portalGroup.quaternion.setFromRotationMatrix(basis)
 
     // True arched reinforced-concrete coastal portal headwall (zero bore occlusion,
-    // widened laterally so shoulders embed deeply into rock-cut portal islands!)
-    const hwHalfW = 12.2
-    const hwTopY = 9.65
-    const hwBotY = -2.6
+    // widened & skirted 7.5 m below grade so outer corners & wingwalls stay strictly buried).
+    const hwHalfW = 16.4
+    const hwTopY = 9.75
+    const hwBotY = -7.5
     const archR = 5.88
     const headShape = new THREE.Shape()
     headShape.moveTo(-hwHalfW, hwBotY)
@@ -1304,64 +1315,177 @@ export function buildSubseaTunnelSegment(
 
     const headwallGeom = trackGeom(
       new THREE.ExtrudeGeometry(headShape, {
-        depth: 3.2,
+        depth: 3.6,
         bevelEnabled: false,
         curveSegments: 20
       })
     )
-    headwallGeom.translate(0, 0, -1.6)
+    headwallGeom.translate(0, 0, -1.8)
     const headwall = new THREE.Mesh(headwallGeom, mats.subseaPortalMat)
     headwall.castShadow = false
     headwall.receiveShadow = true
     portalGroup.add(headwall)
 
+    // Stepped concrete arch collar rib (voussoir reveal) framing the tunnel mouth
+    const collarShape = new THREE.Shape()
+    collarShape.absarc(0, boreCenterY, archR + 0.62, Math.PI, 0, true)
+    collarShape.lineTo(archR + 0.62, -1.2)
+    collarShape.lineTo(archR - 0.02, -1.2)
+    collarShape.lineTo(archR - 0.02, boreCenterY)
+    collarShape.absarc(0, boreCenterY, archR - 0.02, 0, Math.PI, false)
+    collarShape.lineTo(-(archR - 0.02), -1.2)
+    collarShape.lineTo(-(archR + 0.62), -1.2)
+    collarShape.closePath()
+    const collarGeom = trackGeom(new THREE.ExtrudeGeometry(collarShape, { depth: 0.42, bevelEnabled: false, curveSegments: 20 }))
+    const collar = new THREE.Mesh(collarGeom, mats.subseaPortalMat)
+    collar.position.set(0, 0, 1.72)
+    portalGroup.add(collar)
+
     // Solid concrete portal-throat floor apron closing the punched Ring 0 portal row
     // beside both ballast shoulders so sky/water never shows through the mouth footings.
-    const apronGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2, 0.52, 14.0))
+    const apronGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2, 1.4, 16.0))
     const apron = new THREE.Mesh(apronGeom, mats.subseaPortalMat)
-    apron.position.set(0, -0.78, 4.5)
+    apron.position.set(0, -1.22, 4.5)
     apron.receiveShadow = true
     portalGroup.add(apron)
 
-    // Grounded monolithic top parapet coping cornice directly seated on the headwall (no floating bar)
-    const capGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.8, 0.58, 3.6))
-    const cap = new THREE.Mesh(capGeom, mats.subseaPortalMat)
-    cap.position.set(0, hwTopY + 0.28, 0)
-    portalGroup.add(cap)
+    // Multi-tiered beveled concrete coping cornice + drip edge + frost-dusted top cap
+    const capLowerGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.6, 0.34, 4.1))
+    const capLower = new THREE.Mesh(capLowerGeom, mats.subseaPortalMat)
+    capLower.position.set(0, hwTopY + 0.16, 0.12)
+    const capUpperGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 1.15, 0.44, 4.55))
+    const capUpper = new THREE.Mesh(capUpperGeom, mats.subseaPortalMat)
+    capUpper.position.set(0, hwTopY + 0.52, 0.18)
+    const capTopGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.4, 0.18, 3.85))
+    const capTop = new THREE.Mesh(capTopGeom, mats.snowCapMat)
+    capTop.position.set(0, hwTopY + 0.80, 0.12)
+    portalGroup.add(capLower, capUpper, capTop)
 
-    // Emerald-green subsea portal entry beacons & brushed-steel ventilation grille crown
-    const ventGeom = trackGeom(new THREE.BoxGeometry(4.4, 0.68, 0.24))
-    const vent = new THREE.Mesh(ventGeom, mats.steelBridgeMat)
-    vent.position.set(0, 8.85, 1.66)
-    portalGroup.add(vent)
+    // Recessed brushed-steel portal nameplate / elevation plaque & hooded dark-steel beacon housings
+    const plaqueBackGeom = trackGeom(new THREE.BoxGeometry(5.8, 1.05, 0.22))
+    const plaqueBack = new THREE.Mesh(plaqueBackGeom, mats.steelBridgeMat)
+    plaqueBack.position.set(0, 8.78, 1.88)
+    const plaquePlateGeom = trackGeom(new THREE.BoxGeometry(5.2, 0.72, 0.08))
+    const plaquePlate = new THREE.Mesh(plaquePlateGeom, mats.concreteMat)
+    plaquePlate.position.set(0, 8.78, 2.00)
+    const plaqueTrimGeom = trackGeom(new THREE.BoxGeometry(4.5, 0.10, 0.08))
+    const plaqueTrimTop = new THREE.Mesh(plaqueTrimGeom, mats.steelBridgeMat)
+    plaqueTrimTop.position.set(0, 8.92, 2.05)
+    const plaqueTrimBot = new THREE.Mesh(plaqueTrimGeom, mats.steelBridgeMat)
+    plaqueTrimBot.position.set(0, 8.64, 2.05)
+    portalGroup.add(plaqueBack, plaquePlate, plaqueTrimTop, plaqueTrimBot)
 
-    const beaconGeom = trackGeom(new THREE.BoxGeometry(0.42, 0.42, 0.18))
-    for (const bx of [-3.2, 3.2]) {
+    // Hooded steel fixture frames & visors for the two green portal entry beacons (no bare floating squares)
+    const housingGeom = trackGeom(new THREE.BoxGeometry(0.76, 0.76, 0.34))
+    const visorGeom = trackGeom(new THREE.BoxGeometry(0.80, 0.10, 0.46))
+    const beaconGeom = trackGeom(new THREE.BoxGeometry(0.42, 0.42, 0.12))
+    for (const bx of [-3.9, 3.9]) {
+      const hsg = new THREE.Mesh(housingGeom, mats.steelBridgeMat)
+      hsg.position.set(bx, 8.78, 1.88)
+      const visor = new THREE.Mesh(visorGeom, mats.steelBridgeMat)
+      visor.position.set(bx, 9.15, 2.08)
       const bcn = new THREE.Mesh(beaconGeom, mats.subseaExitGreenMat)
-      bcn.position.set(bx, 8.85, 1.68)
-      portalGroup.add(bcn)
+      bcn.position.set(bx, 8.78, 2.03)
+      portalGroup.add(hsg, visor, bcn)
     }
 
-    // Continuous flared weathered dark-slate concrete retaining wing walls extending 26 m
-    // outward from the headwall along the rock-cut toe, monolithic with the portal face.
+    // Rigid overhead catenary portal suspension bracket transitioning open-line wires into the tunnel bore
+    const catBeamGeom = trackGeom(new THREE.BoxGeometry(archR * 1.82, 0.22, 0.26))
+    const catBeam = new THREE.Mesh(catBeamGeom, mats.steelBridgeMat)
+    catBeam.position.set(0, 6.95, 1.98)
+    portalGroup.add(catBeam)
+    const catDropGeom = trackGeom(new THREE.BoxGeometry(0.14, 1.35, 0.16))
+    const catShoeGeom = trackGeom(new THREE.BoxGeometry(0.48, 0.16, 1.9))
+    for (const cx of [-half, half]) {
+      const drop = new THREE.Mesh(catDropGeom, mats.steelBridgeMat)
+      drop.position.set(cx, 6.28, 1.98)
+      const shoe = new THREE.Mesh(catShoeGeom, mats.steelBridgeMat)
+      shoe.position.set(cx, 5.66, 1.55)
+      portalGroup.add(drop, shoe)
+    }
+
+    // Trackside concrete signal equipment pad & continuous precast concrete cable trough along the cut approach
+    const sigPadGeom = trackGeom(new THREE.BoxGeometry(3.2, 0.55, 4.4))
+    const sigPad = new THREE.Mesh(sigPadGeom, mats.subseaPortalMat)
+    sigPad.position.set(-(archR + 1.8), -0.35, 18.0)
+    const troughGeom = trackGeom(new THREE.BoxGeometry(0.62, 0.34, 34.0))
+    const troughLidGeom = trackGeom(new THREE.BoxGeometry(0.68, 0.08, 34.0))
+    for (const side of [-1, 1]) {
+      const tr = new THREE.Mesh(troughGeom, mats.subseaPortalMat)
+      tr.position.set(side * (archR - 0.55), -0.38, 18.5)
+      const lid = new THREE.Mesh(troughLidGeom, mats.concreteMat)
+      lid.position.set(side * (archR - 0.55), -0.19, 18.5)
+      portalGroup.add(tr, lid)
+    }
+    portalGroup.add(sigPad)
+
+    // Continuous flared weathered marine-concrete retaining wing walls extending 22 m outward
+    // and buried 7.5 m below track grade so both toes embed cleanly into the cut floor with zero overhang.
     const wingShape = new THREE.Shape()
-    wingShape.moveTo(-1.4, -3.2)
-    wingShape.lineTo(25.5, -3.2)
-    wingShape.lineTo(25.5, 0.35)
-    wingShape.lineTo(13.0, 4.1)
-    wingShape.lineTo(-1.4, hwTopY)
+    wingShape.moveTo(-1.8, -7.5)
+    wingShape.lineTo(22.0, -7.5)
+    wingShape.lineTo(22.0, 0.25)
+    wingShape.lineTo(11.5, 4.4)
+    wingShape.lineTo(-1.8, hwTopY)
     wingShape.closePath()
-    const wingThick = 1.65
+    const wingThick = 2.15
     for (const side of [-1, 1]) {
       const wingGeom = trackGeom(new THREE.ExtrudeGeometry(wingShape, { depth: wingThick, bevelEnabled: false }))
-      // Shape X runs along portal +Z, Shape Y runs along +Y; rotate so wall thickness spans local X.
       wingGeom.rotateY(-Math.PI / 2)
       wingGeom.translate(side > 0 ? wingThick : 0, 0, 0)
       const wing = new THREE.Mesh(wingGeom, mats.subseaPortalMat)
       wing.position.set(side * (archR + 0.35), 0, 0)
-      wing.rotation.y = side * 0.16
+      wing.rotation.y = side * 0.14
       wing.receiveShadow = true
       portalGroup.add(wing)
+      // Stepped concrete coping cap following the sloped wing crest
+      const capLen = 14.8
+      const wingCapGeom = trackGeom(new THREE.BoxGeometry(wingThick + 0.32, 0.30, capLen))
+      const wingCap = new THREE.Mesh(wingCapGeom, mats.subseaPortalMat)
+      wingCap.position.set(side * (archR + 0.35 + wingThick * 0.5 + 0.85), (hwTopY + 4.4) * 0.5 + 0.10, 4.8)
+      wingCap.rotation.order = 'YXZ'
+      wingCap.rotation.y = side * 0.14
+      wingCap.rotation.x = Math.atan2(hwTopY - 4.4, 13.3)
+      portalGroup.add(wingCap)
+    }
+
+    // Grounded low angular fractured granite talus skirts lining both cut-slope toes along the wingwalls
+    // (strictly embedded at y = -0.55..+1.35 m so zero rocks ever perch or float on upper ridges).
+    const makeRock = (seed: number) => {
+      const geo = new THREE.IcosahedronGeometry(1.0, 1)
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi)
+        const n = Math.sin(vx * 3.9 + vy * 2.7 + seed * 9.7) * Math.cos(vz * 4.3 - vx * 2.1 + seed * 5.3)
+        const s = 0.78 + 0.34 * (n * 0.5 + 0.5)
+        pos.setXYZ(vi, vx * s, vy * s * (vy > 0.25 ? 0.65 : 0.96), vz * s)
+      }
+      geo.computeVertexNormals()
+      return trackGeom(geo)
+    }
+    const talusGeos = [makeRock(1.3), makeRock(3.1), makeRock(5.7)]
+    const pHash = (k: number) => {
+      const v = Math.sin(k * 91.7 + 13.3) * 43758.5453
+      return v - Math.floor(v)
+    }
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 26; k++) {
+        const h1 = pHash(k * 23 + side * 7 + 41)
+        const h2 = pHash(k * 37 + side * 13 + 73)
+        const h3 = pHash(k * 53 + side * 19 + 19)
+        const zOff = 4.5 + k * 1.65 + (h1 - 0.5) * 1.1
+        const wingLat = archR + 2.35 + zOff * 0.145
+        const row = k % 3
+        const xOff = side * (wingLat + row * 1.8 + h2 * 1.4)
+        const yOff = -0.45 + row * 0.65 + h3 * 0.45
+        const rad = 0.78 + h1 * 1.05 + row * 0.32
+        const rock = new THREE.Mesh(talusGeos[(k + (side > 0 ? 2 : 0)) % talusGeos.length], mats.graniteRiprapMat)
+        rock.position.set(xOff, yOff, zOff)
+        rock.scale.set(rad * (1.0 + h2 * 0.35), rad * (0.48 + h3 * 0.26), rad * (0.95 + h1 * 0.38))
+        rock.rotation.set((h1 - 0.5) * 0.35, h2 * Math.PI * 2, (h3 - 0.5) * 0.35)
+        rock.receiveShadow = true
+        portalGroup.add(rock)
+      }
     }
 
     g.add(portalGroup)
