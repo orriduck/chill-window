@@ -20,7 +20,7 @@ const EXPECTED_TOP_SPEEDS: Record<FleetModelId, number> = {
   'sbb-giruno-rabe501': 250,
   'amtrak-avelia-liberty': 300,
   'sncf-tgv-m': 320,
-  'cr220j-fuxing': 200,
+  'cr220j-fuxing': 220,
   'crh2e-longitudinal': 250,
   'jr285-sunrise': 130,
   'tgv-lyria': 320,
@@ -40,7 +40,7 @@ describe('subsea tunnel design top speed physics', () => {
     ['sbb-giruno-rabe501', 250],
     ['amtrak-avelia-liberty', 300],
     ['sncf-tgv-m', 320],
-    ['cr220j-fuxing', 200],
+    ['cr220j-fuxing', 220],
     ['jr285-sunrise', 130]
   ] as const)(
     'ramps %s to its %d km/h design top speed inside Davis Strait and cruises smoothly',

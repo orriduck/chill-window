@@ -171,7 +171,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>
     operator: 'China Railway',
     country: 'China',
     carCount: 9,
-    designTopSpeedKmh: 200,
+    designTopSpeedKmh: 220,
     exteriorLivery: {
       bodyHex: '#eef1f3',
       accentStripeHex: '#0fa9cf',

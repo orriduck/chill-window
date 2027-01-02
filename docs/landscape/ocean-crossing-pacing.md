@@ -11,7 +11,7 @@ Inside a `kind === 'subsea'` bore (`sampleSubseaTunnelBounds`), `StationMotion` 
 | `sbb-giruno-rabe501` | SBB Giruno RABe 501 | 250 km/h | Stadler SMILE / EC250 design & operating max |
 | `amtrak-avelia-liberty` | Avelia Liberty (NextGen Acela) | 300 km/h | Alstom Avelia Liberty design max (186 mph) |
 | `sncf-tgv-m` | SNCF TGV inOUI (TGV M) | 320 km/h | Alstom Avelia Horizon commercial & design max |
-| `cr220j-fuxing` | China Railway CR220J Fuxing | 200 km/h | CRRC CR220J / FXD3D design service max |
+| `cr220j-fuxing` | China Railway CR220J Fuxing | 220 km/h | CRRC CR220J / FXD3D design top speed |
 | `crh2e-longitudinal` | CRH2E 纵向动卧 | 250 km/h | CRH2E-NG longitudinal sleeper design & operating max |
 | `jr285-sunrise` | JR 285 Series Sunrise Express | 130 km/h | JR 285 narrow-gauge limited express design max |
 | `tgv-lyria` | TGV Lyria Euroduplex | 320 km/h | Alstom TGV 2N2 Euroduplex commercial & design max |
