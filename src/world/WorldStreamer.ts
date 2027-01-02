@@ -170,6 +170,11 @@ import {
   buildArcticTerrainRoughness,
   createArcticSharedCache
 } from './arcticTerrainShading'
+import {
+  buildNorthAtlanticTerrainColor,
+  buildNorthAtlanticTerrainRoughness,
+  northAtlanticBiomeWeights
+} from './northAtlanticTerrainShading'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
@@ -508,6 +513,8 @@ export class WorldStreamer {
   private readonly uGlobalSnowBoost = uniform(0.85)
   private readonly uWetness = uniform(0.05)
   private readonly uTundra = uniform(0)
+  private readonly uIcelandVolcanic = uniform(0)
+  private readonly uAtlanticMoorland = uniform(0)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
@@ -1053,6 +1060,7 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
     // Shared once-per-fragment Arctic geological & sastrugi cache (reused across color, normal & roughness!)
     const arcticWShared = this.uDavisTundra.max(this.uTundra).clamp(0.0, 1.0)
+    const northAtlanticWShared = this.uIcelandVolcanic.add(this.uAtlanticMoorland).clamp(0.0, 1.0)
     const arcticCache = createArcticSharedCache({
       slope,
       worldY,
@@ -1263,7 +1271,8 @@ export class WorldStreamer {
         col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.72)))
       }
       // Greenland / High-Arctic icefield, Precambrian gneiss, sastrugi, glacial blue-ice & layered aerial perspective
-      const arcticW = arcticWShared.toVar()
+      const naW = northAtlanticWShared.toVar()
+      const arcticW = arcticWShared.mul(float(1.0).sub(naW)).toVar()
       const arcticSurface = buildArcticTerrainColor({
         cache: arcticCache,
         slope,
@@ -1283,6 +1292,39 @@ export class WorldStreamer {
         pavedColor: paving
       })
       col.assign(mix(col, arcticSurface, arcticW))
+      // North Atlantic maritime islands (Iceland volcanic basalt/moss; Faroe & Shetland wind-swept moorland/slate)
+      const naGrassMod = nearScan ? nearScan.detail.clamp(0.55, 1.55) : vec3(1.0, 1.0, 1.0)
+      const naSurface = buildNorthAtlanticTerrainColor({
+        uIcelandVolcanic: this.uIcelandVolcanic,
+        uAtlanticMoorland: this.uAtlanticMoorland,
+        slope,
+        worldY,
+        camDist,
+        macroN,
+        midN,
+        detailN,
+        fleck,
+        speck,
+        ridges,
+        triRock,
+        triScanDetail,
+        macroHue,
+        macroTone,
+        nearFade,
+        midFar,
+        nearGrassMod: naGrassMod,
+        snowField,
+        snowHeightBlend,
+        pavedMask: pavedM.mul(float(1.0).sub(lawn)),
+        pavedColor: paving,
+        uWetness: this.uWetness,
+        uWaterY: this.uWaterY,
+        uWaterActive: this.uWaterActive,
+        uDaylight: this.uDaylight,
+        uSkyHorizon: this.uSkyHorizon,
+        uSkyZenith: this.uSkyZenith
+      })
+      col.assign(mix(col, naSurface, naW))
       const shore = shoreGround(col, float(1), slope)
       // On Arctic frozen coasts, keep shoreGround for submerged fjord beds & immediate wave line,
       // but prevent its isotropic 200 m wet-cobble blobs from punching through coastal snow benches.
@@ -1295,8 +1337,8 @@ export class WorldStreamer {
       const yard = fillMask.mul(float(1.0).sub(snowM.mul(0.7))).toVar()
       col.assign(mix(col, yardGroundColor(yardGrain), yard))
       // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
-      // (Arctic branch applies its own rainRockWet darkening above so we avoid double-darkening.)
-      col.assign(mix(col, col.mul(0.66), wetM.mul(0.58).mul(float(1.0).sub(arcticW))))
+      // (Arctic & North Atlantic branches apply their own rainRockWet darkening above so we avoid double-darkening.)
+      col.assign(mix(col, col.mul(0.66), wetM.mul(0.58).mul(float(1.0).sub(arcticW.add(naW).clamp(0.0, 1.0)))))
 
       // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
       col.assign(mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52)))
@@ -1353,7 +1395,7 @@ export class WorldStreamer {
         : reliefWorld
       ).toVar()
       // Arctic anisotropic sastrugi snow-wave & Precambrian gneiss rock-strata relief (zero extra LUT fetches!)
-      const arcticWN = arcticWShared.toVar()
+      const arcticWN = arcticWShared.mul(float(1.0).sub(northAtlanticWShared)).toVar()
       const arcticDeltaN = buildArcticNormalDelta({
         cache: arcticCache,
         slope,
@@ -1425,7 +1467,8 @@ export class WorldStreamer {
       const farMatte = smoothstep(float(220.0), float(750.0), camDist).mul(float(1.0).sub(wetM))
       rough.assign(mix(rough, paddy.roughness, paddyMask))
       // Arctic micro-roughness separation (zero extra LUT fetches — reads shared cache!)
-      const arcticWR = arcticWShared.toVar()
+      const naWR = northAtlanticWShared.toVar()
+      const arcticWR = arcticWShared.mul(float(1.0).sub(naWR)).toVar()
       const arcticRough = buildArcticTerrainRoughness({
         cache: arcticCache,
         uWetness: this.uWetness,
@@ -1433,6 +1476,19 @@ export class WorldStreamer {
         detailNoise
       })
       rough.assign(mix(rough, arcticRough, arcticWR))
+      const naRough = buildNorthAtlanticTerrainRoughness({
+        uIcelandVolcanic: this.uIcelandVolcanic,
+        uAtlanticMoorland: this.uAtlanticMoorland,
+        slope,
+        worldY,
+        detailN: detailNoise,
+        ridges: rockRidges,
+        snowHeightBlend: snowM,
+        uWetness: this.uWetness,
+        uWaterY: this.uWaterY,
+        uWaterActive: this.uWaterActive
+      })
+      rough.assign(mix(rough, naRough, naWR))
       rough.assign(mix(rough, float(0.98), farMatte.mul(float(1.0).sub(arcticWR.mul(0.75)))))
       const shore = shoreGround(vec3(0.0, 0.0, 0.0), float(1), slope)
       const arcticShoreSuppressR = arcticWR.mul(smoothstep(float(-0.15), float(0.55), worldY.sub(this.uWaterY))).toVar()
@@ -2000,6 +2056,9 @@ export class WorldStreamer {
     const primaryTundra = biomeNow.primary.treeDensity === 0 ? 1 : 0
     const secondaryTundra = biomeNow.secondary.treeDensity === 0 ? 1 : 0
     this.uTundra.value = primaryTundra + (secondaryTundra - primaryTundra) * biomeNow.blend
+    const naWeights = northAtlanticBiomeWeights(biomeNow.primary.stationId, biomeNow.secondary.stationId, biomeNow.blend)
+    this.uIcelandVolcanic.value = naWeights.iceland
+    this.uAtlanticMoorland.value = naWeights.moorland
     // Seasonally modulate sea/river ice from live temperature so summer Arctic waterways
     // (Koksoak, Ungava Bay, Hudson Strait, Baffin fjords) render as open pelagic water
     // instead of static ice camo, while freezing naturally in winter.
@@ -2207,12 +2266,13 @@ export class WorldStreamer {
         : 1 / 60
     this.lastUpdateElapsed = elapsed
     if (this.horizonBands && atmosphereInfo.cameraPos) {
+      const naHorizonWeight = Math.min(1, this.uIcelandVolcanic.value + this.uAtlanticMoorland.value)
       this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow, {
         snowLineM: this.uSnowLineM.value,
         trackElevationM: atmosphereInfo.trackElevationM ?? 0,
         elevDatumM: this.uElevDatumM.value,
         freshSnow: this.uFreshSnow.value,
-        arcticFactor: Math.max(this.uDavisTundra.value, this.uTundra.value)
+        arcticFactor: Math.max(this.uDavisTundra.value, this.uTundra.value) * (1 - naHorizonWeight)
       })
     }
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
