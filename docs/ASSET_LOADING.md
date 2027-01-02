@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Shared (boot) | Default Giruno train, shared cabin furniture/props, trees, universal world/station models (`wave: 1 \| 2`), and boot KTX2 PBR, ground, and foliage textures | At the first load, behind the progress bar | 30 MB |
 | On-demand train fleet | Non-Giruno national rolling-stock exteriors & train-specific interiors (`wave: 'train'`) | Only when that train type is selected or spawns | 12 MB |
-| On-demand regional & horizons | Region-scoped models (`wave: 'region'`, `public/models/regions/`) and horizon/skyline KTX2 panoramas (`public/textures/horizons/`, `public/textures/regions/`) | Near their region via `RegionAssetStreamer` / `WorldStreamer` | 6 MB |
+| On-demand regional & horizons | Region-scoped models (`wave: 'region'`, `public/models/regions/`) and horizon/skyline KTX2 panoramas (`public/textures/horizons/`, `public/textures/regions/`) | Near their region via `RegionAssetStreamer` / `WorldStreamer` | 12 MB |
 | Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 120 MB for each leg |
 
 The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. One station
