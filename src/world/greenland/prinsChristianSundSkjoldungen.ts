@@ -16,6 +16,11 @@ export interface GreenlandStationAnchor {
   readonly lon: number
   readonly railElevationM: number
   readonly padElevationM: number
+  readonly railElevMslM: number
+  readonly padElevMslM: number
+  readonly geoidOffsetM: number
+  readonly geoidOffsetZ12M?: number
+  readonly rawTerrariumZ14PadM?: number
   readonly travelBearingDeg: number
   readonly returnBearingDeg: number
   readonly iana: 'America/Nuuk'
@@ -33,11 +38,16 @@ export interface GreenlandStationAnchor {
  * center sits 94 m behind at 60.0576000, -43.1647000 on the flat granite terrace
  * north of the weather station hamlet). Share with `qaqortoq -> prins-christian-sund`.
  *
- * Datum note: AWS Terrarium z14 reads +111.56 m raw at the stop mark (+111.46 m at
- * hall center). Offshore fjord water baseline (>100 m north of headland, n = 358)
- * has median +3.82 m, yielding pad +107.7 m and rail +117.7 m (10.0 m kit offset).
- * DMI historical records for WMO 04390 report 75–88 m (later site move to 140 m),
- * reconciling Issue #611's rough ~42 m shoreline estimate.
+ * Datum reconciliation (Reverse Refinement #2):
+ * - Legacy `padElevationM: 107.7` / `railElevationM: 117.7` are preserved for
+ *   backward compatibility with Draft PR #984 (calibrated to a `+3.82 m` bathymetry
+ *   blend sample near the headland).
+ * - Sharp ArcticDEM flat sea-level peaks read **`+44.51 m`** on `z14 (6227,4752)`
+ *   (`4,785 px`, `std 0.27 m`), **`+45.18 m`** on `z12 (1556,1188)` (`3,372 px`),
+ *   and **`+44.65 m`** `z11` band median (matching PR #984's `+44.62 m` to `0.03 m`).
+ * - Subtracting `+44.51 m` from raw `z14` (`111.31 m`) yields **`padElevMslM: 66.8 m`**,
+ *   **`railElevMslM: 76.8 m`**, and puts the 16 weather-station buildings median at
+ *   **`75.14 m` MSL** vs official DMI WMO 04390 **`75 m` MSL** (`0.14 m` match).
  */
 export const PRINS_CHRISTIAN_SUND_LOCKED_ANCHOR: GreenlandStationAnchor = {
   id: 'prins-christian-sund',
@@ -47,6 +57,11 @@ export const PRINS_CHRISTIAN_SUND_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -43.1634052,
   railElevationM: 117.7,
   padElevationM: 107.7,
+  railElevMslM: 76.8,
+  padElevMslM: 66.8,
+  geoidOffsetM: 44.51,
+  geoidOffsetZ12M: 45.18,
+  rawTerrariumZ14PadM: 111.31,
   travelBearingDeg: 130.0,
   returnBearingDeg: 310.0,
   iana: 'America/Nuuk',
@@ -73,6 +88,10 @@ export const SKJOLDUNGEN_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -41.4,
   railElevationM: 70.1,
   padElevationM: 60.1,
+  railElevMslM: 29.6,
+  padElevMslM: 19.6,
+  geoidOffsetM: 40.5,
+  geoidOffsetZ12M: 43.5,
   travelBearingDeg: 45.0,
   returnBearingDeg: 225.0,
   iana: 'America/Nuuk',
@@ -195,22 +214,25 @@ export const PRINS_CHRISTIAN_SUND_SKJOLDUNGEN_META = {
   legM: 396_857,
   geodesicM: 363_786,
   sinuosity: 1.091,
-  minRailM: 28.0,
-  maxRailM: 260.0,
-  peakGradePermille: 17.5,
-  fjordDatumOffsetZ14M: 3.82,
-  waterSharePct: 19.0,
+  minRailM: 18.0,
+  maxRailM: 76.8,
+  peakGradePermille: 15.74,
+  maxGradeJumpPer500m: 3.9,
+  fjordDatumOffsetZ14M: 44.51,
+  fjordDatumOffsetZ12M: 45.18,
+  legacyBlendOffsetZ14M: 3.82,
+  waterSharePct: 29.1,
   nearGlaciers15km: 235,
   totalGlaciersInCorridorBbox: 446,
   shares: {
-    viaduct: 0.5166,
-    tunnel: 0.3251,
-    rail: 0.1584
+    viaduct: 0.3503,
+    tunnel: 0.5594,
+    rail: 0.0904
   },
   segmentCounts: {
-    viaduct: 27,
-    tunnel: 18,
-    rail: 44
+    viaduct: 55,
+    tunnel: 56,
+    rail: 39
   }
 } as const
 

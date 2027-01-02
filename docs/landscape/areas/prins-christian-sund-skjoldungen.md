@@ -18,12 +18,16 @@ Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall 
 | `prins-christian-sund` | **`60.0570577, -43.1634052`** | `60.0576000, -43.1647000` | **`107.7`** | **`117.7`** | **`130.0° / 310.0°`** | `America/Nuuk` (UTC−2) | `#E89D1C` beacon ochre | **Locked here** (share with `qaqortoq -> prins-christian-sund`) |
 | `skjoldungen-halt` | **`63.2200000, -41.4000000`** | — | **`60.1`** | **`70.1`** | **`45.0° / 225.0°`** | `America/Nuuk` (UTC−2) | `#B9382D` fjord red | **Shared** from Greenland Draft PR #979 |
 
-### Elevation datum note (Prins Christian Sund)
+### Elevation datum note (Prins Christian Sund — ArcticDEM/MSL reconciled)
 
-- Raw AWS Terrarium z14 reads `111.56 m` at the train front, `111.46 m` at the hall center, `114.54 m` at the forecourt exit, and `113.21 m` at the `way/1302562015` track join.
-- Offshore fjord water baseline (`>100 m` north of headland inside polygonized OSM sea, `n = 358` samples) has median **`+3.82 m`**.
-- Subtracting `+3.82 m` places the dry-land granite terrace pad at **`107.7 m` MSL** (`[103.3..111.9 m]` across the full `240 × 32 m` footprint; total flatness span **`8.55 m`**) and rail head at **`117.7 m` MSL**.
-- **Reconciliation vs Issue #611 (`~42 m`):** DMI station history for WMO 04390 records historical elevations of `75–88 m` MSL and a later site move up to `140 m` MSL on the granite headland above Ikerasassuaq. The locked terrace (`107.7 m` pad / `117.7 m` rail) sits cleanly on the real flat upper bench between those heights.
+- Raw AWS Terrarium z14 reads `111.31 m` at the train front (`z12 = 111.61 m`), `111.41 m` at the hall center, `114.47 m` at the forecourt exit, and `114.13 m` at the `way/1302562015` track join.
+- **ArcticDEM WGS84-to-MSL sea-level offset (Reverse Refinement #2):** The earlier `+3.82 m` median sampled the coastal bathymetry transition (`-8..+15 m`) just north of the headland. Across the actual flat fjord surface, sharp sea-level peaks read:
+  - **`z14 (6227,4752)`:** **`+44.51 m`** (`4,785 px`, `std = 0.27 m`; neighboring `4751`: `+44.73 m`, `6228`: `+45.10 m`).
+  - **`z12 (1556,1188)`:** **`+45.18 m`** (`3,372 px`, `std = 0.38 m`).
+  - **`z11` band (`60.0–60.5°N`):** **`+44.65 m`** (matches PR #984's `+44.62 m` to **`0.03 m`**).
+- Subtracting `+44.51 m` yields true orthometric MSL **`padElevMslM = 66.8 m`** / **`railElevMslM = 76.8 m`** at PCS, and places the `16` mapped weather-station buildings median (`119.65 m` z14) at **`75.14 m` MSL** — a **`0.14 m` match** to official DMI WMO 04390 **`75 m` MSL**.
+- Legacy fields `padElevationM = 107.7` / `railElevationM = 117.7` remain unchanged until PR #984 aligns in the next pass. `Skjoldungen` (`63.22, -41.40`) matches PR #979 (`pad 60.1 / rail 70.1` raw z12, `padElevMslM = 19.6 / railElevMslM = 29.6` using PR #979's `+40.5 m` fit; note `z11` band near `63.0–63.2°N` peaks at `+49.6 m`).
+- Provisional `prins-christian-sund.terrain.json` is shifted to `baseM = 76.8 m` MSL (`center = -10.0 m`) and clamps all `7,911` seabed bathymetry cells (previously down to `-121.3 m`) cleanly to `-2.0 m` MSL.
 
 ## 3. Prins Christian Sund dry-land & obstacle clearances
 
@@ -58,21 +62,25 @@ Verified against polygonized OSM `natural=coastline` water polygons (`tools/stat
 
 ## 6. SE Greenland corridor line & engineering breakdown
 
-Generated from real Geofabrik SE Greenland coastline/glacier extracts (`1,184` coastline ways, `446` glaciers, only `2` mapped hamlets across the entire corridor: `Prins Christian Sund Vejrstation` and `Saqqisikuik`) and AWS Terrarium z9 DEM (`tools/station-refs/lines/prins-christian-sund-skjoldungen.json`):
+Refined in Reverse Refinement #2 from real Geofabrik SE Greenland coastline/glacier extracts (`1,184` coastline ways, `446` glaciers, only `2` mapped hamlets across the entire corridor: `Prins Christian Sund Vejrstation` and `Saqqisikuik`) and **AWS Terrarium `z11` DEM** (`54` tiles, correcting `176` `>100 m` errors from the initial `z9` pass including a `544.6 m` spike at `s = 142 km`) with local ArcticDEM-to-MSL sea-level subtraction (`tools/station-refs/lines/prins-christian-sund-skjoldungen.json`):
 
-| Metric | Value |
-| --- | ---: |
-| Geodesic distance | `363.79 km` (`14.1°` initial bearing) |
-| Corridor length (`legM`) | **`396.857 km`** (`396,857 m`; Issue #611 est. `~422 km`) |
-| Sinuosity | `1.091` |
-| Rail elevation range | `28.0 .. 260.0 m` MSL |
-| Peak grade | `17.50‰` (`<= 18.0‰` limit) |
-| Fjord water share | `19.0%` |
-| Mapped glaciers within `15 km` | **`235 / 446`** |
-| Total contiguous segments (`gorgeCarve: false`) | `89` |
-| Viaducts (fjord crossings & glacial valleys) | `27` spans · `205.00 km` (`51.66%`) |
-| Granite headland tunnels | `18` bores · `129.00 km` (`32.51%`) |
-| Open coastal rail terraces | `44` stretches · `62.86 km` (`15.84%`) |
+| Metric | Before (`z9`) | After (`z11` ArcticDEM→MSL) |
+| --- | ---: | ---: |
+| Geodesic / Corridor length (`legM`) | `363.79 km` / `396.857 km` | `363.79 km` / **`396.857 km`** |
+| Rail elevation range (MSL) | `28.0 .. 260.0 m` | **`18.0 .. 76.8 m`** (level pads at both ends) |
+| Peak grade | `17.51‰` (`-17.5‰` cliff pads) | **`15.74‰`** (`<= 18.0‰` limit) |
+| Max grade jump / `500 m` (`|d2|` equiv) | `35.00‰` (`70.0 cm/100m²`) | **`3.90‰` (`7.8 cm/100m²`)** |
+| Fjord water share | `19.0%` | **`29.1%`** (`minSeaClr = 16.15 m`) |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Tunnel portals `< 8 m` rock cover | `11 / 18` (end min `-15.2 m`) | **`0 / 56`** (start min `+17.6 m`, end min `+16.0 m`) |
+| Buried `> 14 m` outside tunnel | `21` (`max 55.8 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | `11` (`max 119.6 m`) | **`0`** |
+| Sea/low shore outside structures | `7` | **`0`** |
+| Mapped glaciers within `15 km` | `235 / 446` | **`235 / 446`** |
+| Total contiguous segments (`gorgeCarve: false`) | `89` | **`150`** |
+| Viaducts (fjord crossings & glacial valleys) | `27` · `205.00 km` (`51.66%`) | **`55` · `139.00 km` (`35.03%`)** |
+| Granite headland tunnels | `18` · `129.00 km` (`32.51%`) | **`56` · `222.00 km` (`55.94%`)** |
+| Open coastal rail terraces | `44` · `62.86 km` (`15.84%`) | **`39` · `35.86 km` (`9.04%`)** |
 
 Named fjord & headland landmarks along the inner coastal alignment: Prins Christians Sund lighthouse headland → Lindenow Fjord → Danell Fjord → Anorituup Kangerlua → Timmiarmiut fjord → Umiivik / Bernstorff south fjord → Saqqisikuik south coastal terrace (`skjoldungen-halt`).
 
