@@ -13,10 +13,10 @@ Part of [Polar Corridor #611](https://github.com/orriduck/chill-window/issues/61
 
 Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall center sits `94 m` behind it). Elevations are datum-adjusted MSL rail heads; `pad` sits `10.0 m` below rail head to match `public/models/world/greenland_station_kit.glb`.
 
-| Endpoint | Locked WGS84 (lat, lon) | Hall center | Pad (m) | Rail (m) | Forward / return | IANA (std) | Enamel tint | Status |
+| Endpoint | Locked WGS84 (lat, lon) | Hall center | Pad (MSL) | Rail (MSL) | Forward / return | IANA (std) | Enamel tint | Status |
 | --- | --- | --- | ---: | ---: | --- | --- | --- | --- |
 | `qaqortoq` | **`60.7260431, -46.0398853`** | `60.7264000, -46.0414500` | **`27.1`** | **`37.1`** | **`115.0° / 295.0°`** | `America/Nuuk` (UTC−2) | `#245EAA` Qaqortoq cobalt | **Locked here** (share with `paamiut -> qaqortoq`) |
-| `prins-christian-sund` | **`60.0570577, -43.1634052`** | `60.0576000, -43.1647000` | **`107.7`** | **`117.7`** | **`130.0° / 310.0°`** | `America/Nuuk` (UTC−2) | `#E89D1C` beacon ochre | **Shared** from Greenland Draft PR #981 |
+| `prins-christian-sund` | **`60.0570577, -43.1634052`** | `60.0576000, -43.1647000` | **`66.8`** (legacy `107.7`) | **`76.8`** (legacy `117.7`) | **`130.0° / 310.0°`** | `America/Nuuk` (UTC−2) | `#E89D1C` beacon ochre | **Aligned** with refined PR #981 (`+44.51 m` z14) |
 
 ### Elevation & EGM96 geoid datum note
 
@@ -28,7 +28,9 @@ Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall 
   - `Qaqortoq Heliport (BGJH)`: **`+20.6 m` MSL**
   - `Mittarfik Qaqortoq (BGQO)` runway (z12): **`+132.6 m` MSL**
   - Locked station pad: **`27.1 m` MSL** (`[21.88 .. 33.23 m]` across the `240 × 32 m` footprint; span **`11.35 m`**), rail **`37.1 m` MSL** — matching Issue #611's `~30 m` estimate within `3 m`.
-- **Corridor datum calibration (Terrarium z11):** Across `-46.14°..-43.15°`, `z11` flat ocean peaks ramp smoothly from `+36.75 m` (Qaqortoq) to `+41.4..+44.6 m` (Søndre Sermilik / Tasermiut / Cape Farewell fjords). The corridor builder subtracts a smoothed per-column sea-level datum curve so terrain elevations along the profile reflect MSL. Note for verifier integration: PR #981 calibrated its locked `prins-christian-sund` terrace against a `+3.82 m` z14 fjord sample rather than the `+40..44 m` z11/EGM96 ocean mode; PR #981's locked endpoint (`107.7 m` pad / `117.7 m` rail) is honored unchanged here and flagged for datum reconciliation during network integration.
+- **Corridor datum calibration (Reverse Refinement #3 — aligned with PR #981):** Across `-46.04°..-43.16°`, `z11` ocean peaks ramp smoothly from **`+36.85 m`** (`z11 762,586` at Qaqortoq) to **`+44.51 m`** (`z14 6227,4752` at PCS, matching PR #981 and DMI WMO 04390 `75 m` MSL to `0.14 m`). The east endpoint now connects directly to PR #981's verified **`padElevMslM = 66.8 m` / `railElevMslM = 76.8 m`** (legacy `107.7/117.7` fields retained for symmetry).
+  - **PR #986 note (do not mistake Lake `Tasersuaq` for sea level):** `z14 (6095,4691 / 6096,4691)` and `z12 (1524,1172)` peak at **`+43.71 m`** (`13,160–23,536 px`), which is Lake `Tasersuaq` (`+9.0 m` MSL), **not** ocean! Use **`+34.77 m`** (`z14` sea surface) / **`+36.85 m`** (`z11` ocean peak) for `qaqortoq` (`27.1 m` pad / `37.1 m` rail MSL).
+- **Provisional `qaqortoq.terrain.json`:** Keeps `baseM = 37.1 m` MSL (`center = -10.0 m`) and clamps all `2,866` seabed bathymetry cliffs (previously down to `-209.0 m`) cleanly to `-2.0 m` MSL.
 
 ## 3. Qaqortoq dry-land & obstacle clearances
 
@@ -69,20 +71,25 @@ The right-side (south) view overlooks Qaqortoq's colorful town cascading down to
 
 Generated from Geofabrik South Greenland coastline/glacier extracts (`2,043` coastline ways, `741` glaciers, `24` mapped settlements from Narsaq/Qaqortoq to Aappilattoq and Prins Christian Sund) and AWS Terrarium `z11` DEM (`tools/station-refs/lines/qaqortoq-prins-christian-sund.json`):
 
-| Metric | Value |
-| --- | ---: |
-| Geodesic distance | `174.64 km` (`113.95°` initial bearing) |
-| Corridor length (`legM`) | **`193.317 km`** (`193,317 m`; Issue #611 est. `~205 km`) |
-| Sinuosity | `1.107` |
-| Departure / arrival bearing | **`115.0°` → `130.0°`** (exact match to both locked anchors) |
-| Rail elevation range | `37.1 .. 256.9 m` MSL |
-| Peak grade | `17.00‰` (`<= 18.0‰` limit) |
-| Fjord water share | `14.9%` |
-| Mapped glaciers within `15 km` | **`292 / 741`** |
-| Total contiguous segments (`gorgeCarve: false`) | `75` |
-| Viaducts (fjord crossings & glacial valleys) | `28` spans · `90.00 km` (`46.56%`) |
-| Granite headland tunnels | `27` bores · `82.50 km` (`42.68%`) |
-| Open coastal rail terraces | `20` stretches · `20.82 km` (`10.77%`) |
+| Metric | Before (PR #984 initial) | After (Refined MSL aligned w/ PR #981) |
+| --- | ---: | ---: |
+| Geodesic / Corridor length (`legM`) | `174.64 km` / `193.317 km` | `174.64 km` / **`193.317 km`** |
+| Departure / arrival bearing | `115.0°` → `130.0°` | **`115.0°` → `130.0°`** |
+| Rail elevation range (MSL) | `37.1 .. 256.9 m` (end `117.7`) | **`18.3 .. 76.8 m`** (end **`76.8`**, exact PR #981!) |
+| Peak grade | `17.00‰` | **`12.56‰`** (`<= 18.0‰` limit) |
+| Max grade jump / `500 m` (`|d2|` equiv) | `10.96‰` (`21.9 cm/100m²`) | **`3.16‰` (`6.3 cm/100m²`)** |
+| Fjord water share | `14.9%` | **`16.5%`** (`minSeaClr = 18.26 m`) |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Tunnel portals `< 8 m` rock cover | `0 / 27` | **`0 / 27`** (start min `+17.9 m`, end min `+15.9 m`) |
+| Buried `> 14 m` outside tunnel | `8` (`max 330.1 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | `7` (`max 172.9 m`) | **`0`** |
+| Sea/low shore outside structures | `2` | **`0`** |
+| `qaqortoq.terrain.json` cliffs `< -2 m` | `2,866` (`min -209.0 m`) | **`0`** (`min -2.0 m` MSL) |
+| Mapped glaciers within `15 km` | `292 / 741` | **`292 / 741`** |
+| Total contiguous segments (`gorgeCarve: false`) | `75` | **`75`** |
+| Viaducts (fjord crossings & glacial valleys) | `28` · `90.00 km` (`46.56%`) | **`27` · `50.00 km` (`25.86%`)** |
+| Granite headland tunnels | `27` · `82.50 km` (`42.68%`) | **`27` · `126.50 km` (`65.44%`)** |
+| Open coastal rail terraces | `20` · `20.82 km` (`10.77%`) | **`21` · `16.82 km` (`8.70%`)** |
 
 Named fjord & headland landmarks along the inner coastal alignment: Qaqortoq terrace → Upernaviarsuk / Eqalugaarsuit granite ridge → Tasiluk inner sound → Alluitsoq / Lichtenau headland → Ammassivik curve → Søndre Sermilik mouth viaduct → Unartoq sound → Nuugaarsuk / Tasiusaq shoulder → Tasermiut fjord lower crossing → Aappilattoq south granite wall → Ikerasassuaq (Prins Christian Sund) fjord narrows → locked PR #981 terrace.
 

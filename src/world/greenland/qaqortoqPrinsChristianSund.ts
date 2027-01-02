@@ -16,6 +16,12 @@ export interface GreenlandStationAnchor {
   readonly lon: number
   readonly railElevationM: number
   readonly padElevationM: number
+  readonly railElevMslM: number
+  readonly padElevMslM: number
+  readonly geoidOffsetM: number
+  readonly geoidOffsetZ11PeakM?: number
+  readonly geoidOffsetZ12M?: number
+  readonly rawTerrariumZ14PadM?: number
   readonly travelBearingDeg: number
   readonly returnBearingDeg: number
   readonly iana: 'America/Nuuk'
@@ -34,12 +40,12 @@ export interface GreenlandStationAnchor {
  * north of town overlooking colorful Qaqortoq houses and Lake Tasersuaq).
  * Share with `paamiut -> qaqortoq`.
  *
- * Datum note: AWS Terrarium z14 reads +61.45 m raw at the train front (+61.85 m at
- * hall center). Flat fjord sea surface inside polygonized OSM sea (n = 157 positive
- * pixels above bathymetry) has median +34.77 m (EGM96/WGS84 ellipsoid undulation),
- * yielding pad +27.1 m and rail +37.1 m (10.0 m kit offset), matching Issue #611's
- * ~30 m target and reconciling KongeBro (+2.5 m), Lake Tasersuaq (+9.0 m),
- * Qaqortoq Heliport BGJH (+20.6 m), and Mittarfik Qaqortoq BGQO (+132.6 m).
+ * Datum note (Reverse Refinement #3):
+ * - AWS Terrarium z14 reads +61.45 m raw at the train front (+61.85 m at hall center).
+ * - Flat sea surface inside polygonized OSM sea (n = 157 positive pixels) has median
+ *   **`+34.77 m`** (open `z11 (762,586)` ocean peak `+36.85 m`), yielding pad **`+27.1 m` MSL**
+ *   and rail **`+37.1 m` MSL** (reconciling `Torvevej +6.0 m`, `KongeBro +2.5 m`,
+ *   `BGJH +20.6 m`, `BGQO +132.6 m`, and Lake `Tasersuaq +9.0 m` MSL = `+43.71 m` raw z14).
  */
 export const QAQORTOQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   id: 'qaqortoq',
@@ -49,6 +55,11 @@ export const QAQORTOQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -46.0398853,
   railElevationM: 37.1,
   padElevationM: 27.1,
+  railElevMslM: 37.1,
+  padElevMslM: 27.1,
+  geoidOffsetM: 34.77,
+  geoidOffsetZ11PeakM: 36.85,
+  rawTerrariumZ14PadM: 61.45,
   travelBearingDeg: 115.0,
   returnBearingDeg: 295.0,
   iana: 'America/Nuuk',
@@ -66,7 +77,8 @@ export const QAQORTOQ_HALL_CENTER_LAT_LON = [60.7264, -46.04145] as const
 /**
  * Shared eastern anchor locked on the dry-land granite terrace north of
  * Prins Christian Sund Vejrstation by Greenland Draft PR #981
- * (`prins-christian-sund-skjoldungen`).
+ * (`prins-christian-sund-skjoldungen`, refined to `+44.51 m` z14 ArcticDEM offset ->
+ * `padElevMslM: 66.8`, `railElevMslM: 76.8`, matching DMI WMO 04390 `75 m` MSL to `0.14 m`).
  */
 export const PRINS_CHRISTIAN_SUND_LOCKED_ANCHOR: GreenlandStationAnchor = {
   id: 'prins-christian-sund',
@@ -76,6 +88,11 @@ export const PRINS_CHRISTIAN_SUND_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -43.1634052,
   railElevationM: 117.7,
   padElevationM: 107.7,
+  railElevMslM: 76.8,
+  padElevMslM: 66.8,
+  geoidOffsetM: 44.51,
+  geoidOffsetZ12M: 45.18,
+  rawTerrariumZ14PadM: 111.31,
   travelBearingDeg: 130.0,
   returnBearingDeg: 310.0,
   iana: 'America/Nuuk',
@@ -206,22 +223,25 @@ export const QAQORTOQ_PRINS_CHRISTIAN_SUND_META = {
   legM: 193_317,
   geodesicM: 174_641,
   sinuosity: 1.107,
-  minRailM: 37.1,
-  maxRailM: 256.9,
-  peakGradePermille: 17.0,
+  minRailM: 18.3,
+  maxRailM: 76.8,
+  peakGradePermille: 12.56,
+  maxGradeJumpPer500m: 3.16,
   fjordDatumOffsetZ14M: 34.77,
-  waterSharePct: 14.9,
+  fjordDatumOffsetZ11M: 36.85,
+  pcsDatumOffsetZ14M: 44.51,
+  waterSharePct: 16.5,
   nearGlaciers15km: 292,
   totalGlaciersInCorridorBbox: 741,
   shares: {
-    viaduct: 0.4656,
-    tunnel: 0.4268,
-    rail: 0.1077
+    viaduct: 0.2586,
+    tunnel: 0.6544,
+    rail: 0.087
   },
   segmentCounts: {
-    viaduct: 28,
+    viaduct: 27,
     tunnel: 27,
-    rail: 20
+    rail: 21
   }
 } as const
 
