@@ -88,6 +88,14 @@ export const TOWN_LOOKS = {
     industrialWalls: photo(0xc3c3be, 0xb0b3b5, 0xcbc7be, 0x9ea3a6, 0xb8b0a3, 0x92979a),
     roofs: photo(0x4c4a46, 0x5e5850, 0x797e82, 0x6b6f73, 0x67493f, 0x595e58),
     hipped: 0.24, flat: 0.14, flatRoofs: photo(0x9d988e, 0x8e8980, 0xa8a39a), timber: photo(0x78593c, 0x876747, 0x674b33, 0x947553)
+  },
+  /** Greenlandic painted timber clapboard towns (Tasiilaq, Nuuk, Sisimiut, Qaqortoq): iconic red, ochre, cobalt, fjord blue/teal, moss and white gabled houses on dark roofs. */
+  greenland_clapboard: {
+    walls: photo(0xb9382d, 0xe89d1c, 0x245eaa, 0x287f99, 0x50816b, 0xf2efe9, 0xa83228, 0xd8a832, 0x2f6885, 0xe6e1d6),
+    clapboardWalls: photo(0xb9382d, 0xe89d1c, 0x245eaa, 0x287f99, 0x50816b, 0xf2efe9, 0xc44836, 0xe09624, 0x31699e, 0xdcd7cc),
+    industrialWalls: photo(0x9ca3a8, 0x868e94, 0xb8b5ae, 0x287f99, 0xb9382d),
+    roofs: photo(0x2f3338, 0x3b4046, 0x4a4d52, 0x272b30, 0x5b3b34),
+    hipped: 0.04, flat: 0.06, flatRoofs: photo(0x6e7175, 0x5c5f63, 0x7d8084), timber: TIMBER
   }
 } satisfies Record<string, TownLook>
 

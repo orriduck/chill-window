@@ -205,8 +205,9 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   // The Northern Land branch and freight sidings fan out west of the junction.
   if (COMPACT_STATIONS[safe - 1].id === 'emeril-junction') return -1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
-  // North Atlantic corridor stops change ahead of Nuuk.
-  return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
+  // North Atlantic corridor stops change ahead of Nuuk or between Nuuk and Tasiilaq.
+  const shifted = safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe
+  return (safe >= TASIILAQ_INDEX ? shifted + TASIILAQ_PARITY_SHIFT : shifted) % 2 === 1 ? 1 : -1
 }
 
 const EARTH_MEAN_RADIUS_KM = 6371.0088
@@ -254,6 +255,7 @@ type ProfileId =
   | 'rockies-plains'
   | 'great-lakes-nec'
   | 'maritime-atlantic'
+  | 'greenland-arctic'
   | 'north-atlantic'
   | 'scotland-uk'
   | 'eurostar-france'
@@ -963,6 +965,38 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
       weatherWeights: { clear: 0.28, mist: 0.36, rain: 0.24, snow: 0.12 }
     }
   },
+  'greenland-arctic': {
+    region: 'north-atlantic',
+    operator: 'North Atlantic Subsea Rail',
+    trunkName: 'East Greenland Fjord & Glacier Line',
+    climateZone: 'High-Arctic Maritime',
+    regionName: 'North Atlantic Islands & Subsea Bores',
+    corridorSubtitle: 'Glacial Fjords, Granite Scree & Aurora',
+    continentBand: 'North Atlantic',
+    stationStyle: 'alpine-halt',
+    houseColorHex: '#b9382d',
+    baseTrackElevationM: 12.0,
+    hillAmplitudeM: 75.0,
+    bridgeVariant: 'stone-viaduct',
+    mountainTunnel: true,
+    snowShed: false,
+    sinuosity: 1.08,
+    landformAffinity: { woodland: 0, mountain: 0.42, marsh: 0.02, riverForest: 0, steppe: 0.08, coast: 0.48 },
+    treeSpecies: [['tundra-pine', 1.0]],
+    treeDensity: 0,
+    climate: {
+      // DMI Tasiilaq 1991–2020 coastal climate normals (high-Arctic maritime, treeless granite fjords)
+      janMeanC: -6.8,
+      julMeanC: 6.5,
+      normalsElevM: 20,
+      snowTendency: 0.86,
+      wetTendency: 0.65,
+      autumnWeight: 0.06,
+      frozenWater: 0.72,
+      auroraFactor: 0.92,
+      weatherWeights: { clear: 0.28, mist: 0.28, rain: 0.10, snow: 0.34 }
+    }
+  },
   'north-atlantic': {
     region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
@@ -1475,7 +1509,8 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     inKind: 'wilderness-overland'
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
-  { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
+  { id: 'skjoldungen-halt', name: 'Skjoldungen', country: 'Greenland', lat: 63.22, lon: -41.4, tz: -2, iana: 'America/Nuuk', elevM: 70, normals: [-5.8, 5.5], profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
+  { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, normals: [-6.8, 6.5], profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
   { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
   { id: 'torshavn', name: 'Tórshavn', country: 'Faroe Islands', lat: 62.01, lon: -6.77, tz: 0, iana: 'Atlantic/Faroe', elevM: 16, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Iceland–Faroe Subsea Tunnel', hasPier: true },
@@ -1497,6 +1532,8 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
 ] as const
 const NUUK_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'nuuk-greenland') + 1
 const NUUK_PARITY_SHIFT = NUUK_INDEX % 2 === 1 ? 0 : 1
+const TASIILAQ_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'tasiilaq') + 1
+const TASIILAQ_PARITY_SHIFT = (TASIILAQ_INDEX + NUUK_PARITY_SHIFT) % 2 === 0 ? 0 : 1
 
 const NON_ASCII_RE = /[^\x00-\x7F]/
 
@@ -1787,6 +1824,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     // controls also keep saved journeys and terrain seeds past Maine fixed.
     const sceneryM = fromRow.id === 'boston-south' ? 176435
       : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
+      : toRow.id === 'tasiilaq' ? Math.max(12_000, 40_649_905 - sceneryStartS)
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
     const legM = measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M

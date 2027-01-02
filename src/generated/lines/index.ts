@@ -608,6 +608,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     bendSpread: {"fromM":29000,"toM":34000,"fullM":500}
   },
   {
+    id: 'skjoldungen-tasiilaq',
+    from: 'skjoldungen-halt',
+    to: 'tasiilaq',
+    openSide: 1,
+    leadM: 0,
+    legM: 398724,
+    loadProfile: () => import('./skjoldungen-tasiilaq/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./skjoldungen-tasiilaq/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 398724, fitM: [10000,388724], easeOutM: 0 },
+    scapeToM: 398800,
+    loadScape: () => import('./skjoldungen-tasiilaq/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,398724,-70.1]] })),
+    loadCrossings: () => import('./skjoldungen-tasiilaq/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./skjoldungen-tasiilaq/towns').then((m) => m.TOWNS),
+    looks: [[0,"greenland_clapboard"]],
+    roads: () => import('./skjoldungen-tasiilaq/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'south-bend-toledo',
     from: 'south-bend',
     to: 'toledo',

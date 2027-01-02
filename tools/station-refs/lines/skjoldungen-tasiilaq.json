@@ -1,0 +1,85 @@
+{
+  "from": "skjoldungen-halt",
+  "to": "tasiilaq",
+  "legM": 398724,
+  "epsg": 32624,
+  "heightDatum": "AWS Terrain Tiles (Terrarium z10 corridor, z12 station anchors), estimated rail grades; not a surveyed rail datum",
+  "railCredit": "Proposed coastal alignment; coastline/fjords/glaciers \u00a9 OpenStreetMap contributors, Geofabrik Greenland 2027-01-01 (ODbL 1.0)",
+  "openSide": 1,
+  "leadM": 0,
+  "anchors": {
+    "from": {
+      "latLon": [
+        63.22,
+        -41.4
+      ],
+      "padElevationM": 60.1,
+      "elevationM": 70.1,
+      "travelBearingDeg": 45.0,
+      "status": "verified dry-land Saqqisikuik south coastal terrace (177 m inland, ice-free, 97 m clear of mapped ruins)"
+    },
+    "to": {
+      "latLon": [
+        65.61,
+        -37.64
+      ],
+      "tableElevationM": 18.0,
+      "demElevationM": 108.4,
+      "roadConnection": {
+        "wayId": "way/879479954",
+        "street": "Ujuaap Aqq.",
+        "latLon": [
+          65.6134687,
+          -37.6333927
+        ]
+      },
+      "status": "preserved existing main tasiilaq anchor"
+    }
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "proposed SE Greenland calving-glacier coastal fjord route from Skjoldungen (Saqqisikuik) to Tasiilaq (Kong Oscar Havn)",
+    "reachM": 398724,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sigmaM": 120
+  },
+  "arrive": {
+    "surveyM": 398724,
+    "fitM": [
+      10000,
+      388724
+    ],
+    "easeOutM": 0
+  },
+  "fieldFence": false,
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 398724,
+    "stepM": 200,
+    "lakes": [
+      {
+        "names": [
+          "Denmark Strait / SE Greenland fjords"
+        ],
+        "levelM": 0.0,
+        "overStopM": -70.1,
+        "fromM": 200,
+        "toM": 398724
+      }
+    ]
+  },
+  "towns": {
+    "looks": [
+      [
+        0,
+        "greenland_clapboard"
+      ]
+    ]
+  }
+}
