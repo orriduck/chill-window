@@ -48,7 +48,7 @@ import {
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
 import { GLOBAL_STATIONS, getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
-import { hasHeroStation, hasStationKit, usesStreetStation, stationPacksIfReady } from '../world/stations/stationKits'
+import { hasHeroStation, hasStationKit, POLAR_NUNAVIK_STATIONS, usesStreetStation, stationPacksIfReady } from '../world/stations/stationKits'
 import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -3334,7 +3334,7 @@ export class StationManager {
         group.add(sigGroup)
       }
 
-      if (usesStreetStation(desc.stationId) && desc.stationId !== 'iqaluit' && desc.stationId !== 'pangnirtung') {
+      if (usesStreetStation(desc.stationId) && desc.stationId !== 'iqaluit' && desc.stationId !== 'pangnirtung' && !POLAR_NUNAVIK_STATIONS.has(desc.stationId)) {
         // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
         const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
         const roadX = yardLayout.houseLocalX + hSign * 8.2

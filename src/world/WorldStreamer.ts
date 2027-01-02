@@ -484,6 +484,7 @@ export class WorldStreamer {
   private readonly waterMesh: THREE.Mesh
   private readonly davis: DavisCrossing | null
   private readonly trench = uniform(new THREE.Vector4(0, 0, 1, 0))
+  private readonly trenchHalf = uniform(new THREE.Vector2((VAULT + 130) / 2 + 1, 10))
   private trenchWater?: THREE.MeshBasicNodeMaterial
   private openWater?: THREE.Material | THREE.Material[]
   private readonly shoreMap = new ShoreMap(() => this.shoreSources())
@@ -1372,12 +1373,39 @@ export class WorldStreamer {
     return mat
   }
 
-  /** Clip the open sheet inside the two armoured trenches without changing the shared water shader. */
+  /** Clip the open sheet inside armoured subsea portal trenches (Davis Strait & Hudson Strait) without changing the shared water shader. */
   private updateTrench(s: number, m: number): void {
+    let a: THREE.Vector3 | null = null
+    let b: THREE.Vector3 | null = null
+    let halfAlong = (VAULT + 130) / 2 + 1
+    let halfAcross = 10
+    const centre = (atS: number) => {
+      const p = this.spline.sampleLocal(atS)
+      return p.pos.clone().addScaledVector(p.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
+    }
     const side = m < borderM ? -1 : 1
     const mouth = borderM + side * davisHalfBore(side)
     const portal = mouth + side * VAULT
-    if (Math.abs(m - portal) > 4000) {
+    if (Math.abs(m - portal) <= 4000) {
+      a = centre(s - m + mouth)
+      b = centre(s - m + portal + side * 130)
+    } else {
+      const { leg, localS } = getLegAtDistance(s)
+      if (leg.fromStationId === 'quaqtaq-portal' && leg.tunnelRangeInLeg) {
+        const [p0, p1] = leg.tunnelRangeInLeg
+        const near0 = Math.abs(localS - p0) <= 3200
+        const near1 = Math.abs(localS - p1) <= 3200
+        if (near0 || near1) {
+          const p = near0 ? p0 : p1
+          const into = near0 ? 1 : -1
+          a = centre(s - localS + p - into * 30)
+          b = centre(s - localS + p + into * 230)
+          halfAlong = 132
+          halfAcross = 14
+        }
+      }
+    }
+    if (!a || !b) {
       if (this.openWater) this.waterMesh.material = this.openWater
       return
     }
@@ -1387,18 +1415,13 @@ export class WorldStreamer {
       const rel = positionWorld.xz.sub(this.trench.xy)
       const along = rel.dot(this.trench.zw)
       const across = rel.x.mul(this.trench.w).sub(rel.y.mul(this.trench.z))
-      // Clip the whole vault below the island and the last 130 m of open
-      // ramp. The 10 m half-width includes the bow off the chord and walls.
-      mat.maskNode = abs(along).greaterThan((VAULT + 130) / 2 + 1).or(abs(across).greaterThan(10))
+      // Clip the open water inside the armoured portal vault and descending ramp throat.
+      mat.maskNode = abs(along).greaterThan(this.trenchHalf.x).or(abs(across).greaterThan(this.trenchHalf.y))
     }
     this.waterMesh.material = this.trenchWater
-    const centre = (at: number) => {
-      const p = this.spline.sampleLocal(s - m + at)
-      return p.pos.clone().addScaledVector(p.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
-    }
-    const a = centre(mouth), b = centre(portal + side * 130)
-    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
     this.trench.value.set((a.x + b.x) / 2, (a.z + b.z) / 2, (b.x - a.x) / length, (b.z - a.z) / length)
+    this.trenchHalf.value.set(halfAlong, halfAcross)
   }
 
   private createWaterMesh(): THREE.Mesh {
@@ -1901,7 +1924,13 @@ export class WorldStreamer {
     const primaryTundra = biomeNow.primary.treeDensity === 0 ? 1 : 0
     const secondaryTundra = biomeNow.secondary.treeDensity === 0 ? 1 : 0
     this.uTundra.value = primaryTundra + (secondaryTundra - primaryTundra) * biomeNow.blend
-    this.uFrozenLake.value = biomeNow.frozenLake
+    // Seasonally modulate sea/river ice from live temperature so summer Arctic waterways
+    // (Koksoak, Ungava Bay, Hudson Strait, Baffin fjords) render as open pelagic water
+    // instead of static ice camo, while freezing naturally in winter.
+    const tempC = atmosphereInfo.temperatureC
+    const seasonalFreeze = typeof tempC === 'number' ? THREE.MathUtils.smoothstep(2 - tempC, 0, 6) : 1
+    const liveFrozen = biomeNow.frozenLake * seasonalFreeze
+    this.uFrozenLake.value = liveFrozen
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
     this.davis?.update(this.spline, trainS)
@@ -2051,9 +2080,11 @@ export class WorldStreamer {
       }
     } else {
       activeMeasuredLake = true
-      this.waterMesh.visible = true
-      this.waterMesh.position.y = evaluateElevation(legScapeStopS(trainS)) + lake
-      this.uWaterActive.value = 1
+      const seaY = evaluateElevation(legScapeStopS(trainS)) + lake
+      const belowSubsea = evaluateElevation(trainS) < seaY - 3.5 && this.spline.sampleLocal(trainS).tunnelStyle === 'subsea'
+      this.waterMesh.visible = !belowSubsea
+      this.waterMesh.position.y = seaY
+      this.uWaterActive.value = belowSubsea ? 0 : 1
     }
     const davisM = davisMetres(trainS)
     if (davisM >= 0 && davisM <= davisLength) {
@@ -2074,8 +2105,6 @@ export class WorldStreamer {
     const fz = this.uTrainForward.value.z
     const fLen = Math.hypot(fx, fz) || 1
     WATER_ENV.uRiverFlow.value.set((fx / fLen) * 1.35, (fz / fLen) * 1.35)
-    const tempC = atmosphereInfo.temperatureC
-    const seasonalFreeze = typeof tempC === 'number' ? THREE.MathUtils.smoothstep(2 - tempC, 0, 6) : 1
     setWaterWeather({
       elapsed,
       sunDir: atmosphereInfo.sunDir,
@@ -2086,7 +2115,7 @@ export class WorldStreamer {
       wetness: liveWetness,
       cloudCover: atmosphereInfo.cloudCover ?? 0,
       mist: this.horizonAtmosphere?.mist.value ?? 0,
-      frozen: biomeNow.frozenLake * seasonalFreeze,
+      frozen: liveFrozen,
       aurora: atmosphereInfo.auroraVisibility ?? 0
     })
     WATER_ENV.uBank.value.copy(BANK_GREEN).lerp(BANK_BARE, SEASON_UNIFORMS.uDormant.value * 0.75).lerp(BANK_SNOW, liveSnow * 0.7)

@@ -130,7 +130,8 @@ const RIVER_CORRIDOR_LINES = new Set([
   'lincoln-ne-omaha',
   'brunswick-waterville-me',
   'jackman-me-saint-georges-qc',
-  'rochester-syracuse'
+  'rochester-syracuse',
+  'schefferville-kuujjuaq'
 ])
 
 /** Resolves the water biome for a measured line's wide water sheet (`lakes`). */

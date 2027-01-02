@@ -9,12 +9,12 @@ const GRAVEL = photo(0x8c8a85, 0x7d7b77, 0x969590), TIMBER = photo(0x6b4d33, 0x7
  * colours follow the tags of OpenStreetMap within 600 m of Innsbruck–Salzburg. Eaves, timber gables and balconies are estimated.
  */
 export const TOWN_LOOKS = {
-  /** Ungava Bay. Estimated painted siding and metal roofs on the exposed coast. */
+  /** Nunavik & Hudson Strait (Ungava Bay / Baffin): vibrant Arctic corrugated & timber siding (oxide red, ochre yellow, Hudson cobalt, spruce teal, white) under standing-seam metal roofs. */
   ungava: {
-    walls: photo(0xa45242, 0xb08953, 0xd2cdc0, 0x688391, 0x8a9691, 0xcbba8a),
-    industrialWalls: photo(0xa5adae, 0xb9b9ad, 0x73828c),
-    roofs: photo(0x747e86, 0x454f58, 0x567789, 0x984839, 0xbcbdb6),
-    hipped: 0.03, flat: 0.12, flatRoofs: GRAVEL, timber: TIMBER
+    walls: photo(0xb4392c, 0xd49c2e, 0x2f5e8c, 0x2e706b, 0xe4dfd3, 0x9c3227, 0x3b6e9e, 0xc98a22, 0xd8d2c4),
+    industrialWalls: photo(0x3b6e9e, 0xb4392c, 0x73828c, 0xd49c2e, 0xc8c7bf),
+    roofs: photo(0x2f363d, 0x3c4d5c, 0x7a2f26, 0x454c52, 0x646e75),
+    hipped: 0.02, flat: 0.08, flatRoofs: GRAVEL, timber: TIMBER
   },
   /** Nunavut / Baffin coastal communities (Iqaluit, Pangnirtung, Qikiqtarjuaq): vibrant Arctic siding over raised permafrost pilings and standing-seam metal roofs. */
   nunavut: {

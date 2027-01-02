@@ -9,6 +9,7 @@ import {
   DENVER_20TH_UNDERPASS_CENTER_L,
   DENVER_20TH_UNDERPASS_RAMP_END_L,
   DENVER_20TH_UNDERPASS_TROUGH_HALF_L,
+  POLAR_NUNAVIK_STATIONS,
   RAIL_BED_HALF_M,
   TRACKSIDE_HALF_M,
   TRACKSIDE_STEP_M,
@@ -290,6 +291,12 @@ const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 /** North American dark asphalt shingle & slate roofs in linear light (matching townLooks photo-calibrated shingles). */
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_GREENLAND_METAL = photo(0x2f343a, 0x3b4148, 0x454c54, 0x5c342e, 0x262b30)
+/** Authentic Nunavik / Inuit Arctic settlement corrugated & timber siding and standing-seam metal roofs (linear light). */
+const NUNAVIK_WALLS = photo(0xb4392c, 0x9c3227, 0xd49c2e, 0xc98a22, 0x2f5e8c, 0x3b6e9e, 0x2e706b, 0x3d7e75, 0xe4dfd3, 0xd8d2c4)
+const NUNAVIK_ROOFS = photo(0x2f363d, 0x3c4d5c, 0x7a2f26, 0x454c52, 0x646e75)
+const NUNAVIK_STILT_HEX = photo(0x3a3733)[0]
+const NUNAVIK_SUBFRAME_HEX = photo(0x26282a)[0]
+const NUNAVIK_STILT_LIFT_M = 0.60
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
 /** Standing-seam Arctic metal roofs & dark permafrost steel-pile/cribbing foundation plinth for Nunavut communities. */
 const NUNAVUT_STATIONS = new Set(['iqaluit', 'pangnirtung', 'qikiqtarjuaq'])
@@ -375,10 +382,91 @@ function untaggedWallHex(kit: StationKitData, seed: number, na: boolean, h: numb
   if (isGreenland(stationCountryById.get(kit.id))) {
     return pick(GREENLAND_CLAPBOARD_HEX, seed * 13 + 7)
   }
+  if (POLAR_NUNAVIK_STATIONS.has(kit.id)) return pick(NUNAVIK_WALLS, seed * 7 + 3)
   if (na && kind === 0 && h <= 11.5 && kitHasGraySkewedPalette(kit) && hash(seed * 5.13 + 0.7) < 0.58) {
     return pick(US_RESIDENTIAL_WARM_WALLS, seed * 11 + 5)
   }
   return pick(plasterOf(kit), seed * 7 + 3)
+}
+
+/**
+ * Permafrost piling & insulated sub-frame foundation for Nunavik / Inuit Arctic settlement buildings:
+ * raises the heated floor above frozen ground on dark steel/timber posts anchored deep below slope base.
+ */
+function emitPermafrostStilts(acc: Acc, xs: number[], zs: number[], baseY: number, floorY: number): void {
+  const n = xs.length
+  if (n < 3) return
+  const subC = rgb(NUNAVIK_SUBFRAME_HEX)
+  const postC = rgb(NUNAVIK_STILT_HEX)
+  const sillBottom = floorY - 0.24
+  const postFoot = baseY - 3.5
+  walls(acc, xs, zs, sillBottom, () => floorY, subC, SURF_PLAIN, sillBottom)
+  capDown(acc, xs, zs, sillBottom, subC, SURF_PLAIN)
+  let emitted = 0
+  const maxPosts = 16
+  for (let i = 0; i < n && emitted < maxPosts; i++) {
+    const j = (i + 1) % n
+    const ax = xs[i], az = zs[i], bx = xs[j], bz = zs[j]
+    const len = Math.hypot(bx - ax, bz - az)
+    if (len < 0.4) continue
+    const ux = (bx - ax) / len, uz = (bz - az) / len
+    const steps = Math.max(1, Math.min(4, Math.round(len / 4.8)))
+    for (let s = 0; s < steps && emitted < maxPosts; s++) {
+      const t = s / steps
+      const px = ax + (bx - ax) * t, pz = az + (bz - az) * t
+      box(acc, px, pz, ux, uz, 0.18, 0.18, postFoot, sillBottom + 0.04, postC, SURF_PLAIN)
+      emitted++
+    }
+  }
+}
+
+/** Compact Arctic Nunavik/Nunavut corrugated-timber station support huts on permafrost stilts beside gravel forecourts. */
+function arcticForecourtHuts(kitId: string, placer: KitPlacer, acc: Acc): void {
+  // [along, left, lengthM, widthM, wallH, roofRiseM, wallHexLinear, roofHexLinear, yawRad]
+  const specs: readonly [number, number, number, number, number, number, number, number, number][] =
+    kitId === 'kuujjuaq'
+      ? [
+          [-46, 36, 10.5, 6.4, 3.6, 1.8, NUNAVIK_WALLS[2], NUNAVIK_ROOFS[0], 0.12],
+          [38, 44, 9.0, 5.6, 3.4, 1.6, NUNAVIK_WALLS[4], NUNAVIK_ROOFS[1], -0.08]
+        ]
+      : kitId === 'kangirsuk'
+        ? [
+            [-46, -34, 11.0, 6.6, 3.6, 1.9, NUNAVIK_WALLS[2], NUNAVIK_ROOFS[0], 0.06],
+            [36, -42, 9.6, 6.0, 3.5, 1.7, NUNAVIK_WALLS[6], NUNAVIK_ROOFS[1], -0.1],
+            [56, -68, 12.0, 7.2, 3.8, 2.0, NUNAVIK_WALLS[0], NUNAVIK_ROOFS[0], 0.18]
+          ]
+        : kitId === 'quaqtaq-portal'
+          ? [
+              [-48, 34, 12.4, 7.2, 4.0, 2.1, NUNAVIK_WALLS[2], NUNAVIK_ROOFS[0], 0.05],
+              [34, 48, 10.5, 6.4, 3.8, 1.8, NUNAVIK_WALLS[4], NUNAVIK_ROOFS[1], -0.06],
+              [-14, 54, 9.6, 5.8, 3.5, 1.7, NUNAVIK_WALLS[0], NUNAVIK_ROOFS[2], 0.14],
+              [-86, 56, 9.2, 5.8, 3.4, 1.7, NUNAVIK_WALLS[6], NUNAVIK_ROOFS[0], 0.28]
+            ]
+          : kitId === 'kimmirut'
+            ? [
+                [-46, 34, 11.2, 6.6, 3.6, 1.9, NUNAVIK_WALLS[6], NUNAVIK_ROOFS[0], 0.08],
+                [34, 48, 9.8, 6.0, 3.5, 1.8, NUNAVIK_WALLS[2], NUNAVIK_ROOFS[1], -0.05],
+                [-12, 52, 10.2, 6.0, 3.5, 1.7, NUNAVIK_WALLS[0], NUNAVIK_ROOFS[2], 0.12]
+              ]
+            : []
+  for (let i = 0; i < specs.length; i++) {
+    const [a, l, lenM, widM, wallH, riseM, wallHex, roofHex, yaw] = specs[i]
+    const cx = placer.fx * a + placer.lx * l, cz = placer.fz * a + placer.lz * l
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    const ux = placer.fx * c + placer.lx * s, uz = placer.fz * c + placer.lz * s
+    const vx = -uz, vz = ux
+    const hu = lenM / 2, hv = widM / 2
+    const xs = [-1, 1, 1, -1].map((su, k) => cx + ux * hu * su + vx * hv * (k < 2 ? -1 : 1))
+    const zs = [-1, 1, 1, -1].map((su, k) => cz + uz * hu * su + vz * hv * (k < 2 ? -1 : 1))
+    const g = groundSpan(placer, xs, zs, cx, cz, true)
+    const floorY = g.top + NUNAVIK_STILT_LIFT_M
+    const eave = floorY + wallH
+    const wallC = rgb(wallHex), roofC = rgb(roofHex)
+    emitPermafrostStilts(acc, xs, zs, g.base, floorY)
+    walls(acc, xs, zs, floorY, () => eave, wallC, wallSurf(i + 3), floorY)
+    const ob = { cx, cz, ux, uz, hu, hv, fill: 1 }
+    pitchedRoof(acc, ob, eave, eave + riseM, false, roofC, wallC, xs, zs)
+  }
 }
 
 export function rgb(hex: number): [number, number, number] {
@@ -1064,6 +1152,8 @@ function menihekWorks(placer: KitPlacer, acc: Acc) {
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, ringAcc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
   if (kit.id === 'emeril-junction') relaySheds(placer, ringAcc, [[8, -25, 1], [-73, 19, -1]])
   if (kit.id === 'menihek') menihekWorks(placer, ringAcc)
+  const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
+  if (polarNunavik) arcticForecourtHuts(kit.id, placer, ringAcc)
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
   const water = kitWater(kit)
   for (let i = 0; i < kit.a.length; i++) {
@@ -1104,35 +1194,42 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     // The bridge enters the 8 m Burlington annex at +5.3 m. A procedural
     // residential gable would put the doorway above the eaves.
     const burlingtonAnnex = kit.id === 'omaha' && row[5] === 26 && row[6] === -521
-    const untaggedPitch = !burlingtonAnnex && roof === 0 && (nunavut
-      ? h <= 12.0 && outlineArea(local) < 420 && ob.hv < 11.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.82
-      : na
-      ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
-      : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
-    const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
+    const untaggedPitch = !burlingtonAnnex && roof === 0 && (polarNunavik
+      ? h <= 12.5 && outlineArea(local) < 420 && ob.hv < 13 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.9
+      : nunavut
+        ? h <= 12.0 && outlineArea(local) < 420 && ob.hv < 11.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.82
+        : na
+          ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
+          : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
+    const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > (polarNunavik ? 0.65 : 0.72) && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
     const roofH = pitched
       ? placer.committed
         ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28))
-        : Math.min(ob.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
+        : Math.min(ob.hv * (polarNunavik ? 0.55 : 0.7), h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * (polarNunavik ? 0.34 : 0.28)))
       : 0
     const stiltM = nunavut && !glass && h >= 3.2 ? PERMAFROST_STILT_M : 0
-    const eave = g.top + stiltM + h - roofH
+    const stilts = polarNunavik && outlineArea(local) < 500 && h <= 12.5 && kind !== KIND_CHURCH && kind !== KIND_MUSEUM
+    const floorY = stilts ? g.top + NUNAVIK_STILT_LIFT_M : g.top + stiltM
+    const eave = floorY + h - roofH
     const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
     const wallMinH = placer.committed ? 4.5 : FACADE_WALL_MIN_H_M
     const surf = glass ? SURF_GLASS : h < wallMinH ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
-    if (stiltM > 0) {
-      walls(acc, p.xs, p.zs, g.base, () => g.top + stiltM, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
-      walls(acc, p.xs, p.zs, g.top + stiltM, () => eave, wallC, surf, g.top + stiltM)
+    if (stilts) {
+      emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
+      walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
+    } else if (stiltM > 0) {
+      walls(acc, p.xs, p.zs, g.base, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else {
       walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
     if (pitched) {
       const gl = isGreenland(opts.country)
-      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
-      pitchedRoof(acc, ob, eave, eave + roofH, gl ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
+      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      pitchedRoof(acc, ob, eave, eave + roofH, gl || polarNunavik ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(nunavut ? ROOF_ARCTIC_METAL : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
         emitFlatRoofProps(p.xs, p.zs, ob, eave, h, opts.country, i * 17 + 3, opts.rooftops)
       }
@@ -1519,30 +1616,38 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
     acc = homes?.({ ...orientedBox(p.xs, p.zs), xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? acc
     const nunavut = NUNAVUT_STATIONS.has(kit.id)
+    const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
     const wallC = rgb(!nunavut && h > 30 ? pick(SWISS_OFFICE, i) : nunavut ? pick(plasterOf(kit), i * 7 + 3) : untaggedWallHex(kit, i, na, h, 0))
-    const ob = h <= (na ? 12.0 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
-    const pitched = nunavut
-      ? ob !== null && area < 420 && ob.fill > 0.72 && ob.hv > 2.2 && ob.hv < 11.5 && hash(i * 1.31 + 5) < 0.82
-      : na
-      ? ob !== null && area < 260 && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 9.5 && hash(i * 1.31 + 5) < 0.72
-      : ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
+    const ob = h <= (polarNunavik ? 12.5 : na ? 12.0 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
+    const pitched = polarNunavik
+      ? ob !== null && area < 420 && ob.fill > 0.65 && ob.hv > 2.2 && ob.hv < 13 && hash(i * 1.31 + 5) < 0.9
+      : nunavut
+        ? ob !== null && area < 420 && ob.fill > 0.72 && ob.hv > 2.2 && ob.hv < 11.5 && hash(i * 1.31 + 5) < 0.82
+        : na
+          ? ob !== null && area < 260 && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 9.5 && hash(i * 1.31 + 5) < 0.72
+          : ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched
-      ? Math.min(ob!.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
+      ? Math.min(ob!.hv * (polarNunavik ? 0.55 : 0.7), h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * (polarNunavik ? 0.34 : 0.28)))
       : 0
     const stiltM = nunavut && h >= 3.2 ? PERMAFROST_STILT_M : 0
-    const eave = g.top + stiltM + h - roofH
-    const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top - stiltM) / 3.0))) : 0
+    const stilts = polarNunavik && area < 500 && h <= 12.5 && Math.hypot(ca, cl) <= 1300
+    const floorY = stilts ? g.top + NUNAVIK_STILT_LIFT_M : g.top + stiltM
+    const eave = floorY + h - roofH
+    const resLevels = (na || polarNunavik) && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - floorY) / 3.0))) : 0
     const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
-    if (stiltM > 0) {
-      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => g.top + stiltM, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
-      walls(acc, p.xs, p.zs, g.top + stiltM, () => eave, wallC, surf, g.top + stiltM)
+    if (stilts) {
+      emitPermafrostStilts(acc, p.xs, p.zs, g.base, floorY)
+      walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
+    } else if (stiltM > 0) {
+      walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => floorY, rgb(PERMAFROST_PLINTH_HEX), SURF_PLAIN, g.base)
+      walls(acc, p.xs, p.zs, floorY, () => eave, wallC, surf, floorY)
     } else {
       walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
     const gl = isGreenland(country)
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl || polarNunavik ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(nunavut ? ROOF_ARCTIC_METAL : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
         emitFlatRoofProps(p.xs, p.zs, ob ?? orientedBox(p.xs, p.zs), eave, h, country, i * 29 + 11, rooftops)
       }
@@ -1691,9 +1796,10 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
+    const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : polarNunavik ? pick(NUNAVIK_WALLS, i * 5 + 1) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
-    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(!na && !isGreenland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : !na && !isGreenland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
   }
 }
 
@@ -6515,6 +6621,30 @@ function emitDenver20thUnderpassStructure(placer: KitPlacer, acc: Acc): void {
       { half: 2.9, colour: rgb(0xae9f89), lift: FOOTWAY_LIFT_M + .025 }]
     yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
   }
+  if (kit.id === 'kangirsuk') {
+    // Gravel station access lane connecting mapped village street (54.7, -222.4) to the halt forecourt loop.
+    const pts: [number, number][] = [[54.7, -222.4], [44, -165], [32, -110], [24, -64], [20, -34],
+      [12, -23], [-28, -23], [-36, -30], [-28, -39], [-12, -39], [2, -30], [8, -23]]
+    const bands = [{ half: 3.6, colour: rgb(0x73685a), lift: FOOTWAY_LIFT_M },
+      { half: 2.9, colour: rgb(0xae9f89), lift: FOOTWAY_LIFT_M + .025 }]
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
+  if (kit.id === 'quaqtaq-portal') {
+    // Compacted-gravel portal service access road and turnaround apron on the west (village-facing) rock shelf.
+    const pts: [number, number][] = [[-310, 145], [-220, 105], [-135, 65], [-65, 36], [-28, 22],
+      [26, 22], [35, 30], [26, 39], [10, 39], [-4, 28], [-12, 22]]
+    const bands = [{ half: 3.6, colour: rgb(0x73685a), lift: FOOTWAY_LIFT_M },
+      { half: 2.9, colour: rgb(0xae9f89), lift: FOOTWAY_LIFT_M + .025 }]
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
+  if (kit.id === 'kimmirut') {
+    // Gravel harbour-view forecourt and landing access road on the west rock shelf facing Glasgow Inlet.
+    const pts: [number, number][] = [[-160, 72], [-105, 48], [-56, 30], [-26, 22],
+      [26, 22], [34, 30], [24, 38], [8, 38], [-6, 28], [-14, 22]]
+    const bands = [{ half: 3.6, colour: rgb(0x73685a), lift: FOOTWAY_LIFT_M },
+      { half: 2.9, colour: rgb(0xae9f89), lift: FOOTWAY_LIFT_M + .025 }]
+    yield* ribbons(placer, ex, acc, [{ pts, bands, noBallastCut: true }], maxDistM, 5, { skirts: true })
+  }
   if (kit.id === 'schefferville') {
     // Gravel drop-off apron from Chemin de la Gare to the hall's landside door.
     const pts: [number, number][] = [[120, -70.2], [139, -61], [164, -57], [184, -59], [205, -69.2]]
@@ -6618,12 +6748,29 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
     for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
-  } else if (kit.id === 'quaqtaq-portal' || kit.id === 'iqaluit') {
+  } else if (kit.id === 'quaqtaq-portal' || kit.id === 'kimmirut') {
+    // Forecourt bollards and gravel-side lamps on the west (village/inlet-facing) apron.
+    for (const a of [-22, -14, -6, 6, 14, 22]) bollard(a, 18.2, FOOTWAY_LIFT_M)
+    for (const a of [-30, -10, 10, 30]) {
+      const x = placer.fx * a + placer.lx * 26.2, z = placer.fz * a + placer.lz * 26.2
+      if (clear(x, z, 1)) out.lamps.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + FOOTWAY_LIFT_M, z, Math.atan2(placer.fx, placer.fz) + Math.PI)
+    }
+  } else if (kit.id === 'kangirsuk') {
+    for (const a of [-22, -14, -6, 6, 14]) bollard(a, -18.8, FOOTWAY_LIFT_M)
+    for (const a of [-28, -8, 12, 28]) {
+      const x = placer.fx * a + placer.lx * -27.2, z = placer.fz * a + placer.lz * -27.2
+      if (clear(x, z, 1)) out.lamps.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + FOOTWAY_LIFT_M, z, Math.atan2(placer.fx, placer.fz))
+    }
+  } else if (kit.id === 'iqaluit') {
     // Protect the village-side walkway outside the wider Iqaluit hub yard.
-    const left = kit.id === 'quaqtaq-portal' ? 15 : Math.min(...ex.ballast.map(b => b.left0)) - 5
+    const left = Math.min(...ex.ballast.map(b => b.left0)) - 5
     for (const a of [-96, -92]) bollard(a, left, 0)
   } else if (kit.id === 'kuujjuaq') {
     for (const a of [-16, -10, -4, 8, 14, 20]) bollard(a, 15.1, FOOTWAY_LIFT_M)
+    for (const a of [-26, -6, 14, 30]) {
+      const x = placer.fx * a + placer.lx * 23.2, z = placer.fz * a + placer.lz * 23.2
+      if (clear(x, z, 1)) out.lamps.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + FOOTWAY_LIFT_M, z, Math.atan2(placer.fx, placer.fz) + Math.PI)
+    }
   } else if (kit.id === 'schefferville') {
     for (const a of [154, 160, 166, 172]) bollard(a, -53.8, FOOTWAY_LIFT_M)
   } else if (kit.id === 'menihek') {
@@ -6818,7 +6965,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         }
         carry = (((carry - len) % LAMP_STEP_M) + LAMP_STEP_M) % LAMP_STEP_M
       }
-      if (CAR_CLASSES.has(cls) && half >= (cls === 3 ? 4.2 : 2.9) && !isElevated) {
+      if (!POLAR_NUNAVIK_STATIONS.has(kit.id) && CAR_CLASSES.has(cls) && half >= (cls === 3 ? 4.2 : 2.9) && !isElevated) {
         const step = cls === 3 ? CAR_STEP_M * 1.9 : CAR_STEP_M
         const skipProb = cls === 3 ? 0.56 : 0.45
         const kerbInset = cls === 3 ? 1.18 : 1.05
@@ -8663,6 +8810,7 @@ export function groundClasses(
   }
   const treeless = kit?.id && treelessStations.has(kit.id)
   const nunavut = Boolean(kit?.id && NUNAVUT_STATIONS.has(kit.id))
+  const polarNunavik = Boolean(kit?.id && POLAR_NUNAVIK_STATIONS.has(kit.id))
   const measured = built.size > 0, gardens = defaultGardenCoverForKit(kit, country)
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
@@ -8678,6 +8826,7 @@ export function groundClasses(
         return g.cls === GREEN_CLASS_PITCH ? PITCH_TURF : g.cls === GREEN_CLASS_PLAYGROUND ? PLAYGROUND_TURF : GRASS
       }
     }
+    if (polarNunavik) return null
     if (measured) {
       const c = cover(a, l)
       if (c < gardens) {

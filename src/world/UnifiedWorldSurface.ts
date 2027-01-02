@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
-import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover, legLineAt } from './legScape'
+import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover, legLineAt, legWaterY } from './legScape'
 import { applyCrossings } from './crossings'
 import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
@@ -21,6 +21,7 @@ import {
   computeIsMegaBridge,
   computeStationFactor,
   computeTunnelFactor,
+  computeTunnelStyle,
   computeViaductFactor,
   evaluateElevation,
   evaluateSurveyLift,
@@ -296,6 +297,7 @@ function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; t
   footScratch.x = proj.footX
   footScratch.z = proj.footZ
   footScratch.open = 1 - Math.max(proj.viaductFactor, proj.tunnelFactor)
+  footScratch.tunnel = proj.tunnelFactor
   return footScratch
 }
 
@@ -338,9 +340,14 @@ export class UnifiedWorldSurface {
     }
     return this.stopWorldPosFn
   }
+  /** True on the measured Hudson Strait subsea bore where seabed/portal islands replace the synthetic mountain hood. */
+  private isMeasuredSubseaBore(s: number, factor: number): boolean {
+    return factor > 0 && computeTunnelStyle(s) === 'subsea' && legLineAt(s, 0)?.line.id === 'quaqtaq-portal-kimmirut'
+  }
+
   // A street cover has its own roof. The mountain hood would raise the flanks by 20 m.
   private rockBoreFactor(s: number, factor: number): number {
-    return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
+    return factor > 0 && !this.spline.bostonDeparture && (this.isMeasuredSubseaBore(s, factor) || onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
   public coverM(s: number): number { const { portland } = this.spline; return portland ? portland.streetOver(s) ?? (portland.coverCeiling(s) ?? COVER_CEILING_M) + 0.3 : 7.5 }
@@ -381,12 +388,25 @@ export class UnifiedWorldSurface {
     }
     // Distances on the Portland branch overlap the measured line from Providence.
     if (this.spline.bostonDeparture) return applyStationKitFlatten(y, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    const line = applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor > 0 && isFreeCover(s) ? 0 : tunnelFactor, this.cache)
+    const measuredSubsea = this.isMeasuredSubseaBore(s, tunnelFactor)
+    const line = applyLegScape(y, s, lateralM, trackElev, wx, wz, measuredSubsea || (tunnelFactor > 0 && isFreeCover(s)) ? 0 : tunnelFactor, this.cache)
     const station = applyStationKitFlatten(line, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     const land = blendStationTerrain(station, line, s, lateralM)
     const river = this.dry ? null : riverSpot(s, lateralM)
     const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
     const ground = this.dry ? wet : applyCrossings(wet, s, lateralM, trackElev)
+    // On a measured subsea portal island (Hudson Strait), cap the narrow bore roof cleanly into the sculpted rock island
+    // while keeping the entire open-strait subsea span cleanly below sea level.
+    if (measuredSubsea && tunnelFactor >= BORE_FROM) {
+      const seaY = legWaterY(s)
+      const islandRock = applyLegScape(y, s, lateralM >= 0 ? 32 : -32, trackElev, wx, wz, 0, this.cache)
+      if (Number.isFinite(seaY) && islandRock > seaY + 2.5) {
+        const capH = Math.min(islandRock, trackElev + coverRoof(lateralM) + 2.0)
+        const closeW = smoothstep(BORE_FROM, 0.78, tunnelFactor) * (1 - smoothstep(10, 26, Math.abs(lateralM)))
+        return Math.max(ground, ground + (capH - ground) * closeW)
+      }
+      return ground
+    }
     // The approach to the Nipissis bore rises before the portal row opens.
     // Hold the last daylight row below both beds, leaving the rock roof intact.
     if (tunnelFactor > 0 && tunnelFactor < BORE_FROM && lateralM >= -5 && lateralM <= 9 &&
