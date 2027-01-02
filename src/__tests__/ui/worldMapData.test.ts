@@ -75,7 +75,8 @@ describe('the leg in view', () => {
     expect(legShownFor(at('emeril-junction'))).toBe(at('emeril-junction'))
     expect(legShownFor(at('menihek'))).toBe(at('menihek'))
     expect(legShownFor(at('schefferville'))).toBe(at('schefferville'))
-    expect(legShownFor(at('kuujjuaq'))).toBe(at('schefferville'))
+    expect(legShownFor(at('kuujjuaq'))).toBe(at('kuujjuaq'))
+    expect(legShownFor(at('sisimiut'))).toBe(at('qikiqtarjuaq'))
     for (const leg of GLOBAL_LEGS) {
       const { w, h, turn } = legView(leg.index), whole = routeView(turn)
       expect(Math.max(w, h), leg.fromStationId).toBeLessThan(Math.max(whole.w, whole.h) / 3)
@@ -92,6 +93,7 @@ describe('the leg in view', () => {
   it('draws a leg as real only as far as its measured land reaches', () => {
     for (const id of ['zurich-hb', 'sargans', 'innsbruck-hbf', 'portland-me']) expect(realPart(at(id)).share).toBe(1)
     expect(legWays(at('innsbruck-hbf')).generated).toBe('')
+    expect(legWays(at('qikiqtarjuaq')).generated).toBe('')
     expect(legWays(at('salzburg-hbf')).real).toBe('')
   })
 })

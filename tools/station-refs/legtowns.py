@@ -215,6 +215,11 @@ def drawn_streets(name):
         if half:
             ways.append((np.cumsum(np.vstack([[start, side], steps]), axis=0) * ROAD_UNIT_M + [first, 0], half))
         i += 6 + 2 * (n - 1)
+    # Direct rows use absolute metres and the same width byte as packed roads.
+    if "  direct: " in text:
+        for head, width, *coords in json.loads(text.split("  direct: ")[1].splitlines()[0].rstrip(",")):
+            if head & 64 and width:
+                ways.append((np.array(coords).reshape(-1, 2), width / 8))
     ways += [(p, half) for p, half in held(name, True)]
     out = []
     for p, half in ways:

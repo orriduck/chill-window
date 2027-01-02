@@ -49,7 +49,8 @@ describe('wayfinding station directory', () => {
     expect(row('emeril-junction')).toContain('To Menihek')
     expect(row('menihek')).toContain('To Schefferville')
     expect(row('schefferville')).toContain('To Kuujjuaq')
-    expect(row('kuujjuaq')).toContain('Back to Schefferville')
+    expect(row('kuujjuaq')).toContain('To Kangirsuk')
+    expect(row('sisimiut')).toContain('Back to Qikiqtarjuaq')
   })
 
   it('finds countries and local names, ignoring accents and case without changing route order', () => {

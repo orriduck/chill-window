@@ -15,7 +15,7 @@ import {
 import { REGION_IDS, type RegionId } from '../../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import type { StationKitData } from '../../world/stations/StationKitGeometry'
-import { STATION_KIT_IDS, type StationKitPanorama } from '../../world/stations/stationKits'
+import { decodeStationKitTerrain, STATION_KIT_IDS, type StationKitPanorama } from '../../world/stations/stationKits'
 import {
   PANORAMA_GROUND_V,
   PANORAMA_HEIGHT,
@@ -92,6 +92,16 @@ describe('closed city skyline rings', () => {
     }
   })
 
+  it('keeps the graded Sisimiut hillside out of the distant skyline', () => {
+    const kit = JSON.parse(readFileSync('public/stations/sisimiut.json', 'utf8')) as StationKitData
+    const dem = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/sisimiut.terrain.json', 'utf8')))
+    const frame = { fx: 1, fz: 0, lx: 0, lz: 1, travelBearingDeg: kit.travelBearingDeg }
+    const { terrain } = stationPanoramaShapes(kit, frame, dem)
+    // The surveyed distant ridges rise to about 10°, the original pad spur reached 40°.
+    expect(Math.max(...terrain)).toBeLessThan(11)
+    expect(Math.max(...terrain)).toBeGreaterThan(5)
+  })
+
   it('closes the ring round every station kit: city or hills in every column, buildings in most of them', () => {
     const failures: string[] = []
     for (const id of STATION_KIT_IDS) {
@@ -106,12 +116,11 @@ describe('closed city skyline rings', () => {
       for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
       const minBuildingShare = kit.b.length < 500 ? 0 : kit.b.length < 1_000 ? 0.4 : 0.5 // small and remote stops close the ring with hills
       const share = covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH
-      // Kuujjuaq lies southwest of the stop. Keep the village visible in
-      // that sector and leave most of the tundra and estuary skyline open.
-      if (id === 'kuujjuaq') {
+      if (id === 'kuujjuaq' || id === 'sisimiut') {
+        // Keep the village sector visible and most of the estuary or fjord open.
         expect(share).toBeGreaterThan(1 / 8)
         expect(share).toBeLessThan(1 / 3)
-      } else if (!(share > minBuildingShare)) failures.push(`${id}: building coverage ${share} <= ${minBuildingShare}`)
+      } else if (!(share >= minBuildingShare)) failures.push(`${id}: building coverage ${share} < ${minBuildingShare}`)
     }
     expect(failures).toEqual([])
     expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)

@@ -1,3 +1,4 @@
+import { davisGround } from './polar/davisRoute'
 import { sampleShoreGridTriangle, shoreLeafCache } from './stations/shoreTerrainGrid'
 import { hasStationKitTerrainSourceWater, legWaterDepth, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
 import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
@@ -871,7 +872,7 @@ export class UnifiedWorldSurface {
     ) + lift
 
     if (corridorBlend <= 0.0001) {
-      return this.stationHeight(macroY, wx, wz, proj)
+      return davisGround(proj.s, proj.lateralM, this.stationHeight(macroY, wx, wz, proj))
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -884,7 +885,7 @@ export class UnifiedWorldSurface {
       proj.frozenLake,
       trackCrownBelowRail(proj.s), lift
     )
-    return this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
+    return davisGround(proj.s, proj.lateralM, this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj))
   }
 
   /**
@@ -998,7 +999,7 @@ export class UnifiedWorldSurface {
       )
     }
 
-    const height = this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
+    const height = davisGround(proj.s, proj.lateralM, this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj))
     const town = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
     const settlementDensity = town + (PAVED - town) * this.pavedShare(wx, wz)
 

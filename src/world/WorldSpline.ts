@@ -1,3 +1,5 @@
+import { davisBend, davisRail, ease } from './polar/davisDesign'
+import { borderM, davisMetres, lengthM as davisLength } from './polar/davisRoute'
 import { TERRAIN_LATERAL_OFFSETS } from './terrainColumns'
 import * as THREE from 'three/webgpu'
 import { advanceApproach, approachBend, approachHeight } from './boston/ProvidenceApproach'
@@ -495,9 +497,13 @@ function softBoundCurvature(raw: number): number {
  * own, with a bias that bends it away from the inbound line.
  */
 function evaluateLineCurvature(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -340 && m <= davisLength + 340) return davisBend(m, borderM)
   const g = approachBend(s % GLOBAL_LOOP_LENGTH_M) ?? evaluateBaseCurvature(s)
   const real = realTrackCurvatureAt(s)
-  return real ? g + (real.k - g) * real.w : g
+  const curve = real ? g + (real.k - g) * real.w : g
+  // Ease the inbound island curve into the straight customs platform.
+  return m < -340 && m > -500 ? curve * ease(340, 500, -m) : curve
 }
 
 export function evaluateCurvature(s: number): number {
@@ -535,6 +541,14 @@ export function evaluateSurveyLift(s: number): number {
 
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
+  const m = davisMetres(s)
+  if (m >= -300 && m <= davisLength + 320) return davisRail(m, davisLength, borderM)
+  if (m > -3500 && m < davisLength + 3500) {
+    const w = ease(320, 3500, Math.max(-m, m - davisLength))
+    // The western ramp meets the Akshayuk survey, the eastern ramp the unsurveyed line.
+    const approach = m < 0 ? surveyedElevation(s, evaluateBaseElevation) : evaluateBaseElevation(s)
+    return davisRail(m, davisLength, borderM) * (1 - w) + approach * w
+  }
   const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)
   const own = () => approachHeight(s % GLOBAL_LOOP_LENGTH_M, surveyedElevation(s, evaluateBaseElevation))
   if (!f) return own()

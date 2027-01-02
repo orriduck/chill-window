@@ -11,7 +11,8 @@ describe('Open station photo-backed signage & US PID boards', () => {
   it('distinguishes proposed or estimated boards from photo-verified platform signs', () => {
     // Regional photographs can establish a setting without showing a legible sign.
     const estimates = new Set(['tadoussac', 'baie-comeau', 'port-cartier', 'sept-iles', 'oreway',
-      'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq'])
+      'emeril-junction', 'menihek', 'schefferville', 'kuujjuaq',
+      'kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut'])
     for (const id of openIds) {
       const desc = getStationDescriptor(getStationIndexById(id))
       const cfg = resolveStationSignageConfig(id, desc)

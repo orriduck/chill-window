@@ -1,3 +1,4 @@
+import { davisTundra } from './polar/davisRoute'
 import { groundShadeBySurface } from './ForestGroundShade'
 import { framesWhileHidden } from '../core/hiddenFrames'
 import * as THREE from 'three/webgpu'
@@ -1658,7 +1659,9 @@ export class ForestLodSystem {
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
     const framingMid = sampleRegionFraming(regionMidW)
-    const candidates = Math.round(
+    // Neither procedural forests nor mapped street rows grow above the tree line.
+    const treeless = biomeMid.primary.treeDensity === 0 || (!route && davisTundra(sMid) === 1)
+    const candidates = treeless ? 0 : Math.round(
       370 * biomeMid.primary.treeDensity * sampleRegionScalar(regionMidW, 'treeDensityScale')
     )
     const legLookup = getLegAtDistance(sMid)
@@ -1989,7 +1992,7 @@ export class ForestLodSystem {
     const treeStation = usesKit && this.kitTreesBySlice.has(sl) ? nearestStationKit(sMid, 700)?.id : undefined
     const boreal = treeStation === 'oreway' || treeStation === 'emeril-junction' || treeStation === 'menihek' || treeStation === 'schefferville'
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
-      if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
+      if (treeless || insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
@@ -2011,7 +2014,6 @@ export class ForestLodSystem {
       bBasis9[bIdx].push(cy * spScale, 0, -syaw * spScale, 0, spScale, 0, syaw * spScale, 0, cy * spScale)
     }
     // Field rows and street infill bypass the procedural candidate count.
-    const treeless = biomeMid.primary.treeDensity === 0
     const mapped = treeless ? [] : [...usesKit ? this.kitTreesBySlice.get(sl) ?? [] : [], ...this.legTreesBySlice.get(sl) ?? []]
     for (let t = 0; t < mapped.length; t += 3) {
       yield

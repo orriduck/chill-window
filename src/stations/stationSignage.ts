@@ -489,6 +489,55 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'estimated',
     note: 'Proposed stop. The village panorama informs the palette. The platform board is a design estimate.'
   },
+  'kangirsuk': {
+    id: 'kangirsuk', style: 'via-rail-canada', primary: 'Kangirsuk',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kangirsuk_at_dawn_or_dusk_-b.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The inlet faces the village side of the platform.'
+  },
+  'quaqtaq-portal': {
+    id: 'quaqtaq-portal', style: 'via-rail-canada', primary: 'Quaqtaq Portal',
+    secondary: 'NUNAVIK', trackTag: 'VOIE 1 / TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Quaqtaq001.JPG',
+    verified: 'estimated',
+    note: 'Proposed station. A low board marks the approach to Hudson Strait.'
+  },
+  'kimmirut': {
+    id: 'kimmirut', style: 'alpine-halt', primary: 'Kimmirut',
+    secondary: 'NUNAVUT', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Kimmirut-2006.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board faces the harbour settlement.'
+  },
+  'iqaluit': {
+    id: 'iqaluit', style: 'alpine-halt', primary: 'Iqaluit',
+    secondary: 'ᐃᖃᓗᐃᑦ', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Iqlauit_waterfront.JPG',
+    verified: 'estimated',
+    note: 'Proposed station. The hub uses the waterfront town name in both scripts.'
+  },
+  'pangnirtung': {
+    id: 'pangnirtung', style: 'alpine-halt', primary: 'Pangnirtung',
+    secondary: 'ᐸᖕᓂᖅᑑᖅ', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Pangnirtung_Nu_1.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The halt takes its name from the settlement beside the fjord.'
+  },
+  'qikiqtarjuaq': {
+    id: 'qikiqtarjuaq', style: 'alpine-halt', primary: 'Qikiqtarjuaq',
+    secondary: 'NUNAVUT', trackTag: 'TRACK 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Qikiqtarjuaq_aka_Broughton_Island.jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board identifies the Canadian customs stop.'
+  },
+  'sisimiut': {
+    id: 'sisimiut', style: 'granite-terminal', primary: 'Sisimiut',
+    secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Sisimiut_panorama_in_summer_2010_(1).jpg',
+    verified: 'estimated',
+    note: 'Proposed station. The board identifies the elevated Greenland terminal.'
+  },
   schefferville: {
     id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',
     secondary: 'TRANSPORT FERROVIAIRE TSHIUETIN', trackTag: 'VOIE 1 / TRACK 1',

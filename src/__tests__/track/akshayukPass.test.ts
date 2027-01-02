@@ -12,14 +12,14 @@ const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'pangnirtung')!
 const kit = JSON.parse(readFileSync('public/stations/pangnirtung.json', 'utf8'))
 beforeAll(loadScapes)
 
-it('joins the two closed Baffin stops at the mapped positions, platform sides and rail levels', () => {
+it('joins the two open Baffin stops at the mapped positions, platform sides and rail levels', () => {
   const start = getGlobalStationById(leg.fromStationId)
   const end = getGlobalStationById(leg.toStationId)
   expect(start).toMatchObject({ latDeg: 66.1573, lonDeg: -65.6635 })
   expect(end).toMatchObject({ id: 'qikiqtarjuaq', latDeg: 67.56518, lonDeg: -64.0173261 })
   for (const stop of [start, end]) {
     expect(stop.ianaTimeZone).toBe('America/Iqaluit')
-    expect(isStationOpen(stop.stationNumber - 1)).toBe(false)
+    expect(isStationOpen(stop.stationNumber - 1)).toBe(true)
     expect(getStationPlatformSide(stop.stationNumber)).toBe(1)
   }
   expect(evaluateElevation(leg.startS)).toBeCloseTo(25, 2)

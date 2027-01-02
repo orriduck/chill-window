@@ -5574,6 +5574,29 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   let inYard = betweenTracks(kit, placer)
   const water = kitWater(kit)
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
+  if (kit.id === 'sisimiut') {
+    // PolarForecourt is centred at -94 m. The exporter subtracts 2.1 m
+    // from X, so its 38 m exit is 35.9 m left of the rail. Run inland
+    // of the two mapped houses, then meet the six-metre end of
+    // Tiinasip Aqquserna (way 85811454) on its own tangent. No paint.
+    const shoulderLift = 0.025
+    const asphaltLift = 0.035 // ribbons raises asphalt above a sidewalk deck
+    yield* ribbons(placer, ex, acc, [{
+      pts: [
+        [-70, 35.87], [-70, 36.9], [-69.6, 38.91], [-68.46, 40.61], [-66.76, 41.75],
+        [-64.75, 42.15], [-59, 42.15], [-56.5, 41.85], [-54, 41], [-38, 33], [0, 26], [38, 22],
+        [51, 22], [61, 23], [67, 25.5], [72, 30.5], [76, 37], [79, 41],
+        [81.5, 42.9], [83.2, 43.6], [85, 43.69], [87.9, 43.1]
+      ],
+      bands: [
+        { half: 3.45, colour: rgb(0x817d75), lift: shoulderLift, sidewalkDeck: true },
+        { half: 3, colour: asphalt, lift: shoulderLift }
+      ],
+      mark: ROAD_MARK_CODE + SERVICE_ROAD_CLS,
+      // Ease out of the 6 cm apron onto the normal residential road bed.
+      dyAt: s => (roadLiftM(6) - shoulderLift - asphaltLift) * Math.min(1, s / 12)
+    }], maxDistM, 2, { skirts: true })
+  }
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
     const bridges = omitCorridor ? farWaterBridges(kit, placer, new Set(), 0) : [], freePart = besideFarBridges(bridges, 0)
@@ -6454,6 +6477,10 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
     for (const a of [6.5, 9.2]) bollard(a, OREWAY_LANE_LEFT_M - 2.65, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'quaqtaq-portal' || kit.id === 'iqaluit') {
+    // Protect the village-side walkway outside the wider Iqaluit hub yard.
+    const left = kit.id === 'quaqtaq-portal' ? 15 : Math.min(...ex.ballast.map(b => b.left0)) - 5
+    for (const a of [-96, -92]) bollard(a, left, 0)
   } else if (kit.id === 'kuujjuaq') {
     for (const a of [-16, -10, -4, 8, 14, 20]) bollard(a, 15.1, FOOTWAY_LIFT_M)
   } else if (kit.id === 'schefferville') {

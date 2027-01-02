@@ -23,6 +23,21 @@ function forestAt(s: number) {
   return { forest, spline, surface, pos, worldPos, trees }
 }
 
+it('keeps the Arctic stations treeless even with a street planting on the pad', () => {
+  for (const id of ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut']) {
+    const s = getGlobalStationById(id).stationDistanceM
+    const { forest, pos, worldPos, trees } = forestAt(s)
+    try {
+      setStationKitTreesFor(id, new Float64Array([worldPos.x + 32, worldPos.z, s, 1]))
+      forest.rebuildAround(s, pos)
+      expect(trees(), id).toHaveLength(0)
+    } finally {
+      setStationKitTreesFor(id, null)
+      forest.dispose()
+    }
+  }
+}, 30_000)
+
 it('keeps the Chaudière channel clear through the fade into Saint-Georges without stripping the banks', () => {
   const s = getGlobalStationById('jackman-me').stationDistanceM + 68_830
   const { forest, surface, pos, trees } = forestAt(s)

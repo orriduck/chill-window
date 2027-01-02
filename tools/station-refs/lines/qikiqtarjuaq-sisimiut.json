@@ -1,0 +1,33 @@
+{
+  "from": "qikiqtarjuaq",
+  "to": "sisimiut",
+  "legM": 464647,
+  "heightDatum": "Designed rail above still water, with AWS Terrain Tiles estimates at both stops",
+  "railCredit": "Proposed Davis Strait crossing, issue #611, Canadian Enclosure 5 point 37",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "qikiqtarjuaq",
+    "source": "terrarium",
+    "via": [
+      [67.56518, -64.0173261],
+      [67.6369094, -64.0173261],
+      [67.69, -63.9],
+      [67.71, -63.48],
+      [67.3586666667, -57.8725277778],
+      [66.935, -54.05],
+      [66.9327461, -53.7332338],
+      [66.9366488, -53.6769466]
+    ]
+  },
+  "profile": {
+    "path": "Qikiqtarjuaq to Sisimiut via Davis Strait (proposed)",
+    "reachM": 464647,
+    "tunnels": [[265300,286672]],
+    "bridges": [[68,264040],[287932,464157]],
+    "lazy": true,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0
+  }
+}

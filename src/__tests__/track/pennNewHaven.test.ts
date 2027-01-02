@@ -50,25 +50,13 @@ const stop = getStationStopS(penn + 1)
 describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Syracuse, Albany-Rensselaer, Poughkeepsie, Penn and New Haven', () => {
   beforeAll(loadScapes)
   it('offers both directions and keeps unfinished legs closed', () => {
-    expect(sectionAhead(denver, 1)).toEqual([denver, fortMorgan, mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(fortMorgan, 1)).toEqual([fortMorgan, mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(mccook, 1)).toEqual([mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(hastings, 1)).toEqual([hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(lincoln, 1)).toEqual([lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(omaha, 1)).toEqual([omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(osceola, 1)).toEqual([osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(galesburg, 1)).toEqual([galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(chicago, 1)).toEqual([chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(southBend, 1)).toEqual([southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(toledo, 1)).toEqual([toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(cleveland, 1)).toEqual([cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(erie, 1)).toEqual([erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(buffalo, 1)).toEqual([buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(rochester, 1)).toEqual([rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(syracuse, 1)).toEqual([syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(albany, 1)).toEqual([albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(poughkeepsie, 1)).toEqual([poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
-    expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq])
+    const polar = ['kangirsuk', 'quaqtaq-portal', 'kimmirut', 'iqaluit', 'pangnirtung', 'qikiqtarjuaq', 'sisimiut'].map(id => GLOBAL_STATIONS.findIndex(st => st.id === id))
+    const toGreenland = [denver, fortMorgan, mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville, jackman, saintGeorges, quebec, malbaie, tadoussac, baieComeau, portCartier, septIles, oreway, emeril, menihek, schefferville, kuujjuaq, ...polar]
+    for (const [i, start] of toGreenland.entries()) {
+      expect(sectionAhead(start, 1)).toEqual(toGreenland.slice(i))
+      expect(sectionAhead(start, -1)).toEqual(toGreenland.slice(0, i + 1).reverse())
+    }
+    const sisimiut = polar[polar.length - 1]
     expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(isStationOpen(denver - 1)).toBe(false)
     expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
@@ -78,7 +66,7 @@ describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Sy
     expect(sectionAhead(waterville, -1)).toEqual([waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(sectionAhead(jackman, -1)).toEqual([jackman, waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
     expect(sectionAhead(quebec, -1)).toEqual([quebec, saintGeorges, jackman, waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook, fortMorgan, denver])
-    expect(isStationOpen(kuujjuaq + 1)).toBe(false)
+    expect(isStationOpen(sisimiut + 1)).toBe(false)
     expect(isRideOpen(getStationStopS(toledo + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(cleveland + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(erie + 1) + 40_000)).toBe(true)
@@ -100,7 +88,8 @@ describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Sy
     expect(isRideOpen(getStationStopS(emeril + 1) + 1_000)).toBe(true)
     expect(isRideOpen(getStationStopS(menihek + 1) + 1_000)).toBe(true)
     expect(isRideOpen(getStationStopS(schefferville + 1) + 1_000)).toBe(true)
-    expect(isRideOpen(getStationStopS(kuujjuaq + 1) + 1_000)).toBe(false)
+    expect(isRideOpen(getStationStopS(kuujjuaq + 1) + 1_000)).toBe(true)
+    expect(isRideOpen(getStationStopS(sisimiut + 1) + 1_000)).toBe(false)
   })
 
   it('keeps survey distances without shortening the Boston approach', async () => {
