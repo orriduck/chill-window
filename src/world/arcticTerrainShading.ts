@@ -1,0 +1,443 @@
+import {
+  Fn,
+  abs,
+  cameraPosition,
+  color,
+  dFdx,
+  dFdy,
+  dot,
+  float,
+  fwidth,
+  mix,
+  normalWorld,
+  positionWorld,
+  pow,
+  smoothstep,
+  texture,
+  vec2,
+  vec3,
+  vec4
+} from 'three/tsl'
+import { getSharedTslNoiseTexture, tslFbm3Pair } from '../core/tslNoise'
+import { worldXZ } from '../core/worldAnchor'
+
+type Node = any
+
+/**
+ * Physical Greenland / High-Arctic terrain shader blocks (zero extra draw calls, zero new texture slots).
+ *
+ * Performance & iOS JSC Stack Architecture:
+ * - All Arctic domain warps, geological masks, sastrugi waves, and gneiss strata are computed ONCE
+ *   per fragment inside compact cached `.toVar()` TSL `Fn()` stages (~8 L1-cached 256x256 LUT fetches
+ *   total across color + normal + roughness combined, vs 27 if recomputed per channel).
+ * - Every `Fn()` uses flat `.toVar()` statements so Three.js `Node.build()` recursion stays O(1)
+ *   for iOS JSC (`<= 45`) and `Node.traverse()` stays well under `1,000` visits.
+ *
+ * Visual Architecture:
+ * 1. Multi-octave rotated & domain-warped world-space FBM (`38 km -> 11 km -> 4.1 km -> 1.28 km -> 52 m`)
+ *    breaking mid/far-distance tiling and cow-print repetition completely across 150 m – 15 km.
+ * 2. Geological snow-vs-gneiss-vs-moraine mixing driven by slope, elevation, curving katabatic wind
+ *    aspect, and solar aspect (steep windward/sunlit faces expose dark banded Precambrian gneiss &
+ *    scree chutes; leeward crests & basins hold deep matte wind-packed snowdrifts).
+ * 3. Directional wind-carved sastrugi (anisotropic ~4.5:1 elongated ripples with `fwidth`-clamped
+ *    normal relief), translucent glacial blue-ice / firn zones, and physically separated micro-roughness
+ *    (matte snow vs wind-glazed crust vs glacial blue-ice vs rough gneiss scree vs damp coastal rock),
+ *    with a controlled physical snow albedo ceiling (no blown-out `#FFFFFF` clipping).
+ * 4. Layered Arctic slate-blue aerial perspective separating near slope, 1–3 km fjord ridges, and
+ *    5+ km horizon ranges cleanly in both daylight and blue-hour twilight.
+ */
+
+const INV_PERIOD = 1.0 / 16.0
+
+/** 2D rotation helper for irrational, non-axis-aligned domain octaves (zero grid periodicity). */
+function rot2(p: Node, c: number, s: number): Node {
+  return vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c)))
+}
+
+export interface ArcticSharedCache {
+  /** (continental, basin, ridgeDrift, moraineRidge) */
+  macroA: Node
+  /** (meso, screeSharp, sastrugiMacro, sastrugiFine) */
+  macroB: Node
+  /** (snowMask, blueIceMask, windGlazeMask, coastalDampMask) */
+  masksA: Node
+  /** (moraineMask, gneissBand, rockCrevice, windDirAngleCos) */
+  masksB: Node
+  /** Unit curving katabatic wind direction XZ (windX, windZ) */
+  windXZ: Node
+}
+
+export interface ArcticCacheInputs {
+  slope: Node
+  worldY: Node
+  uElevDatumM: Node
+  uSnowLineM: Node
+  uFreshSnow: Node
+  uSunDir: Node
+  uWaterY: Node
+  uWaterActive: Node
+}
+
+/**
+ * Builds the ONCE-per-fragment shared Arctic geological & sastrugi cache (~8 L1-cached LUT fetches total).
+ * Reused across `colorNode`, `normalNode`, and `roughnessNode` with zero redundant texture sampling!
+ */
+export function createArcticSharedCache(inp: ArcticCacheInputs): ArcticSharedCache {
+  const { slope, worldY, uElevDatumM, uSnowLineM, uFreshSnow, uSunDir, uWaterY, uWaterActive } = inp
+  const tex = getSharedTslNoiseTexture()
+
+  // Stage 1 (2 LUT fetches): Continental + regional domain warp & curving katabatic wind
+  const warpPack: Node = Fn(() => {
+    const p: Node = worldXZ().toVar()
+    const w1Raw: Node = tslFbm3Pair(rot2(p, 0.866025, 0.5).mul(0.00042)).toVar()
+    const w1: Node = w1Raw.sub(0.5).toVar()
+    const pW1: Node = p.add(w1.mul(880.0)).toVar()
+    const w2Raw: Node = tslFbm3Pair(rot2(pW1, 0.34202, 0.93969).mul(0.00145).add(vec2(7.3, 13.1))).toVar()
+    const w2: Node = w2Raw.sub(0.5).toVar()
+    const warpedP: Node = pW1.add(w2.mul(270.0)).toVar()
+    return vec4(warpedP.x, warpedP.y, w1Raw.x, w2Raw.y)
+  })().toVar('arcticWarpPack')
+
+  const windXZ: Node = Fn(() => {
+    const wx: Node = warpPack.z.sub(0.5).toVar()
+    const wy: Node = warpPack.w.sub(0.5).toVar()
+    return vec2(float(0.84).add(wx.mul(0.45)), float(0.54).add(wy.mul(0.45))).normalize()
+  })().toVar('arcticWindXZ')
+
+  // Stage 2 (2 LUT fetches): Continental sheet, 4.1 km glacial basin, 1.28 km ridge/moraine
+  const macroA: Node = Fn(() => {
+    const wp: Node = warpPack.xy.toVar()
+    const basinTap: Node = texture(tex, rot2(wp, -0.39073, 0.9205).mul(0.00385 * INV_PERIOD).add(vec2(0.71, 0.27))).toVar()
+    const ridgeTap: Node = texture(tex, rot2(wp, 0.60182, 0.79864).mul(0.0125 * INV_PERIOD).add(vec2(0.41, 0.83))).toVar()
+    const continental: Node = warpPack.z.mul(0.55).add(basinTap.a.mul(0.45)).toVar()
+    const basin: Node = basinTap.g.mul(0.68).add(warpPack.w.mul(0.32)).toVar()
+    const ridgeDrift: Node = ridgeTap.g.mul(0.65).add(ridgeTap.a.mul(0.35)).toVar()
+    const moraineRidge: Node = ridgeTap.b.mul(0.64).add(basinTap.b.mul(0.36)).toVar()
+    return vec4(continental, basin, ridgeDrift, moraineRidge)
+  })().toVar('arcticMacroA')
+
+  // Stage 3 (3 LUT fetches): 52 m sharp scree/meso + two-scale anisotropic wind-carved sastrugi
+  const macroB: Node = Fn(() => {
+    const p: Node = worldXZ().toVar()
+    const wShift: Node = vec2(warpPack.z.sub(0.5).mul(48.0), warpPack.w.sub(0.5).mul(22.0)).toVar()
+    const screeTap: Node = texture(tex, rot2(p.add(wShift), 0.45399, -0.89101).mul(0.305 * INV_PERIOD).add(vec2(0.53, 0.17))).toVar()
+    const windPerp: Node = vec2(windXZ.y.negate(), windXZ.x).toVar()
+    const sAlong: Node = dot(p, windXZ).add(wShift.x).toVar()
+    const sAcross: Node = dot(p, windPerp).add(wShift.y).toVar()
+    const sastMacroTap: Node = texture(tex, vec2(sAlong.mul(0.022 * INV_PERIOD), sAcross.mul(0.105 * INV_PERIOD))).toVar()
+    const sastFineTap: Node = texture(tex, vec2(sAlong.mul(0.092 * INV_PERIOD), sAcross.mul(0.42 * INV_PERIOD)).add(vec2(0.37, 0.19))).toVar()
+    const meso: Node = screeTap.g.mul(0.52).add(macroA.z.mul(0.48)).toVar()
+    const screeSharp: Node = screeTap.b.mul(0.60).add(screeTap.a.mul(0.40)).toVar()
+    const sastrugiMacro: Node = sastMacroTap.b.mul(0.64).add(sastMacroTap.g.mul(0.36)).toVar()
+    const sastrugiFine: Node = sastFineTap.b.mul(0.62).add(sastFineTap.g.mul(0.38)).toVar()
+    return vec4(meso, screeSharp, sastrugiMacro, sastrugiFine)
+  })().toVar('arcticMacroB')
+
+  // Stage 4 (1 LUT fetch): 3D triplanar-safe Precambrian gneiss foliation & rock fracture crevices
+  const gneissPack: Node = Fn(() => {
+    const nAbs: Node = abs(normalWorld).toVar()
+    const wp: Node = warpPack.xy.toVar()
+    const wallH: Node = nAbs.x.greaterThan(nAbs.z).select(wp.y, wp.x).toVar()
+    const dip: Node = dot(wp, vec2(0.0055, -0.0038)).add(worldY.mul(0.095)).toVar()
+    const gTap: Node = texture(tex, vec2(wallH.mul(0.024 * INV_PERIOD), dip.mul(0.22 * INV_PERIOD))).toVar()
+    const gneissBand: Node = gTap.g.mul(0.58).add(gTap.b.mul(0.24)).add(macroB.y.mul(0.18)).toVar()
+    const rockCrevice: Node = smoothstep(float(0.56), float(0.86), gTap.a.mul(0.55).add(macroB.y.mul(0.45))).toVar()
+    return vec4(gneissBand, rockCrevice, float(0.0), float(0.0))
+  })().toVar('arcticGneissPack')
+
+  // Stage 5 (0 texture fetches — pure ALU!): Geological snow/blue-ice/glaze/moraine/coastal masks
+  const masksA: Node = Fn(() => {
+    const nW: Node = normalWorld.toVar()
+    const realElevM: Node = worldY.add(uElevDatumM).toVar()
+    const windAspect: Node = dot(nW.xz, windXZ).clamp(-1.0, 1.0).toVar()
+    const sunAspect: Node = dot(nW, uSunDir).clamp(-1.0, 1.0).toVar()
+    const slopeMag: Node = smoothstep(float(0.03), float(0.30), slope).toVar()
+    const flatBasin: Node = float(1.0).sub(smoothstep(float(0.04), float(0.18), slope)).toVar()
+
+    const macroSnowBias: Node = macroA.x.sub(0.45).mul(0.56)
+      .add(macroA.y.sub(0.48).mul(0.38))
+      .add(macroA.z.sub(0.50).mul(0.20))
+      .toVar()
+    const elevSnow: Node = smoothstep(uSnowLineM.sub(125.0), uSnowLineM.add(185.0), realElevM.add(macroSnowBias.mul(230.0))).toVar()
+    const highCapBoost: Node = smoothstep(float(120.0), float(420.0), realElevM).mul(0.30).toVar()
+    const valleyDrift: Node = smoothstep(float(0.44), float(0.76), macroA.z.mul(0.55).add(macroB.z.mul(0.45))).mul(flatBasin).mul(0.24).toVar()
+    const slopeShed: Node = smoothstep(float(0.09), float(0.34), slope).mul(0.76).add(slope.mul(0.44)).toVar()
+    const windDrift: Node = windAspect.negate().mul(slopeMag).mul(0.38).toVar()
+    const sunMelt: Node = sunAspect.max(0.0).mul(slopeMag).mul(0.15).toVar()
+
+    const moraineMask: Node = smoothstep(float(0.56), float(0.84), macroA.w)
+      .mul(float(1.0).sub(smoothstep(float(0.28), float(0.52), slope)))
+      .mul(float(1.0).sub(highCapBoost.mul(1.8)))
+      .clamp(0.0, 1.0)
+      .toVar()
+    const ledgeSnowCatch: Node = smoothstep(float(0.62), float(0.86), gneissPack.x)
+      .mul(smoothstep(float(0.18), float(0.42), slope))
+      .mul(float(1.0).sub(smoothstep(float(0.50), float(0.75), slope)))
+      .mul(0.24)
+      .toVar()
+
+    const rawSnow: Node = elevSnow
+      .max(uFreshSnow.mul(0.88))
+      .add(highCapBoost)
+      .add(valleyDrift)
+      .add(macroSnowBias.mul(0.60))
+      .add(windDrift)
+      .add(ledgeSnowCatch)
+      .sub(slopeShed)
+      .sub(sunMelt)
+      .sub(moraineMask.mul(0.38))
+      .add(macroB.x.sub(0.5).mul(0.14))
+      .add(macroB.z.sub(0.5).mul(0.12))
+      .clamp(0.0, 1.0)
+      .toVar()
+    const edgeHalf: Node = mix(float(0.13), float(0.065), slopeMag).toVar()
+    const snowMask: Node = smoothstep(float(0.48).sub(edgeHalf), float(0.48).add(edgeHalf), rawSnow).toVar()
+
+    const ablationZone: Node = smoothstep(float(0.32), float(0.78), macroA.x.mul(0.52).add(macroA.y.mul(0.48)))
+      .mul(smoothstep(float(0.34), float(0.72), macroA.z.mul(0.55).add(float(1.0).sub(macroB.z).mul(0.45))))
+      .toVar()
+    const windScourIce: Node = smoothstep(float(-0.12), float(0.52), windAspect).mul(smoothstep(float(0.03), float(0.22), slope)).mul(0.62).toVar()
+    const elevGlacier: Node = smoothstep(float(25.0), float(240.0), realElevM).mul(0.62).add(0.38).toVar()
+    const blueIceMask: Node = ablationZone.add(windScourIce).clamp(0.0, 1.0).mul(elevGlacier).mul(snowMask).mul(0.78).clamp(0.0, 0.82).toVar()
+
+    const windGlazeMask: Node = smoothstep(float(0.44), float(0.80), macroB.z)
+      .mul(smoothstep(float(-0.25), float(0.45), windAspect).mul(0.65).add(0.35))
+      .mul(snowMask)
+      .clamp(0.0, 1.0)
+      .toVar()
+
+    const coastalDampMask: Node = float(1.0)
+      .sub(smoothstep(float(-0.2), float(4.5), worldY.sub(uWaterY).add(macroB.x.sub(0.5).mul(1.6))))
+      .mul(uWaterActive)
+      .mul(float(1.0).sub(snowMask.mul(0.88)))
+      .clamp(0.0, 1.0)
+      .toVar()
+
+    return vec4(snowMask, blueIceMask, windGlazeMask, coastalDampMask)
+  })().toVar('arcticMasksA')
+
+  const masksB: Node = Fn(() => {
+    const highCapBoost: Node = smoothstep(float(120.0), float(420.0), worldY.add(uElevDatumM)).mul(0.30).toVar()
+    const moraineMask: Node = smoothstep(float(0.56), float(0.84), macroA.w)
+      .mul(float(1.0).sub(smoothstep(float(0.28), float(0.52), slope)))
+      .mul(float(1.0).sub(highCapBoost.mul(1.8)))
+      .clamp(0.0, 1.0)
+      .toVar()
+    return vec4(moraineMask, gneissPack.x, gneissPack.y, float(0.0))
+  })().toVar('arcticMasksB')
+
+  return { macroA, macroB, masksA, masksB, windXZ }
+}
+
+export interface ArcticColorInputs {
+  cache: ArcticSharedCache
+  slope: Node
+  camDist: Node
+  worldY: Node
+  triScanDetail: Node
+  snowScanRgb: Node
+  uSunDir: Node
+  uDaylight: Node
+  uSkyHorizon: Node
+  uSkyZenith: Node
+  uWetness: Node
+  uRockTint: Node
+  detailNoise: Node
+  microFleck: Node
+  pavedMask: Node
+  pavedColor: Node
+}
+
+/**
+ * Pure ALU color evaluation reading the shared once-per-fragment Arctic cache (0 extra texture fetches!).
+ */
+export function buildArcticTerrainColor(inp: ArcticColorInputs): Node {
+  const {
+    cache,
+    slope,
+    camDist,
+    worldY,
+    triScanDetail,
+    snowScanRgb,
+    uSunDir,
+    uDaylight,
+    uSkyHorizon,
+    uSkyZenith,
+    uWetness,
+    uRockTint,
+    detailNoise,
+    microFleck,
+    pavedMask,
+    pavedColor
+  } = inp
+
+  const continental: Node = cache.macroA.x.toVar()
+  const basin: Node = cache.macroA.y.toVar()
+  const ridgeDrift: Node = cache.macroA.z.toVar()
+  const meso: Node = cache.macroB.x.toVar()
+  const screeSharp: Node = cache.macroB.y.toVar()
+  const sastrugiMacro: Node = cache.macroB.z.toVar()
+  const sastrugiFine: Node = cache.macroB.w.toVar()
+  const snowMask: Node = cache.masksA.x.toVar()
+  const blueIceMask: Node = cache.masksA.y.toVar()
+  const windGlazeMask: Node = cache.masksA.z.toVar()
+  const coastalDampMask: Node = cache.masksA.w.toVar()
+  const moraineMask: Node = cache.masksB.x.toVar()
+  const gneissBand: Node = cache.masksB.y.toVar()
+  const rockCrevice: Node = cache.masksB.z.toVar()
+
+  const farTileFade: Node = float(1.0).sub(smoothstep(float(110.0), float(420.0), camDist)).toVar()
+  const midFar: Node = smoothstep(float(160.0), float(1400.0), camDist).toVar()
+
+  // 1. Precambrian Banded Gneiss Bedrock & Steep Fjord Cliffs
+  const gneissBase: Node = mix(color('#1b2129'), color('#3e4752'), gneissBand.mul(0.68).add(screeSharp.mul(0.32))).toVar()
+  const veinMask: Node = smoothstep(float(0.64), float(0.86), gneissBand).mul(smoothstep(float(0.12), float(0.38), slope)).toVar()
+  gneissBase.assign(mix(gneissBase, color('#6d7680'), veinMask.mul(0.58)))
+  gneissBase.assign(gneissBase.mul(mix(float(1.0), float(0.56), rockCrevice.mul(0.75))))
+  gneissBase.assign(gneissBase.mul(mix(vec3(0.88, 0.94, 1.04), vec3(1.10, 1.01, 0.91), continental)))
+
+  const moraineCol: Node = mix(color('#22272e'), color('#4d535a'), screeSharp.mul(0.62).add(meso.mul(0.38))).toVar()
+  const tundraLichen: Node = mix(color('#383c2f'), color('#57523f'), basin.mul(0.50).add(screeSharp.mul(0.32)).add(microFleck.mul(0.18))).toVar()
+  const flatGround: Node = float(1.0).sub(smoothstep(float(0.08), float(0.28), slope)).toVar()
+  const lichenPocket: Node = smoothstep(float(0.46), float(0.82), basin.mul(0.55).add(meso.mul(0.45)))
+    .mul(flatGround)
+    .mul(float(1.0).sub(moraineMask.mul(0.70)))
+    .toVar()
+  const screeCol: Node = mix(gneissBase, moraineCol, moraineMask.mul(0.80)).toVar()
+  screeCol.assign(mix(screeCol, color('#534839'), smoothstep(float(0.54), float(0.84), ridgeDrift).mul(flatGround).mul(0.36)))
+  screeCol.assign(mix(screeCol, tundraLichen, lichenPocket.mul(0.52)))
+
+  const midRockGrain: Node = mix(float(0.74), float(1.24), screeSharp.mul(0.62).add(detailNoise.mul(0.38))).toVar()
+  const rockMicro: Node = mix(midRockGrain, triScanDetail.mul(0.72).add(0.28).mul(midRockGrain.mul(0.35).add(0.65)), farTileFade).toVar()
+  const rockCol: Node = screeCol.mul(rockMicro).mul(uRockTint).toVar()
+  rockCol.assign(mix(rockCol, rockCol.mul(vec3(0.48, 0.53, 0.58)), coastalDampMask.mul(0.90)))
+  rockCol.assign(mix(rockCol, pavedColor, pavedMask.mul(0.85)))
+
+  // 2. Photographic Arctic Snowfield + Sculpted Sastrugi Trough Shading + Glacial Blue-Ice / Firn
+  const sastrugiWave: Node = sastrugiMacro.mul(0.64).add(sastrugiFine.mul(0.36).mul(farTileFade.mul(0.65).add(0.35))).toVar()
+  const driftTone: Node = sastrugiWave.mul(0.62).add(basin.mul(0.22)).add(continental.mul(0.16)).clamp(0.0, 1.0).toVar()
+  const snowBase: Node = mix(
+    mix(color('#8ea8c4'), color('#c6d6e5'), smoothstep(float(0.16), float(0.56), driftTone)),
+    color('#e2ebf3'),
+    smoothstep(float(0.50), float(0.88), driftTone)
+  ).toVar()
+  const troughGroove: Node = float(1.0).sub(smoothstep(float(0.18), float(0.46), sastrugiWave)).toVar()
+  snowBase.assign(mix(snowBase, snowBase.mul(vec3(0.82, 0.89, 0.98)), troughGroove.mul(0.58)))
+
+  const nearSnowScanFade: Node = float(1.0).sub(smoothstep(float(75.0), float(220.0), camDist)).toVar()
+  const snowScanNorm: Node = mix(vec3(1.0, 1.0, 1.0), snowScanRgb.clamp(0.76, 1.06), nearSnowScanFade.mul(0.52)).toVar()
+  snowBase.assign(snowBase.mul(snowScanNorm))
+
+  const glacierCol: Node = mix(color('#5a8eb2'), color('#9ac0d8'), sastrugiMacro.mul(0.55).add(screeSharp.mul(0.45))).toVar()
+  const snowWithIce: Node = mix(snowBase, glacierCol, blueIceMask).toVar()
+
+  // Subtle sun & blue-hour twilight grazing rim sheen (physically restrained, zero blowout!)
+  const viewDir: Node = cameraPosition.sub(positionWorld).normalize().toVar()
+  const fresnel: Node = pow(float(1.0).sub(dot(normalWorld, viewDir).clamp(0.0, 1.0)), float(3.0)).toVar()
+  const nDotSun: Node = dot(normalWorld, uSunDir).clamp(0.0, 1.0).toVar()
+  const sunForward: Node = dot(viewDir.negate(), uSunDir).clamp(0.0, 1.0).toVar()
+  const twilightAmt: Node = float(1.0).sub(smoothstep(float(0.20), float(0.68), uDaylight)).toVar()
+  const glazeOrIce: Node = windGlazeMask.mul(0.60).add(blueIceMask.mul(0.40)).toVar()
+  const dayRim: Node = vec3(0.058, 0.054, 0.042).mul(nDotSun.mul(0.65).add(sunForward.mul(0.35))).mul(fresnel.mul(0.70).add(0.30)).mul(glazeOrIce).mul(uDaylight).toVar()
+  const twilightRim: Node = vec3(0.060, 0.105, 0.175).mul(fresnel.mul(0.75).add(0.25)).mul(glazeOrIce).mul(twilightAmt).toVar()
+  snowWithIce.assign(snowWithIce.add(dayRim).add(twilightRim).clamp(0.0, 0.88))
+
+  const surface: Node = mix(rockCol, snowWithIce, snowMask).toVar()
+  const rainRockWet: Node = uWetness.mul(float(1.0).sub(snowMask.mul(0.88))).toVar()
+  surface.assign(mix(surface, surface.mul(0.64), rainRockWet.mul(0.55)))
+
+  // 3. Layered Arctic Aerial Perspective (cool slate-blue depth separating 400 m -> 2 km -> 5 km)
+  const slateDay: Node = mix(color('#6b88a8'), uSkyHorizon.mul(vec3(0.82, 0.90, 1.05)), float(0.45)).toVar()
+  const slateTwilight: Node = mix(color('#1c2d45'), uSkyZenith.mul(vec3(0.95, 1.08, 1.24)), float(0.55)).toVar()
+  const arcticHazeCol: Node = mix(slateTwilight, slateDay, smoothstep(float(0.18), float(0.72), uDaylight)).toVar()
+  const valleyLow: Node = float(1.0).sub(smoothstep(float(15.0), float(340.0), worldY.max(float(0.0)))).toVar()
+  const aerialWeight: Node = smoothstep(float(350.0), float(2400.0), camDist).mul(valleyLow.mul(0.55).add(0.45)).mul(0.16)
+    .add(smoothstep(float(1800.0), float(5000.0), camDist).mul(0.22))
+    .clamp(0.0, 0.34)
+    .toVar()
+  surface.assign(mix(surface, arcticHazeCol, aerialWeight.mul(midFar.mul(0.65).add(0.35))))
+
+  return surface
+}
+
+export interface ArcticNormalInputs {
+  cache: ArcticSharedCache
+  slope: Node
+  camDist: Node
+}
+
+/**
+ * Pure ALU screen-space derivative normal perturbation from the shared Arctic cache (0 extra texture fetches!).
+ * Uses pixel-footprint (`fwidth`) & distance gating (`macroNearFade` 16->65 m) for crisp sastrugi ripples
+ * with zero close-up LUT texel stepping and zero far shimmer.
+ */
+export function buildArcticNormalDelta(inp: ArcticNormalInputs): Node {
+  const { cache, slope, camDist } = inp
+  const p: Node = worldXZ().toVar()
+  const windPerp: Node = vec2(cache.windXZ.y.negate(), cache.windXZ.x).toVar()
+  const snowMask: Node = cache.masksA.x.toVar()
+
+  const px: Node = fwidth(p.x).max(fwidth(p.y)).toVar()
+  const fineAa: Node = float(1.0).sub(smoothstep(float(0.35), float(2.4), px)).mul(float(1.0).sub(smoothstep(float(55.0), float(260.0), camDist))).toVar()
+  const macroNearFade: Node = smoothstep(float(16.0), float(65.0), camDist).toVar()
+  const macroAa: Node = macroNearFade.mul(float(1.0).sub(smoothstep(float(2.4), float(15.0), px))).mul(float(1.0).sub(smoothstep(float(450.0), float(1650.0), camDist))).toVar()
+
+  // Zero-fetch screen-space derivative of the wind-carved sastrugi height fields (clamped for stability)
+  const dm: Node = dFdx(cache.macroB.z).add(dFdy(cache.macroB.z)).clamp(-0.25, 0.25).toVar()
+  const df: Node = dFdx(cache.macroB.w).add(dFdy(cache.macroB.w)).clamp(-0.25, 0.25).toVar()
+  const waveBias: Node = cache.macroB.z.sub(0.5).mul(0.55).add(dm.mul(2.4)).toVar()
+  const fineBias: Node = cache.macroB.w.sub(0.5).mul(0.45).add(df.mul(2.0)).toVar()
+  const sastTilt: Node = waveBias.mul(macroAa).mul(0.72).add(fineBias.mul(fineAa).mul(0.58)).mul(snowMask).toVar()
+  const sastVec: Node = vec3(windPerp.x.mul(sastTilt), float(0.0), windPerp.y.mul(sastTilt)).toVar()
+
+  // Striated 3D Precambrian gneiss ledges & angular scree facets (0 extra fetches!)
+  const rockMask: Node = float(1.0).sub(snowMask).toVar()
+  const rockReliefGate: Node = macroAa.mul(0.72).add(fineAa.mul(0.28)).mul(rockMask).toVar()
+  const strataTiltY: Node = cache.masksB.y.sub(0.5).mul(smoothstep(float(0.08), float(0.36), slope)).mul(0.86).toVar()
+  const screeTiltX: Node = cache.macroB.y.sub(0.5).mul(0.64).add(cache.macroB.x.sub(0.5).mul(0.32)).toVar()
+  const screeTiltZ: Node = cache.masksB.z.sub(0.5).mul(0.58).add(cache.macroA.w.sub(0.5).mul(0.32)).toVar()
+  const rockVec: Node = vec3(
+    screeTiltX.mul(rockReliefGate),
+    strataTiltY.mul(rockReliefGate),
+    screeTiltZ.mul(rockReliefGate)
+  ).toVar()
+
+  return sastVec.add(rockVec)
+}
+
+export interface ArcticRoughnessInputs {
+  cache: ArcticSharedCache
+  uWetness: Node
+  snowScanR: Node
+  detailNoise: Node
+}
+
+/**
+ * Pure ALU Arctic micro-roughness separation reading the shared cache (0 extra texture fetches!):
+ * - Dry matte wind-packed snowdrifts: `0.80 – 0.92`
+ * - Wind-glazed sastrugi crust:       `0.44 – 0.58`
+ * - Exposed glacial blue-ice / firn:  `0.24 – 0.40`
+ * - Dry Precambrian gneiss & moraine: `0.84 – 0.96`
+ * - Damp wave-washed coastal rock:    `0.30 – 0.48`
+ */
+export function buildArcticTerrainRoughness(inp: ArcticRoughnessInputs): Node {
+  const { cache, uWetness, snowScanR, detailNoise } = inp
+  const snowMask: Node = cache.masksA.x.toVar()
+  const blueIceMask: Node = cache.masksA.y.toVar()
+  const windGlazeMask: Node = cache.masksA.z.toVar()
+  const coastalDampMask: Node = cache.masksA.w.toVar()
+
+  const dryRockRough: Node = mix(float(0.84), float(0.96), cache.macroB.y.mul(0.55).add(detailNoise.mul(0.45))).toVar()
+  const coastalWetRough: Node = mix(float(0.30), float(0.48), cache.macroB.x).toVar()
+  const rockRough: Node = mix(dryRockRough, coastalWetRough, coastalDampMask.mul(0.90)).toVar()
+  const rainRockWet: Node = uWetness.mul(float(1.0).sub(snowMask.mul(0.88))).toVar()
+  rockRough.assign(mix(rockRough, float(0.24), rainRockWet.mul(0.82)))
+
+  const matteSnow: Node = mix(float(0.80), float(0.92), snowScanR.mul(0.45).add(detailNoise.mul(0.55))).toVar()
+  const glazedCrust: Node = mix(float(0.44), float(0.58), cache.macroB.w).toVar()
+  const glacialIce: Node = mix(float(0.24), float(0.40), cache.macroB.z).toVar()
+  const snowRough: Node = mix(matteSnow, glazedCrust, windGlazeMask.mul(0.72)).toVar()
+  snowRough.assign(mix(snowRough, glacialIce, blueIceMask.mul(0.90)))
+
+  return mix(rockRough, snowRough, snowMask)
+}
