@@ -1047,6 +1047,16 @@ function createStationClockTexture(initialSolarTime = 10.17): {
   return { tex, ctx, size }
 }
 
+export interface ExternalHeroPoolRegistration {
+  readonly stationId: string
+  readonly stationIndex: number
+  readonly stopS: number
+  readonly worldAnchor: THREE.Vector3
+  readonly basisQuat: THREE.Quaternion
+  readonly canopyLights: readonly THREE.Vector3[]
+  readonly travelers: readonly { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[]
+}
+
 interface PooledTravelerSlot {
   group: THREE.Group
   coatMeshes: THREE.Mesh[]
@@ -1111,7 +1121,7 @@ export class StationManager {
   private readonly travelerPool: PooledTravelerSlot[] = []
   private readonly travelerPoolGroup = new THREE.Group()
   private lastTravelerStationIdx = -1
-  private lastTravelerLayout: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
+  private lastTravelerLayout: readonly { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
   private readonly heroOverrides = new Map<
     string,
     {
@@ -1121,6 +1131,7 @@ export class StationManager {
       pidBoard: BuiltPlatformPid | null
     }
   >()
+  private readonly externalHeroPools = new Map<string, ExternalHeroPoolRegistration>()
   private readonly corridorSignMats = new Set<THREE.MeshStandardNodeMaterial>()
   private readonly tmpLightPos = new THREE.Vector3()
   private readonly tmpTravPos = new THREE.Vector3()
@@ -2241,10 +2252,24 @@ export class StationManager {
     return trains
   }
 
+  public setExternalHeroPool(entry: ExternalHeroPoolRegistration): void {
+    this.externalHeroPools.set(entry.stationId, entry)
+    this.lastTravelerStationIdx = -1
+  }
+
+  public clearExternalHeroPool(stationId: string): void {
+    if (this.externalHeroPools.delete(stationId)) {
+      this.lastTravelerStationIdx = -1
+    }
+  }
+
   public applyOriginShift(delta: THREE.Vector3): void {
     for (const st of this.stations.values()) {
       st.group.position.sub(delta)
       st.worldAnchor.sub(delta)
+    }
+    for (const ext of this.externalHeroPools.values()) {
+      ext.worldAnchor.sub(delta)
     }
     if (this.pendingBuild) {
       this.pendingBuild.group.position.sub(delta)
@@ -2346,6 +2371,18 @@ export class StationManager {
     }
 
     // Position the permanent canopy PointLight pool & 4-instance animated traveler pool at the nearest active station!
+    let nearestExternal: ExternalHeroPoolRegistration | null = null
+    if (!nearestLitStation && this.externalHeroPools.size > 0) {
+      let bestExtDist = 340
+      for (const ext of this.externalHeroPools.values()) {
+        const dExt = Math.abs(ext.stopS - trainS)
+        if (dExt < bestExtDist) {
+          bestExtDist = dExt
+          nearestExternal = ext
+        }
+      }
+    }
+
     if (nearestLitStation) {
       const heroOv = this.heroOverrides.get(nearestLitStation.descriptor.stationId)
       if (heroOv?.signMat) {
@@ -2423,6 +2460,69 @@ export class StationManager {
         this.tmpTravQuat.copy(nearestLitStation.basisQuat).multiply(this.tmpTravYawQuat)
         slot.group.quaternion.copy(this.tmpTravQuat)
       }
+    } else if (nearestExternal) {
+      const activeLight = THREE.MathUtils.lerp(
+        CANOPY_POOL_LIGHT_CONFIG.dayIntensity,
+        CANOPY_POOL_LIGHT_CONFIG.nightIntensity,
+        duskStrength
+      )
+      const locs = nearestExternal.canopyLights
+      if (locs.length > 0) {
+        this.uCanopyPoolA.value.copy(locs[0])
+        this.uCanopyPoolB.value.copy(locs[1] ?? locs[0])
+        this.uCanopyPoolWeight.value = 1.0
+      } else {
+        this.uCanopyPoolWeight.value = 0.0
+      }
+      for (let i = 0; i < this.canopyLightPool.length; i++) {
+        const pt = this.canopyLightPool[i]
+        if (i < locs.length) {
+          this.tmpLightPos
+            .copy(locs[i])
+            .applyQuaternion(nearestExternal.basisQuat)
+            .add(nearestExternal.worldAnchor)
+          pt.position.copy(this.tmpLightPos)
+          pt.intensity = activeLight
+        } else {
+          pt.intensity = 0
+        }
+      }
+
+      const stIdx = nearestExternal.stationIndex
+      const desiredTravelers = nearestExternal.travelers
+      if (this.lastTravelerStationIdx !== stIdx || this.lastTravelerLayout !== desiredTravelers) {
+        this.lastTravelerStationIdx = stIdx
+        this.lastTravelerLayout = desiredTravelers
+        for (let ti = 0; ti < this.travelerPool.length; ti++) {
+          const slot = this.travelerPool[ti]
+          const spec = this.lastTravelerLayout[ti]
+          if (!spec) continue
+          const coatMat = this.travelerCoatMats[spec.coatPaletteIdx % this.travelerCoatMats.length]
+          for (let ci = 0; ci < slot.coatMeshes.length; ci++) {
+            slot.coatMeshes[ci].material = coatMat
+          }
+        }
+      }
+      for (let ti = 0; ti < this.travelerPool.length; ti++) {
+        const slot = this.travelerPool[ti]
+        const spec = this.lastTravelerLayout[ti]
+        if (!spec) {
+          slot.group.visible = false
+          continue
+        }
+        slot.group.visible = true
+        this.tmpTravPos
+          .set(spec.localX, PLATFORM_TOP_Y, spec.localZ)
+          .applyQuaternion(nearestExternal.basisQuat)
+          .add(nearestExternal.worldAnchor)
+        slot.group.position.copy(this.tmpTravPos)
+        const breathe = 1.0 + Math.sin(elapsed * 2.1 + slot.phaseOffset) * 0.008
+        const swayYaw = Math.sin(elapsed * 0.65 + slot.phaseOffset) * 0.11
+        slot.group.scale.set(1.0, breathe, 1.0)
+        this.tmpTravYawQuat.setFromAxisAngle(this.yAxis, spec.baseYaw + swayYaw)
+        this.tmpTravQuat.copy(nearestExternal.basisQuat).multiply(this.tmpTravYawQuat)
+        slot.group.quaternion.copy(this.tmpTravQuat)
+      }
     } else {
       this.uCanopyPoolWeight.value = 0.0
       for (let i = 0; i < this.canopyLightPool.length; i++) {
@@ -2497,8 +2597,17 @@ export class StationManager {
       const desc = getStationDescriptor(idx)
       const portland = this.spline.portland
       if (portland && (portland.leg === 'north' || desc.stationId !== 'boston-south')) continue
-      // The polar & UK first-landing streamers own customs stops, elevated Greenland platforms, and Thurso stone hero.
-      if (desc.stationId === 'qikiqtarjuaq' || desc.country === 'Greenland' || desc.stationId === 'lerwick' || desc.stationId === 'thurso') continue
+      // The polar, North Atlantic, and UK first-landing streamers own customs stops, elevated Greenland platforms,
+      // bespoke Iceland/Faroe station heroes, and the Thurso stone hero.
+      if (
+        desc.stationId === 'qikiqtarjuaq' ||
+        desc.country === 'Greenland' ||
+        desc.stationId === 'reykjavik' ||
+        desc.stationId === 'hofn' ||
+        desc.stationId === 'torshavn' ||
+        desc.stationId === 'lerwick' ||
+        desc.stationId === 'thurso'
+      ) continue
       if (Math.abs(desc.stopS - trainS) <= 2200) {
         keepIndices.add(idx)
       }

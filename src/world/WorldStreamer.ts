@@ -1,5 +1,7 @@
 import { DavisCrossing } from './polar/DavisCrossing'
+import type { NorthAtlanticStationStreamer } from './northAtlantic/NorthAtlanticStationStreamer'
 import { UkFirstLandingStreamer } from './uk/UkFirstLandingStreamer'
+import type { ExternalHeroPoolRegistration } from '../stations/StationBuilder'
 import { borderM, davisMetres, davisTundra, lengthM as davisLength } from './polar/davisRoute'
 import { VAULT, davisHalfBore } from './polar/davisDesign'
 import { belowLangstrasse } from './stations/langstrasse'
@@ -81,7 +83,9 @@ import {
   GLOBAL_STATIONS,
   DOUBLE_TRACK_CENTER_LAT_M,
   getLegAtDistance,
+  getStationIndexById,
   getStationPlatformSideAtS,
+  getStationStopS,
   sceneryFloor,
   sceneryIndex
 } from './GlobalRailNetwork'
@@ -495,7 +499,15 @@ export class WorldStreamer {
   /** The lake, the sea or the general water level around the train. */
   private readonly waterMesh: THREE.Mesh
   private readonly davis: DavisCrossing | null
+  private northAtlanticStations: NorthAtlanticStationStreamer | null = null
+  private northAtlanticStationsLoading = false
+  private readonly northAtlanticStopS: readonly number[]
+  private externalHeroPoolBinder: {
+    onSet: (entry: ExternalHeroPoolRegistration) => void
+    onClear: (stationId: string) => void
+  } | null = null
   private readonly ukLanding: UkFirstLandingStreamer | null
+  private lastStreamerTrainS = NaN
   private readonly trench = uniform(new THREE.Vector4(0, 0, 1, 0))
   private readonly trenchHalf = uniform(new THREE.Vector2((VAULT + 130) / 2 + 1, 10))
   private trenchWater?: THREE.MeshBasicNodeMaterial
@@ -623,6 +635,9 @@ export class WorldStreamer {
     this.assets = assets ?? null
     this.davis = assets ? new DavisCrossing(assets) : null
     if (this.davis) this.group.add(this.davis.group)
+    this.northAtlanticStopS = assets
+      ? (['reykjavik', 'hofn', 'torshavn'] as const).map((id) => getStationStopS(getStationIndexById(id)))
+      : []
     this.ukLanding = assets ? new UkFirstLandingStreamer(assets) : null
     if (this.ukLanding) this.group.add(this.ukLanding.group)
     this.terrainArraySize = options?.terrainArraySize
@@ -1723,6 +1738,51 @@ export class WorldStreamer {
     this.stationSurroundings?.setHeroBinder(binder)
   }
 
+  public setExternalHeroPoolBinder(
+    onSet: (entry: ExternalHeroPoolRegistration) => void,
+    onClear: (stationId: string) => void
+  ): void {
+    this.externalHeroPoolBinder = { onSet, onClear }
+    this.northAtlanticStations?.setPoolCallbacks(onSet, onClear)
+  }
+
+  private nearNorthAtlanticHeroStop(s: number): boolean {
+    for (const stopS of this.northAtlanticStopS) {
+      const d = s - stopS
+      const wrapped = d - Math.round(d / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M
+      if (Math.abs(wrapped) <= 5_000) return true
+    }
+    return false
+  }
+
+  private updateNorthAtlanticStations(trainS: number, daylightFactor: number): void {
+    if (!this.assets || this.northAtlanticStopS.length === 0) return
+    if (this.northAtlanticStations) {
+      this.northAtlanticStations.update(this.spline, trainS, daylightFactor)
+      return
+    }
+    if (this.northAtlanticStationsLoading || !this.nearNorthAtlanticHeroStop(trainS)) return
+    this.northAtlanticStationsLoading = true
+    void import('./northAtlantic/NorthAtlanticStationStreamer')
+      .then((m) => {
+        this.northAtlanticStationsLoading = false
+        if (this.disposed || !this.assets) return
+        const streamer = new m.NorthAtlanticStationStreamer(this.assets)
+        if (this.externalHeroPoolBinder) {
+          streamer.setPoolCallbacks(this.externalHeroPoolBinder.onSet, this.externalHeroPoolBinder.onClear)
+        }
+        this.northAtlanticStations = streamer
+        this.group.add(streamer.group)
+        if (Number.isFinite(this.lastStreamerTrainS)) {
+          streamer.update(this.spline, this.lastStreamerTrainS, this.uDaylight.value)
+        }
+      })
+      .catch((err) => {
+        this.northAtlanticStationsLoading = false
+        console.warn('NorthAtlanticStationStreamer unavailable', err)
+      })
+  }
+
   public isBranchStationReady(packId: string): boolean {
     return this.portlandStations.isStationReady(packId)
   }
@@ -1766,9 +1826,12 @@ export class WorldStreamer {
       : { pending: false, progress: 1 }
   }
 
-  /** True while a scenery chunk (station kit, water towns, horizon bands) is still being fetched. */
+  /** True while a scenery chunk (station kit, water towns, horizon bands, or nearby regional hero GLB) is still being fetched. */
   public sceneryChunksLoading(): boolean {
-    return this.stationSurroundingsLoading || this.waterTownsLoading || this.horizonBandsLoading
+    const naLoading =
+      this.northAtlanticStationsLoading ||
+      (Number.isFinite(this.lastStreamerTrainS) && (this.northAtlanticStations?.isLoadingNear(this.lastStreamerTrainS) ?? false))
+    return this.stationSurroundingsLoading || this.waterTownsLoading || this.horizonBandsLoading || naLoading
   }
 
   public setStationRings(flags: Partial<Record<RingId, boolean>>): void {
@@ -2066,9 +2129,11 @@ export class WorldStreamer {
     const seasonalFreeze = typeof tempC === 'number' ? THREE.MathUtils.smoothstep(2 - tempC, 0, 6) : 1
     const liveFrozen = biomeNow.frozenLake * seasonalFreeze
     this.uFrozenLake.value = liveFrozen
+    this.lastStreamerTrainS = trainS
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
     this.davis?.update(this.spline, trainS)
+    this.updateNorthAtlanticStations(trainS, atmosphereInfo.daylightFactor)
     this.ukLanding?.update(this.spline, trainS)
     if (this.assets && this.regionAssets && (!Number.isFinite(this.lastRegionModelCheckS) || Math.abs(trainS - this.lastRegionModelCheckS) >= 500)) {
       this.lastRegionModelCheckS = trainS
@@ -3662,6 +3727,8 @@ export class WorldStreamer {
     this.shoreMap.dispose()
     this.shoreDressing.dispose()
     this.davis?.dispose()
+    this.northAtlanticStations?.dispose()
+    this.northAtlanticStations = null
     this.ukLanding?.dispose()
     this.trenchWater?.dispose()
     this.waterMesh.geometry.dispose()
