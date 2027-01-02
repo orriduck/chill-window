@@ -155,7 +155,7 @@ export function scoreStability(ev) {
 
 /** Note level for the train's own triangles in one view (player's consist plus the passing train). Reported only. */
 export const TRAIN_TRIANGLES = 425_000
-/** One frame at the 45 fps cap. */
+/** The budget of a frame that leaves room for slower machines; 60 fps needs 16.7 ms. */
 export const GPU_BUDGET_MS = 22.2
 
 /** Per-shot stats over runs, with the uncapped GPU frame time next to the capped numbers. */
@@ -171,7 +171,7 @@ export function summariseTrainRuns(runs) {
 }
 
 /**
- * Whole frame, measured: a steady 45 fps at the cap, draw calls, and the uncapped frame time (vsync off, no cap), which
+ * Whole frame, measured: a steady 60 fps at the step, draw calls, and the uncapped frame time (vsync off, no cap), which
  * is the real GPU cost. Triangle counts are only a proxy for that cost, so they are reported, not capped.
  */
 export function scorePerformance(ev) {
@@ -193,11 +193,11 @@ export function scorePerformance(ev) {
     }
   }
   if (shots.some((s) => s.gpuAvgMs?.max === null || s.gpuAvgMs?.max === undefined)) cap(caps, 3, 'uncapped frame time not measured', 0)
-  const fpsLow = shots.filter((s) => s.fps.mean !== null && s.fps.mean < 43)
+  const fpsLow = shots.filter((s) => s.fps.mean !== null && s.fps.mean < 57)
   const tight = shots.every((s) => (s.gpuAvgMs?.max ?? Infinity) <= GPU_BUDGET_MS * 0.85 && s.drawCalls.max <= LIMITS.drawCalls * 0.85)
   let measured = worst <= 1 ? (tight ? 4 : 3) : worst <= 1.1 ? 2 : worst <= 1.25 ? 1 : 0
   for (const o of over.sort((a, b) => b.ratio - a.ratio).slice(0, 3)) caps.push({ level: measured, cause: `${o.shot}: ${o.k} ${r2(o.ratio)} × the limit`, size: r2(o.ratio - 1) })
-  if (fpsLow.length) cap(caps, 2, `below a steady 45 fps in ${fpsLow.map((s) => `${s.id} (${s.fps.mean})`).join(', ')}`, fpsLow.length / shots.length)
+  if (fpsLow.length) cap(caps, 2, `below a steady 60 fps in ${fpsLow.map((s) => `${s.id} (${s.fps.mean})`).join(', ')}`, fpsLow.length / shots.length)
   if (ev.perf?.runs < 2) cap(caps, 3, 'one run is not a number: use --runs 3 for the spread', 0)
   if (ev.perf?.budgets && !ev.perf.budgets.ok) cap(caps, 2, `check:budgets fails: ${ev.perf.budgets.detail}`, 1)
   if ((ev.perf?.errors ?? []).length) cap(caps, 2, `${ev.perf.errors.length} console or page errors`, 1)

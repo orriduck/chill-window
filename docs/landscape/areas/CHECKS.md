@@ -332,9 +332,11 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 ## 11. The frame rate holds
 
+The ride chooses its step itself: 60, 40 or 30 fps at 120 Hz, 60 or 30 at 60 Hz. Open it with `?debug=1`: Options shows the real rate, the step and the refresh rate of the screen. A lower step on a fast machine is often another program on the same GPU: look at the GPU load before you blame the scenery. To measure, pin the step with `setFrameCapForTest(60)`, or take `null` for no limit.
+
 Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average, the 95th percentile and the slowest frame. Count draw calls from the moving seat: a parked view shows about 35 fewer or more.
 
-`npm run verify:route-stability` rides fixed stretches in about 6 minutes, one of them in the forest of Maine. It also gives the worst frame and the share of frames over 22.2 ms of CPU work: a late frame on the screen hides a spike that fits in the wait for the next refresh. No script measures a place of your choice yet: use the console of the built site.
+`npm run verify:route-stability` rides fixed stretches in about 6 minutes, one of them in the forest of Maine. It also gives the worst frame and the share of frames over 16.7 ms (60 fps) and over 22.2 ms (the budget for slower machines) of CPU work: a late frame on the screen hides a spike that fits in the wait for the next refresh. No script measures a place of your choice yet: use the console of the built site.
 
 ## 12. Window corridor: place first, detail second
 

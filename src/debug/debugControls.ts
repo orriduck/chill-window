@@ -27,6 +27,8 @@ export interface DebugState {
   time: { solarHour: number; civilHour: number; label: string; zone: string; override: number | null }
   weather: { current: WeatherPreset; override: WeatherPreset | null }
   speed: { current: number; override: number | null }
+  /** Frames a second: the step in use and the real number, with the refresh rate of the screen. */
+  frameRate: { stepFps: number | null; screenHz: number; realFps: number }
 }
 
 export interface DebugControlsContext {

@@ -68,7 +68,7 @@ both frames; exterior photos are judged by the judges, not by pixels.
 - **Stability (blocks merge):** `core/renderStability` and `train/rollingStock` tests, and a live sweep:
   the visible part list of the player's train from 15 m to 1.6 km (day and night) and of the passing train from 30 m
   must not change. A change is a LOD swap and caps stability at 1. The player's train never uses a reduced LOD.
-- **Performance (blocks merge):** a steady 45 fps over the runs, and the frame time without the cap. The scorer still
+- **Performance (blocks merge):** a steady 60 fps over the runs, and the frame time without the cap. The scorer still
   lowers the score above 220 draw calls. The owner decides by the frame rate: when draw calls are the only cause, say so,
   and do not block for it. Never reduce near-object detail: cut cost only far away or out of view, with no
   visible swap.

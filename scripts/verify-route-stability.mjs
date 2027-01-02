@@ -1,7 +1,7 @@
 /**
  * Frame-time stability on real route runs through several regions (landscape-acceptance, performance).
  * Each segment teleports to a point on the loop, lets the world rebuild, then rides in real time at the
- * 45 fps cap and records the delta and the CPU work of every rendered frame.
+ * 60 fps step and records the delta and the CPU work of every rendered frame.
  *
  *   npm run verify:route-stability                                   # default route, about 6 min
  *   node scripts/verify-route-stability.mjs --seconds 30 --out-dir .verify/route
@@ -59,6 +59,7 @@ async function rideSegment(page, seg, seconds) {
     ({ s, seed, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setConsistForwardForTest?.(true)
+      e.setFrameCapForTest(60)
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(null)
       e.setActiveDrawer('none')
@@ -130,7 +131,7 @@ async function run() {
         maxDrawCalls: Math.max(0, ...r.diag.map((d) => d.drawCalls))
       }
       segments.push({ label: seg.label, kind: seg.kind, station: seg.station, country: seg.country, profile: seg.profile, fromM: seg.fromM, ...summary, level: lvl.level, why: lvl.why, diagnostics })
-      console.log(`[route] ${seg.label.padEnd(16)} ${seg.country.padEnd(11)} ${summary.fps} fps held ${summary.heldShare} p95 ${summary.p95Ms} p99 ${summary.p99Ms} max ${summary.maxMs} work max ${summary.workMaxMs} over ${summary.workOverShare} hitches ${summary.hitches} → ${lvl.level} (${lvl.why})`)
+      console.log(`[route] ${seg.label.padEnd(16)} ${seg.country.padEnd(11)} ${summary.fps} fps held ${summary.heldShare} p95 ${summary.p95Ms} p99 ${summary.p99Ms} max ${summary.maxMs} work max ${summary.workMaxMs} over 16.7 ms ${summary.workOver60Share} over 22.2 ms ${summary.workOverShare} hitches ${summary.hitches} → ${lvl.level} (${lvl.why})`)
     }
   } finally {
     await browser?.close()

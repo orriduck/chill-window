@@ -1,7 +1,7 @@
 import { belowLangstrasse } from './stations/langstrasse'
 import * as THREE from 'three/webgpu'
 import { InstanceStage } from '../core/instanceStage'
-import { breathe, finishSteps, LOADING_SLICE_MS, runSteps, spareMs, type Steps } from '../core/slicedWork'
+import { breathe, finishSteps, liveMs, LOADING_SLICE_MS, runSteps, spareMs, type Steps } from '../core/slicedWork'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn,
@@ -1946,7 +1946,7 @@ export class WorldStreamer {
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
     const tLine0 = performance.now()
-    this.lineTracks.step(this.covered ? LOADING_SLICE_MS / 3 : LINE_TRACK_MS)
+    this.lineTracks.step(this.covered ? LOADING_SLICE_MS / 3 : liveMs(LINE_TRACK_MS))
     this.lastTimings.lineTracksMs = performance.now() - tLine0
 
     // Never over the lower land that is still in view.

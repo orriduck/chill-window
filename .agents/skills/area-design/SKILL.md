@@ -73,7 +73,7 @@ It bakes the leg if you give it the data, runs `verifyPass1.mjs`, the rail heigh
 - **Road markings are on hold** (owner, 2027-01-01). No agent draws or extends road markings until the owner starts that work again.
 - **One rule for detail in the whole game.** What is shown, and how finely, depends only on the distance from the active camera. It does not depend on the name of the view or on the position of the train. Check it from the seat, the chase view and the high view. The code does not follow this everywhere yet: the rails still have one rule for the window and one for outside (`RAIL_DISTANCE_WINDOW` and `RAIL_DISTANCE_OUTSIDE` in `src/world/trackBedPattern.ts`).
 - **Each scenery PR shows rider views** before and after: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md#rider-views-before-and-after).
-- A steady 45 fps on a named machine decides. Draw calls and triangles only help to find a cause.
+- A steady 60 fps on a named machine decides; slower machines get a budget of 22.2 ms a frame. Draw calls and triangles only help to find a cause.
 - The first 150 m beside the train need cover: grass, fields, trees, fences. True ground alone looks empty (#511).
 - One season model: date, latitude and height set leaves, grass and snow. No rule for one place.
 - The train goes through an open stop without a turn, a jump or a rebuild (#566).

@@ -4,7 +4,7 @@ Thanks for helping. This file is the way in for code, art and data. The rules th
 
 | You want to | Read |
 | --- | --- |
-| Know the hard rules (rendering, budgets, 45 fps, UI) | [`AGENTS.md`](AGENTS.md) |
+| Know the hard rules (rendering, budgets, frame rate, UI) | [`AGENTS.md`](AGENTS.md) |
 | Build or improve a station, its surroundings or the line to the next stop | [`area-design`](.agents/skills/area-design/SKILL.md), the one building method |
 | Add or change any track, switch, siding or yard | [`track-tool`](.agents/skills/track-tool/SKILL.md), which lays every track |
 | Work on the train or a carriage | [`rolling-stock-craft`](.agents/skills/rolling-stock-craft/SKILL.md), judged with [`train-acceptance`](.agents/skills/train-acceptance/SKILL.md) |
@@ -80,7 +80,7 @@ npm run verify:release          # One-command release guard: every gate plus the
 npm run verify:player           # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
 npm run verify:visual           # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
 npm run verify:regions          # WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)
-npm run verify:route-stability  # WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 45 fps cap (local GPU)
+npm run verify:route-stability  # WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 60 fps step (local GPU)
 npm run review:regions          # Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)
 npm run review:ab               # Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)
 npm run soak:borders            # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
@@ -116,7 +116,7 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 - **Latest assets**: every `/models/*` and `/textures/*` request carries the current `?h=<sha256>` and returns 200; `index.html` is served `must-revalidate`, hashed assets `immutable`.
 - **Every car, every seat**: each selectable carriage and seat is swept through 8 yaw angles (360°) with a near-lens occlusion raycast, socket-mounted props, no duplicate props and zero floating trees; exterior views run along all cars.
 - **Version tag**: the bottom HUD shows the `package.json` version, visible and uncovered.
-- **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 45 FPS with even frame pacing; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
+- **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 60 FPS with even frame pacing; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
 - **Regions**: fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within the frame budget, zero floating trees, and an image diff against `src/__tests__/baselines/regions/` (`-- --update-baseline` to approve a change).
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the gates of `npm run verify:release -- --ci` on every pull request and push to `main`, without a GPU, in two jobs side by side: `tests` (only the `core` group, `npm run test:ci`) and `build` (every other gate, and the bake of the station packs when their inputs change). The job `release-guard` passes only when both pass. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes.

@@ -1,6 +1,6 @@
 import { ForestGroundShade, groundShadeBySurface } from './ForestGroundShade'
 import { hasStationKitTerrainSourceWater, stationKitTerrainShore, stationKitTerrainVersion } from './stations/stationKits'
-import { finishSteps, runSteps, type Steps } from '../core/slicedWork'
+import { finishSteps, liveMs, runSteps, type Steps } from '../core/slicedWork'
 import { refineTerrainSteps, terrainNormalSteps, terrainRefinementCache, type TerrainRefinementCache, terrainNormalAdjacency, updateTerrainNormals, type TerrainNormalAdjacency } from './stations/shoreTerrainAttributes'
 import * as THREE from 'three/webgpu'
 import { openFieldShare } from './openFields'
@@ -29,7 +29,7 @@ const BANK_BUDGET_MAX_MS = 12
 const SLIDE_ROWS_PER_STEP = 16
 /** Each move also measures some rows of Ring 2 again, so that the sweep ends in time without an idle frame. */
 const REFRESH_STEPS_PER_MOVE = 4
-const RING2_REFRESH_ROWS_PER_FRAME = 3 // 603 points on each idle frame: the 201 rows take about 1.5 s at 45 fps
+const RING2_REFRESH_ROWS_PER_FRAME = 3 // 603 points on each idle frame: the 201 rows take about 1.1 s at 60 fps and 2.2 s at 30 fps
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
@@ -478,7 +478,7 @@ export class ConcentricTerrainSystem {
     const { next } = this
     if (!next) {
       if (this.ring2RefreshRow < ring2.vertsPerSide) this.refreshRing2Rows(ring2)
-    } else if (runSteps(next.steps, Math.min(BANK_BUDGET_MAX_MS, BANK_BUDGET_MS * 2 ** Math.floor(Math.hypot(to1[0] - ring1.centerWX, to1[1] - ring1.centerWZ) / BANK_LAG_M)))) {
+    } else if (runSteps(next.steps, Math.min(BANK_BUDGET_MAX_MS, liveMs(BANK_BUDGET_MS) * 2 ** Math.floor(Math.hypot(to1[0] - ring1.centerWX, to1[1] - ring1.centerWZ) / BANK_LAG_M)))) {
       const [spare1, spare2] = this.spare!
       if (next.moves[0]) {
         if (next.window !== window) this.applyRecessAndMarkDirty(spare1, 'ring1', ring0MinS, ring0MaxS, spare1.centerWX, spare1.centerWZ, false)

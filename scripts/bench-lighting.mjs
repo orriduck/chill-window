@@ -5,7 +5,7 @@ import { diffImages } from './lib/imageDiff.mjs'
 
 const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
-const TARGET_FPS = 45
+const TARGET_FPS = 60
 const FRAME_BUDGET_MS = 1000 / TARGET_FPS
 
 const LIGHTING_SCENES = [
