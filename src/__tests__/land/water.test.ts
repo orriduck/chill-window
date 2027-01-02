@@ -203,4 +203,28 @@ describe('water and its shores', () => {
     expect(nearShoreShareValue(outerR, 0, span)).toBe(0)
     expect(nearShoreShareValue(outerR / Math.SQRT2, outerR / Math.SQRT2, span)).toBe(0)
   })
+
+  it('omits berms and temperate shore bushes on polar clipped open-ocean water edges', () => {
+    const acc = newAcc()
+    const at = [[1900, -100], [2040, -100], [2040, 100], [1900, 100]].map(([a, b]) =>
+      pushVert(acc, a, 0, b, 0, 1, 0, [0, 0, 0], SURF_GLASS)
+    )
+    acc.idx.push(at[0], at[2], at[1], at[0], at[3], at[2])
+    // Only the landward edge (x = 1900) touches dry land; the clipped sea edge (x = 2040) faces open ocean.
+    const water = takeKitWater(
+      accToGeometry(acc),
+      new THREE.Matrix4(),
+      true,
+      () => false,
+      undefined,
+      true,
+      (x) => x < 1950
+    )!
+    expect(water.banks.length).toBe(0)
+    expect(water.walls).not.toBeNull()
+    const pos = water.walls!.getAttribute('position')
+    let maxX = -Infinity
+    for (let i = 0; i < pos.count; i++) maxX = Math.max(maxX, pos.getX(i))
+    expect(maxX).toBeLessThan(1950)
+  })
 })

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
 import { GlobalClimateClock } from '../../atmosphere/GlobalClimateClock'
@@ -6,6 +7,8 @@ import { sampleBorderCrossingAtS } from '../../world/borderCrossing'
 import { isStationOpen } from '../../world/openStations'
 import { crossingMatrices, vaultCollar } from '../../world/polar/DavisCrossing'
 import { DAVIS_DIVE_PLAN, ISLAND, VAULT, davisHalfBore } from '../../world/polar/davisDesign'
+import { stationPanoramaShapes } from '../../world/stations/StationPanorama'
+import { decodeStationKitTerrain } from '../../world/stations/stationKits'
 import { computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, WorldSpline } from '../../world/WorldSpline'
 
 const leg = GLOBAL_LEGS.find(l => l.fromStationId === 'qikiqtarjuaq')!
@@ -117,4 +120,17 @@ it('retains ground snow through the Arctic corridor on a clear July day', () => 
     expect(snapshot.seasonSnow).toBeGreaterThan(0.35)
     expect(snapshot.season.grassDormant).toBe(1)
   }
+})
+
+it('ray-marches a smooth Qikiqtarjuaq horizon without isolated conical DEM spires', () => {
+  const kit = JSON.parse(readFileSync('public/stations/qikiqtarjuaq.json', 'utf8'))
+  const dem = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/qikiqtarjuaq.terrain.json', 'utf8')))
+  const data = stationPanoramaShapes(kit, { fx: 0, fz: 1, lx: -1, lz: 0, travelBearingDeg: kit.travelBearingDeg ?? 0 }, dem)
+  const stepCols = Math.round(data.terrain.length / 180)
+  let maxBinJump = 0
+  for (let i = 0; i < data.terrain.length; i += stepCols) {
+    const next = (i + stepCols) % data.terrain.length
+    maxBinJump = Math.max(maxBinJump, Math.abs(data.terrain[next] - data.terrain[i]))
+  }
+  expect(maxBinJump).toBeLessThan(1.5)
 })

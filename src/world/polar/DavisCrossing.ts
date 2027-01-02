@@ -3,6 +3,7 @@ import { ASSET_MANIFEST, type AssetRegistry, type ModelKey } from '../../core/As
 import type { WorldSpline } from '../WorldSpline'
 import { DOUBLE_TRACK_CENTER_LAT_M } from '../GlobalRailNetwork'
 import { borderM, davisMetres, greenlandStop, lengthM } from './davisRoute'
+import { ArcticSeaIce } from './ArcticSeaIce'
 import {
   EAST_DECK, ISLAND, ISLAND_SCALE, MARINE_RAIL,
   STATION_CENTRE, WEST_DECK, davisHalfBore, davisRings
@@ -122,6 +123,7 @@ export class DavisCrossing {
   private colour = 0xe89d1c
   private rebase = -1
   private origin = new THREE.Vector3()
+  private seaIce: ArcticSeaIce | null = null
 
   constructor(private assets: AssetRegistry) {
     this.group.name = 'DavisStrait'
@@ -210,6 +212,11 @@ export class DavisCrossing {
         mesh.computeBoundingSphere()
       }
     }
+    if (!this.seaIce) {
+      this.seaIce = new ArcticSeaIce()
+      this.group.add(this.seaIce.mesh)
+    }
+    this.seaIce.update(line, s - m, m)
     this.origin.copy(line.originOffset)
     this.group.position.set(0, 0, 0)
   }
@@ -222,6 +229,8 @@ export class DavisCrossing {
         ;(mesh.material as THREE.Material).dispose()
       }
     }
+    this.seaIce?.dispose()
+    this.seaIce = null
     this.group.clear()
     this.batches.clear()
     for (const mat of this.paint.values()) mat.dispose()

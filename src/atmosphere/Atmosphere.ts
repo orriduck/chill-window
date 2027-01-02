@@ -280,45 +280,44 @@ export class Atmosphere {
       .mul(float(1.0).sub(cloudMask.mul(0.85)))
 
     // Seamless 3D unit-direction flowing Nordic Aurora Borealis curtains (zero atan2 / UV seam discontinuities!)
-    // Silky undulating ribbons with crisp bright emerald lower rims tapering upward into cyan & violet over deep starry sky.
-    const tAur = this.uTime.mul(0.24)
-    const waveA = sin(dir.x.mul(3.4).add(dir.z.mul(2.1)).add(tAur))
+    // Elevated wispy vertical ray curtains with organic azimuthal gaps over deep starry Arctic sky (no solid neon stripe).
+    const tAur = this.uTime.mul(0.18)
+    const waveA = sin(dir.x.mul(3.1).add(dir.z.mul(2.3)).add(tAur))
+      .mul(0.058)
+      .add(cos(dir.x.mul(6.2).sub(dir.z.mul(4.5)).sub(tAur.mul(0.65))).mul(0.024))
+    const waveB = cos(dir.z.mul(3.6).sub(dir.x.mul(2.7)).sub(tAur.mul(0.55)))
       .mul(0.062)
-      .add(cos(dir.x.mul(5.8).sub(dir.z.mul(4.2)).sub(tAur.mul(0.7))).mul(0.028))
-    const waveB = cos(dir.z.mul(3.8).sub(dir.x.mul(2.5)).sub(tAur.mul(0.6)))
-      .mul(0.068)
-      .add(sin(dir.x.mul(4.6).add(dir.z.mul(5.1)).add(tAur.mul(0.9))).mul(0.026))
+      .add(sin(dir.x.mul(5.1).add(dir.z.mul(5.4)).add(tAur.mul(0.8))).mul(0.022))
 
-    const baseYA = float(0.16).add(waveA)
+    const baseYA = float(0.21).add(waveA)
     const dyA = dir.y.sub(baseYA)
-    const lowerEdgeA = smoothstep(float(-0.024), float(0.022), dyA)
-    const upperTailA = exp(dyA.max(float(0.0)).mul(-9.5))
-    const raysA = sin(dir.x.mul(18.0).add(dir.z.mul(14.0)).add(waveA.mul(20.0)).add(tAur.mul(1.5)))
-      .mul(0.26)
-      .add(0.74)
-    const arcMaskA = sin(dir.x.mul(1.9).add(dir.z.mul(1.5)).add(0.5)).mul(0.32).add(0.68)
-    const bandA = lowerEdgeA.mul(upperTailA).mul(raysA).mul(arcMaskA)
+    const lowerEdgeA = smoothstep(float(-0.022), float(0.036), dyA)
+    const upperTailA = exp(dyA.max(float(0.0)).mul(-8.5))
+    const rayPhaseA = dir.x.mul(17.0).add(dir.z.mul(13.0)).add(waveA.mul(24.0)).add(tAur.mul(1.2))
+    const fineRaysA = sin(rayPhaseA.mul(1.9).add(cos(dir.z.mul(11.0).sub(dir.x.mul(9.0))).mul(1.6))).mul(0.32).add(0.68)
+    const broadRaysA = sin(rayPhaseA.mul(0.65)).mul(0.35).add(0.65)
+    const curtainBreakA = smoothstep(float(-0.15), float(0.75), sin(dir.x.mul(2.1).add(dir.z.mul(1.7)).add(0.4)).mul(0.7).add(cos(dir.x.mul(4.3).sub(dir.z.mul(3.1))).mul(0.3)))
+    const bandA = lowerEdgeA.mul(upperTailA).mul(fineRaysA).mul(broadRaysA).mul(curtainBreakA)
 
-    const baseYB = float(0.25).add(waveB)
+    const baseYB = float(0.30).add(waveB)
     const dyB = dir.y.sub(baseYB)
-    const lowerEdgeB = smoothstep(float(-0.028), float(0.026), dyB)
-    const upperTailB = exp(dyB.max(float(0.0)).mul(-8.0))
-    const raysB = cos(dir.z.mul(16.0).sub(dir.x.mul(12.0)).sub(tAur.mul(1.1)))
-      .mul(0.22)
-      .add(0.78)
-    const bandB = lowerEdgeB.mul(upperTailB).mul(raysB).mul(0.62)
+    const lowerEdgeB = smoothstep(float(-0.026), float(0.042), dyB)
+    const upperTailB = exp(dyB.max(float(0.0)).mul(-7.2))
+    const fineRaysB = cos(dir.z.mul(23.0).sub(dir.x.mul(19.0)).add(waveB.mul(20.0)).sub(tAur.mul(0.95))).mul(0.34).add(0.66)
+    const curtainBreakB = smoothstep(float(-0.05), float(0.80), cos(dir.z.mul(2.4).sub(dir.x.mul(1.8)).add(1.1)))
+    const bandB = lowerEdgeB.mul(upperTailB).mul(fineRaysB).mul(curtainBreakB).mul(0.55)
 
-    // Authentic vertical spectral transition along each curtain: emerald-mint lower fringe -> cyan -> upper violet
-    const specA = smoothstep(float(0.0), float(0.15), dyA)
+    // Delicate vertical spectral transition: luminous emerald-jade lower fringe -> glacial teal-cyan -> soft upper violet
+    const specA = smoothstep(float(0.0), float(0.17), dyA)
     const colorA = mix(
-      mix(color('#2ef5a8'), color('#28d8e6'), smoothstep(float(0.0), float(0.075), dyA)),
-      color('#8f5cf6'),
+      mix(color('#32e2a6'), color('#2ec0d8'), smoothstep(float(0.0), float(0.085), dyA)),
+      color('#8a5ee8'),
       specA
     )
-    const colorB = mix(color('#3ae2c6'), color('#a85cf0'), smoothstep(float(0.0), float(0.17), dyB))
+    const colorB = mix(color('#3cd4be'), color('#9c62ea'), smoothstep(float(0.0), float(0.18), dyB))
 
-    const auroraCol = colorA.mul(bandA.mul(0.92)).add(colorB.mul(bandB.mul(0.62)))
-    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.24)))
+    const auroraCol = colorA.mul(bandA.mul(0.72)).add(colorB.mul(bandB.mul(0.46)))
+    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.28)))
 
     const skyWithSun = gradCol.add(this.uSunDiscColor.mul(halo.add(disc).add(horizonGlow)))
     const skyWithClouds = mix(skyWithSun, shadedCloud, cloudMask.mul(mix(float(1.0), float(0.38), this.uNightFactor)))
@@ -858,7 +857,7 @@ export class Atmosphere {
 
     const clearNightBoost = 1.0 - 0.76 * Math.min(1, rainMixW + mistMixW)
     this.uStarVisibility.value = nightFactor * clearNightBoost
-    const auroraBase = Math.max(0, (nightFactor - 0.16) / 0.84)
+    const auroraBase = Math.max(0, (nightFactor - 0.30) / 0.70)
     // Strict Arctic Aurora latitude & sky clarity gate:
     // Strictly ZERO below 58.0°N/S (no green aurora over 46.8°N Zurich or 55.9°N Edinburgh!)
     // and strictly ZERO in overcast rain or dense mist — making Bergen (60.4°N), Bering (65.7°N) & Kamchatka genuinely special!

@@ -188,20 +188,20 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
   const out = new Float32Array(PANORAMA_WIDTH).fill(DEFAULT_RIDGE_DIST_M)
   if (!dem || dem.n < 3 || dem.cellM <= 0 || dem.h.length < dem.n * dem.n) return out
   const minDistM = distantOnly ? STATION_KIT_FLAT_OUTER_M : 500
-  const maxDistM = distantOnly ? stationTerrainRadius(dem) : 10_000
-  const c = (dem.n - 1) / 2
+  const maxDistM = distantOnly ? stationTerrainRadius(dem) : Math.min(10_000, stationTerrainRadius(dem))
+  const stepM = Math.max(40, dem.cellM * 0.5)
   const bestAng = new Float32Array(TERRAIN_BIN_COUNT).fill(-90)
   const bestDist = new Float32Array(TERRAIN_BIN_COUNT).fill(DEFAULT_RIDGE_DIST_M)
   const hasBin = new Uint8Array(TERRAIN_BIN_COUNT)
-  for (let i = 0; i < dem.n; i++) {
-    const along = (i - c) * dem.cellM
-    for (let j = 0; j < dem.n; j++) {
-      const left = (j - c) * dem.cellM
-      const d = Math.hypot(along, left)
-      if (d < minDistM || d > maxDistM) continue
-      const elev = dem.h[i * dem.n + j] / 10
+  // Ray-march each 2° bearing through the bilinear DEM so nearby 150 m grid corners never create isolated 2° spires.
+  for (let b = 0; b < TERRAIN_BIN_COUNT; b++) {
+    const beta = ((b + 0.5) / TERRAIN_BIN_COUNT) * TAU
+    const wx = Math.sin(beta), wz = Math.cos(beta)
+    const alongDir = wx * f.fx + wz * f.fz
+    const leftDir = wx * f.lx + wz * f.lz
+    for (let d = minDistM; d <= maxDistM; d += stepM) {
+      const elev = sampleStationKitTerrain(dem, alongDir * d, leftDir * d)
       const ang = (Math.atan2(elev - PANORAMA_EYE_M, d) * 180) / Math.PI
-      const b = Math.floor((bearingOf(f, along, left) / TAU) * TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT
       if (ang > bestAng[b]) {
         bestAng[b] = ang
         bestDist[b] = Math.max(TERRAIN_RIDGE_DIST_MIN_M, Math.min(TERRAIN_RIDGE_DIST_MAX_M, d))
@@ -300,14 +300,14 @@ export function* panoramaShapeSteps(kit: StationKitData, f: PanoramaFrame, demTe
   yield
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
-  // Sisimiut and the Nunavik/Hudson Strait halts sit beside steep coastal bluffs whose
+  // Sisimiut, Qikiqtarjuaq, and the Nunavik/Hudson Strait halts sit beside steep coastal bluffs whose
   // nearby DEM corners fall into isolated 2° bins, creating sharp volcano-like spires.
-  // Ray-march each bearing through the DEM beyond the site (and smooth coastal halts).
+  // Ray-march each bearing through the bilinear DEM beyond the site (and smooth coastal halts).
   let ridges = kit.skyline?.terrain
   const polarCoastalHorizon = kit.id === 'kangirsuk' || kit.id === 'quaqtaq-portal' || kit.id === 'kimmirut'
-  if ((kit.id === 'sisimiut' || polarCoastalHorizon) && demTerrain) {
+  if ((kit.id === 'sisimiut' || kit.id === 'qikiqtarjuaq' || polarCoastalHorizon) && demTerrain) {
     const radius = stationTerrainRadius(demTerrain)
-    const startD = polarCoastalHorizon ? 2600 : 500
+    const startD = polarCoastalHorizon ? 2600 : kit.id === 'qikiqtarjuaq' ? 850 : 500
     const rawRidges = Array.from({ length: TERRAIN_BIN_COUNT }, (_, i) => {
       const az = ((i + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * Math.PI / 180
       const along = Math.cos(az), left = -Math.sin(az)
@@ -320,6 +320,10 @@ export function* panoramaShapeSteps(kit: StationKitData, f: PanoramaFrame, demTe
     if (polarCoastalHorizon) {
       const at = (i: number) => rawRidges[(i + TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT]
       ridges = rawRidges.map((_, i) => (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9)
+    } else if (kit.id === 'qikiqtarjuaq') {
+      // Broad glaciated Baffin fjord silhouette: gentle 5-tap Gaussian filter removes artificial narrow peaks.
+      const at = (i: number) => rawRidges[(i + TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT]
+      ridges = rawRidges.map((_, i) => (at(i - 2) + 4 * at(i - 1) + 6 * at(i) + 4 * at(i + 1) + at(i + 2)) / 16)
     } else {
       ridges = rawRidges
     }
@@ -390,12 +394,28 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
 
     for (let x = 0; x < W; x++) {
       if (x % 24 === 23) yield
-      const topDeg = data.terrain[x]
-      const topY = Math.max(0, Math.min(H - 1, Math.round(rowOf(topDeg))))
+      const baseDeg = data.terrain[x]
+      // Subtle organic crest micro-relief on mountain silhouettes (zero at flat sea level)
+      const u = x / W
+      const micro = baseDeg > 0.35
+        ? ((periodicNoise2D(u, 0.25, 192, 2, 17.3) - 0.5) * 0.09 + (periodicNoise2D(u, 0.75, 480, 2, 53.1) - 0.5) * 0.04) * smoothstep(0.35, 1.4, baseDeg)
+        : 0
+      const topDeg = Math.max(0.15, baseDeg + micro)
+      const exactTop = Math.max(0, Math.min(H - 1, rowOf(topDeg)))
+      const topFloor = Math.floor(exactTop)
+      const topCoverage = clamp01(1 - (exactTop - topFloor))
       const topElevM = data.ridgeTopElevM[x]
-      // Clear 1 row above the crest in emissive alpha so bilinear filtering at the skyline stays terrain
-      if (topY > 0) eData[((topY - 1) * W + x) * 4 + 3] = 0
-      for (let y = topY; y < H; y++) {
+      // Clear 1 row above the anti-aliased crest in emissive alpha so bilinear filtering at the skyline stays terrain
+      if (topFloor > 0) eData[((topFloor - 1) * W + x) * 4 + 3] = 0
+      // Sub-pixel anti-aliased crest pixel eliminates discrete vertical stair-stepping on gentle ridges
+      const [cr, cg, cb] = terrainBaseRgb(topElevM, 1, x, topFloor)
+      const topOff = (topFloor * W + x) * 4
+      aData[topOff] = cr
+      aData[topOff + 1] = cg
+      aData[topOff + 2] = cb
+      aData[topOff + 3] = Math.round(topCoverage * 255)
+      eData[topOff + 3] = 0
+      for (let y = topFloor + 1; y < H; y++) {
         const deg = (groundRow - y) / PX_PER_DEG
         const elevFrac = topDeg > 0 ? clamp01(deg / topDeg) : 0
         const [r, g, b] = terrainBaseRgb(topElevM * elevFrac, elevFrac, x, y)

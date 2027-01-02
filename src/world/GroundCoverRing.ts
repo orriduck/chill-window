@@ -26,6 +26,7 @@ import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { aboveTreeLine, countryAtS, getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
+import { davisMetres, lengthM as davisLengthM } from './polar/davisRoute'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { fieldGrass, openFieldShare } from './openFields'
 import {
@@ -834,7 +835,8 @@ export class GroundCoverRing {
       const r4 = hash2D(seed * 9.17 + i * 0.53, [41.7, 73.9, 103.9][salt])
 
       const s = s0 + r1 * RING_STEP_M
-      if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland') continue
+      const dm = davisMetres(s)
+      if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland' || (dm >= 68 && dm <= davisLengthM - 490)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 8.2 : 4.4
       const lateral = isNear
@@ -1030,7 +1032,8 @@ export class GroundCoverRing {
       const r4 = hash2D(seed * 11.23 + i * 0.61, 199.1)
 
       const s = s0 + r1 * FAR_STEP_M
-      if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland') continue
+      const dm = davisMetres(s)
+      if (isTerminusReturnS(s) || countryAtS(s) === 'Greenland' || (dm >= 68 && dm <= davisLengthM - 490)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? evaluateTrack2LateralOffset(s) + NEAR_SHOULDER_EDGE_M : NEAR_SHOULDER_EDGE_M
       const lateral = side * (minLat + Math.pow(r3, 1.35) * 86.0)

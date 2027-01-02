@@ -45,11 +45,12 @@ const bankGround = () => (bankGroundCache ??= [rgb(0x6c6556), rgb(0x61594a), rgb
 const graniteBank = [0x69645f, 0x66605a, 0x57534d, 0x48443f, 0x393731, 0x2c2924].map(c => rgb(c))
 
 type BankGrade = (x: number, z: number) => number | undefined
+type KeepShoreEdge = (x: number, z: number, ox: number, oz: number, y: number, len: number) => boolean
 
 type P = readonly [x: number, y: number, z: number]
 
 /** Takes every water triangle out of a street geometry. `matrix` leads from the geometry to metres around the stop. */
-export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false, bankGrade?: BankGrade, polar = false): KitWater | null {
+export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, quays: boolean, dense: (x: number, z: number) => boolean = () => false, bankGrade?: BankGrade, polar = false, keepEdge?: KeepShoreEdge): KitWater | null {
   const tint = geometry.getAttribute('tint'), pos = geometry.getAttribute('position'), index = geometry.index
   if (!tint || !index) return null
   const wet = (i: number) => Math.round(tint.getW(i) * 255) === SURF_GLASS, dry: number[] = [], tris: number[] = []
@@ -72,7 +73,7 @@ export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matri
   }
   const idx = tris.map(weld), contains = testOf(points, idx), open = joinAreas(points, idx, contains)
   const banks: number[] = []
-  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks, bankGrade, polar) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
+  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks, bankGrade, polar, keepEdge) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
 }
 
 function testOf(points: readonly P[], idx: readonly number[]): KitWater['contains'] {
@@ -208,10 +209,11 @@ function corners(shores: readonly Shore[]): Map<P, [number, number]> {
   return turn
 }
 
-function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[], bankGrade?: BankGrade, polar = false): THREE.BufferGeometry | null {
+function wallsAround(shores: readonly Shore[], dense: (x: number, z: number) => boolean, banks: number[], bankGrade?: BankGrade, polar = false, keepEdge?: KeepShoreEdge): THREE.BufferGeometry | null {
   const acc = newAcc(), turn = corners(shores)
   for (const { a, b, out, len } of shores) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
+    if (keepEdge && !keepEdge(x, z, out[0], out[1], (a[1] + b[1]) / 2, len)) continue
     const grade = bankGrade?.(x, z)
     const highBank = grade !== undefined && grade > (a[1] + b[1]) / 2 + COPING_UP_M
     if (!highBank && (Math.hypot(x, z) < CITY_M || dense(x, z))) wall(acc, a, b, out, len, turn.get(a)!, turn.get(b)!)

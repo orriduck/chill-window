@@ -220,7 +220,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'lake', qikiqtarjuaq: 'lake', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek', kuujjuaq: 'river', kangirsuk: 'sea', 'quaqtaq-portal': 'sea', kimmirut: 'sea' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'lake', qikiqtarjuaq: 'sea', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek', kuujjuaq: 'river', kangirsuk: 'sea', 'quaqtaq-portal': 'sea', kimmirut: 'sea' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -1432,7 +1432,12 @@ export class StationSurroundingsSystem {
           (Math.abs(along + 1568.5) > 170 && Math.abs(along - 2510.5) > 170)) return undefined
       return surface.height - kit.anchor.y
     } : undefined
-    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)), bankGrade, polar)
+    const keepEdge = polar ? (x: number, z: number, ox: number, oz: number, y: number) => {
+      // Never build shoreline berms or banks along clipped open-ocean kit square boundaries.
+      const outY = this.surface.sampleTerrainHeight(kit.anchor.x + x + ox * 16, kit.anchor.z + z + oz * 16)
+      return outY > kit.anchor.y + y + 0.15
+    } : undefined
+    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)), bankGrade, polar, keepEdge)
     if (!own) return
     kit.waters.push(own.contains)
     kit.banks.push(own.banks)
@@ -1446,10 +1451,27 @@ export class StationSurroundingsSystem {
       kit.group.add(mesh)
     }
     const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq'
-    const mesh = waterMesh(own.water, KIT_WATER[kit.id] ?? 'city', `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay')
+    // At Qikiqtarjuaq, FjordWaterPlane renders the continuous Davis Strait ocean at sea level (y = 0)
+    // on both sides of the stop. Filter sea-level ocean triangles out of the clipped kit sheet so only
+    // elevated inland tundra ponds draw from the kit, eliminating any rectangular water seam over the sea.
+    if (kit.id === 'qikiqtarjuaq' && own.water.index) {
+      const pos = own.water.getAttribute('position')
+      const idx = own.water.index
+      const kept: number[] = []
+      const seaCutoffLocalY = 0.45 - kit.anchor.y
+      for (let k = 0; k < idx.count; k += 3) {
+        const a = idx.getX(k), b = idx.getX(k + 1), c = idx.getX(k + 2)
+        if (pos.getY(a) > seaCutoffLocalY || pos.getY(b) > seaCutoffLocalY || pos.getY(c) > seaCutoffLocalY) {
+          kept.push(a, b, c)
+        }
+      }
+      own.water.setIndex(kept)
+    }
+    const mesh = waterMesh(own.water, KIT_WATER[kit.id] ?? (polar ? 'sea' : 'city'), `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay')
     // Baffin coastal/tundra beds slope naturally into the water without vertical quay walls or landMask cutouts.
     if (arcticKit) mesh.userData.noLandCut = true
-    add(mesh)
+    if (!own.water.index || own.water.index.count > 0) add(mesh)
+    else own.water.dispose()
     if (own.slopes && !arcticKit) add(own.slopes)
     if (!own.walls) return
     const walls = new THREE.Mesh(own.walls, this.mats.road)
