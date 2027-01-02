@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "emeril-junction", "name": "Emeril Junction", "tier": "regional",
+  "layout": "through", "routeStationNumber": 177,
+  "travelBearingDeg": 327.8, "platformSideInGame": -1,
+  "terminusEndZM": null, "realTrackCount": 1, "realPlatformCount": 0,
+  "gameYardTrackCount": 2, "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt", "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM":-211,"alongMaxM":40,"leftMinM":-7.08,"leftMaxM":-1.68},
+  "platforms": [{"name":"platform0","role":"player","alongMin":-205,"alongMax":40,"leftMin":-7.08,"leftMax":-1.68}],
+  "excludeBoxes": [{"name":"platform0","alongMin":-211,"alongMax":40,"leftMin":-7.08,"leftMax":-1.65}],
+  "headhouse": {
+    "style": "Proposed small ribbed galvanized waiting cabin, adapted from QuincyMorgan's 2023 Emeril passenger-stop photograph. The photographed cabin is 2.3 km north; no building is mapped at the junction itself. Dimensions and elevated island are game design.",
+    "plinthDepthM": -1.5, "eaveM": 3.9, "roofTopM": 4.08
+  },
+  "signageAndFurniture": {
+    "operator": "Transport ferroviaire Tshiuetin", "signStyle": "via-rail-canada",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Emeril_station,_Labrador.jpg",
+    "trackLabels": ["Voie 1"], "verified": "estimated"
+  }
+}

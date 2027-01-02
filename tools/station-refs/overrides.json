@@ -45,6 +45,11 @@
     "lon": -70.667860,
     "note": "Gare de Saint-Georges Beauce regional station site on the flat west-bank Chaudiere River terrace in Saint-Georges, Quebec (191.5 m elev, 21.7 m above the Chaudiere River, bearing 356.7 deg), immediately north of the Chaudiere River railway bridge."
   },
+  "emeril-junction": {
+    "lat": 53.0498673,
+    "lon": -66.2026769,
+    "note": "Issue 611 junction anchor: real switch 3728572187, beside railway junction node 8095225316. The passenger halt called Emeril is 2.3 km north and is a different site."
+  },
   "oreway": {
     "lat": 52.569557,
     "lon": -65.8803277,

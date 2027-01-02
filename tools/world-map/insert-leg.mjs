@@ -34,7 +34,11 @@ try {
   const pattern = new RegExp('(export const ' + name + '[^=]*= \\[\\n)([\\s\\S]*?)(\\n\\])')
   labels = labels.replace(pattern, (_, head, body, tail) => {
    const entries = body.split('\n')
-   if (entries.length === net.GLOBAL_STATIONS.length - 1) entries.splice(i, 0, name === 'LEG_COUNTRIES' ? "  [['Canada', -66.0, 51.4]]," : '  [],')
+   if (entries.length === net.GLOBAL_STATIONS.length - 1) {
+    const [lat, lon] = ridden[Math.floor(ridden.length / 2)]
+    const country = net.GLOBAL_STATIONS[i].country
+    entries.splice(i, 0, name === 'LEG_COUNTRIES' ? "  [['" + country + "', " + lon + ", " + lat + "]]," : '  [],')
+   }
    if (entries.length !== net.GLOBAL_STATIONS.length) throw new Error('Map label count differs from station count')
    return head + entries.join('\n') + tail
   })

@@ -1,0 +1,143 @@
+{
+  "from": "oreway",
+  "to": "emeril-junction",
+  "epsg": 32620,
+  "heightDatum": "AWS Terrain Tiles z14, estimated rail grades; shared Oreway datum 535.0 m",
+  "railCredit": "Mapped QNS&L Wacouna Subdivision, © OpenStreetMap contributors, ODbL 1.0",
+  "openSide": -1,
+  "leadM": 0,
+  "trace": {
+    "stop": "oreway",
+    "source": "terrarium",
+    "maxGrade": 18,
+    "via": [
+      [
+        53.0498673,
+        -66.2026769
+      ]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OSM main-line node 1869232493 to junction switch 3728572187 along the QNS&L Wacouna main line",
+    "reachM": 61739,
+    "kitCoverM": 0,
+    "kitEndCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 100
+  },
+  "arrive": {
+    "surveyM": 61739,
+    "fitM": [
+      8000,
+      53739
+    ],
+    "easeOutM": 8000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 61539,
+    "stepM": 160,
+    "box": [
+      260000,
+      5810000,
+      315000,
+      5895000
+    ],
+    "lakes": [
+      {
+        "names": ["Nowell Lake"],
+        "levelM": 530,
+        "overStopM": -5,
+        "fromM": 9500,
+        "toM": 20950
+      },
+      {
+        "names": [],
+        "relations": [2377868],
+        "levelM": 530,
+        "overStopM": -5,
+        "fromM": 30500,
+        "toM": 33200
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 1500,
+    "toM": 60239,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [
+      [
+        0,
+        "new_england"
+      ]
+    ],
+    "riversFromM": 1500,
+    "riversToM": 60239,
+    "rivers": {}
+  },
+  "crossings": {
+    "polygonOpenings": [31919, 53967],
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, estimated relative relief",
+    "over": [
+      [
+        1500,
+        60239
+      ]
+    ],
+    "under": [
+      [
+        1500,
+        60239
+      ]
+    ],
+    "relativeLevelRanges": [
+      [
+        1500,
+        60239
+      ]
+    ],
+    "inferredLevelRanges": [
+      [
+        1500,
+        60239
+      ]
+    ],
+    "underM": {
+      "street": 4.8,
+      "lane": 4.2,
+      "path": 3,
+      "water": 3.5
+    },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 60239,
+    "reachM": [
+      [
+        0,
+        700
+      ],
+      [
+        60239,
+        850
+      ]
+    ],
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true
+  },
+  "legM": 61739
+}

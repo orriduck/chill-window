@@ -19,6 +19,10 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
+  'emeril-junction': {
+    inbound: [52.9458, -66.1930], outbound: [53.15, -66.20],
+    straightM: [200, 35], maxTurnDeg: 32, rampM: 48
+  },
   // Both ends of this short freight branch lie inside the 10 km search.
   'baie-comeau': {
     inbound: [49.2131364, -68.222296], outbound: [49.2327957, -68.1353521],

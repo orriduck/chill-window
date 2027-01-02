@@ -539,8 +539,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const river = kitsMod.riverAt(beside, a, l)
     return river ? -kitsMod.STATION_KIT_GROUND_BELOW_RAIL_M + river.level : undefined
   }
-  // The sea lies at one height, below its walls.
-  if (bostonDeparture) placer.waterLevel = (w) => {
+  // The sea and Emeril's mapped plateau ponds stay level across coarse DEM banks.
+  // The pond levels are DEM estimates, not surveyed water levels.
+  if (bostonDeparture || id === 'emeril-junction') placer.waterLevel = (w) => {
     let low = Infinity
     for (let a = w.a0; a <= w.a1; a += SEA_PROBE_M) for (let l = w.l0; l <= w.l1; l += SEA_PROBE_M) {
       if (geomMod.ringContains(w.rings[0], a, l)) low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)

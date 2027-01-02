@@ -946,6 +946,12 @@ export function writeKit(id, osmDir, outDir) {
   if (decks.length) kit.railDecks = decks
   Object.assign(kit, deckFields(id, osmDir))
   if (osm.railsLineM) kit.railM = osm.railsLineM
+  if (id === 'emeril-junction') {
+    // Northern Land's Wabush branch shares switch 3728572187 with the player line.
+    const branch = osm.rails.filter(isKitRail).findIndex(r => r.id === 'way/369021447')
+    if (branch < 0 || kit.rails[branch].slice(-2).some(n => n !== 0)) throw Error('Check the Emeril switch against the source trace')
+    kit.railJoins = [[branch, 1]]
+  }
   if (id === 'quebec-city') {
     const source = JSON.parse(readFileSync(join(osmDir, '..', 'rail-network', id + '.json'), 'utf8'))
     // The two sets of service drives (OSM 1588848434–38 and 1588848440)

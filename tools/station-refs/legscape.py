@@ -90,7 +90,10 @@ def cover_grids(path, box, to_map, lakes):
         f = json.loads(line.lstrip("\x1e"))
         t, g = f["properties"], f["geometry"]
         # The Saguenay river polygon carries its local name in description.
-        kind = (lakes.get(t.get("name") or t.get("description")) if t.get("natural") == "water" else
+        key = t.get("name") or t.get("description")
+        if t.get("@type") == "relation" and t["@id"] in lakes:
+            key = t["@id"]
+        kind = (lakes.get(key) if t.get("natural") == "water" else
                 "forest" if t.get("natural") in ("wood", "scrub") or t.get("landuse") == "forest" else
                 "built" if t.get("landuse") else None)
         if not kind:
@@ -120,7 +123,7 @@ def main(name, profile, cover):
     first, last = cfg["fromM"], cfg["toM"]
     step = cfg.get("stepM", STEP_M)
     E0, N0, E1, N1 = cfg["box"]
-    lakes = {n: float(v["levelM"]) for v in cfg.get("lakes", []) for n in v["names"]}
+    lakes = {n: float(v["levelM"]) for v in cfg.get("lakes", []) for n in v["names"] + v.get("relations", [])}
     tides = [v for v in cfg.get("lakes", []) if "crossingM" in v]
     plain = cfg.get("plain", {"fromM": math.inf, "floorM": 0})
     to_wgs, to_map = map_coordinates(line_set["epsg"])

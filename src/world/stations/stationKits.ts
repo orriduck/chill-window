@@ -78,6 +78,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'baie-comeau',
   'sept-iles',
   'oreway',
+  'emeril-junction',
   'denver-union'
 ]
 

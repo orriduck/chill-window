@@ -368,6 +368,23 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./omaha-osceola/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'oreway-emeril-junction',
+    from: 'oreway',
+    to: 'emeril-junction',
+    openSide: -1,
+    leadM: 0,
+    legM: 61739,
+    loadProfile: () => import('./oreway-emeril-junction/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./oreway-emeril-junction/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 61739, fitM: [8000,53739], easeOutM: 8000 },
+    scapeToM: 61480,
+    loadScape: () => import('./oreway-emeril-junction/scape').then((m) => ({ ...m.SCAPE, lakes: [[9500,20950,-5],[30500,33200,-5]] })),
+    loadCrossings: () => import('./oreway-emeril-junction/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./oreway-emeril-junction/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./oreway-emeril-junction/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'osceola-galesburg',
     from: 'osceola',
     to: 'galesburg',
