@@ -10,7 +10,7 @@ material.maskShadowNode = shown.greaterThan(0.5)
 /** Lets a mesh throw a shadow in a high view only. The caster is a child, so it comes and goes with the mesh. */
 export function castFromAbove(mesh: THREE.Mesh): void {
   const caster = new THREE.Mesh(mesh.geometry, material)
-  caster.name = `${mesh.name}_FromAbove`
+  caster.name = 'CastFromAbove'
   caster.userData = mesh.userData
   caster.layers.set(CSM_FROM_ABOVE_LAYER)
   caster.castShadow = true
