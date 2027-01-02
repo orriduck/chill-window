@@ -70,15 +70,15 @@ export const WATER_LOOKS = {
     flowVis: 0.9,
     capillary: 0
   },
-  /** Open ocean, Long Island Sound, Casco Bay, coastal harbours: tall rolling 3D swells, crisp whitecap crests, animated shoreline surf, deep pelagic teal-navy. */
+  /** Open ocean, Long Island Sound, Casco Bay, Davis Strait & coastal harbours: tall rolling 3D swells, crisp multi-scale wind chop, whitecap crests, animated shoreline surf, deep cold slate-navy. */
   sea: {
-    body: 0x0b2d3e,
-    murk: 0.56,
-    ripple: 0.145,
+    body: 0x072436,
+    murk: 0.62,
+    ripple: 0.165,
     swell: 1.0,
     surf: 1.0,
     riffle: 0,
-    reflectivity: 0.94,
+    reflectivity: 1.06,
     chop: 1.0,
     flowVis: 0,
     capillary: 0
@@ -370,7 +370,10 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const quayDrop = u.uQuay.mul(inNear).mul(QUAY_DROP_M).toVar()
 
     // Ocean swells only on open sea meshes (not irregular station-kit quay/laid polygons) and safely tapered to 0 at shorelines.
-    const seaWeight = smoothstep(0.35, 0.9, u.uSwell).mul(float(1).sub(u.uQuay.max(u.uLaid))).mul(float(1).sub(e.uFrozen)).toVar()
+    // Polar open sea stays dynamic and wind-swelled at -30°C (only inland lakes/rivers freeze into flat solid ice sheets).
+    const isSeaV = smoothstep(0.35, 0.9, u.uSwell).toVar()
+    const lakeFreezeV = e.uFrozen.mul(float(1).sub(isSeaV)).toVar()
+    const seaWeight = isSeaV.mul(float(1).sub(u.uQuay.max(u.uLaid))).mul(float(1).sub(lakeFreezeV)).toVar()
     const vDist = cameraPosition.sub(vWorld).length().toVar()
     const distFade = smoothstep(760, 140, vDist).toVar()
     const vBed = shoreNear(vXZ).bed.toVar()
@@ -421,11 +424,23 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const capS2 = texture(waveTexture(), capUv2.div(12.5)).rg.sub(0.5).mul(2).toVar()
     const capSlope = capS1.add(capS2).mul(0.036).mul(u.uCapillary).mul(lakeCalm).mul(smoothstep(280, 22, dist)).toVar()
 
-    // Biome 2 (Sea): Rolling 2nd-order Stokes swells — natural macro waves with sunlit faces & deep troughs.
+    // Separate solid-frozen inland water (lakes/rivers) from dynamic sub-zero polar sea (Davis Strait / North Atlantic).
+    const isSea = smoothstep(0.35, 0.9, u.uSwell).toVar()
+    const lakeFreeze = e.uFrozen.mul(float(1).sub(isSea)).toVar()
+    const polarSea = e.uFrozen.mul(isSea).toVar()
+
+    // Biome 2 (Sea): Rolling 2nd-order Stokes swells + crisp multi-scale wind-rippled wavelets (never soft plastic blobs!).
     const windScale = e.uWind.mul(0.55).add(0.75).toVar()
     const seaSwell = oceanSwellField(p, e.uClock, windScale)
-    const seaNormalGain = u.uSwell.mul(swellShoreMask).mul(float(1).sub(e.uFrozen)).toVar()
-    const swellSlope = seaSwell.slope.mul(seaNormalGain).mul(1.45).toVar()
+    const seaNormalGain = u.uSwell.mul(swellShoreMask).mul(float(1).sub(lakeFreeze)).toVar()
+    const swellSlope = seaSwell.slope.mul(seaNormalGain).mul(1.48).toVar()
+    // High-frequency crisp wind-chop micro-normals for close/mid-range open sea (reuses waveTexture, zero extra textures).
+    const seaChopUv1 = vec2(p.x.mul(0.34).add(p.y.mul(0.21)).sub(e.uClock.mul(0.24)), p.y.mul(0.34).sub(p.x.mul(0.21)).add(e.uClock.mul(0.11))).toVar()
+    const seaChopUv2 = vec2(p.x.mul(-0.52).add(p.y.mul(0.39)).add(e.uClock.mul(0.19)), p.y.mul(-0.52).sub(p.x.mul(0.39)).sub(e.uClock.mul(0.27))).toVar()
+    const seaChopS1 = texture(waveTexture(), seaChopUv1.div(5.6)).rg.sub(0.5).mul(2).toVar()
+    const seaChopS2 = texture(waveTexture(), seaChopUv2.div(3.4)).rg.sub(0.5).mul(2).toVar()
+    const seaChopFade = smoothstep(320, 16, dist).mul(isSea).mul(float(1).sub(lakeFreeze)).mul(e.uWind.mul(0.55).add(0.55)).toVar()
+    const seaChopSlope = seaChopS1.mul(0.082).add(seaChopS2.mul(0.058)).mul(seaChopFade).toVar()
 
     // Biome 3 (River): Anisotropic elongated current threads advected downstream along flowDir.
     // Reuses waveTexture() stretched ~4.8x along the flow so rivers show continuous sleek current filaments, not polka dots.
@@ -436,17 +451,27 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const flowS1 = texture(waveTexture(), flowTexUv1).toVar()
     const flowS2 = texture(waveTexture(), flowTexUv2).toVar()
     const riverThread = flowS1.b.sub(0.5).mul(1.3).add(flowS2.b.sub(0.5).mul(0.9)).toVar()
-    const riverFlowGain = u.uFlowVis.mul(smoothstep(0.15, 0.7, speed)).mul(float(1).sub(e.uFrozen)).toVar()
+    const riverFlowGain = u.uFlowVis.mul(smoothstep(0.15, 0.7, speed)).mul(float(1).sub(lakeFreeze)).toVar()
     const rAcrossSlope = flowS1.g.sub(0.5).mul(2).add(flowS2.g.sub(0.5).mul(1.45)).mul(0.088).toVar()
     const rAlongSlope = flowS1.r.sub(0.5).mul(2).mul(0.028).toVar()
     const riverSlope = flowPerp.mul(rAcrossSlope).add(flowDir.mul(rAlongSlope)).mul(riverFlowGain).toVar()
 
-    // Combine slopes & micro-roughness (keeping lakes sleek/mirror-clean, seas sculpted, rivers flow-aligned)
-    const rms = u.uRipple.mul(e.uWind.mul(1.45).add(0.45)).mul(gust).add(speed.mul(0.012)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
+    // Polar open-sea brash-ice & shorefast ice ribbons (crisp wind-aligned fractured slush/pancake edges, zero blurry cloud-blobs).
+    const brashUv = vec2(p.x.mul(0.0085).add(p.y.mul(0.0038)), p.y.mul(0.024).sub(p.x.mul(0.011))).toVar()
+    const brashBand = tslFbm3(brashUv).toVar()
+    const brashGrain = tslRidgedFbm2(p.mul(0.075).add(vec2(brashBand.mul(1.8), brashBand.mul(-1.3)))).toVar()
+    const brashFine = tslRidgedFbm2(p.mul(0.24).add(vec2(3.1, -2.7))).toVar()
+    const brashSignal = brashBand.mul(0.54).add(brashGrain.mul(0.32)).add(brashFine.mul(0.14)).toVar()
+    const brashStreaks = smoothstep(0.67, 0.80, brashSignal).mul(smoothstep(1800, 120, dist)).toVar()
+    const shoreIceShelf = float(1).sub(smoothstep(0.52, 0.94, shoreNear(xz, float(3.2)).cover)).mul(isNear).mul(smoothstep(0.36, 0.62, brashGrain.mul(0.65).add(brashFine.mul(0.35)))).toVar()
+    const seaIceMask = brashStreaks.mul(0.72).max(shoreIceShelf.mul(0.92)).mul(polarSea).clamp(0, 0.92).toVar()
+
+    // Combine slopes & micro-roughness (keeping lakes sleek/mirror-clean, seas crisp & wind-sculpted, rivers flow-aligned)
+    const rms = u.uRipple.mul(e.uWind.mul(1.45).add(0.45)).mul(gust).add(speed.mul(0.012)).mul(float(1).sub(lakeFreeze.mul(0.94))).mul(float(1).sub(seaIceMask.mul(0.78))).toVar()
     // The longer wave survives minification beyond the capillary ripples on a lake.
     const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell.mul(0.5).max(u.uCapillary.mul(0.42))]
     const baseSlope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).mul(mix(float(1), float(0.62), riverFlowGain)).toVar()
-    const slope = baseSlope.add(swellSlope).add(capSlope).add(riverSlope).toVar()
+    const slope = baseSlope.add(swellSlope.add(seaChopSlope).mul(float(1).sub(seaIceMask.mul(0.84)))).add(capSlope).add(riverSlope).toVar()
     const lostBase = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
     // Lakes have much lower unresolved sub-pixel roughness so sky & bank reflections stay crisp and glassy.
     const lost = lostBase.mul(mix(float(1), float(0.38), u.uCapillary)).toVar()
@@ -482,10 +507,12 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const swellBreak = a.height.mul(0.45).add(b.height.mul(0.35)).toVar()
     const crestLift = smoothstep(0.55, 1.55, seaSwell.crest.add(swellBreak)).mul(seaNormalGain).toVar()
     const troughDark = mix(float(1), mix(float(0.82), float(1.09), smoothstep(-0.95, 0.95, seaSwell.crest.add(swellBreak.mul(0.4)))), seaNormalGain.mul(0.85)).toVar()
-    const sss = vec3(0.014, 0.068, 0.078).mul(crestLift).mul(smoothstep(0.05, 0.78, forward)).mul(sunUp).mul(0.24).toVar()
+    const sssCol = mix(vec3(0.014, 0.068, 0.078), vec3(0.016, 0.086, 0.115), polarSea).toVar()
+    const sss = sssCol.mul(crestLift).mul(smoothstep(0.05, 0.78, forward)).mul(sunUp).mul(0.28).toVar()
     // River longitudinal current ribbons (subtle mineral emerald/olive sheen variation along flowDir)
     const riverRibbon = mix(float(0.84), float(1.22), smoothstep(-0.55, 0.65, riverThread)).toVar()
-    const body = u.uBody.mul(light).mul(troughDark).mul(mix(float(1), riverRibbon, riverFlowGain.mul(0.82))).add(sss).toVar()
+    const polarDepthTint = mix(vec3(1, 1, 1), vec3(0.76, 0.88, 1.08), polarSea).toVar()
+    const body = u.uBody.mul(polarDepthTint).mul(light).mul(troughDark).mul(mix(float(1), riverRibbon, riverFlowGain.mul(0.82))).add(sss).toVar()
 
     // Reflections: banks from the shore map, then sky, clouds, horizon glow, and sun disc.
     const r0 = reflect(view.negate(), n).toVar(), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.01), r0.z).normalize().toVar()
@@ -514,23 +541,31 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     sky.assign(sky.add(e.uSunColor.mul(sunHalo.add(sunDisc)).mul(sunUp)))
     const wisp = smoothstep(0.44, 0.78, tslFbm3(vec2(r.x.mul(0.32), r.z.mul(0.62)).div(r.y.add(0.34)).add(vec2(e.uClock.mul(0.008), 0)))).mul(smoothstep(0.03, 0.36, r.y)).mul(day).toVar()
     sky.assign(mix(sky, mix(e.uSkyHorizon, e.uSunColor, 0.48), wisp.mul(mix(float(0.16), float(0.38), u.uCapillary))))
-    const arc = exp(r.y.sub(sin(r.x.mul(3.6).add(r.z.mul(2.4)).add(e.uClock.mul(0.28))).mul(0.08).add(0.16)).abs().mul(-7.5)).toVar()
-    const curtain = arc.mul(sin(r.x.mul(16).add(r.z.mul(12)).add(e.uClock.mul(0.45))).mul(0.3).add(0.7)).toVar()
-    sky.assign(sky.add(mix(color('#2ef5a8'), color('#9c5cf6'), smoothstep(0.12, 0.38, r.y)).mul(curtain).mul(e.uAurora)))
+    // Realistic broken aurora ribbon reflection matching elevated sky curtains (sparkling wave-facet shimmer, never flat neon flood!)
+    const aurWaveR = sin(r.x.mul(3.1).add(r.z.mul(2.3)).add(e.uClock.mul(0.18))).mul(0.06).toVar()
+    const aurDy = r.y.sub(float(0.21).add(aurWaveR)).toVar()
+    const aurArc = smoothstep(float(-0.025), float(0.035), aurDy).mul(exp(aurDy.max(0).mul(-9.5))).toVar()
+    const aurBreak = smoothstep(float(-0.15), float(0.75), sin(r.x.mul(2.1).add(r.z.mul(1.7)).add(0.4))).toVar()
+    const aurRay = sin(r.x.mul(19).add(r.z.mul(15)).add(e.uClock.mul(0.35))).mul(0.35).add(0.65).toVar()
+    const aurCol = mix(color('#2cd4a2'), color('#6e62e8'), smoothstep(0.0, 0.17, aurDy)).toVar()
+    sky.assign(sky.add(aurCol.mul(aurArc).mul(aurBreak).mul(aurRay).mul(e.uAurora).mul(0.32)))
     // The first reflection probe is 7 m away and can miss a low bank entirely. The same
     // 24 m footprint used by surf estimates how much sky is screened near the waterline.
     const cover = shoreNear(xz, float(4)).cover.toVar()
     const shelter = float(1).sub(smoothstep(0.35, 0.98, cover)).mul(isNear).mul(float(1).sub(u.uQuay.max(u.uChop))).toVar()
     const mirror = mix(sky, bank as Node, hidden.mul(0.94).max(shelter.mul(0.72))).toVar()
 
-    // Sun and moon specular glints: sharper sun path on mirror lakes, wider faceted sparkle on ocean swells.
-    const minRough = mix(float(0.0012), float(0.0005), u.uCapillary).toVar()
-    const rough = lost.mul(2).add(mix(minRough, float(0.006), e.uOvercast)).min(0.2).toVar()
+    // Sun, moon, and Arctic twilight/aurora facet specular glints across crisp wave normals
+    const minRough = mix(float(0.0010), float(0.0005), u.uCapillary).toVar()
+    const rough = lost.mul(1.65).add(mix(minRough, float(0.0055), e.uOvercast)).min(0.18).toVar()
     const half = e.uSunDir.add(view).normalize().toVar()
-    const specGain = mix(float(0.022), float(0.032), u.uCapillary.max(u.uChop.mul(0.55))).toVar()
-    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(specGain).mul(float(1).sub(hidden.mul(0.8))).min(2.0).toVar()
+    const specGain = mix(float(0.024), float(0.036), u.uCapillary.max(u.uChop.mul(0.65))).toVar()
+    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(specGain).mul(float(1).sub(hidden.mul(0.8))).min(2.2).toVar()
     const moonHalf = vec3(-0.402, 0.746, -0.517).add(view).normalize().toVar()
-    const moonSpec = color('#a8ccf5').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.004))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.75))).mul(0.006).min(1).toVar()
+    const moonSpec = color('#b6d6fa').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.0025))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.7))).mul(0.011).min(1.1).toVar()
+    // Subtle directional twilight/aurora shimmer path on cold wave crests
+    const aurHalf = vec3(e.uSunDir.x.negate(), float(0.34), e.uSunDir.z.negate()).normalize().add(view).normalize().toVar()
+    const aurSpec = mix(color('#9ec8ee'), color('#4be6b8'), e.uAurora.clamp(0, 1)).mul(ggx(n.dot(aurHalf).clamp(0, 1), rough.add(0.006))).mul(float(1).sub(day)).mul(isSea).mul(0.008).min(0.65).toVar()
 
     // Foam: (1) ocean shoreline surf + wind-streaked ridge whitecaps, (2) lake gentle shoreline lap, (3) river bank/pier current-edge foam.
     const lace = smoothstep(0.22, 1.45, b.height.add(a.height.mul(0.7)).add(grain.mul(2.1))).toVar()
@@ -562,21 +597,25 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const riverFoam = bankFoam.add(pierWake).add(shallowRapid).mul(u.uRiffle).mul(riverFlowGain).toVar()
 
     const shoreFoam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.6)).mul(isNear).toVar()
-    const foam = shoreFoam.add(whitecap).add(riverFoam).mul(float(1).sub(e.uFrozen)).mul(smoothstep(540, 90, dist)).clamp(0, 0.84).toVar()
+    const foam = shoreFoam.add(whitecap).add(riverFoam).mul(float(1).sub(lakeFreeze)).mul(float(1).sub(seaIceMask.mul(0.75))).mul(smoothstep(540, 90, dist)).clamp(0, 0.84).toVar()
 
     // Quay-wall ambient occlusion darkening right against vertical canal/harbour walls so city water feels grounded
     const quayEdgeAo = mix(float(1), float(0.62).add(inward.mul(0.38)), u.uQuay.mul(isNear)).toVar()
     body.assign(body.mul(shade).mul(quayEdgeAo))
     const ice = iceColour(p).toVar()
     const veil = float(1).sub(through).toVar(), pass = float(1).sub(fresnel).toVar()
-    const water = mirror.mul(fresnel).mul(mix(float(1), quayEdgeAo.mul(0.35).add(0.65), u.uQuay)).add(body.mul(pass).mul(veil)).add(sunSpec.mul(1.1).add(moonSpec).mul(shade)).toVar()
+    const water = mirror.mul(fresnel).mul(mix(float(1), quayEdgeAo.mul(0.35).add(0.65), u.uQuay)).add(body.mul(pass).mul(veil)).add(sunSpec.mul(1.1).add(moonSpec).add(aurSpec).mul(shade)).toVar()
     // Where the land stood over the water it is cut away, and nothing lies below.
     const opaque = float(1).sub(pass.mul(through)).max(u.uQuay).max(mix(u.uLaid, bedHere.laid.greaterThan(0.45).and(measured.lessThan(0.05)).select(float(1), float(0)), isNear)).toVar()
     const white = light.mul(0.96).mul(shade).toVar()
-    const colour = mix(water.div(opaque.max(0.02)), white, foam).toVar()
+    const openSeaCol = mix(water.div(opaque.max(0.02)), white, foam).toVar()
+    // Crisp matte polar brash-ice / slush ribbons & shorefast ice edges with subtle glacial cyan rim
+    const brashLight = light.add(mix(vec3(0.06, 0.09, 0.14), vec3(0.10, 0.18, 0.20), e.uAurora.clamp(0, 1)).mul(float(1).sub(day))).toVar()
+    const brashSnow = mix(color('#6b9bb5'), color('#d6e5f2'), smoothstep(0.42, 0.82, brashFine.mul(0.55).add(brashGrain.mul(0.45)))).mul(brashLight).mul(shade).toVar()
+    const colour = mix(openSeaCol, brashSnow, seaIceMask).toVar()
     const frozen = mix(ice, mirror, fresnel.mul(0.55)).add(sunSpec.mul(0.35)).toVar()
-    const finalRgb: Node = mix(colour, frozen, e.uFrozen)
-    const finalAlpha: Node = mix(opaque.max(foam), float(1), e.uFrozen).mul(edge.max(tidalSheet)).mul(u.uReveal).clamp(0, 1)
+    const finalRgb: Node = mix(colour, frozen, lakeFreeze)
+    const finalAlpha: Node = mix(opaque.max(foam).max(seaIceMask), float(1), lakeFreeze).mul(edge.max(tidalSheet)).mul(u.uReveal).clamp(0, 1)
     return vec4(finalRgb, finalAlpha)
   })
   const waterOut = waterShade()

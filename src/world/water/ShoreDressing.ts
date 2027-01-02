@@ -6,6 +6,8 @@ import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { tslTriplanarFbm } from '../../core/tslNoise'
 import { worldXZ } from '../../core/worldAnchor'
 import { legLineAt, legWaterY } from '../legScape'
+import { aboveTreeLine, getLegAtDistance } from '../GlobalRailNetwork'
+import { davisTundra } from '../polar/davisRoute'
 import { crossingAt, crossingsOf, crossingSkew } from '../crossings'
 import { riverSpot } from '../rivers'
 import type { SplineSample } from '../WorldSpline'
@@ -283,8 +285,11 @@ export class ShoreDressing {
             this.scatter(out, s, at * side, kind, memo)
             if (kind === 'brook' || kind === 'lake' || kind === 'sea' || kind === 'river') {
               const p = this.line.sampleCorridor(s), land = before > 0 ? -side : side
-              const coastal = kind === 'sea' || kind === 'river'
-              grow(plants, p.worldPos.x + p.flatRight.x * at * side, waterY, p.worldPos.z + p.flatRight.z * at * side, p.flatRight.x * land, p.flatRight.z * land, (dl) => this.land.sampleRing0TriangleHeight(s, at * side + dl * land, memo).y, coastal)
+              const arctic = aboveTreeLine(getLegAtDistance(s)) || davisTundra(s) > 0.35
+              if (!arctic && p.viaductFactor <= 0.22) {
+                const coastal = kind === 'sea' || kind === 'river'
+                grow(plants, p.worldPos.x + p.flatRight.x * at * side, waterY, p.worldPos.z + p.flatRight.z * at * side, p.flatRight.x * land, p.flatRight.z * land, (dl) => this.land.sampleRing0TriangleHeight(s, at * side + dl * land, memo).y, coastal)
+              }
             }
           }
           before = over
@@ -355,9 +360,12 @@ export class ShoreDressing {
       }
     }
     for (const { plants } of this.pieces.values()) put(plants)
-    const beds: number[] = []
-    for (const [x, y, z, ox, oz] of stationKitBanks()) if (Math.hypot(x - at.x, z - at.z) < near) grow(beds, x, y, z, ox, oz, (d) => y + Math.max(-0.4, Math.min(1.1, d * 0.28)), false)
-    put(beds)
+    const arcticHere = aboveTreeLine(getLegAtDistance(this.trainS)) || davisTundra(this.trainS) > 0.35
+    if (!arcticHere) {
+      const beds: number[] = []
+      for (const [x, y, z, ox, oz] of stationKitBanks()) if (Math.hypot(x - at.x, z - at.z) < near) grow(beds, x, y, z, ox, oz, (d) => y + Math.max(-0.4, Math.min(1.1, d * 0.28)), false)
+      put(beds)
+    }
     this.plants.forEach((mesh, i) => {
       mesh.count = counts[i]
       mesh.visible = counts[i] > 0

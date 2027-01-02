@@ -617,14 +617,47 @@ def viaduct():
     for s in (-1, 1):
         x = s * 5.4
         slab(x, 0, 16.38, 0.48, 160, 0.76, zinc)
+        # Weathered steel curb coping edges + wind-packed frost crust along top of curb
+        slab(x - s * 0.22, 0, 16.77, 0.06, 160, 0.04, graphite, finish="Alloy")
+        slab(x + s * 0.22, 0, 16.77, 0.06, 160, 0.04, graphite, finish="Alloy")
+        slab(x + s * 0.02, 0, 16.785, 0.34, 159.4, 0.036, "e4eef7", finish="Snow")
         for i in range(40):
-            slab(x, -78 + 4 * i, 17.16, 0.14, 0.12, 1.02, steel)
+            py = -78 + 4 * i
+            # Bolted steel baseplate + 4 hex anchor bolts seated cleanly on the concrete curb
+            slab(x, py, 16.795, 0.30, 0.28, 0.046, steel, finish="Alloy")
+            for bx in (-0.105, 0.105):
+                for by in (-0.095, 0.095):
+                    post(x + bx, py + by, 16.815, 16.858, 0.018, zinc, 6, finish="Alloy")
+            # Flanged I-beam stanchion: central web + inner/outer metallic flanges + base gusset
+            slab(x, py, 17.20, 0.13, 0.055, 0.86, graphite, finish="Alloy")
+            slab(x, py - 0.052, 17.20, 0.155, 0.028, 0.86, steel, finish="Alloy")
+            slab(x, py + 0.052, 17.20, 0.155, 0.028, 0.86, steel, finish="Alloy")
+            slab(x, py, 16.90, 0.22, 0.16, 0.16, steel, finish="Alloy")
+            # Clamp brackets fastening each horizontal wind rail to the stanchion
+            for k in range(4):
+                slab(x, py, 16.84 + 0.23 * k, 0.175, 0.14, 0.108, graphite, finish="Alloy")
+            # Warm amber hooded deck-edge marker luminaires every 8 m (trackside + seaward)
+            if i % 2 == 0:
+                slab(x - s * 0.115, py, 17.56, 0.075, 0.42, 0.068, night, finish="Alloy")
+                slab(x - s * 0.132, py, 17.545, 0.036, 0.34, 0.038, warm, finish="Amber")
+                slab(x + s * 0.115, py, 17.56, 0.065, 0.34, 0.062, night, finish="Alloy")
+                slab(x + s * 0.132, py, 17.545, 0.032, 0.26, 0.034, warm, finish="Amber")
+            # Cool-ice bay locator marker on outer rail every 16 m
+            if i % 4 == 1:
+                slab(x + s * 0.11, py, 17.20, 0.055, 0.085, 0.24, night, finish="Alloy")
+                slab(x + s * 0.128, py, 17.20, 0.025, 0.048, 0.18, ice, finish="LED")
         for i in range(4):
-            slab(x, 0, 16.84 + 0.23 * i, 0.095, 160, 0.09, shell)
+            hz = 16.84 + 0.23 * i
+            slab(x, 0, hz, 0.095, 160, 0.09, "cdd7df", finish="Alloy")
+            # Subtle frost rim resting cleanly on the horizontal upper flange of lower wind bars
+            if i in (0, 2):
+                slab(x + s * 0.01, 0, hz + 0.054, 0.078, 159.4, 0.018, "e6f0f8", finish="Snow")
         slab(x, 0, 17.63, 0.16, 160, 0.1, orange)
+        # Subtle frost trim along the horizontal upper cap of the safety handrail
+        slab(x + s * 0.01, 0, 17.691, 0.105, 159.4, 0.022, "eaf3fa", finish="Snow")
         # The final fence post stands at the bridge joint, above the parapet.
-        post(x, -80, 16.05, 19.03, 0.065, steel, 8)
-        rod((x, -80, 19.03), (x + s * 0.26, -80, 19.42), 0.048, steel, 8)
+        post(x, -80, 16.05, 19.03, 0.065, steel, 8, finish="Alloy")
+        rod((x, -80, 19.03), (x + s * 0.26, -80, 19.42), 0.048, steel, 8, finish="Alloy")
     flush("WindParapets")
     for s in (-1, 1):
         x = s * 4.52
@@ -659,16 +692,42 @@ def viaduct():
             post(s * 4.52, 0, z, top, r, c, 32, r2)
     flush("IceCollars")
     for s in (-1, 1):
-        rod((s * 6.5, 0, 15), (s * 3.4, 0, 52), 1.3, shell, 8, 0.74)
-        rod((s * 3.4, 0, 52), (s * 3.1, 0, 55.5), 0.74, orange, 8, 0.66)
+        rod((s * 6.5, 0, 15), (s * 3.4, 0, 52), 1.3, shell, 12, 0.74)
+        rod((s * 3.4, 0, 52), (s * 3.1, 0, 55.5), 0.74, orange, 12, 0.66)
         post(s * 3.1, 0, 55.5, 55.79, 0.28, warm, finish="Amber")
+        # Welded steel splice flange rings + warm amber pylon architectural marker collars
+        for hz in (20.0, 27.0, 34.0, 42.0, 49.0):
+            t_p = (hz - 15.0) / 37.0
+            px = s * (6.5 - t_p * 3.1)
+            pr = 1.3 - t_p * 0.56
+            post(px, 0, hz - 0.14, hz + 0.14, pr + 0.07, steel, 12, pr + 0.07, finish="Alloy")
+        post(s * 6.18, 0, 18.6, 18.88, 1.24, warm, 12, 1.24, finish="Amber")
         for j in (-1, 1):
             for i in range(10):
                 z = 34 + 1.86 * i
                 y = j * (17 + i * 6.5)
-                rod((s * (6.5 - (z - 15) * 3.1 / 37), 0, z), (s * 6.29, y, 16.19), 0.095, snow, 6)
-                slab(s * 6.29, y, 16.22, 0.59, 1.36, 0.51, steel)
-    rod((-4.9, 0, 34), (4.9, 0, 34), 0.8, shell, 8)
+                top = Vector((s * (6.5 - (z - 15) * 3.1 / 37), 0, z))
+                bot = Vector((s * 6.29, y, 16.19))
+                axis = (top - bot).normalized()
+                # Smooth 10-sided stay cable with frosted-steel HDPE sheath
+                rod(bot + axis * 3.65, top, 0.098, "d4dfe7", 10)
+                # Flared metallic clevis socket, bolted damper collar, hydraulic sleeve, aviation band & boot
+                rod(bot - axis * 0.18, bot + axis * 1.12, 0.20, graphite, 10, 0.165, finish="Alloy")
+                rod(bot + axis * 1.08, bot + axis * 1.22, 0.225, zinc, 10, 0.225, finish="Alloy")
+                rod(bot + axis * 1.22, bot + axis * 3.08, 0.158, "62788a", 10, 0.128, finish="Alloy")
+                rod(bot + axis * 3.08, bot + axis * 3.44, 0.132, orange, 10, 0.126)
+                rod(bot + axis * 3.44, bot + axis * 3.74, 0.118, night, 10, 0.102)
+                # Gusseted flanged steel anchor pedestal seated into BoxGirder edge (zero floating gap)
+                slab(s * 6.29, y, 16.22, 0.62, 1.42, 0.54, steel, finish="Alloy")
+                slab(s * 6.29, y, 16.515, 0.70, 1.50, 0.055, zinc, finish="Alloy")
+                for dy in (-0.56, 0.56):
+                    slab(s * 6.29, y + dy, 16.24, 0.68, 0.075, 0.52, graphite, finish="Alloy")
+                for dx in (-0.25, 0.25):
+                    for dy in (-0.62, 0.62):
+                        post(s * 6.29 + dx, y + dy, 16.54, 16.59, 0.026, zinc, 6, finish="Alloy")
+                slab(s * 6.29, y + j * 0.42, 16.56, 0.46, 0.36, 0.032, "e6f0f8", finish="Snow")
+    rod((-4.9, 0, 34), (4.9, 0, 34), 0.8, shell, 10)
+    slab(0, 0, 34.82, 9.2, 0.42, 0.06, "e6f0f8", finish="Snow")
     flush("FanStays")
 
 
@@ -1126,13 +1185,17 @@ def reset():
     material("Ceramic", 0.24, 0)
     for finish in ("Weave", "Roadbed", "Larch", "Paving", "Formwork"):
         material(finish, 0.7, 0)
+    material("Snow", 0.85, 0)
     material("Amber", 0.22, 0, 5)
     material("LED", 0.22, 0, 4)
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[sys.argv.index("--") + 1])
-    for key, build in modules.items():
+    args = sys.argv[sys.argv.index("--") + 1 :]
+    out = Path(args[0])
+    selected = args[1:] if len(args) > 1 else list(modules.keys())
+    for key in selected:
+        build = modules[key]
         reset()
         build()
         bpy.ops.export_scene.gltf(

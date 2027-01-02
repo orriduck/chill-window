@@ -127,7 +127,7 @@ async function bake(kind) {
 
 function finishFor(mesh, material) {
   // Preserve vertex colour on small hardware, lettering and loose armour stone.
-  if (material === 'Paint' && !/BoxGirder|IceCollars|WindParapets|InspectionHalls|PassportControl|OutboundMesh/.test(mesh)) return null
+  if (material === 'Paint' && !/BoxGirder|IceCollars|WindParapets|FanStays|InspectionHalls|PassportControl|OutboundMesh/.test(mesh)) return null
   if (mesh === 'SeatingAndLights' || mesh === 'BaysAndCrossing') return null
   if (/Drifts|Banks/.test(mesh)) return 'Snow'
   if (/StationPiles|TwinPiles/.test(mesh)) return 'Formwork'

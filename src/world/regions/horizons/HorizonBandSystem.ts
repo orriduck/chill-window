@@ -643,11 +643,16 @@ class CityRing {
     // Terrain pixels clear emissive alpha to 0 in StationPanorama; buildings and sky stay at 1.
     // Keep smoothstep edges strictly ascending (low < high) for WGSL conformance.
     const isTerrain = float(1).sub(smoothstep(float(0.25), float(0.65), this.emissiveNode.a)).max(this.uTerrainOnly)
-    // The measured terrain and its continuation share the same aerial perspective at every height.
-    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground.max(isTerrain))
     const ridgeDistM = this.ridgeDistNode.r.mul(CITY_RING_MAX_RIDGE_DIST_M)
     const distRatio = max(float(0.25), ridgeDistM.div(CITY_RING_RADIUS_M))
     const relElevM = above.max(0).mul(distRatio)
+    // Stratified marine haze: denser cool fog layer hugging sea level, clearing slightly on high snowy fjord ridges
+    // so distant mountain relief and snow highlights remain legible at blue-hour and twilight.
+    const seaMist = float(1).sub(smoothstep(float(-20.0), float(150.0), relElevM))
+    const highRidgeClear = smoothstep(float(140.0), float(720.0), relElevM).mul(0.16)
+    const baseTerrainHaze = atm.fogFactor.max(silhouetteHaze)
+    const stratifiedTerrainHaze = baseTerrainHaze.sub(highRidgeClear.mul(float(1).sub(weather.mul(0.75)))).max(silhouetteHaze.mul(0.78))
+    const haze = mix(silhouetteHaze, mix(stratifiedTerrainHaze, baseTerrainHaze.add(0.08).min(float(WEATHER_HAZE_CAP)), seaMist.mul(0.55)), ground.max(isTerrain))
 
     const ridgeNoise = tslNoise2D(vec2(t.mul(96.0), vTex.mul(10.0)).add(vec2(3.7, 11.3)))
     const strataNoise = tslNoise2D(vec2(t.mul(220.0), vTex.mul(24.0)).add(vec2(19.1, 5.4)))
@@ -664,13 +669,18 @@ class CityRing {
       .clamp(0.0, 1.0)
     const snowMask = smoothstep(float(0.28), float(0.60), effectiveSnow).mul(isTerrain)
 
-    const rockShade = mix(float(0.86), float(1.10), strataNoise.mul(0.6).add(detailNoise.mul(0.4)))
+    // Subtle ridge/gully relief contrast so glaciated flanks read with depth even under blue-hour / twilight sky.
+    const spurField = ridgeNoise.mul(0.55).add(strataNoise.mul(0.30)).add(detailNoise.mul(0.15))
+    const twilightRidgeLift = smoothstep(float(90.0), float(460.0), relElevM).mul(smoothstep(float(0.45), float(0.85), spurField)).mul(snowMask).mul(0.22)
+    const rockShade = mix(float(0.78), float(1.16), spurField)
     const baseAlbedo = mix(surface.rgb, surface.rgb.mul(rockShade), isTerrain)
-    const snowAlbedo = mix(vec3(0.66, 0.74, 0.84), vec3(0.92, 0.95, 0.99), ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2))
+    const snowAlbedo = mix(vec3(0.58, 0.69, 0.84), vec3(0.92, 0.96, 1.0), ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2))
+      .add(vec3(0.10, 0.14, 0.22).mul(twilightRidgeLift))
     const finalAlbedo = mix(baseAlbedo, snowAlbedo, snowMask)
 
     const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN).mul(float(1).sub(this.uTerrainOnly))
-    mat.colorNode = mix(finalAlbedo.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
+    const stratifiedFogCol = mix(atm.fogColor, atm.fogColor.mul(vec3(0.86, 0.93, 1.06)), seaMist.mul(isTerrain).mul(0.45))
+    mat.colorNode = mix(finalAlbedo.mul(atm.light), stratifiedFogCol, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
     const skirtFade = smoothstep(float(-CITY_RING_SKIRT_DEPTH_M), float(-CITY_RING_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
     const topFade = smoothstep(float(0), this.uTopFadeV, vTex)
     // Gentle periodic treeline / coastal bluff silhouette breakup on low-elevation terrain crests (never clips buildings)

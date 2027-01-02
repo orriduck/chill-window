@@ -109,7 +109,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/world/polar-lining-b.glb": "d4c29ae5",
   "/models/world/polar-lining.glb": "e6cde734",
   "/models/world/polar-perimeter.glb": "8530ce9b",
-  "/models/world/polar-viaduct.glb": "f021aa35",
+  "/models/world/polar-viaduct.glb": "575d7632",
   "/models/world/tunnel-portal.glb": "dc6812e8",
   "/textures/foliage/bark_birch_albedo.ktx2": "080e272c",
   "/textures/foliage/bark_birch_normal.ktx2": "272666b9",
