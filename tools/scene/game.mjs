@@ -14,6 +14,8 @@ const RIDE_REACH_M = 400
 const SEAT_UP_M = 2.5
 
 export const VIEWS = {
+  seat: { seat: true, seatIndex: 0, yawDeg: 0, pitchDeg: 0, train: true },
+  'seat-right': { seat: true, seatIndex: 1, yawDeg: 0, pitchDeg: 0, train: true },
   left: { position: [0, 1.7, SEAT_UP_M], lookAt: [1, 40, 1.6], fov: 62 },
   right: { position: [0, -1.7, SEAT_UP_M], lookAt: [1, -40, 1.6], fov: 62 },
   front: { position: [0, 0, 2.7], lookAt: [60, 0, 1.6], fov: 62 },
@@ -75,6 +77,15 @@ export async function openGame({ url, port, width = 960, height = 540, dpr = 1, 
     if (page.viewportSize().width !== w || page.viewportSize().height !== h) { await page.setViewportSize({ width: w, height: h }); await waitFrames(page, 20) }
     await page.evaluate(({ base, way, own, pose }) => {
       const e = window.__CHILL_WINDOW_ENGINE__, cam = window.__chillDebug.camera
+      if (pose.seat) {
+        e.setDebugIsolation({ train: true, forest: !pose.bare, groundCover: !pose.bare })
+        cam.window()
+        e.setCarriage('lounge', true)
+        e.setCameraMode('window', true)
+        if (typeof pose.seatIndex === 'number') e.setSeatIndex(pose.seatIndex, true)
+        if (pose.yawDeg || pose.pitchDeg) e.setWindowLookForTest(pose.yawDeg ?? 0, pose.pitchDeg ?? 0)
+        return
+      }
       e.setDebugIsolation({ train: Boolean(pose.train), forest: !pose.bare, groundCover: !pose.bare })
       const read = (along, left) => cam.set({ position: { along, left, up: 0 }, lookAt: { along, left, up: -1 }, fov: 50 }).position
       const o = read(base, 0), dir = (p) => { const x = p[0] - o[0], z = p[2] - o[2], n = Math.hypot(x, z); return [x / n, z / n] }

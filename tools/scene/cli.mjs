@@ -38,6 +38,8 @@ const HELP = `npm run scene -- <command> <leg> --at KM[,LEFT] [options]
 --from KM --to KM --step M   the stretch of a scan (250 m) or of layers (squares of --half 300, side by side)
 --views LIST     ${Object.keys(VIEWS).join(', ')} (left,right,chase,ground,high)
 --hours LIST     local solar time (13)
+--date YYYY-MM-DD  calendar date for season and temperature (2026-07-01)
+--size WxH       viewport width and height for pictures (960x540)
 --weather NAME   clear
 --again          layers: judge what the last run drew, without the game
 --jobs N         browsers at the same time (2, for layers 3)
@@ -66,7 +68,8 @@ if (!relative(ROOT, dir).startsWith('..') && !/^\.(verify|cache)(\/|$)/.test(rel
 mkdirSync(dir, { recursive: true })
 const shown = (path) => { const r = relative(process.cwd(), path); return r.startsWith('..') ? path : r }, save = (file, value) => { writeFileSync(join(dir, file), typeof value === 'string' ? value : JSON.stringify(value, null, 1)); return file }
 let place = null, game = null, known = {}
-const at = async () => (place ??= await openPlace(scene, km, left, half)), play = async () => (game ??= await openGame({ url: option('url') }))
+const [viewW, viewH] = option('size') ? String(option('size')).split('x').map(Number) : [960, 540]
+const at = async () => (place ??= await openPlace(scene, km, left, half)), play = async () => (game ??= await openGame({ url: option('url'), width: viewW, height: viewH }))
 try {
   await COMMANDS[command]()
   if (command !== 'where' && place) { sources.push({ kind: 'map', name: 'OpenStreetMap', licence: 'ODbL 1.0', credit: '© OpenStreetMap contributors', mayPublish: true, dated: place.osm.dated }); save('sources.json', sources) }
@@ -234,11 +237,11 @@ async function scan() {
   const views = String(option('views', 'left,right,chase,ground,high')).split(','), hours = numbers('hours', '13'), step = number('step', 250) / 1_000, last = number('to', km), places = []
   for (const v of views) if (!VIEWS[v]) throw new Error(`No view ${v}. Known: ${Object.keys(VIEWS).join(', ')}`)
   for (let d = km; d <= last + 1e-9; d += step) for (const hour of hours) places.push({ km: Number(d.toFixed(3)), hour })
-  const jobs = Math.min(number('jobs', 2), places.length), first = await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => openGame({ url: first.url }))))], share = Math.ceil(places.length / games.length), cells = []
+  const jobs = Math.min(number('jobs', 2), places.length), first = await play(), games = [first, ...(await Promise.all(Array.from({ length: jobs - 1 }, () => openGame({ url: first.url, width: viewW, height: viewH }))))], share = Math.ceil(places.length / games.length), cells = []
   try {
     await Promise.all(games.map(async (g, j) => {
       for (let i = j * share; i < Math.min(places.length, (j + 1) * share); i++) {
-        const p = places[i], spot = await g.stand(spotAt(scene, p.km), { hour: p.hour, weather: option('weather', 'clear') }), time = `${String(Math.floor(p.hour)).padStart(2, '0')}:${String(Math.round((p.hour % 1) * 60)).padStart(2, '0')}`
+        const p = places[i], spot = await g.stand(spotAt(scene, p.km), { hour: p.hour, weather: option('weather', 'clear'), date: option('date', '2026-07-01') }), time = `${String(Math.floor(p.hour)).padStart(2, '0')}:${String(Math.round((p.hour % 1) * 60)).padStart(2, '0')}`
         for (const [v, view] of views.entries()) {
           const input = await g.shoot(spot, VIEWS[view], v ? 5 : 12), text = `${legName(scene.leg)}  km ${p.km.toFixed(3)}  ${view}  ${time}`, file = `scan-${p.km.toFixed(3)}-${time.replace(':', '')}-${view}.jpg`
           await sharp(input).jpeg({ quality: 90 }).toFile(join(dir, file))
@@ -254,7 +257,7 @@ async function scan() {
 }
 
 async function shot() {
-  const g = await play(), spot = await g.stand(spotAt(scene, km, left), { hour: numbers('hours', '13')[0], weather: option('weather', 'clear') }), [eye, look] = ['eye', 'look'].map((k) => { const v = numbers(k, ''); if (v.length !== 3 || !v.every(Number.isFinite)) throw new Error(`--${k} needs AHEAD,LEFT,UP`); return v })
+  const g = await play(), spot = await g.stand(spotAt(scene, km, left), { hour: numbers('hours', '13')[0], weather: option('weather', 'clear'), date: option('date', '2026-07-01') }), [eye, look] = ['eye', 'look'].map((k) => { const v = numbers(k, ''); if (v.length !== 3 || !v.every(Number.isFinite)) throw new Error(`--${k} needs AHEAD,LEFT,UP`); return v })
   const file = `shot-${eye.join('_')}-${look.join('_')}.jpg`
   await sharp(await g.shoot(spot, { position: eye, lookAt: look, fov: number('fov', 55), train: flag('train') }, 15)).jpeg({ quality: 92 }).toFile(join(dir, file))
   console.log(file)
@@ -265,7 +268,7 @@ async function fps() {
   for (const view of views) {
     const g = await openGame({ url: option('url'), width: 1_440, height: 900, dpr: 1.5 })
     try {
-      await g.stand(spotAt(scene, km), { hour: numbers('hours', '13')[0], weather: option('weather', 'clear') })
+      await g.stand(spotAt(scene, km), { hour: numbers('hours', '13')[0], weather: option('weather', 'clear'), date: option('date', '2026-07-01') })
       const r = await g.ride(view, number('seconds', 30)), kmOf = (s) => (scene.leg.fromStop(s) / 1_000).toFixed(2)
       rows.push({ view, km: `${kmOf(r.fromS)}-${kmOf(r.toS)}`, fps: r.fps, 'worst second': r.worstSecondFps, 'p95 ms': r.p95Ms, 'p99 ms': r.p99Ms, 'max ms': r.maxMs, hitches: r.hitches, draws: r.draws, 'M triangles': Number((r.triangles / 1e6).toFixed(1)) })
     } finally { await g.close() }
