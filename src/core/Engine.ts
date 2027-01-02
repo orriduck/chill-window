@@ -1938,9 +1938,7 @@ export class Engine {
   }
 
   private computeExteriorLuminance(tunnelFactor: number): number {
-    const w = this.lastClimate?.dominantWeather ?? 'clear'
-    const weatherAtten = w === 'rain' ? 0.56 : w === 'mist' ? 0.72 : w === 'snow' ? 0.86 : 1.0
-    return this.atmosphere.daylightFactor * weatherAtten * (1.0 - Math.min(1, tunnelFactor) * 0.90)
+    return this.atmosphere.daylightFactor * this.atmosphere.weatherLight * (1.0 - Math.min(1, tunnelFactor) * 0.90)
   }
 
   // Entry and a provisional station share the same clock, save and keyboard boundary.

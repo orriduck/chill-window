@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { computeIblBlendState, IBL_PRESET_IDS } from '../../atmosphere/iblBlend'
+import { computeIblBlendState, easeIbl, IBL_PRESET_IDS, IBL_SHARE_PER_SEC, type IblBlendState } from '../../atmosphere/iblBlend'
 
 function weights(night: number, golden = 0.998, weather: 'mist' | 'rain' | 'clear' | 'snow' = 'mist') {
   const s = computeIblBlendState({ daylightFactor: 0.619, goldenFactor: golden, nightFactor: night, weather })
@@ -32,4 +32,20 @@ test('mist reaches the same overcast radiance before swapping two maps in either
   expect(weights(0, 0.2, 'clear')).toEqual([0.77, 0.22999999999999998, 0, 0])
   expect(weights(0.04, 0.44)).toEqual([0.21999999999999997, 0, 0.78, 0])
   expect(weights(0.04, 0.45)).toEqual([0, 0.21999999999999997, 0.78, 0])
+})
+
+test('the environment light glides when the weather or the hour asks for other maps', () => {
+  const share = (s: IblBlendState) => IBL_PRESET_IDS.map(id => (s.primary === id ? 1 - s.blend : 0) + (s.secondary === id ? s.blend : 0))
+  const at = (weather: 'mist' | 'rain' | 'clear' | 'snow', golden: number, night: number) => computeIblBlendState({ daylightFactor: 1 - night, goldenFactor: golden, nightFactor: night, weather })
+  const ride = [at('clear', 0.1, 0), at('mist', 0.1, 0), at('mist', 0.5, 0), at('rain', 0.5, 0), at('clear', 0.5, 0), at('rain', 0.9, 0.3), at('clear', 0.9, 0.6), at('mist', 0, 0)]
+  const dt = 1 / 60
+  let shown = ride[0]
+  for (const target of ride) {
+    for (let t = 0; t < 30; t += dt) {
+      const next = easeIbl(shown, target, dt)
+      expect(distance(share(shown), share(next))).toBeLessThanOrEqual(2 * IBL_SHARE_PER_SEC * dt + 1e-9)
+      shown = next
+    }
+    share(shown).forEach((v, i) => expect(v).toBeCloseTo(share(target)[i], 6))
+  }
 })

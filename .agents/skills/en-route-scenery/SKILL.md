@@ -81,6 +81,8 @@ npm run verify:route-stability
 - Longer ranges need a larger `normalBias` and a deeper light box (`fitMapsToRanges`).
 - From above, the second and the third map redraw on different frames (`[1, 2, 4]`).
 
+**Light must glide (2027-01-01).** `dominantWeather` flips in one frame, halfway through a change of weather. The environment light read it and jumped from a noon map to an overcast or a golden one. Light and colour read the eased mix in `Atmosphere`, and the environment maps go through `easeIbl`. Use `dominantWeather` for labels and for targets that are eased afterwards.
+
 1. **`@casmo/tree.js` 4,096/variant cliff & crown radius (`ForestFraming.ts` / `TreeJsForestLayer.ts`):** Spruce has `crownRadiusM = 7.72 m` (`heightM = 14.95 m`) at `scale = 1.0`, and tree.js scales LOD distance by `dist / scale` while doubling GPU storage buffers past `4,096` trees/variant. Always check `isTreeClearOfCorridor` with scaled crown radius, keep native biome conifers for tall framing, and use shadow-free far impostors past `175 m` instead of crossing `4,096`/variant.
 2. **Unique placeholder textures on `HorizonBandSystem` (`Band`):** Sharing one `new THREE.Texture()` placeholder between `albedoNode` and `emissiveNode` caused Three.js WebGPU to merge them into one binding. Always allocate distinct `placeholderAlbedo` and `placeholderEmissive` instances per `Band`.
 3. **Never let `ProceduralRing` or `Band` lift into the sky (`HorizonBandSystem.ts`):** Keep `BASE_BELOW_CAMERA_M = 2` and deep skirts (`>= 120–160 m`) with `THREE.FrontSide` inward winding so elevated exterior views never peek underneath or see back-face gaps.

@@ -36,7 +36,7 @@ import { computeBlendedAtmosphereProfile, easeToward, type WeatherWeights } from
 import { disposeObject3D } from '../core/disposeUtils'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
-import { computeIblBlendState, IBL_PRESET_IDS, type IblPresetId, type IblBlendState } from './iblBlend'
+import { computeIblBlendState, easeIbl, IBL_PRESET_IDS, type IblPresetId, type IblBlendState } from './iblBlend'
 export { computeIblBlendState, IBL_PRESET_IDS } from './iblBlend'
 export type { IblPresetId, IblBlendState } from './iblBlend'
 
@@ -193,6 +193,8 @@ export class Atmosphere {
   private disposed = false
   private readonly easedMix: WeatherWeights = { clear: 1, mist: 0, rain: 0, snow: 0 }
   private easedMarsh = 0
+  /** The share of the daylight that the weather lets through. */
+  public weatherLight = 1
 
   // Reusable scratch colors
   private readonly cDayZenith = new THREE.Color('#1353b0')
@@ -763,6 +765,7 @@ export class Atmosphere {
       const target = weatherMix ? weatherMix[k] : weather === k ? 1 : 0
       mix[k] = snap ? target : easeToward(mix[k], target, easeDt)
     }
+    this.weatherLight = mix.clear + 0.86 * mix.snow + 0.72 * mix.mist + 0.56 * mix.rain
     this.easedMarsh = snap ? marshHumidity : easeToward(this.easedMarsh, marshHumidity, easeDt)
 
     const profile = computeBlendedAtmosphereProfile({ timeOfDay, mix, latDeg, marshHumidity: this.easedMarsh, dayOfYear })
@@ -939,7 +942,8 @@ export class Atmosphere {
     this.fog.density = profile.fogDensity
 
     // Blend pre-baked PMREM IBL
-    const nextIbl = computeIblBlendState({ daylightFactor, goldenFactor, nightFactor, weather })
+    const wantedIbl = computeIblBlendState({ daylightFactor, goldenFactor, nightFactor, weather })
+    const nextIbl = snap ? wantedIbl : easeIbl(this.activeIblState, wantedIbl, easeDt)
     this.activeIblState = nextIbl
     this.uEnvBlend.value = nextIbl.blend
     if (this.envPmremA && this.envPmremB) {
