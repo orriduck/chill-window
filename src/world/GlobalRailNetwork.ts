@@ -204,9 +204,14 @@ export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   if (COMPACT_STATIONS[safe - 1].id === 'baie-comeau') return 1
   // The Northern Land branch and freight sidings fan out west of the junction.
   if (COMPACT_STATIONS[safe - 1].id === 'emeril-junction') return -1
+  // Paamiut town and Qipoqqaq Aqq. sit on the SW (right) side heading 145° SSE.
+  if (COMPACT_STATIONS[safe - 1].id === 'paamiut') return -1
   // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
-  // North Atlantic corridor stops change ahead of Nuuk.
-  return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
+  // North Atlantic corridor stops change ahead of Nuuk or between Nuuk and Tasiilaq.
+  const shifted = safe >= TASIILAQ_INDEX ? safe + TASIILAQ_PARITY_SHIFT
+    : safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT
+      : safe
+  return shifted % 2 === 1 ? 1 : -1
 }
 
 const EARTH_MEAN_RADIUS_KM = 6371.0088
@@ -1475,6 +1480,12 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     inKind: 'wilderness-overland'
   },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
+  {
+    id: 'paamiut', name: 'Paamiut', country: 'Greenland',
+    lat: 61.994161, lon: -49.651396, elevM: 32,
+    tz: -2, iana: 'America/Nuuk', profile: 'north-atlantic',
+    region: 'north-atlantic', tier: 'regional', inKind: 'wilderness-overland'
+  },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
   { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
@@ -1497,6 +1508,9 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
 ] as const
 const NUUK_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'nuuk-greenland') + 1
 const NUUK_PARITY_SHIFT = NUUK_INDEX % 2 === 1 ? 0 : 1
+const TASIILAQ_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'tasiilaq') + 1
+// Tasiilaq through Basel SBB keep their original parity (Tasiilaq even -> right -1, Inverness -> -1, Basel -> -1).
+const TASIILAQ_PARITY_SHIFT = TASIILAQ_INDEX % 2 === 0 ? 0 : 1
 
 const NON_ASCII_RE = /[^\x00-\x7F]/
 
@@ -1787,6 +1801,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     // controls also keep saved journeys and terrain seeds past Maine fixed.
     const sceneryM = fromRow.id === 'boston-south' ? 176435
       : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
+      : toRow.id === 'tasiilaq' ? Math.max(12_000, 40_649_905 - sceneryStartS)
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
     const legM = measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M

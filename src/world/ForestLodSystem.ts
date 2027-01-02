@@ -37,7 +37,7 @@ import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { sampleBiomeAt } from './BiomeRegistry'
-import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
+import { getLegAtDistance, getStationPlatformSideAtS, countryAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { legScapeCover, RIVER_BARE_M } from './legScape'
 import { beforeRiver, riverSpot } from './rivers'
 import { fieldRowTrees, openFieldShare } from './openFields'
@@ -1963,8 +1963,10 @@ export class ForestLodSystem {
     const citySpruceIdx = this.speciesIndexById.get('nordic-spruce') ?? cityIdx
     const cityPineIdx = this.speciesIndexById.get('scots-pine') ?? cityIdx
     const treeStation = usesKit && this.kitTreesBySlice.has(sl) ? nearestStationKit(sMid, 700)?.id : undefined
+    const isGreenland = countryAtS(sMid) === 'Greenland' || treeStation === 'paamiut' || treeStation === 'nuuk-greenland'
     const boreal = treeStation === 'oreway' || treeStation === 'emeril-junction' || treeStation === 'menihek'
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
+      if (isGreenland || countryAtS(nearestS) === 'Greenland') return
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)

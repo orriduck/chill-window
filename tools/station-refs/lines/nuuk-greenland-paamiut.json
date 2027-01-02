@@ -1,0 +1,143 @@
+{
+  "from": "nuuk-greenland",
+  "to": "paamiut",
+  "epsg": 32622,
+  "status": "provisional-fictional-corridor",
+  "heightDatum": "Copernicus GLO-90 MSL (Open-Meteo) and AWS Terrarium PGC ArcticDEM 5 m (ellipsoidal offset ~+28.3 m at BGPT)",
+  "railCredit": "Fictional SW Greenland coastal fjord & pack-ice alignment (Issue #611 Option B); shoreline/streets \u00a9 OpenStreetMap contributors, ODbL 1.0 (Geofabrik Greenland 2027-01-02)",
+  "openSide": -1,
+  "corridorGeodesicM": 308097,
+  "runtimeFormulaM": 306681,
+  "waypoints": [
+    [
+      64.18,
+      -51.72
+    ],
+    [
+      64.145,
+      -51.58
+    ],
+    [
+      64.115,
+      -51.28
+    ],
+    [
+      64.135,
+      -50.85
+    ],
+    [
+      64.02,
+      -50.72
+    ],
+    [
+      63.92,
+      -50.92
+    ],
+    [
+      63.76,
+      -50.96
+    ],
+    [
+      63.62,
+      -50.68
+    ],
+    [
+      63.48,
+      -50.56
+    ],
+    [
+      63.26,
+      -50.64
+    ],
+    [
+      63.1,
+      -50.62
+    ],
+    [
+      62.94,
+      -50.28
+    ],
+    [
+      62.74,
+      -50.14
+    ],
+    [
+      62.55,
+      -50.18
+    ],
+    [
+      62.36,
+      -49.94
+    ],
+    [
+      62.18,
+      -49.84
+    ],
+    [
+      62.045,
+      -49.71
+    ],
+    [
+      62.005211,
+      -49.667874
+    ],
+    [
+      61.997108,
+      -49.65579
+    ],
+    [
+      61.994161,
+      -49.651396
+    ]
+  ],
+  "waypointElevationsM": [
+    41.0,
+    51.0,
+    493.0,
+    0.0,
+    1093.0,
+    0.0,
+    705.0,
+    243.0,
+    435.0,
+    421.0,
+    44.0,
+    0.0,
+    63.0,
+    18.0,
+    120.0,
+    0.0,
+    19.0,
+    30.0,
+    25.0,
+    26.0
+  ],
+  "climate": {
+    "zone": "high-Arctic coastal fjord & granite scree",
+    "snowCoverMin": 0.88,
+    "frozenWaterMin": 0.72,
+    "treeDensity": 0,
+    "broadleafTrees": false
+  },
+  "stations": {
+    "nuuk-greenland": {
+      "lat": 64.18,
+      "lon": -51.72,
+      "railElevM": 24.0,
+      "preservedFromMain": true
+    },
+    "paamiut": {
+      "lat": 61.994161,
+      "lon": -49.651396,
+      "trainFrontLat": 61.9934685,
+      "trainFrontLon": -49.6503634,
+      "bearingDeg": 145.0,
+      "railElevM": 32.0,
+      "padElevM": 22.0,
+      "enamelHex": "#50816B",
+      "forecourtSide": -1,
+      "accessStreet": "Qipoqqaq Aqq.",
+      "accessOsmWay": 182082469
+    }
+  }
+}

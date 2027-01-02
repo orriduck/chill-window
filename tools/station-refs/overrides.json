@@ -61,5 +61,11 @@
     "lon": -65.8803277,
     "travelBearingDeg": 320.6,
     "note": "OSM main-line node 1869232493 on QNSL Wacouna way 868466977 beside the Oreway locality."
+  },
+  "paamiut": {
+    "lat": 61.994161,
+    "lon": -49.651396,
+    "travelBearingDeg": 145.0,
+    "note": "Issue 611 SW Greenland elevated station on dry granite terrace east of Paamiut town beside Qipoqqaq Aqq. (OSM way/182082469), 716 m from coast, 2.13 km from Mittarfik Paamiut (BGPT). Pad +22 m MSL, rail datum +32 m MSL."
   }
 }

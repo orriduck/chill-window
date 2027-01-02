@@ -3038,6 +3038,21 @@
    "committedBytes": 121481,
    "bytes": 93321,
    "png": 19779
+  },
+  "paamiut": {
+   "ok": true,
+   "endpoint": "geofabrik:greenland",
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 518,
+   "rings": {
+    "A": 89,
+    "B": 429,
+    "C": 2
+   },
+   "committedBytes": 107635,
+   "bytes": 89031,
+   "png": 9535
   }
  },
  "visual": {
