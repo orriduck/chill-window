@@ -7,8 +7,8 @@ type Frame = Parameters<PointLightNode['update']>[0]
 
 const NO_CUTOFF_M2 = 1e12
 
-/** Square of the distance a lamp lights, in m²; 0 while it is off. */
-export const lampReachM2 = (lamp: Pick<Lamp, 'intensity' | 'distance'>): number =>
+// 0 while the lamp is off.
+const lampReachM2 = (lamp: Pick<Lamp, 'intensity' | 'distance'>): number =>
   lamp.intensity <= 0 ? 0 : lamp.distance > 0 ? lamp.distance ** 2 : NO_CUTOFF_M2
 
 function within(node: PointLightNode | SpotLightNode, reachM2: Node<'float'>, builder: Builder, light: () => void): void {
