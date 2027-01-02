@@ -374,11 +374,14 @@ export class GlobalClimateClock {
     const { utcHours: realUtcHour, dayOfYear } = getRealUtcTimeInfo(nowMs)
     this.lastDayOfYear = dayOfYear
     const season = seasonAt({ latDeg: loc.lat, elevationM: loc.elevationM, normals: loc.corridorClimate }, dayOfYear)
-    // The fictional crossing has persistent snow drifts, even in July.
-    // Keep the terrain and kit snow in step without changing weather or temperature.
+    // The high-Arctic Davis Strait crossing has persistent snow drifts down to sea level,
+    // while Nunavik & Hudson Strait (60°–63°N) keep summer snow on upper granite ridges
+    // so coastal tundra, rock shelves, and summer waterways stay open and grounded.
     const tundra = davisTundra(loc.s)
     if (tundra > 0) {
-      season.snowLineM += tundra * Math.min(0, -55 - season.snowLineM)
+      const highArctic = Math.max(0, Math.min(1, (loc.lat - 63.1) / 0.5))
+      const targetSnowLineM = -12 + (-55 - -12) * (highArctic * highArctic * (3 - 2 * highArctic))
+      season.snowLineM += tundra * Math.min(0, targetSnowLineM - season.snowLineM)
       season.lyingSnow = lyingSnowFraction(loc.elevationM, season.snowLineM)
       season.grassDormant = Math.max(season.grassDormant, tundra)
     }

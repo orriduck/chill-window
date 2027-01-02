@@ -115,7 +115,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { MEASURED_KIT_RELEASE_M, STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitOverpassesFor, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { MEASURED_KIT_RELEASE_M, POLAR_NUNAVIK_STATIONS, STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitOverpassesFor, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitTerrainVersion, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
@@ -220,7 +220,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'lake', qikiqtarjuaq: 'lake', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { menihek: 'lake', 'boston-south': 'sea', 'new-haven-union': 'sea', 'portland-me': 'sea', iqaluit: 'sea', pangnirtung: 'lake', qikiqtarjuaq: 'lake', cleveland: 'lake', erie: 'lake', 'albany-rensselaer': 'river', poughkeepsie: 'river', toledo: 'river', 'south-bend': 'river', brunswick: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek', kuujjuaq: 'river', kangirsuk: 'sea', 'quaqtaq-portal': 'sea', kimmirut: 'sea' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -1411,9 +1411,11 @@ export class StationSurroundingsSystem {
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
     // An ordinary quay drops only 1.1 m. Carry the bank all the way from
     // the graded polar station pads to the mapped coastline at sea level.
-    const polar = kit.id === 'qikiqtarjuaq' || GLOBAL_STATIONS[getStationIndexById(kit.id) - 1].country === 'Greenland'
+    const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
+    const polar = kit.id === 'qikiqtarjuaq' || polarNunavik || GLOBAL_STATIONS[getStationIndexById(kit.id) - 1].country === 'Greenland'
+    const bankReachM = polarNunavik ? 2200 : 850
     const bankGrade = polar ? (x: number, z: number) => {
-      if (Math.hypot(x, z) > 850) return undefined
+      if (Math.hypot(x, z) > bankReachM) return undefined
       return this.surface.sampleTerrainHeight(kit.anchor.x + x, kit.anchor.z + z) - kit.anchor.y
     // The dam separates two water levels by 18.5 m. Carry each shore up
     // to the local ground, including the high tailrace banks below the crest.
@@ -2276,6 +2278,7 @@ export class StationSurroundingsSystem {
       existingPropPositions.push(arr)
     }
 
+    if (POLAR_NUNAVIK_STATIONS.has(kit.id)) return
     const railPolylines = graph.runs.map((run) => run.pts.map(({ x, z }) => [x, z] as const))
     const o = this.spline.originOffset
     const wrap = (x: number) => ((x % WORLD_ANCHOR_PERIOD_M) + WORLD_ANCHOR_PERIOD_M) % WORLD_ANCHOR_PERIOD_M

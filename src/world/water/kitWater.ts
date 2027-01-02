@@ -247,9 +247,9 @@ function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: reado
       const lift = rise * (1 - depth) + shelf
       return pushVert(acc, x, at(1) + lift + up, z, -ox * 0.3, 0.95, -oz * 0.3, ground[i], SURF_PLAIN)
     })
-    // ShoreDressing roots shrubs at most 1.1 m above water. Steep banks
-    // would bury their crowns in the terrain.
-    if (k < n && (grade === undefined || rise + QUAY_DROP_M <= 2.2)) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
+    // ShoreDressing roots shrubs at most 1.1 m above water. Steep banks and polar granite
+    // shorelines should not carry temperate river reeds or interior water-polygon seams.
+    if (k < n && !polar && (grade === undefined || rise + QUAY_DROP_M <= 2.2)) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
     if (before) for (let i = 0; i + 1 < row.length; i++) {
       upTri(acc, before[i], row[i], row[i + 1])
       upTri(acc, before[i], row[i + 1], before[i + 1])

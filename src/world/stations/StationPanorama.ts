@@ -300,21 +300,29 @@ export function* panoramaShapeSteps(kit: StationKitData, f: PanoramaFrame, demTe
   yield
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
-  // Sisimiut's survey includes the hillside replaced by the graded pad.
-  // Trace each bearing through the DEM beyond the site. Assigning nearby
-  // grid corners to individual 2° bins produces isolated spires.
+  // Sisimiut and the Nunavik/Hudson Strait halts sit beside steep coastal bluffs whose
+  // nearby DEM corners fall into isolated 2° bins, creating sharp volcano-like spires.
+  // Ray-march each bearing through the DEM beyond the site (and smooth coastal halts).
   let ridges = kit.skyline?.terrain
-  if (kit.id === 'sisimiut' && demTerrain) {
+  const polarCoastalHorizon = kit.id === 'kangirsuk' || kit.id === 'quaqtaq-portal' || kit.id === 'kimmirut'
+  if ((kit.id === 'sisimiut' || polarCoastalHorizon) && demTerrain) {
     const radius = stationTerrainRadius(demTerrain)
-    ridges = Array.from({ length: TERRAIN_BIN_COUNT }, (_, i) => {
+    const startD = polarCoastalHorizon ? 2600 : 500
+    const rawRidges = Array.from({ length: TERRAIN_BIN_COUNT }, (_, i) => {
       const az = ((i + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * Math.PI / 180
       const along = Math.cos(az), left = -Math.sin(az)
       let slope = 0
-      for (let d = 500; d <= radius; d += demTerrain.cellM / 2) {
+      for (let d = startD; d <= radius; d += demTerrain.cellM / 2) {
         slope = Math.max(slope, (sampleStationKitTerrain(demTerrain, along * d, left * d) - PANORAMA_EYE_M) / d)
       }
       return Math.atan(slope) * 180 / Math.PI
     })
+    if (polarCoastalHorizon) {
+      const at = (i: number) => rawRidges[(i + TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT]
+      ridges = rawRidges.map((_, i) => (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9)
+    } else {
+      ridges = rawRidges
+    }
   }
   silhouetteColumns(ridges, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
   yield

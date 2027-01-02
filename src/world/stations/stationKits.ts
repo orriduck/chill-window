@@ -1,5 +1,5 @@
 import { appendAll } from '../../core/stackSafe'
-import { TRACK_CROWN_BELOW_RAIL_M, evaluateTrack2LateralOffset } from '../WorldSpline'
+import { TRACK_CROWN_BELOW_RAIL_M, computeTunnelInnerMassif, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
@@ -282,6 +282,9 @@ function stopPosition(stopS: number, stopPos: StopWorldPos): StopPose {
   return p
 }
 
+/** Nunavik & Hudson Strait stations with measured coastal/tundra DEMs that need compact platform-only flattening instead of a 2.8 km flat slab. */
+export const POLAR_NUNAVIK_STATIONS: ReadonlySet<string> = new Set(['kuujjuaq', 'kangirsuk', 'quaqtaq-portal', 'kimmirut'])
+
 /** Real ground heights around a kit stop (`terrain.bin` of its station pack), decimetres relative to the stop. */
 export interface StationKitTerrain {
   cellM: number
@@ -544,6 +547,7 @@ export interface LineFoot {
   x: number
   z: number
   open: number
+  tunnel?: number
 }
 
 const ease = (t: number): number => {
@@ -656,9 +660,19 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   const toFoot = (level: number, weight: number) => (LEVEL_APRON_KIT_IDS.includes(k.id) ? level : dropToBallastFoot(level, ground, lateralM, weight))
   let datum = 0
   const measured = isMeasuredStop(k.id) && terrain?.trackside !== undefined
+  const polarNunavik = POLAR_NUNAVIK_STATIONS.has(k.id)
   const fadesOnLine = isMeasuredStop(k.id) || hasMeasuredSide(k.id, k.along)
   const line = fadesOnLine ? 1 - ease((Math.abs(k.along) - REAL_LINE_FROM_M) / (REAL_LINE_END_M - REAL_LINE_FROM_M)) : 1
   if (line <= 0) return besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
+  const polarFlat = COASTAL_POLAR_FLAT_RADII[k.id]
+  const [flatIn, flatOut] = polarFlat ?? (measured
+    ? [MEASURED_FLAT_INNER_M, MEASURED_FLAT_OUTER_M]
+    : polarNunavik
+      ? (k.id === 'quaqtaq-portal' ? [115, 215] : [135, 290])
+      : terrain?.trackside && terrain.trackDatum
+        ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M]
+        : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M])
+  const polarPadFlat = polarNunavik && r < flatOut ? 1 - ease((r - flatIn) / (flatOut - flatIn)) : 0
   if (terrain && p.fx !== undefined && r < outer) {
     const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
     const rel = at(dx, dz)
@@ -670,6 +684,17 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     if (measured) {
       w = ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
       datum = 1
+    } else if (polarNunavik) {
+      // Preserve real coastal bluffs & rock headlands outside the graded station terrace:
+      // 1) Use a natural ~1:1 rock-cut batter slope [9 m -> 38 m] along open approaches so deep cuts
+      //    don't form sheer 8 m vertical canyon walls.
+      // 2) Hold the portal crossing row (tunnel >= 0.45, innerMassif ~ 0) behind the +8.2 m concrete
+      //    portal headwall (zero sky window through the deleted portal quad), then rise smoothly up
+      //    to the full GLO-30 mountain crest over the intact inner-massif rows (4..68 m inside bore).
+      const cutBatter = ease((lat - 9) / 29)
+      const boreClose = foot?.tunnel && foot.tunnel >= 0.45 ? computeTunnelInnerMassif(s) : 0
+      if (foot?.tunnel && foot.tunnel >= 0.45 && lat < 14) target = Math.max(target, trackElev + 8.15)
+      w = Math.max(cutBatter, boreClose) * (1 - polarPadFlat)
     } else if (foot && terrain.trackDatum) {
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
@@ -682,15 +707,16 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     datum *= radial
     y += (target - y) * w * radial
   }
-  const polarFlat = COASTAL_POLAR_FLAT_RADII[k.id]
-  const [flatIn, flatOut] = polarFlat ?? (measured ? [MEASURED_FLAT_INNER_M, MEASURED_FLAT_OUTER_M] : terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M])
   if (r < flatOut) {
     const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
     const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
     // A line that falls into its tunnel here does not take the station ground down with it.
     const own = terrain ? surveyedShare(k, terrain, s) : 0
     const level = ground + (p.y - STATION_KIT_GROUND_BELOW_RAIL_M - ground) * own
-    const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
+    const latBlend = polarNunavik
+      ? ease((Math.abs(lateralM) - 5.5) / 4.0)
+      : ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
+    const w = radial * latBlend
     y = toFoot(y + (level - y) * w, Math.max(radial, datum))
   } else y = toFoot(y, datum)
   y = besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)

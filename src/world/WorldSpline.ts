@@ -415,7 +415,7 @@ export function computeTunnelStyle(s: number): TunnelStyle | null {
   return surveyedTunnelFactor(s) > 0 ? 'mountain' : null
 }
 
-function computeTunnelInnerMassif(s: number): number {
+export function computeTunnelInnerMassif(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
   if (leg.segments.length > 0) {
     let best = 0

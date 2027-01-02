@@ -8,7 +8,7 @@ import { nearestStationKit } from './stations/stationKits'
 import { applyTrackside, groundOfLine, groundOverBore, tracksideShare, type Trackside } from './stations/trackside'
 import { gamePast, resetSurveyedLines, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
-import { computeTunnelFactor, evaluateElevation, evaluateTrack2LateralOffset, isCityCover } from './WorldSpline'
+import { computeTunnelFactor, computeTunnelStyle, evaluateElevation, evaluateTrack2LateralOffset, isCityCover } from './WorldSpline'
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
@@ -357,7 +357,14 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
   const lake = lakeAt(scape, past)
   const waterBridge = openWaterBridgeShare(scape, past, trackElev, lake)
-  const bedOpen = Math.max(ease((lat - bed) / BED_FADE_M), waterBridge)
+  const nearOff = scape.offsets[0] ?? 16
+  let subseaOpen = 0
+  if (scape.l.line.id === 'quaqtaq-portal-kimmirut' && lake && lake.share > 0 && computeTunnelStyle(s) === 'subsea') {
+    const hL = trackElev + heightAt(scape, past, -nearOff).h
+    const hR = trackElev + heightAt(scape, past, nearOff).h
+    subseaOpen = ease((lake.y - Math.max(hL, hR) + 0.2) / 1.4) * lake.share
+  }
+  const bedOpen = Math.max(ease((lat - bed) / BED_FADE_M), waterBridge, subseaOpen)
   const bore = tunnel > 0 && scape.ground ? tracksideShare(scape.ground, past, lateralM) : 0
   // A fine survey already spans the bore. Only replace the synthetic hood where it lacks one.
   const hood = tunnel * (1 - ease((lat - 60) / 160))
@@ -365,8 +372,7 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const w = share * bedOpen * (1 - hood * (1 - bluff))
   if (w <= 0 && bore <= 0 && bluff <= 0) return y
   let own = heightAt(scape, past, lateralM)
-  const nearOff = scape.offsets[0] ?? 16
-  if ((waterBridge > 0 || bluff > 0) && lat < nearOff) {
+  if ((waterBridge > 0 || subseaOpen > 0 || bluff > 0) && lat < nearOff) {
     const hL = heightAt(scape, past, -nearOff).h
     const hR = heightAt(scape, past, nearOff).h
     const t = (lateralM + nearOff) / (2 * nearOff)
