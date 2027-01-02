@@ -29,8 +29,8 @@ Flat ocean pixel modes (`|∇z| < 0.15 m/px`, `20..48 m` Terrarium z11) across f
 | `-47.07°` (Qassimiut / Ikersuaq) | `12,426` | `33.88` |
 | `-46.29°` (Narsaq / Qaqortoq) | `21,544` | `36.88` |
 
-- **Paamiut:** Terrarium z11 raw `63.62 m` minus ocean mode `31.62 m` = **`32.00 m MSL`** at the train front — exact match to PR #985's Copernicus GLO-90 MSL locked rail **`32.0 m`** (pad **`22.0 m`**).
-- **Qaqortoq:** Terrarium z11 raw `66.46 m` minus ocean mode `36.88 m` = **`29.58 m MSL`** at the coarser z11 pixel (compared with PR #984's z14/z12 calibration: `61.45 m` raw minus `+34.77 m` sea median = **`27.1 m` pad / `37.1 m` rail**; ocean mode `36.88 m` also agrees with PR #984's reported z11 mode `+36.75 m` within `0.13 m`).
+- **Paamiut (PR #985 alignment note):** Terrarium `z11` raw `63.62 m` minus ocean mode `31.62 m` (`-49.41°` band, local `z11 (741,571)` `+29.53 m`, `z12 (1483,1142)` `+27.53 m`) = **`32.00 m MSL`** at the train front (exact match to PR #985's Copernicus GLO-90 **`22.0 m` pad / `32.0 m` rail**). Downtown `Orthorssuup Aqq.` (`z14 37.68 m`) lands at **`+6.06 m MSL`**, `Qipoqqaq` join (`51.09 m`) at **`+19.47 m MSL`**, and hall center (`62.99 m`) at **`+31.37 m MSL`**. Do **not** mistake the inland `+44.38 m` flat peak on `14-5931-4570` (`3,146 px`) for ocean.
+- **Qaqortoq (aligned with refined PR #984):** PR #984 verified **`+34.77 m` `z14` sea surface** / **`+36.85 m` `z11` ocean peak** (matching our `-46.29°` band `+36.88 m` to **`0.03 m`**), giving **`27.1 m` pad / `37.1 m` rail MSL**. The `+43.71 m` flat peak on `14-6095-4691 / 14-6096-4691` is Lake `Tasersuaq` (`+9.0 m` MSL), not ocean.
 
 ## 3. Mandatory Greenland checklist verification
 
@@ -45,20 +45,25 @@ Flat ocean pixel modes (`|∇z| < 0.15 m/px`, `20..48 m` Terrarium z11) across f
 
 Generated from `greenland-latest.osm.pbf` (`7,736` coastline ways, `35` glacier features overlapping the bbox, `13` mapped settlements) and `123` AWS Terrarium `z11` tiles (`tools/station-refs/lines/paamiut-qaqortoq.json`):
 
-| Metric | Value |
-| --- | ---: |
-| Geodesic distance | `238.461 km` (`124.62°` initial bearing) |
-| Corridor length (`legM`) | **`266.959 km`** (`266,959 m`; task est. `~278 km`) |
-| Sinuosity | `1.120` |
-| Departure / arrival bearing | **`145.01°` → `114.99°`** (matches `145.0°` / `115.0°` locks) |
-| Rail elevation range | `25.4 .. 250.0 m` MSL |
-| Peak grade | `17.00‰` (`<= 18.0‰` limit) |
-| Fjord water share | `12.3%` |
-| Mapped glaciers within `15 km` | **`12 / 35`** (7 named) |
-| Total contiguous segments (`gorgeCarve: false`) | `66` |
-| Viaducts (fjord crossings & glacial valleys) | `31` spans · `125.50 km` (`47.01%`) |
-| Granite headland tunnels | `21` bores · `116.50 km` (`43.64%`) |
-| Open coastal rail terraces | `14` stretches · `24.96 km` (`9.35%`) |
+| Metric | Before (PR #986 initial) | After (Refined MSL coastal bench) |
+| --- | ---: | ---: |
+| Geodesic / Corridor length (`legM`) | `238.461 km` / `266.959 km` | `238.461 km` / **`266.959 km`** |
+| Departure / arrival bearing | `145.01°` → `114.99°` | **`145.01°` → `114.99°`** |
+| Rail elevation range (MSL) | `25.4 .. 250.0 m` | **`18.0 .. 58.0 m`** (level pads at both ends) |
+| Peak grade | `16.99‰` (`-17.0‰` arrival dive) | **`10.22‰`** (`<= 18.0‰` limit) |
+| Max grade jump / `500 m` (`|d2|` equiv) | `4.42‰` (`8.8 cm/100m²`) | **`3.82‰` (`7.6 cm/100m²`)** |
+| Fjord water share | `12.3%` | **`21.1%`** (`minSeaClr = 18.00 m`) |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Tunnel portals `< 8 m` rock cover | `12 / 21` (start min `-120.1 m`) | **`0 / 38`** (start min `+15.1 m`, end min `+15.9 m`) |
+| Buried `> 14 m` outside tunnel | `16` (`max 88.8 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | `31` (`max 120.1 m`) | **`0`** |
+| Sea/low shore outside structures | `1` | **`0`** |
+| Ground bathymetry pits `< 0 m` | `102` (`min -58.0 m`) | **`0`** (`min 0.0 m`) |
+| Mapped glaciers within `15 km` | `12 / 35` (7 named) | **`12 / 35`** (7 named) |
+| Total contiguous segments (`gorgeCarve: false`) | `66` | **`113`** |
+| Viaducts (fjord crossings & glacial valleys) | `31` · `125.50 km` (`47.01%`) | **`35` · `84.50 km` (`31.65%`)** |
+| Granite headland tunnels | `21` · `116.50 km` (`43.64%`) | **`38` · `137.00 km` (`51.32%`)** |
+| Open coastal rail terraces | `14` · `24.96 km` (`9.35%`) | **`40` · `45.46 km` (`17.03%`)** |
 
 Longest structures:
 - **Viaducts:** `km 1.5–18.0` (`16.5 km` Kuannersooq / Kvanefjord south shelf), `km 223.5–236.0` (`12.5 km` Ikersuaq / Serminguaq fjord crossing), `km 54.0–61.5` (`7.5 km` Sermiligaarsuk outer cliff), `km 35.5–42.5` (`7.0 km` Neria fjord), `km 149.5–156.5` (`7.0 km` Qipisaqqu bay).

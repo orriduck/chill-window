@@ -89,6 +89,34 @@ describe('Paamiut -> Qaqortoq SW Greenland final corridor (Segment 8/8)', () => 
     expect(line.profile.at(-1)[1]).toBeCloseTo(QAQORTOQ_LOCKED_ANCHOR.lat, 5)
     expect(line.profile.at(-1)[2]).toBeCloseTo(QAQORTOQ_LOCKED_ANCHOR.lon, 5)
     expect(line.profile.at(-1)[4]).toBeCloseTo(QAQORTOQ_LOCKED_ANCHOR.railElevationM, 1)
+
+    // Level station pads, smooth vertical curvature, zero overlaps, >= 8 m portal rock cover
+    const prof = line.profile as [number, number, number, number, number][]
+    const grades: number[] = []
+    for (let i = 1; i < prof.length; i++) {
+      grades.push(((prof[i][4] - prof[i - 1][4]) / (prof[i][0] - prof[i - 1][0])) * 1000)
+      expect(prof[i][3]).toBeGreaterThanOrEqual(0)
+    }
+    expect(grades.slice(0, 2).every((g) => Math.abs(g) < 0.01)).toBe(true)
+    expect(grades.slice(-2).every((g) => Math.abs(g) < 0.01)).toBe(true)
+    expect(Math.max(...grades.map(Math.abs))).toBeLessThanOrEqual(18.0)
+    let maxDg = 0
+    for (let i = 1; i < grades.length; i++) {
+      maxDg = Math.max(maxDg, Math.abs(grades[i] - grades[i - 1]))
+    }
+    expect(maxDg).toBeLessThanOrEqual(5.0)
+
+    const tuns = line.segments.filter((s: { kind: string }) => s.kind === 'tunnel')
+    const vias = line.segments.filter((s: { kind: string }) => s.kind === 'viaduct')
+    for (const t of tuns) {
+      for (const b of vias) {
+        expect(Math.max(t.startM, b.startM) < Math.min(t.endM, b.endM)).toBe(false)
+      }
+      const inTun = prof.filter(([s]) => s >= t.startM && s < t.endM)
+      expect(inTun.length).toBeGreaterThanOrEqual(1)
+      expect(inTun[0][3] - inTun[0][4]).toBeGreaterThanOrEqual(8.0)
+      expect(inTun.at(-1)![3] - inTun.at(-1)![4]).toBeGreaterThanOrEqual(8.0)
+    }
   })
 
   it('enforces read-only Greenland station kit, treeless high-Arctic climate, clapboard palette and town roads', () => {

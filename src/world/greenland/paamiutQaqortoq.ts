@@ -17,6 +17,8 @@ export interface GreenlandStationAnchor {
   readonly lon: number
   readonly railElevationM: number
   readonly padElevationM: number
+  readonly geoidOffsetM: number
+  readonly geoidOffsetZ11M?: number
   readonly travelBearingDeg: number
   readonly returnBearingDeg: number
   readonly platformSide: 1 | -1
@@ -35,9 +37,12 @@ export interface GreenlandStationAnchor {
  * Coordinate marks the front of the stopped train on Track 1 (`PolarStation` hall
  * center sits 94 m behind at `61.9941610, -49.6513960`, heading `145.0°`).
  *
- * Datum note: PR #985 calibrated Paamiut with Copernicus GLO-90 MSL (pad `+22.0 m`,
- * rail `+32.0 m`, 10.0 m kit offset). Cross-checking AWS Terrarium z11 yields
- * raw `63.62 m` minus local ocean mode `31.62 m` = `32.00 m MSL` at the train front.
+ * Datum note (Reverse Refinement #4):
+ * - PR #985 calibrated Paamiut with Copernicus GLO-90 MSL (pad `+22.0 m`, rail `+32.0 m`).
+ * - AWS Terrarium z11 ocean mode at `-49.41°` reads **`+31.62 m`** (`z11` local tile peak
+ *   `+29.53 m`, `z12` `+27.53 m`); `z11` train front `63.62 m - 31.62 m = +32.00 m MSL`,
+ *   `Orthorssuup Aqq.` `z14` `37.68 m - 31.62 m = +6.06 m MSL`, hall center `z14`
+ *   `62.99 m - 31.62 m = +31.37 m MSL`. (Do not use the inland `+44.38 m` peak on `14-5931-4570`.)
  */
 export const PAAMIUT_LOCKED_ANCHOR: GreenlandStationAnchor = {
   id: 'paamiut',
@@ -47,6 +52,8 @@ export const PAAMIUT_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -49.6503634,
   railElevationM: 32.0,
   padElevationM: 22.0,
+  geoidOffsetM: 31.62,
+  geoidOffsetZ11M: 31.62,
   travelBearingDeg: 145.0,
   returnBearingDeg: 325.0,
   platformSide: -1,
@@ -68,9 +75,11 @@ export const PAAMIUT_HALL_CENTER_LAT_LON = [61.994161, -49.651396] as const
  * Coordinate marks the front of the stopped train on Track 1 (`PolarStation` hall
  * center sits 94 m behind at `60.7264000, -46.0414500`, heading `115.0°`).
  *
- * Datum note: PR #984 calibrated Qaqortoq with AWS Terrarium z14 minus flat sea
- * median `+34.77 m` (pad `+27.1 m`, rail `+37.1 m`, 10.0 m kit offset). At coarser
- * Terrarium z11, Qaqortoq reads raw `66.46 m` minus ocean mode `36.88 m` = `29.58 m`.
+ * Datum note (aligned with refined PR #984):
+ * - PR #984 verified Qaqortoq ocean datum at **`+34.77 m` `z14` sea surface** /
+ *   **`+36.85 m` `z11` ocean peak** (matching band `-46.29°` `+36.88 m` to `0.03 m`),
+ *   giving **`pad = +27.1 m MSL`**, **`rail = +37.1 m MSL`**. Note the `+43.71 m` flat peak
+ *   on `14-6095-4691 / 14-6096-4691` is Lake `Tasersuaq` (`+9.0 m` MSL), not ocean.
  */
 export const QAQORTOQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   id: 'qaqortoq',
@@ -80,6 +89,8 @@ export const QAQORTOQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   lon: -46.0398853,
   railElevationM: 37.1,
   padElevationM: 27.1,
+  geoidOffsetM: 34.77,
+  geoidOffsetZ11M: 36.85,
   travelBearingDeg: 115.0,
   returnBearingDeg: 295.0,
   platformSide: -1,
@@ -206,10 +217,11 @@ export const PAAMIUT_QAQORTOQ_META = {
   legM: 266_959,
   geodesicM: 238_461,
   sinuosity: 1.12,
-  minRailM: 25.4,
-  maxRailM: 250.0,
-  peakGradePermille: 17.0,
-  waterSharePct: 12.3,
+  minRailM: 18.0,
+  maxRailM: 58.0,
+  peakGradePermille: 10.22,
+  maxGradeJumpPer500m: 3.82,
+  waterSharePct: 21.1,
   nearGlaciers15km: 12,
   totalGlaciersInCorridorBbox: 35,
   coastlineWaysInCorridorBbox: 7736,
@@ -222,14 +234,14 @@ export const PAAMIUT_QAQORTOQ_META = {
   datumBandLongitudes: [-49.41, -48.63, -47.85, -47.07, -46.29] as const,
   datumBandOffsetsZ11M: [31.62, 29.12, 31.88, 33.88, 36.88] as const,
   shares: {
-    viaduct: 0.4701,
-    tunnel: 0.4364,
-    rail: 0.0935
+    viaduct: 0.3165,
+    tunnel: 0.5132,
+    rail: 0.1703
   },
   segmentCounts: {
-    rail: 14,
-    viaduct: 31,
-    tunnel: 21
+    rail: 40,
+    viaduct: 35,
+    tunnel: 38
   }
 } as const
 
