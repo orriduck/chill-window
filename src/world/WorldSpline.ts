@@ -49,7 +49,7 @@ export const STATION_STRAIGHT_HALF_M = 340
 export const FLOATING_ORIGIN_THRESHOLD_M = 400
 
 /** The two lines of a reversing station share one height, then part, within this distance past the fold. */
-const FOLD_HEIGHT_REACH_M = 3_000
+const FOLD_HEIGHT_REACH_M = 14_000
 const CITY_COVER_REACH_M = 13_000
 
 const STEP_M = 4.0 // RK4 + cubic Hermite at 4.0m on R >= 480m has <0.01mm error and 2x faster coverage across 420 km!
@@ -539,11 +539,17 @@ export function evaluateElevation(s: number): number {
   const own = () => approachHeight(s % GLOBAL_LOOP_LENGTH_M, surveyedElevation(s, evaluateBaseElevation))
   if (!f) return own()
   const profile = foldProfile(f)
-  const shared = profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
-  const part = profile?.partM ?? TERMINUS_HEIGHT_PART_M
+  // The passenger return stays on the same surveyed grade throughout the
+  // 10 km Schefferville yard. Release it only after the tracks diverge.
+  const retrace = !profile && GLOBAL_STATIONS[f.stationIndex1Based - 1].id === 'schefferville'
+  const shared = retrace ? 10_000 : profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
+  const part = retrace ? 4_000 : profile?.partM ?? TERMINUS_HEIGHT_PART_M
   const d = s - f.foldS
   if (d >= shared + part) return own()
-  const mirrored = evaluateBaseElevation(2 * f.foldS - s)
+  // A reversing platform reached by survey can be hundreds of metres above the procedural line.
+  const mirrorS = 2 * f.foldS - s
+  const mirrored = retrace
+    ? surveyedElevation(mirrorS, evaluateBaseElevation) : evaluateBaseElevation(mirrorS)
   const w = smootherstep(shared, shared + part, d)
   return w > 0 ? mirrored * (1 - w) + own() * w : mirrored
 }

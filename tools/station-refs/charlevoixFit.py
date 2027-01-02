@@ -24,6 +24,7 @@ tree = cKDTree(line[:-1] + delta / 2)
 # 8 m bins, starting just past the 490 m stub. The first unclamped bin
 # spans 490..504. Curvature is in radians per km to condition the solve.
 port = "straightBins" in out
+tight_return = out.get("tightReturn", False)
 first = out.get("straightBins", 62)
 k = np.array(out["kappa"][first:], dtype=float) / 1000
 n = len(k)
@@ -63,7 +64,7 @@ for it in range(19):
     # the main line at 1 km, then let the last 400 m blend into the open line.
     w = np.where(s < 1000, 0.0002, np.where(s > 9600, 0.02, 1.0))
     if it > 3:
-        w *= np.where((s >= 1000) & (s < 1020), 8, 1)
+        w *= np.where((s >= 1000) & (s < 1020), 14 if tight_return else 8, 1)
     diag = sp.diags
     # Linearize the arc integration in x, y, heading and curvature. Bound
     # curvature and its slew, and penalize residual sideways displacement.
@@ -91,6 +92,12 @@ for it in range(19):
     lim = np.ones(n) * (0.48 if port else 0.568)
     bound = 4.92 if port else 5.24
     lim[0] = 0.19
+    # The passenger return bends immediately beyond the crossover.
+    # Leave rounding headroom below the 600 slew and 5263 curvature caps.
+    if tight_return:
+        lim[:] = 0.597
+        lim[0] = 0.34
+        bound = 5.26
     model = osqp.OSQP()
     model.setup(
         P=P.tocsc(),
