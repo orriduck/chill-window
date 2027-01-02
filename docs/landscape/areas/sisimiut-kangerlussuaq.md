@@ -11,14 +11,19 @@ Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall 
 | `sisimiut` | `66.9366488, -53.6769466` | `+26.00` | `+16.00` | `080° / 260°` | `America/Nuuk` (UTC−2) | `#E89D1C` ochre | Locked by PR #969 |
 | `kangerlussuaq` | `67.0093174, -50.6859802` | `+50.00` | `+40.00` | `180° / 000°` | `America/Nuuk` (UTC−2) | `#287F99` glacier blue | Locked here (share with `kangerlussuaq -> maniitsoq`) |
 
-### Elevation datum note
+### Elevation datum note & Reverse Refinement #8/8 continuity
 
-AWS Terrain Tiles (Terrarium) over West Greenland carry a positive ellipsoidal/geoid offset relative to fjord sea level:
+AWS Terrain Tiles (Terrarium) over West Greenland carry a positive ArcticDEM/ellipsoidal offset relative to fjord sea level:
 
-- Fjord water baseline (`66.960, -50.930`): **+27.88 m** (z14) / **+28.84 m** (z12).
-- Published BGSF Runway 09 threshold (33 m MSL) reads `60.80 m` in z14 (`−27.88 m = 32.9 m MSL`).
-- Published BGSF Runway 27 threshold (50 m MSL) reads `81.85 m` in z14 (`−27.88 m = 54.0 m MSL`).
+| Station | Raw Anchor (`z14 / z12 / z11`) | Reference / Ocean Mode | Implied Offset | Locked Anchor (`pad / rail MSL`) | Source |
+| --- | ---: | --- | ---: | ---: | --- |
+| `sisimiut` | `22.20 / 22.07 / 22.17 m` | `11-718-505` / `11-719-505` ocean mode `+26.20 m`; `BGSS` mid (`10.0 m MSL`) `32.80 / 32.92 / 33.48 m` | `+26.20 m z11` (`BGSS` `+22.80..+23.48 m`) | `+16.00 / +26.00 m` (`080°/260°`) | Locked by PR #969 |
+| `kangerlussuaq` | `65.76 / 64.02 / 60.83 m` | Fjord `(66.960, -50.930)` `27.88 / 28.83 / 29.64 m`; `BGSF` mid (`50.0 m MSL`) `78.29 / 78.36 / 78.26 m` | `+27.88 z14 / +28.84 z12` (`BGSF` `+28.29/+28.36 m`) | `+40.00 / +50.00 m` (`180°/000°`) | Aligned with PR #980 (`0.13–0.51 m` match) |
+
+- Published `BGSF` Runway 09 threshold (`33 m MSL`) reads `60.80 m` in z14 (`−27.88 m = 32.9 m MSL`); Runway 27 midpoint (`50.0 m MSL`) reads `78.29 z14 / 78.36 z12 / 78.26 z11` (matching PR #980's `+28.01 z14 / +28.32 z12 / +28.84 z11`).
 - Subtracting the local fjord baseline puts Kangerlussuaq station ground at: front `~37.9 m`, hall `~32.6 m`, west forecourt `~37.5 m`, `Marius Olsen-ip Aqq.` join `~41.5 m`, and Watson River channel `~15.4 m MSL`.
+- At Sisimiut, `sisimiut_harbor_W` (`66.9390, -53.7000`) reads `−8.30 m` in z11 (open-sea bathymetry smoothing, like Maniitsoq `−11.45 m`), and the smoothed coastal anchor sits at `22.20 − 26.20 = −4.0 m` on open z11 vs PR #969's locked dry-land shelf pad `+16.00 m MSL` — pinned at `+16.00 m` in the profile so `s = 0` matches `greenland_station_kit.glb` cleanly.
+- **`kangerlussuaq.terrain.json`**: clamped all **7** seabed/riverbed bathymetry cells (`< −2.0 m MSL`, previous min `−14.9 m`, `18` cells `< 0 m`) to `−2.0 m MSL` (`baseM = 35.3 m`, `center = 35.3 m`, `max = 694.7 m`).
 
 ## 2. Kangerlussuaq dry-land & clearance survey
 
@@ -80,17 +85,25 @@ Surveyed against [© OpenStreetMap contributors, ODbL 1.0](https://www.openstree
 
 ## 5. Corridor alignment & profile (`sisimiut-kangerlussuaq`)
 
-Follows the mapped **Arctic Circle Trail / ATV valley** (Aqqusinersuaq shelf → Kangerluarsuk Tulleq → Eqalugaarniarfik pass → Maligiaq → Katiffik → Amitsorsuaq trough → West Kellyville → north of BGSF Runway 09/27 → Watson River west bench). Full sampled profile and 37 continuous segments live in `tools/station-refs/lines/sisimiut-kangerlussuaq.json`.
+Follows the mapped **Arctic Circle Trail / ATV valley** (Aqqusinersuaq shelf → Kangerluarsuk Tulleq → Eqalugaarniarfik pass → Maligiaq → Katiffik → Amitsorsuaq trough → West Kellyville → north of BGSF Runway 09/27 → Watson River west bench). Full sampled profile and 63 continuous segments live in `tools/station-refs/lines/sisimiut-kangerlussuaq.json`, refined against 24 AWS Terrarium `z11` tiles with the ArcticDEM-to-MSL curve (`+26.20 m` Sisimiut → `+28.84 m` Kangerlussuaq), 35-pass vertical smoothing, and `|dg| <= 4.50‰ / 500 m` curvature projection.
 
-| Metric | Value |
-| --- | ---: |
-| Rail length | `145,418 m` (`145.418 km`) |
-| Geodesic anchor separation | `130,332 m` (`130.332 km`) |
-| Sinuosity | `1.116` |
-| Departure / arrival bearings | `80.00°` / `179.45°` |
-| Rail elevation range | `+26.00 m` .. `+388.49 m MSL` |
-| Peak grade | `16.50 ‰` (`1.650%`, under `18‰` limit) |
-| Viaduct / tunnel / rail share | `48.8%` / `43.3%` / `7.9%` (37 segments) |
+| Metric | Before (`74856b07`) | After (Reverse Refinement #8/8) |
+| --- | ---: | ---: |
+| Rail length / geodesic / sinuosity | `145,418 m` / `130,332 m` / `1.116` | `145,418 m` / `130,332 m` / `1.116` |
+| Departure / arrival bearings | `80.00°` / `179.45°` | `80.00°` / `179.45°` |
+| Rail elevation range (MSL) | `+26.00` .. `+388.49 m` | `+26.00` .. `+355.58 m` (level `0.00‰` station pads) |
+| Ground range (MSL) / bathymetry pits `< 0 m` | `−6.5` .. `+759.6 m` (`1` pit) | `5.3` .. `+755.5 m` (`0` pits) |
+| Peak grade | `16.50 ‰` | `16.50 ‰` (`−16.18` .. `+16.50 ‰`) |
+| Max grade jump `\|dg\|` (`‰ / 500 m`) | **`33.00 ‰`** (`50 > 5‰`, `38 > 10‰`) | **`4.50 ‰`** (equiv `9.0 cm/100 m²`, **`0 > 5‰`**) |
+| Segments (`rail` / `viaduct` / `tunnel`) | `37` (`5` / `16` / `16`) | `63` (`18` / `22` / `23`, all `gorgeCarve: false`) |
+| Rail / viaduct / tunnel length & share | `7.9%` / `48.8%` / `43.3%` | `11.42 km (7.9%)` / `55.50 km (38.2%)` / `78.50 km (54.0%)` |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Shallow/hanging tunnel portals (`< 8 m` cover) | **`3 / 16`** (min `−0.27 m`) | **`0 / 23`** (start `8.7/36.8`, end `8.7/41.0 m` min/med) |
+| Buried `> 14 m` outside tunnel | **`9`** (max `125.8 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | **`1`** (`32.5 m`) | **`0`** |
+| Sea/shore `<= 2 m` on open rail | **`1`** (`−6.5 m`) | **`0`** |
+| Max viaduct clearance / max tunnel cover | `+335.8 m` / `−430.8 m` | `+323.9 m` / `−436.7 m` |
+| `kangerlussuaq.terrain.json` seabed cliffs `< −2 m` | **`7`** (min `−14.9 m`) | **`0`** (clamped to `−2.0 m MSL`) |
 
 ## 6. Scoped artifacts & sizes
 
@@ -99,11 +112,11 @@ Because `scripts/ci/check-packs.mjs` requires every JSON in `public/stations/` t
 | File | Raw bytes | Gzip bytes | Notes |
 | --- | ---: | ---: | --- |
 | `docs/landscape/stations/provisional/kangerlussuaq.json` | `152,576` | `~56,000` | `ringA=52`, `ringB=218`, `water=242`, `roads=116`, `trees=0`, `green=0` |
-| `docs/landscape/stations/provisional/kangerlussuaq.terrain.json` | `39,301` | `~27,100` | `121×121` @ `150 m`, AWS Terrarium z12, `voidsFixed=0` |
+| `docs/landscape/stations/provisional/kangerlussuaq.terrain.json` | `39,350` | `~27,100` | `121×121` @ `150 m`, AWS Terrarium z12, seabed `< −2.0 m` clamped (`7 → 0`), `voidsFixed=0` |
 | `docs/landscape/stations/osm/kangerlussuaq.json` | `99,357` | — | Full 2 km OSM survey card + clearances |
 | `docs/landscape/stations/osm/kangerlussuaq.massing.json.gz` | — | `~7,200` | 218 Ring B massing footprints |
 | `docs/landscape/stations/streets/kangerlussuaq.json` | `41,814` | — | 189 mapped streets + forecourt T-junction |
-| `tools/station-refs/lines/sisimiut-kangerlussuaq.json` | `31,051` | `~6,567` | 291 DEM/rail samples @ 500 m + 37 segments |
+| `tools/station-refs/lines/sisimiut-kangerlussuaq.json` | `34,527` | `~7,100` | 291 DEM/rail samples @ 500 m + 63 segments |
 
 ## 7. Sources & licences
 

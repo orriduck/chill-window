@@ -30,6 +30,10 @@ export interface GreenlandStationAnchor {
   readonly enamelName: string
   readonly hallOffsetAlongM: number
   readonly status: 'locked'
+  /** Optional ArcticDEM-to-MSL datum notes for upstream/downstream PR alignment. */
+  readonly geoidOffsetZ12M?: number
+  readonly geoidOffsetZ14M?: number
+  readonly datumNote?: string
 }
 
 /** Shared west anchor locked by PR #969 (qikiqtarjuaq-sisimiut). */
@@ -49,7 +53,11 @@ export const SISIMIUT_LOCKED_ANCHOR: GreenlandStationAnchor = {
   enamelHex: '#E89D1C',
   enamelName: 'Sisimiut Ochre',
   hallOffsetAlongM: -94,
-  status: 'locked'
+  status: 'locked',
+  geoidOffsetZ12M: 22.92,
+  geoidOffsetZ14M: 22.8,
+  datumNote:
+    'z11 ocean mode (11-718-505 / 11-719-505) peaks at +26.20 m; BGSS runway mid (10.0 m MSL) reads 32.80 z14 / 32.92 z12 / 33.48 z11. Raw anchor reads 22.20 z14 / 22.07 z12 / 22.17 z11; PR #969 16/26 m lock preserved.'
 }
 
 /**
@@ -77,7 +85,11 @@ export const KANGERLUSSUAQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   enamelHex: '#287F99',
   enamelName: 'Kangerlussuaq Glacier Blue',
   hallOffsetAlongM: -94,
-  status: 'locked'
+  status: 'locked',
+  geoidOffsetZ12M: 28.84,
+  geoidOffsetZ14M: 27.88,
+  datumNote:
+    'Aligned with PR #980: BGSF runway mid (50.0 m MSL) reads 78.29 z14 / 78.36 z12 / 78.26 z11 (implied +28.29/+28.36/+28.26 m), matching fjord baseline (66.960, -50.930) at 27.88 z14 / 28.83 z12 / 29.64 z11.'
 }
 
 /** Surveyed clearances around the full Kangerlussuaq station + west forecourt footprint (metres). */
@@ -177,14 +189,16 @@ export const SISIMIUT_KANGERLUSSUAQ_META = {
   geodesicM: 130_332,
   sinuosity: 1.116,
   minRailM: 26.0,
-  maxRailM: 388.49,
+  maxRailM: 355.58,
   peakGradePermille: 16.5,
+  maxGradeJumpPer500m: 4.5,
+  sisimiutOceanOffsetZ11M: 26.2,
   fjordDatumOffsetZ12M: 28.84,
   fjordDatumOffsetZ14M: 27.88,
   shares: {
-    viaduct: 0.488,
-    tunnel: 0.433,
-    rail: 0.079
+    viaduct: 0.3817,
+    tunnel: 0.5398,
+    rail: 0.0785
   }
 } as const
 
