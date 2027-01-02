@@ -1406,7 +1406,7 @@ export class StationSurroundingsSystem {
   private addWater(kit: ActiveKit, streets: THREE.BufferGeometry, matrix: THREE.Matrix4, name: string): void {
     // The Maumee already has a channel below the rail datum. Use the
     // terrain-following banks, without dropping its water a second time.
-    const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
+    const bedded = kit.id === 'toledo' || kit.id === 'boston-south' || kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || kit.id === 'kimmirut' || kit.id === 'quaqtaq-portal' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
     const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
     // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
     // An ordinary quay drops only 1.1 m. Carry the bank all the way from
@@ -1450,11 +1450,14 @@ export class StationSurroundingsSystem {
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
-    const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq'
-    // At Qikiqtarjuaq, FjordWaterPlane renders the continuous Davis Strait ocean at sea level (y = 0)
-    // on both sides of the stop. Filter sea-level ocean triangles out of the clipped kit sheet so only
-    // elevated inland tundra ponds draw from the kit, eliminating any rectangular water seam over the sea.
-    if (kit.id === 'qikiqtarjuaq' && own.water.index) {
+    const arcticKit = kit.id === 'iqaluit' || kit.id === 'pangnirtung' || kit.id === 'qikiqtarjuaq' || kit.id === 'kimmirut' || kit.id === 'quaqtaq-portal'
+    // At Qikiqtarjuaq, Quaqtaq Portal, and Kimmirut, FjordWaterPlane renders the continuous ocean at sea level (y = 0).
+    // At Kimmirut, the coarse 150 m DEM lifts the 77 km ocean polygon's shoreline triangles up to +20..+30 m right
+    // across the Glasgow Inlet viaduct piers, so suppress the kit water mesh completely and let FjordWaterPlane own y = 0.
+    // At Qikiqtarjuaq and Quaqtaq Portal, filter sea-level triangles so only elevated upland ponds draw from the kit.
+    if (kit.id === 'kimmirut' && own.water.index) {
+      own.water.setIndex([])
+    } else if ((kit.id === 'qikiqtarjuaq' || kit.id === 'quaqtaq-portal') && own.water.index) {
       const pos = own.water.getAttribute('position')
       const idx = own.water.index
       const kept: number[] = []

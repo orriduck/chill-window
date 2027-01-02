@@ -948,6 +948,7 @@ export class BladeGrassField {
     }
     const location = getLegAtDistance(s)
     if (aboveTreeLine(location)) return 0
+    if (proj.tunnelFactor > 0.14 && location.leg.legKind === 'subsea-tunnel' && absLat < 62) return 0
     const crS = getSegmentLevelCrossingS(location.segIndex)
     if (crS !== null && Math.abs(s - crS) < 12 && absLat < 56) return 0
     if (slope > 0.78 || y < Math.max(0.04, legWaterY(s) + BEACH_M) || legScapeCover(s, lateral)?.lake) return 0

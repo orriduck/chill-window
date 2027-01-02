@@ -1,5 +1,5 @@
 import { BRIDGE_BED_Y } from './trackBedPattern'
-import { legLineAt } from './legScape'
+import { hudsonMoleHeight, legLineAt, legWaterY } from './legScape'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -63,6 +63,8 @@ export interface StructureSharedMaterials {
   snowCapMat: THREE.MeshStandardNodeMaterial
   tunnelRockMat: THREE.MeshStandardNodeMaterial
   subseaConcreteMat: THREE.MeshStandardNodeMaterial
+  subseaPortalMat: THREE.MeshStandardNodeMaterial
+  graniteRiprapMat: THREE.MeshStandardNodeMaterial
   subseaLedStripMat: THREE.MeshStandardNodeMaterial
   subseaExitGreenMat: THREE.MeshStandardNodeMaterial
   warmLampMat: THREE.MeshStandardNodeMaterial
@@ -167,6 +169,69 @@ export function createStructureMaterials(
   const dryConcreteMat = concreteMat.clone()
   dryConcreteMat.colorNode = mix(concRain.mul(vec3(2.3, 2.1, 1.85)), color('#e6eef6'), concSnowTop)
   dryConcreteMat.roughnessNode = mix(concWetRough, float(0.70), concSnowTop)
+
+  // Weathered dark-slate marine concrete shared monolithically across subsea portal headwalls,
+  // parapets, aprons, and sloped wingwalls (avoids stark white snow-cap contrast on sloped wing tops).
+  const subseaPortalMat = new THREE.MeshStandardNodeMaterial({
+    color: '#6b747d',
+    normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: concreteSet.roughness,
+    roughness: 0.86,
+    metalness: 0.05
+  })
+  const portalGrime = tslFbm3(worldXZ().mul(0.095).add(vec2(1.7, -2.3)))
+  const portalTex = concreteSet.albedo
+    ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#707a84'))
+    : color('#636d76')
+  const portalAo = applyWallGroundAndEaveAo(portalTex.mul(float(0.86).add(portalGrime.mul(0.24))), {
+    heightAboveBase: positionLocal.y.max(float(0.0)),
+    normalY: normalWorld.y,
+    uWetness,
+    tilePitchM: 10.0,
+    baseDarken: 0.30,
+    baseDesat: 0.22,
+    overhangDarken: 0.32,
+    tonalAmp: 0.10
+  })
+  const portalSnowDust = smoothstep(float(0.84), float(0.98), normalWorld.y).mul(uSnowCover).mul(0.08)
+  const portalLit = applyWeatherWetnessAlbedo(portalAo, {
+    uWetness,
+    snowMask: portalSnowDust,
+    darkenStrength: 0.26
+  })
+  subseaPortalMat.colorNode = mix(portalLit, color('#cad4de'), portalSnowDust)
+  subseaPortalMat.roughnessNode = mix(concWetRough.max(float(0.68)), float(0.76), portalSnowDust)
+
+  // Angular split Canadian Shield granite armour boulders for coastal breakwater moles,
+  // colour-matched to Shield terrain gneiss with triplanar UVs and a darkened wet-rock splash band at y = 0..1.55 m.
+  const graniteRiprapMat = new THREE.MeshStandardNodeMaterial({
+    color: '#9ca2a8',
+    normalMap: rockSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: rockSet.roughness,
+    roughness: 0.90,
+    metalness: 0.03
+  })
+  const ripUv = mix(
+    vec2(positionWorld.x.add(positionWorld.z).mul(0.22), positionWorld.y.mul(0.24)),
+    vec2(positionWorld.x.mul(0.22), positionWorld.z.mul(0.22)),
+    smoothstep(float(0.42), float(0.76), abs(normalWorld.y))
+  )
+  const ripTone = tslFbm3(worldXZ().mul(0.24).add(vec2(-3.1, 4.7)))
+  const ripBase = (rockSet.albedo ? texture(rockSet.albedo, ripUv).rgb.mul(color('#a6acb2')) : color('#92989e'))
+    .mul(float(0.82).add(ripTone.mul(0.32)))
+  const ripWetNoise = tslFbm3(worldXZ().mul(0.18)).sub(0.5).mul(0.48)
+  const ripWetBand = float(1.0).sub(smoothstep(float(0.10), float(1.58), positionWorld.y.add(ripWetNoise))).clamp(0.0, 1.0)
+  const ripSnowDust = smoothstep(float(0.80), float(0.96), normalWorld.y).mul(uSnowCover).mul(0.16).mul(float(1.0).sub(ripWetBand))
+  const ripDry = applyWeatherWetnessAlbedo(ripBase, { uWetness, snowMask: ripSnowDust, darkenStrength: 0.26 })
+  graniteRiprapMat.colorNode = mix(mix(ripDry, ripBase.mul(0.38), ripWetBand.mul(0.92)), color('#d4dee8'), ripSnowDust)
+  const ripBaseRough = rockSet.roughness ? texture(rockSet.roughness, ripUv).r : float(0.90)
+  graniteRiprapMat.roughnessNode = mix(
+    applyWeatherWetnessRoughness(ripBaseRough, { uWetness, snowMask: ripSnowDust, wetRoughMin: 0.24, wetRoughMax: 0.36 }),
+    float(0.18),
+    ripWetBand.mul(0.94)
+  )
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
     color: '#886044',
@@ -459,6 +524,8 @@ export function createStructureMaterials(
     snowCapMat,
     tunnelRockMat,
     subseaConcreteMat,
+    subseaPortalMat,
+    graniteRiprapMat,
     subseaLedStripMat,
     subseaExitGreenMat,
     warmLampMat,
@@ -1060,10 +1127,9 @@ export function buildSubseaTunnelSegment(
     const mid = a.pos.clone().add(b.pos).multiplyScalar(0.5)
     const half = halfSpacing((a.s + b.s) / 2)
     const radius = radiusAt(half)
-    // Pitch the continuous lights, conductors and handrails with the climb.
-    // Flat three-metre pieces leave a visible step at every joint.
+    // Pitch the continuous lights, conductors and handrails with the grade on every subsea ramp
+    // so three-metre segments meet flush without visible stair-step joints.
     tmpFwd.subVectors(b.pos, a.pos)
-    if (!saguenay) tmpFwd.y = 0
     tmpFwd.normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, upOnGrade.crossVectors(tmpFwd, tmpLeft), tmpFwd)
@@ -1219,10 +1285,11 @@ export function buildSubseaTunnelSegment(
     portalGroup.scale.x = radiusAt(half) / boreRadius
     portalGroup.quaternion.setFromRotationMatrix(basis)
 
-    // True arched reinforced-concrete coastal portal headwall (zero bore occlusion!)
-    const hwHalfW = 9.4
+    // True arched reinforced-concrete coastal portal headwall (zero bore occlusion,
+    // widened laterally so shoulders embed deeply into rock-cut portal islands!)
+    const hwHalfW = 12.2
     const hwTopY = 9.65
-    const hwBotY = -2.2
+    const hwBotY = -2.6
     const archR = 5.88
     const headShape = new THREE.Shape()
     headShape.moveTo(-hwHalfW, hwBotY)
@@ -1237,56 +1304,145 @@ export function buildSubseaTunnelSegment(
 
     const headwallGeom = trackGeom(
       new THREE.ExtrudeGeometry(headShape, {
-        depth: 2.6,
+        depth: 3.2,
         bevelEnabled: false,
         curveSegments: 20
       })
     )
-    headwallGeom.translate(0, 0, -1.3)
-    const headwall = new THREE.Mesh(headwallGeom, mats.concreteMat)
+    headwallGeom.translate(0, 0, -1.6)
+    const headwall = new THREE.Mesh(headwallGeom, mats.subseaPortalMat)
     headwall.castShadow = false
     headwall.receiveShadow = true
     portalGroup.add(headwall)
 
-    // Top concrete safety parapet cornice + brushed-steel balustrade
-    const capGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.8, 0.58, 3.1))
-    const cap = new THREE.Mesh(capGeom, mats.concreteMat)
+    // Solid concrete portal-throat floor apron closing the punched Ring 0 portal row
+    // beside both ballast shoulders so sky/water never shows through the mouth footings.
+    const apronGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2, 0.52, 14.0))
+    const apron = new THREE.Mesh(apronGeom, mats.subseaPortalMat)
+    apron.position.set(0, -0.78, 4.5)
+    apron.receiveShadow = true
+    portalGroup.add(apron)
+
+    // Grounded monolithic top parapet coping cornice directly seated on the headwall (no floating bar)
+    const capGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.8, 0.58, 3.6))
+    const cap = new THREE.Mesh(capGeom, mats.subseaPortalMat)
     cap.position.set(0, hwTopY + 0.28, 0)
-    const railTopGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.4, 0.12, 0.12))
-    const railTop = new THREE.Mesh(railTopGeom, mats.steelBridgeMat)
-    railTop.position.set(0, hwTopY + 1.35, 1.32)
-    portalGroup.add(cap, railTop)
+    portalGroup.add(cap)
 
     // Emerald-green subsea portal entry beacons & brushed-steel ventilation grille crown
     const ventGeom = trackGeom(new THREE.BoxGeometry(4.4, 0.68, 0.24))
     const vent = new THREE.Mesh(ventGeom, mats.steelBridgeMat)
-    vent.position.set(0, 8.85, 1.36)
+    vent.position.set(0, 8.85, 1.66)
     portalGroup.add(vent)
 
     const beaconGeom = trackGeom(new THREE.BoxGeometry(0.42, 0.42, 0.18))
     for (const bx of [-3.2, 3.2]) {
       const bcn = new THREE.Mesh(beaconGeom, mats.subseaExitGreenMat)
-      bcn.position.set(bx, 8.85, 1.38)
+      bcn.position.set(bx, 8.85, 1.68)
       portalGroup.add(bcn)
     }
 
-    // Flared reinforced concrete coastal retaining wing walls extending 26 m into the coastal dive cutting!
-    const wingNearGeom = trackGeom(new THREE.BoxGeometry(1.4, 8.6, 13.5))
-    const wingFarGeom = trackGeom(new THREE.BoxGeometry(1.25, 5.4, 14.0))
-    const wingLedGeom = trackGeom(new THREE.BoxGeometry(0.12, 0.14, 24.0))
+    // Continuous flared weathered dark-slate concrete retaining wing walls extending 26 m
+    // outward from the headwall along the rock-cut toe, monolithic with the portal face.
+    const wingShape = new THREE.Shape()
+    wingShape.moveTo(-1.4, -3.2)
+    wingShape.lineTo(25.5, -3.2)
+    wingShape.lineTo(25.5, 0.35)
+    wingShape.lineTo(13.0, 4.1)
+    wingShape.lineTo(-1.4, hwTopY)
+    wingShape.closePath()
+    const wingThick = 1.65
     for (const side of [-1, 1]) {
-      const wingNear = new THREE.Mesh(wingNearGeom, mats.concreteMat)
-      wingNear.position.set(side * (archR + 1.35), 2.8, 7.6)
-      wingNear.rotation.y = side * 0.10
-      const wingFar = new THREE.Mesh(wingFarGeom, mats.concreteMat)
-      wingFar.position.set(side * (archR + 2.85), 1.2, 20.6)
-      wingFar.rotation.y = side * 0.14
-      const wingLed = new THREE.Mesh(wingLedGeom, mats.subseaLedStripMat)
-      wingLed.position.set(side * (archR + 0.55), 1.85, 12.6)
-      portalGroup.add(wingNear, wingFar, wingLed)
+      const wingGeom = trackGeom(new THREE.ExtrudeGeometry(wingShape, { depth: wingThick, bevelEnabled: false }))
+      // Shape X runs along portal +Z, Shape Y runs along +Y; rotate so wall thickness spans local X.
+      wingGeom.rotateY(-Math.PI / 2)
+      wingGeom.translate(side > 0 ? wingThick : 0, 0, 0)
+      const wing = new THREE.Mesh(wingGeom, mats.subseaPortalMat)
+      wing.position.set(side * (archR + 0.35), 0, 0)
+      wing.rotation.y = side * 0.16
+      wing.receiveShadow = true
+      portalGroup.add(wing)
     }
 
     g.add(portalGroup)
+  }
+
+  // Angular split-granite breakwater riprap boulders along Hudson Strait's emergent subsea mole flanks
+  // and waterline (merged into 1 graniteRiprapMat draw call per 60 m chunk, zero floating boulders).
+  if (samples.length > 0 && legLineAt(samples[0].s, 0)?.line.id === 'quaqtaq-portal-kimmirut') {
+    const seaY = legWaterY(samples[0].s)
+    if (Number.isFinite(seaY)) {
+      const makeBoulder = (seed: number): THREE.BufferGeometry => {
+        const geo = new THREE.IcosahedronGeometry(1.0, 1).toNonIndexed()
+        const pos = geo.getAttribute('position') as THREE.BufferAttribute
+        for (let vi = 0; vi < pos.count; vi++) {
+          const vx = pos.getX(vi)
+          const vy = pos.getY(vi)
+          const vz = pos.getZ(vi)
+          const n1 = Math.sin(vx * 3.7 + vy * 2.9 + seed * 11.3) * Math.cos(vz * 4.1 - vx * 2.3 + seed * 5.7)
+          const n2 = Math.sin(vz * 6.3 + vy * 5.1 + seed * 19.1) * 0.5
+          const sScale = 0.80 + 0.30 * (n1 * 0.65 + n2 * 0.35 + 0.5)
+          const flatY = vy > 0.3 ? 0.82 : 0.94
+          pos.setXYZ(vi, vx * sScale, vy * sScale * flatY, vz * sScale)
+        }
+        geo.computeVertexNormals()
+        return trackGeom(geo)
+      }
+      const boulders = [makeBoulder(1.1), makeBoulder(2.7), makeBoulder(4.3)]
+      const hash = (a: number, b: number) => {
+        const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+        return v - Math.floor(v)
+      }
+      const { leg: hudsonLeg } = getLegAtDistance(samples[0].s)
+      const tRange = hudsonLeg.tunnelRangeInLeg
+      for (let i = 0; i < rows; i++) {
+        const smp = samples[i]
+        if (smp.tunnelFactor < 0.85) continue
+        if (tRange) {
+          const localS = smp.s - hudsonLeg.startS
+          // Keep riprap strictly out on the narrow emergent breakwater mole past the wide portal island headwalls.
+          if (localS < tRange[0] + 72 || localS > tRange[1] - 72) continue
+        }
+        const moleTop = smp.pos.y + 9.4
+        if (moleTop <= seaY - 0.6) continue
+        const sKey = Math.round(smp.s * 0.5)
+        for (const side of [-1, 1] as const) {
+          // Interlocking quarry-granite armour revetment: low embedded stones on shoulder, dense coarse
+          // granite boulders packed along the lower revetment slope and waterline wave-splash toe.
+          const bands = [
+            [11.0, 16.0, 0.95, 1.55],
+            [15.5, 21.0, 1.25, 1.95],
+            [20.0, 26.0, 1.45, 2.25],
+            [24.5, 30.5, 1.55, 2.45],
+            [28.5, 34.0, 1.60, 2.55],
+            [31.5, 37.5, 1.45, 2.35]
+          ] as const
+          for (let b = 0; b < bands.length; b++) {
+            const h1 = hash(sKey * 13 + b * 7 + side * 3, 17.3)
+            const h2 = hash(sKey * 19 + b * 11 + side * 5, 43.1)
+            const h3 = hash(sKey * 29 + b * 17 + side * 9, 89.7)
+            const [latMin, latMax, rMin, rMax] = bands[b]
+            const latC = latMin + h1 * (latMax - latMin)
+            const lateralM = 2.1 + side * latC
+            const alongJitter = (h2 - 0.5) * 2.8
+            const lx = smp.pos.x + smp.flatRight.x * lateralM + smp.tangent.x * alongJitter
+            const lz = smp.pos.z + smp.flatRight.z * lateralM + smp.tangent.z * alongJitter
+            const wx = smp.worldPos.x + smp.flatRight.x * lateralM + smp.tangent.x * alongJitter
+            const wz = smp.worldPos.z + smp.flatRight.z * lateralM + smp.tangent.z * alongJitter
+            const wy = hudsonMoleHeight(smp.pos.y, lateralM, wx, wz)
+            if (wy < seaY - 0.85 || wy > moleTop - 0.55) continue
+            const rad = rMin + h3 * (rMax - rMin)
+            const ry = rad * (0.40 + h1 * 0.22)
+            const rock = new THREE.Mesh(boulders[(Math.abs(sKey) + b + (side > 0 ? 1 : 0)) % boulders.length], mats.graniteRiprapMat)
+            rock.position.set(lx, wy - ry * 0.52, lz)
+            rock.rotation.set((h1 - 0.5) * 0.35, h2 * Math.PI * 2, (h3 - 0.5) * 0.35)
+            rock.scale.set(rad * (0.95 + h2 * 0.34), ry, rad * (0.90 + h1 * 0.38))
+            rock.receiveShadow = true
+            g.add(rock)
+          }
+        }
+      }
+    }
   }
 
   mergeStaticMeshesByMaterial(g)

@@ -856,7 +856,7 @@ export class GroundCoverRing {
 
       const platLat = lateral * -getStationPlatformSideAtS(s)
       if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
-      if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
+      if (tunnelFactor > 0.14 && (Math.abs(lateral) < 22 || (location.leg.legKind === 'subsea-tunnel' && Math.abs(lateral) < 62))) continue
       if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
       if (!ground && stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
@@ -1049,7 +1049,7 @@ export class GroundCoverRing {
 
       const platLat = lateral * -getStationPlatformSideAtS(s)
       if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
-      if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
+      if (tunnelFactor > 0.14 && (Math.abs(lateral) < 22 || (location.leg.legKind === 'subsea-tunnel' && Math.abs(lateral) < 62))) continue
       if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
       if (!ground && stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue

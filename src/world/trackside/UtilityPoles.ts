@@ -104,6 +104,8 @@ const stopOf = (id: string): number => getStationStopS(GLOBAL_STATIONS.findIndex
 export function hasPoleLine(s: number): boolean {
   const mapped = mappedPoleLat(s)
   if (mapped !== undefined) return mapped !== null
+  // Cross-ocean subsea-tunnel corridors carry power and comms in buried ducts, never on wooden poles on offshore islands.
+  if (getLegAtDistance(s).leg.legKind === 'subsea-tunnel') return false
   const family = signalFamilyForCountry(countryAtS(s))
   return family === 'us' || family === 'ca' || family === 'osjd'
 }

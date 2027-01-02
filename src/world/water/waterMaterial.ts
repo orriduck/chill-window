@@ -73,7 +73,7 @@ export const WATER_LOOKS = {
   /** Open ocean, Long Island Sound, Casco Bay, Davis Strait & coastal harbours: tall rolling 3D swells, crisp multi-scale wind chop, whitecap crests, animated shoreline surf, deep cold slate-navy. */
   sea: {
     body: 0x072436,
-    murk: 0.62,
+    murk: 1.48,
     ripple: 0.165,
     swell: 1.0,
     surf: 1.0,
@@ -496,7 +496,8 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     // Their bed is discontinuous, so use the water body for all transmitted
     // light instead of blending with either bare terrain or an empty cut.
     const tidalSheet = u.uLaid.mul(float(1).sub(u.uNoCut)).mul(smoothstep(0.35, 0.9, u.uSwell)).toVar()
-    const through = exp(path.mul(u.uMurk).negate()).mul(float(1).sub(tidalSheet)).toVar()
+    const murkEff = u.uMurk.mul(mix(float(1), float(2.05), polarSea)).toVar()
+    const through = exp(path.mul(murkEff).negate()).mul(float(1).sub(tidalSheet)).toVar()
 
     // Light & biome-specific water body scattering
     const day = e.uDaylight, sunUp = smoothstep(0.02, 0.22, e.uSunDir.y).mul(float(1).sub(e.uOvercast.mul(0.84))).mul(mix(float(0.06), float(1), day)).toVar()
@@ -511,7 +512,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const sss = sssCol.mul(crestLift).mul(smoothstep(0.05, 0.78, forward)).mul(sunUp).mul(0.28).toVar()
     // River longitudinal current ribbons (subtle mineral emerald/olive sheen variation along flowDir)
     const riverRibbon = mix(float(0.84), float(1.22), smoothstep(-0.55, 0.65, riverThread)).toVar()
-    const polarDepthTint = mix(vec3(1, 1, 1), vec3(0.76, 0.88, 1.08), polarSea).toVar()
+    const polarDepthTint = mix(vec3(1, 1, 1), vec3(0.62, 0.78, 0.98), polarSea).toVar()
     const body = u.uBody.mul(polarDepthTint).mul(light).mul(troughDark).mul(mix(float(1), riverRibbon, riverFlowGain.mul(0.82))).add(sss).toVar()
 
     // Reflections: banks from the shore map, then sky, clouds, horizon glow, and sun disc.

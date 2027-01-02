@@ -464,6 +464,27 @@ export function legWaterY(s: number): number {
   return scape ? lakeAt(scape, past)?.y ?? -Infinity : -Infinity
 }
 
+/**
+ * Rounded granite-armoured coastal breakwater mole elevation over Hudson Strait's descending subsea
+ * concrete vault. Shared by UnifiedWorldSurface (terrain mesh) and WorldStructures (boulder riprap)
+ * so every placed granite armour boulder embeds seamlessly into the exact slope.
+ */
+export function hudsonMoleHeight(trackElev: number, lateralM: number, wx: number, wz: number): number {
+  const latC = Math.abs(lateralM - 2.1)
+  const crownClear = trackElev + 9.4
+  const archT = Math.min(latC, 11.0)
+  const archDrop = 0.0082 * archT * archT
+  const sh = Math.max(0, latC - 6.4)
+  const smoothSlope = Math.sqrt(sh * sh + 22.0) - Math.sqrt(22.0)
+  const roughW = Math.min(1, Math.max(0, (latC - 3.2) / 10.5))
+  const armourRough =
+    (Math.sin(wx * 0.078 + wz * 0.064) * 0.56 +
+      Math.cos(wx * 0.165 - wz * 0.138) * 0.36 +
+      Math.sin(wx * 0.34 + wz * 0.28) * 0.22) *
+    roughW
+  return crownClear - archDrop - smoothSlope * 0.39 + armourRough
+}
+
 /** The measured land falls through the water level in one straight slope. A shore has a beach, a shallow shelf, and bays. */
 function shoreProfile(y: number, waterY: number, wx: number, wz: number): number {
   let d = y - waterY

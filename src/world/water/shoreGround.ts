@@ -30,8 +30,12 @@ export function shoreGround(ground: Node, roughness: Node, slope: Node): ShoreGr
   const rough = tslFbm3(p.mul(36 / 450)), fine = tslFbm3(p.mul(180 / 450))
   const over = positionWorld.y.sub(shore.level)
   const uneven = rough.sub(0.5).mul(1.1).add(fine.sub(0.5).mul(0.35))
-  const share = close.mul(smoothstep(1.15, 0.55, over.add(uneven))).mul(smoothstep(0.06, 0, shore.quay))
-  const wet = smoothstep(0.42, 0.1, over.add(uneven.mul(0.3)))
+  const rocky = smoothstep(0.12, 0.3, slope)
+  const shoreTop = mix(float(1.15), float(1.95), rocky)
+  const share = close.mul(smoothstep(shoreTop, shoreTop.sub(0.65), over.add(uneven))).mul(smoothstep(0.06, 0, shore.quay))
+  const flatWet = smoothstep(0.42, 0.1, over.add(uneven.mul(0.3)))
+  const rockSplashWet = smoothstep(1.55, 0.18, over.add(uneven.mul(0.45))).mul(rocky)
+  const wet = flatWet.max(rockSplashWet)
 
   const colorOut = Fn(() => {
     const shareV = share.toVar(), wetV = wet.toVar(), depth = over.negate().max(0).toVar()
@@ -45,7 +49,7 @@ export function shoreGround(ground: Node, roughness: Node, slope: Node): ShoreGr
     const loose = mix(grit, beach, uShoreSand)
     const rock = mix(vec3(0.12, 0.12, 0.115), vec3(0.27, 0.265, 0.25), rough.mul(0.5).add(fine.mul(0.5)))
     const bare = mix(loose, rock, smoothstep(0.12, 0.3, slope)).toVar()
-    bare.assign(mix(bare, bare.mul(mix(vec3(0.5, 0.5, 0.48), vec3(0.62, 0.6, 0.56), uShoreSand)), wetV))
+    bare.assign(mix(bare, bare.mul(mix(vec3(0.38, 0.39, 0.40), vec3(0.62, 0.6, 0.56), uShoreSand)), wetV))
     // Weed on the stones under water, then loss of red light with depth.
     bare.assign(mix(bare, vec3(0.075, 0.085, 0.045), smoothstep(0.1, 0.9, depth).mul(fine.mul(0.5).add(0.25))))
     bare.assign(bare.mul(exp(vec3(0.62, 0.2, 0.17).mul(depth).negate())))
