@@ -96,4 +96,49 @@ describe('Greenland Wave A #2: Nuuk -> Paamiut corridor', () => {
     expect(road[0]).toEqual([-26.32, -35.9])
     expect(road.at(-1)).toEqual([34.87, -63.61])
   })
+
+  it('keeps refined z11 corridor profile smooth, non-overlapping, and paamiut.terrain.json free of bathymetry cliffs', () => {
+    const line = JSON.parse(readFileSync('tools/station-refs/lines/nuuk-greenland-paamiut.json', 'utf8'))
+    const prof = line.profile as [number, number, number, number, number][]
+    expect(prof.length).toBeGreaterThan(600)
+    expect(prof[0][4]).toBeCloseTo(24.0, 2)
+    expect(prof.at(-1)![4]).toBeCloseTo(32.0, 2)
+    expect(line.datumOffset.nuukZ11Z12PeakM).toBeCloseTo(25.69, 2)
+    expect(line.datumOffset.paamiutZ11ModeM).toBeCloseTo(31.62, 2)
+
+    const grades: number[] = []
+    for (let i = 1; i < prof.length; i++) {
+      grades.push(((prof[i][4] - prof[i - 1][4]) / (prof[i][0] - prof[i - 1][0])) * 1000)
+      expect(prof[i][3]).toBeGreaterThanOrEqual(0)
+    }
+    expect(grades.slice(0, 2).every((g) => Math.abs(g) < 0.01)).toBe(true)
+    expect(grades.slice(-2).every((g) => Math.abs(g) < 0.01)).toBe(true)
+    expect(Math.max(...grades.map(Math.abs))).toBeLessThanOrEqual(18.0)
+    let maxDg = 0
+    for (let i = 1; i < grades.length; i++) {
+      maxDg = Math.max(maxDg, Math.abs(grades[i] - grades[i - 1]))
+    }
+    expect(maxDg).toBeLessThanOrEqual(5.0)
+
+    const segs = line.segments as { kind: string; startM: number; endM: number; gorgeCarve: boolean }[]
+    expect(segs[0].startM).toBe(0)
+    expect(segs.at(-1)!.endM).toBe(line.legM)
+    for (let i = 1; i < segs.length; i++) expect(segs[i].startM).toBe(segs[i - 1].endM)
+    const tuns = segs.filter((s) => s.kind === 'tunnel')
+    const vias = segs.filter((s) => s.kind === 'viaduct')
+    for (const t of tuns) {
+      for (const b of vias) expect(Math.max(t.startM, b.startM) < Math.min(t.endM, b.endM)).toBe(false)
+      const inTun = prof.filter(([s]) => s >= t.startM && s < t.endM)
+      expect(inTun[0][3] - inTun[0][4]).toBeGreaterThanOrEqual(8.0)
+      expect(inTun.at(-1)![3] - inTun.at(-1)![4]).toBeGreaterThanOrEqual(8.0)
+    }
+
+    const ter = JSON.parse(readFileSync('public/stations/paamiut.terrain.json', 'utf8'))
+    expect(ter.baseM).toBe(32.0)
+    const raw = Buffer.from(ter.h, 'base64')
+    for (let i = 0; i < raw.length; i += 2) {
+      const absM = ter.baseM + raw.readInt16LE(i) / 10
+      expect(absM).toBeGreaterThanOrEqual(-2.05)
+    }
+  })
 })

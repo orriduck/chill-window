@@ -5,7 +5,9 @@
 ## Sources
 
 - **OSM coastline, streets, buildings, harbour, airport**: © OpenStreetMap contributors (ODbL 1.0) via Geofabrik Greenland (`greenland-latest.osm.pbf`, dated `2027-01-01T21:22:00Z`).
-- **Elevation**: Copernicus GLO-90 MSL (via Open-Meteo Elevation API) for mean-sea-level station and corridor datums; AWS Terrain Tiles Terrarium z12 (`pgdc_5m/10_38_1_1_5m_v2.0.tif` + `etopo1/ETOPO1_Bed_g.tif`) for station kit terrain. Note: PGC ArcticDEM 5 m carries an ~`+28.3 m` WGS84 ellipsoidal offset relative to MSL at Paamiut (`BGPT` runway mid: `64.3 m` PGC vs `36.0 m` MSL Copernicus / official airport elevation).
+- **Elevation**: Copernicus GLO-90 MSL (via Open-Meteo Elevation API) for mean-sea-level station datums; **AWS Terrain Tiles Terrarium `z11`** (`45` tiles, ArcticDEM-to-MSL calibrated) for the full `311.216 km` coastal spline (`profile` + `segments` added in Reverse Refinement #5).
+  - **`paamiut`:** `z11` ocean mode `+31.62 m` (PR #986, local `z11 (741,571)` `+29.53 m`, `z12` `+27.53 m`); `z11` train front `63.62 m - 31.62 m = 32.00 m MSL` (exact match to Copernicus `22.0 m` pad / `32.0 m` rail; inland `+44.38 m` peak on `14-5931-4570` is not ocean). `public/stations/paamiut.terrain.json` re-datumed from raw `baseM = 62.9 m` to **`baseM = 32.0 m` MSL** (`center = 0.0 m`), clamping all **`8,814`** seabed bathymetry cliffs (`< -2 m`) cleanly to `-2.0 m` MSL.
+  - **`nuuk-greenland` (for PR #982 alignment):** `z11 (729,543)` and `z12 (1459,1087)` ocean peaks both read **`+25.69 m`** (`lat 64.0–64.5°N` band median `+25.01 m`, `BGGH` airport `108.45 m - 86 m = +22.45 m`). Subtracting `+25.69 m` puts `nuuk-greenland` anchor `(64.18, -51.72)` at `18.0 m` (`z14`) / `21.7 m` (`z12`) / `19.2 m` (`z11`) MSL — consistent with preserved `main` `railElevM = +24.0 m` MSL.
 - **Elevated station kit (read-only)**: `public/models/world/greenland_station_kit.glb` (PR #954/#967, SHA-256 prefix `03528f00`, unmodified).
 - **Proposed access reference**: [docs/landscape/greenland-station-access.geojson](../greenland-station-access.geojson).
 
@@ -53,13 +55,18 @@ Terrain elevations (Copernicus GLO-90 MSL) along the `216 m` platform and foreco
 ## Corridor Length & Artifacts
 
 - **Route**: `nuuk-greenland -> paamiut` fictional SW Greenland coastal fjord & pack-ice corridor (`tools/station-refs/lines/nuuk-greenland-paamiut.json`, `tools/station-refs/rideWays.json`, `src/generated/legLines.ts`, `src/generated/mapNames.ts`).
-- **Length**: `306,681 m` runtime `wilderness-overland` formula (`264.38 km` straight Haversine × `1.16` sinuosity); `308,097 m` along the 20 coastal fjord waypoints (`nuuk` → Ameralik Fjord → Buksefjorden → Grædefjord → Qeqertarsuatsiaat → Bjørnesund → Frederikshåb Isblink → Avigait → Kuannersooq Fjord → `paamiut`). Matches the ~`306 km` target in Issue #611.
+- **Length**: `306,681 m` runtime `wilderness-overland` formula (`264.38 km` straight Haversine × `1.16` sinuosity); `308,097 m` polyline across the 20 coastal fjord waypoints; **`311,216 m` Catmull-Rom `500 m`-sampled `z11` alignment** (`624` samples, `nuuk` → Ameralik Fjord → Buksefjorden → Grædefjord → Qeqertarsuatsiaat → Bjørnesund → Frederikshåb Isblink → Avigait → Kuannersooq Fjord → `paamiut`).
+- **Refined `z11` coastal-bench profile & structures (Reverse Refinement #5):**
+  - Rail MSL: `start 24.00 m` (Nuuk) → `end 32.00 m` (Paamiut), range `18.02 .. 58.00 m` MSL, level station pads at both ends.
+  - Peak grade: **`10.84‰`** (`<= 18.0‰` limit); max grade jump / `500 m`: **`3.94‰`** (equiv `|d2| = 7.9 cm/100m²`).
+  - Segments (`102` contiguous, `gorgeCarve: false`): **`32` tunnels (`200.00 km`, `64.26%`)**, **`32` viaducts (`66.00 km`, `21.21%`)**, **`38` open coastal terraces (`45.22 km`, `14.53%`)**, fjord water `17.0%` (`minSeaClr = 16.65 m`).
+  - Self-checks: **`0`** tunnel–viaduct overlaps, **`0/32`** tunnel portals `< 8 m` cover (start min `+15.4 m`, end min `+15.2 m`), **`0`** buried `> 14 m` outside tunnels, **`0`** airborne `> 18 m` outside viaducts, **`0`** sea/shore outside structures, **`0`** bathymetry pits `< 0 m`.
 - **Station reference artifacts**:
   - `docs/landscape/stations/osm/paamiut.json`: `87 KB` (`89` Ring A, `429` Ring B, `518` total buildings, `14.3 km` roads)
   - `docs/landscape/stations/streets/paamiut.json`: `13 KB` (`75` ways, `74` junctions, `4` joins, `47` ends)
   - `docs/landscape/stations/maps/paamiut.png`: `9 KB`
   - `public/stations/paamiut.json`: `71,161 B` (`75` roads, `89` Ring A, `429` Ring B)
-  - `public/stations/paamiut.terrain.json`: `121 × 121`, `cellM = 150`, `minM = -149`, `maxM = 615`, `voidsFixed = 3`
+  - `public/stations/paamiut.terrain.json`: `121 × 121`, `cellM = 150`, re-datumed to **`baseM = 32.0 m` MSL** (`center = 0.0 m`, `min = -2.0 m` MSL, `max = 647.4 m` MSL, **`0`** bathymetry cliffs `< -2 m`, down from `8,814`)
 - **Single-station baked pack (temp bake verification, not committed)**:
   - Hash `4e30eaaba4b2`
   - `kit.json`: `36,410 B` raw (`13,117 B` gz)
