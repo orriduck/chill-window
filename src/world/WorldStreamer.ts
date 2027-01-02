@@ -490,6 +490,7 @@ export class WorldStreamer {
   private readonly uDaylight = uniform(0.85)
   private readonly uGlobalSnowBoost = uniform(0.85)
   private readonly uWetness = uniform(0.05)
+  private readonly uTundra = uniform(0)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
@@ -1192,6 +1193,11 @@ export class WorldStreamer {
       const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope))).mul(corridorClear)
       groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
 
+      // Wind-scoured granite and low heath beneath the seasonal snow.
+      const heath = mix(color('#574c3e'), color('#676040'), fleck)
+      const scree = mix(graniteCliffBase.mul(0.72), heath, smoothstep(float(0.48), float(0.78), midN).mul(0.55))
+      groundVegetated.assign(mix(groundVegetated, scree, this.uTundra))
+
       // Yards and lots of a mapped city: worn asphalt, concrete, and a lawn here and there.
       const lot = smoothstep(float(0.40), float(0.60), tslFbm3(worldXZ().mul(0.031).add(vec2(9.1, 3.7)))).toVar()
       const paving = mix(vec3(0.098, 0.099, 0.102), vec3(0.215, 0.205, 0.187), lot).mul(float(0.80).add(fleck.mul(0.22)).add(speck.mul(0.18))).toVar()
@@ -1840,6 +1846,9 @@ export class WorldStreamer {
       freshSnow: this.uFreshSnow.value,
       cloudCover: atmosphereInfo.cloudCover
     })
+    const primaryTundra = biomeNow.primary.treeDensity === 0 ? 1 : 0
+    const secondaryTundra = biomeNow.secondary.treeDensity === 0 ? 1 : 0
+    this.uTundra.value = primaryTundra + (secondaryTundra - primaryTundra) * biomeNow.blend
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)

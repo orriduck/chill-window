@@ -253,6 +253,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     fieldFence: false
   },
   {
+    id: 'iqaluit-pangnirtung',
+    from: 'iqaluit',
+    to: 'pangnirtung',
+    openSide: 0,
+    leadM: 0,
+    legM: 345440,
+    startLiftM: 22.2,
+    loadProfile: () => import('./iqaluit-pangnirtung/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./iqaluit-pangnirtung/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 345440, fitM: [40000,80000], easeOutM: 10000 },
+    scapeToM: 345400,
+    loadScape: () => import('./iqaluit-pangnirtung/scape').then((m) => ({ ...m.SCAPE, lakes: [[500,1700,-20],[190000,191500,-31],[214800,216000,-9],[218000,345440,-34]] })),
+    loadCrossings: () => import('./iqaluit-pangnirtung/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./iqaluit-pangnirtung/towns').then((m) => m.TOWNS),
+    roads: () => import('./iqaluit-pangnirtung/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'jackman-me-saint-georges-qc',
     from: 'jackman-me',
     to: 'saint-georges-qc',

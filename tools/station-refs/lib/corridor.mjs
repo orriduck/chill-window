@@ -109,7 +109,8 @@ export async function deriveCorridor(st, { elements = null, buildingsSupplement 
   const real = JSON.parse(readFileSync(linePath, 'utf8'))
   const [lat0, lon0] = real.frame.origin
   const frame = makeFrame(lat0, lon0, real.frame.travelBearingDeg)
-  const lines = ['inbound', 'outbound'].map((leg) => lineWithin(real[leg].line, CORRIDOR_LINE_M))
+  // A tangent for a future connection is not an alignment for surveying its surroundings.
+  const lines = ['inbound', 'outbound'].filter(leg => !real[leg].provisional).map((leg) => lineWithin(real[leg].line, CORRIDOR_LINE_M))
   const dist = lineIndex(lines, CORRIDOR_WATER_HALF_M)
   let els = elements ?? (await readElements(cutStation(st, regionsFor(st))))
   if (overtureSupplement) {

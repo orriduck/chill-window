@@ -1985,7 +1985,9 @@ export class ForestLodSystem {
       bWorldXYZ[bIdx].push(wx, anchorY - 0.58, wz)
       bBasis9[bIdx].push(cy * spScale, 0, -syaw * spScale, 0, spScale, 0, syaw * spScale, 0, cy * spScale)
     }
-    const mapped = [...usesKit ? this.kitTreesBySlice.get(sl) ?? [] : [], ...this.legTreesBySlice.get(sl) ?? []]
+    // Field rows and street infill bypass the procedural candidate count.
+    const treeless = biomeMid.primary.treeDensity === 0
+    const mapped = treeless ? [] : [...usesKit ? this.kitTreesBySlice.get(sl) ?? [] : [], ...this.legTreesBySlice.get(sl) ?? []]
     for (let t = 0; t < mapped.length; t += 3) {
       yield
       const wx = mapped[t], wz = mapped[t + 1]
@@ -1994,7 +1996,7 @@ export class ForestLodSystem {
       plant(wx, wz, mapped[t + 2], surface.lateralM, surface.nearestS)
     }
     const midK = KNOTS / 2
-    for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
+    for (const [wx, wz] of !treeless && legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
       const { nearestS, lateralM } = this.surface.evaluateWorldSurface(wx, wz)
       if (Math.floor(nearestS / TREE_SLICE_STEP_M) !== sl || Math.abs(lateralM) < FIELD_ROW_CLEAR_M || Math.abs(openFieldShare(nearestS, lateralM)) < 0.6) continue
       if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M))) continue

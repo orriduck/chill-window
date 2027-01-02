@@ -1,4 +1,16 @@
 {
+  "pangnirtung": {
+    "lat": 66.1573,
+    "lon": -65.6635,
+    "travelBearingDeg": 55,
+    "note": "Proposed #611 through halt on the rock shelf northeast of Pangnirtung Airport. No mapped railway."
+  },
+  "iqaluit": {
+    "lat": 63.7645,
+    "lon": -68.601,
+    "travelBearingDeg": 25,
+    "note": "Proposed #611 through station west of Iqaluit Airport above the tidal shore. No mapped railway."
+  },
   "tadoussac": {
     "lat": 48.142757,
     "lon": -69.71142,

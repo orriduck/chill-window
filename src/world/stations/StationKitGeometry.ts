@@ -289,6 +289,7 @@ const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
+const treelessStations = new Set(GLOBAL_STATIONS.filter(st => st.treeDensity === 0).map(st => st.id))
 const stationCountryById = new Map<string, string>(GLOBAL_STATIONS.map((s) => [s.id, s.country]))
 /** Minimum building height (m) that receives procedural facade windows/courses instead of blank `SURF_PLAIN`. */
 export const FACADE_WALL_MIN_H_M = 2.6
@@ -7655,10 +7656,11 @@ function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number
  * parking lots, and water.
  */
 export function synthesizeVergeStreetTrees(
-  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'gardenCover' | 'railGuide' | 'railMain' | 'bf' | 'e' | 'tram' | 'decks' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails' | 'green' | 'greenClasses'>>,
+  kit: Partial<Pick<StationKitData, 'id' | 'trees' | 'rimTrees' | 'gardenCover' | 'railGuide' | 'railMain' | 'bf' | 'e' | 'tram' | 'decks' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails' | 'green' | 'greenClasses'>>,
   placer: KitPlacer,
   ex: KitExclusion
 ): number[] {
+  if (kit.id && treelessStations.has(kit.id)) return []
   const osmTreeCount = Math.floor((kit.trees?.length ?? 0) / 2)
   if (osmTreeCount >= STREET_TREE_SYNTH_MAX_OSM || (!kit.roads?.length && !kit.green?.length)) return []
 
@@ -8377,6 +8379,7 @@ export function groundClasses(
       })
     }
   }
+  const treeless = kit?.id && treelessStations.has(kit.id)
   const measured = built.size > 0, gardens = defaultGardenCoverForKit(kit, country)
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
@@ -8388,14 +8391,14 @@ export function groundClasses(
     for (const p of parkingRings) if (a >= p.a0 && a <= p.a1 && l >= p.l0 && l <= p.l1 && ringContains(p.ring, a, l)) return LOT_ASPHALT
     for (const g of rings) {
       if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) {
-        if (!laid?.(a, l)) return null
+        if (treeless || !laid?.(a, l)) return null
         return g.cls === GREEN_CLASS_PITCH ? PITCH_TURF : g.cls === GREEN_CLASS_PLAYGROUND ? PLAYGROUND_TURF : GRASS
       }
     }
     if (measured) {
       const c = cover(a, l)
       if (c < gardens) {
-        if (laid?.(a, l)) return c > 0 ? GRASS : null
+        if (laid?.(a, l)) return !treeless && c > 0 ? GRASS : null
         if (!hasParking && serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
         return null
       }

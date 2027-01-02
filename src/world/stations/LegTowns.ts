@@ -1395,7 +1395,11 @@ export class LegTowns {
         .filter(([s0, s1]) => s1 > cStart && s0 < cEnd)
       // The station's continuous tidal polygons already cross the railway
       // at West and Mill. Keep the cut and deck, omit the short second sheet.
-      const kitChannel = c.kind === 'water' && (
+      // The Baffin spans use the same 32 m screened box girders across
+      // braided channels. A transverse stream per deck slice would repeat
+      // across the bay and overwrite the continuous kit water.
+      const baffin = this.line?.id === 'iqaluit-pangnirtung'
+      const kitChannel = c.kind === 'water' && (baffin ||
         (this.line?.id === 'penn-new-haven' && Math.abs(past - 119183.5) < 2) ||
         (this.line?.id === 'new-haven-providence' && Math.abs(past - 2510.5) < 2))
       // Project only the local crossing context. Sampling the opposite end of a
@@ -1405,7 +1409,7 @@ export class LegTowns {
         place.northeast = kit
         place.track2 = runningTrack
       }
-      const tidalSpan = this.line?.id === 'port-cartier-sept-iles' && c.kind === 'water' && !!c.span
+      const tidalSpan = (baffin || this.line?.id === 'port-cartier-sept-iles') && c.kind === 'water' && !!c.span
       this.builder?.buildCrossing(streets, c, tileCrossings, { ...place, steelBridges, tidalSpan, electrified, skipLineBridgeRanges, stream: kitChannel || riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     kit?.mount(tile.group)
