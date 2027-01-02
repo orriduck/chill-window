@@ -1,0 +1,41 @@
+[
+ {
+  "backend": "WebGPU",
+  "s": 37234896,
+  "phase": "dwelling",
+  "speedMs": 0,
+  "kits": [
+   {
+    "id": "oreway",
+    "state": "ready",
+    "reveal": 1
+   }
+  ]
+ },
+ {
+  "backend": "WebGPU",
+  "s": 37234896.58077132,
+  "phase": "departing",
+  "speedMs": 0.48589723825435993,
+  "kits": [
+   {
+    "id": "oreway",
+    "state": "ready",
+    "reveal": 1
+   }
+  ]
+ },
+ {
+  "backend": "WebGPU",
+  "s": 37234932.77811197,
+  "phase": "departing",
+  "speedMs": 5.952617827228209,
+  "kits": [
+   {
+    "id": "oreway",
+    "state": "ready",
+    "reveal": 1
+   }
+  ]
+ }
+]

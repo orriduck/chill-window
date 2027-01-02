@@ -1,0 +1,38 @@
+{
+ "seat": {
+  "frames": 892,
+  "seconds": 20.07,
+  "fps": 44.45,
+  "heldShare": 0.89,
+  "worstSecondFps": 42,
+  "p50Ms": 16.7,
+  "p95Ms": 33.4,
+  "p99Ms": 33.4,
+  "maxMs": 33.5,
+  "hitches": 0,
+  "severeHitches": 0,
+  "hitchesPerMin": 0,
+  "draws": 343,
+  "triangles": 4596288,
+  "fromS": 37288572.06955458,
+  "toS": 37289210.30058192
+ },
+ "chase": {
+  "frames": 902,
+  "seconds": 20.05,
+  "fps": 44.99,
+  "heldShare": 1,
+  "worstSecondFps": 44.52,
+  "p50Ms": 16.7,
+  "p95Ms": 33.4,
+  "p99Ms": 33.4,
+  "maxMs": 33.4,
+  "hitches": 0,
+  "severeHitches": 0,
+  "hitchesPerMin": 0,
+  "draws": 240,
+  "triangles": 4340288,
+  "fromS": 37288572.653490715,
+  "toS": 37289210.319790125
+ }
+}
