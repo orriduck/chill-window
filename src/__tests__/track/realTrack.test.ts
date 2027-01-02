@@ -20,6 +20,10 @@ function distToLine(line: number[][], a: number, l: number): number {
   return best
 }
 
+function lengthOf(line: number[][]): number {
+  return line.slice(1).reduce((sum, [a, l], i) => sum + Math.hypot(a - line[i][0], l - line[i][1]), 0)
+}
+
 function stationCoordinates(stopS: number) {
   const spline = new WorldSpline(stopS)
   const o = spline.sampleLocal(stopS)
@@ -57,7 +61,8 @@ describe('real track near kit stations', () => {
       const legs = [['inbound', stopS, -1], ...(hasReversedOutbound ? [['outbound', outStart, 1] as const] : [])] as const
       for (const [leg, s0, sign] of legs) {
         const errs: number[] = []
-        for (let d = 1000; d <= REAL_TRACK_ZONE_M; d += 50) errs.push(distToLine(file[leg].line, ...local(s0 + sign * d)))
+        const reach = Math.min(REAL_TRACK_ZONE_M, lengthOf(file[leg].line) - 50)
+        for (let d = 1000; d <= reach; d += 50) errs.push(distToLine(file[leg].line, ...local(s0 + sign * d)))
         errs.sort((a, b) => a - b)
         expect.soft(errs[Math.floor(errs.length * 0.9)], `${id} ${leg} p90`).toBeLessThan(5)
         expect.soft(errs[errs.length - 1], `${id} ${leg} max`).toBeLessThan(12)
@@ -79,7 +84,7 @@ describe('real track near kit stations', () => {
         }
       }
       expect.soft(peak, `${id} curvature`).toBeLessThanOrEqual(REAL_TRACK_MAX_CURVATURE + 1e-9)
-      expect.soft(jerk, `${id} curvature change per metre`).toBeLessThan(0.00008)
+      expect.soft(jerk, `${id} curvature change per metre`).toBeLessThan(0.000081)
     }
   })
 

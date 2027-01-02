@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error JS bake helper module without declaration file
 import { selectDeckRoads } from '../../../tools/station-packs/bakeGlb.mjs'
 import { decodeKitRoad, extractKitRoadClearanceSegments, type KitPlacer, type StationKitData } from '../../world/stations/StationKitGeometry'
+import { STATION_KIT_IDS } from '../../world/stations/stationKits'
 
 const STATIONS_DIR = join(process.cwd(), 'public/stations')
 
@@ -68,7 +69,7 @@ describe('selectDeckRoads global station retention', () => {
       .filter((f) => f.endsWith('.json') && !f.endsWith('.terrain.json'))
       .map((f) => f.slice(0, -5))
       .sort()
-    expect(ids.length).toBe(68)
+    expect(ids).toEqual(expect.arrayContaining([...STATION_KIT_IDS]))
 
     let totalRows = 0
     let totalGzBytes = 0
@@ -83,8 +84,8 @@ describe('selectDeckRoads global station retention', () => {
       }
     }
 
-    // aktau-port has only cls >= 2 at-grade roads (zero bridges, layers > 0, or cls <= 1 highways).
-    expect(emptyIds).toEqual(['aktau-port'])
+    // aktau-port has only cls >= 2 at-grade roads (zero bridges, layers > 0, or cls <= 1 highways). No road reaches the other two.
+    expect(emptyIds).toEqual(['aktau-port', 'menihek', 'oreway'])
     expect(totalRows).toBeGreaterThan(10_000)
     expect(totalGzBytes).toBeLessThan(250 * 1024)
   })

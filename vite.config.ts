@@ -163,6 +163,8 @@ export default defineConfig({
   test: {
     // Geometry suites and Git subprocess fixtures contend heavily on shared developer hosts.
     maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),
+    // Many geometry tests need more than the default 5 s when the machine is busy.
+    testTimeout: 60_000,
     // Node 26 has a localStorage global that only warns; the app runs without it in tests.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
     setupFiles: ['src/__tests__/setup/realTrack.ts', 'src/__tests__/setup/yieldBetweenTests.ts'],

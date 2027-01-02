@@ -65,13 +65,13 @@ describe('continuous grass pop-in prevention', () => {
     setStationKitBuiltUpFor(`sargans-near@${Math.round(startS + 100)}`, DUMMY_BUILT_UP)
     gc.update(startS, 1, 0, focus)
 
-    // Must NOT wipe visible steps to 0 while rebuilding under the 2+2 budget
+    // Must NOT wipe visible steps to 0 while rebuilding within the frame budget
     expect(gc.getInstanceCount()).toBeGreaterThan(0)
     expect(gc.pending).toBe(true)
 
-    // Subsequent budgeted frames drain the dirty steps to completion
+    // Each frame builds for 3 ms at most. Ten seconds of frames finish the work on a slow machine too.
     let guard = 0
-    while (gc.pending && guard < 20) {
+    while (gc.pending && guard < 600) {
       gc.update(startS, 1 + guard * 0.02, 0, focus)
       expect(gc.getInstanceCount()).toBeGreaterThan(0)
       guard++

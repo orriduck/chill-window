@@ -183,7 +183,8 @@ describe('Allston north vegetation determinism', () => {
 
     route.leg = 'north'
     surface.ensureCacheAround(TRAIN_S)
-    gc.update(TRAIN_S, 1, 0.09, spline.sampleLocal(TRAIN_S).pos, cam)
+    for (let frame = 0; frame < 600 && (frame === 0 || gc.pending); frame++) gc.update(TRAIN_S, 1, 0.09, spline.sampleLocal(TRAIN_S).pos, cam)
+    expect(gc.pending).toBe(false)
     const newRef = stepCache.values().next().value
     expect(newRef).toBeDefined()
     expect(newRef).not.toBe(oldRef)

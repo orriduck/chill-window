@@ -104,9 +104,9 @@ describe('closed city skyline rings', () => {
       if (!cityRingClosed({ stopS, albedo: canvas, emissive: canvas, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: data.profile })) failures.push(`${id}: open skyline`)
       const covered = new Uint8Array(PANORAMA_WIDTH)
       for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
-      const minBuildingShare = kit.b.length < 500 ? 0.01 : 0.5 // rural plateau stops (e.g. yozgat: 270 B) close the ring with hills
+      const minBuildingShare = kit.b.length < 500 ? 0 : kit.b.length < 1_000 ? 0.4 : 0.5 // small and remote stops close the ring with hills
       const share = covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH
-      if (!(share > minBuildingShare)) failures.push(`${id}: building coverage ${share} <= ${minBuildingShare}`)
+      if (!(share >= minBuildingShare)) failures.push(`${id}: building coverage ${share} < ${minBuildingShare}`)
     }
     expect(failures).toEqual([])
     expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)

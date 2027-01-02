@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { crossingsOf } from '../../world/crossings'
+import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { legLineAt, loadScapes } from '../../world/legScape'
 import { FIELD_FROM_M, FIELD_FULL_M, openFieldShare } from '../../world/openFields'
 import { buildCrossing } from '../../world/stations/legCrossings'
@@ -14,7 +15,7 @@ beforeAll(loadScapes)
 
 describe('midroute P0/P1 regression guards', () => {
   it('keeps farmland mask strictly outside the railway ballast corridor (eu-zurich-sargans)', () => {
-    const s = 44846131.1
+    const s = getStationStopS(getStationIndexById('zurich-hb')) + 45_098
     expect(FIELD_FROM_M).toBeGreaterThanOrEqual(16)
     expect(FIELD_FULL_M).toBeGreaterThan(FIELD_FROM_M)
     for (const lat of [-16, -14, -11.5, -7.5, -4, 0, 4, 7.5, 11.5, 14, 16]) {
@@ -40,7 +41,7 @@ describe('midroute P0/P1 regression guards', () => {
   })
 
   it('keeps mw-osceola-galesburg rural level-crossing approaches clearly above both cross-slope terrain edges', () => {
-    const s = 78157419.3
+    const s = getStationStopS(getStationIndexById('osceola')) + 158_758
     const leg = legLineAt(s, 1)!
     const baseS = s - leg.past
     const spline = new WorldSpline(s)
