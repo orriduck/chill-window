@@ -542,7 +542,7 @@ function markdown(card, ev, st, version, relImg) {
   L.push('## Performance: frame-time stability on the route run')
   L.push('')
   if (ev.perf.route?.segments?.length) {
-    L.push(`Each segment rides ${ev.perf.route.segmentSeconds} s in real time at the 45 fps cap after a rebuild (approach segments ride to the stop). Held = share of 1 s windows at >= ${ev.perf.route.rules.heldFps} fps; hitch = a frame over ${ev.perf.route.rules.hitchMs} ms.`)
+    L.push(`Each segment rides ${ev.perf.route.segmentSeconds} s in real time at the 60 fps step after a rebuild (approach segments ride to the stop). Held = share of 1 s windows at >= ${ev.perf.route.rules.heldFps} fps; hitch = a frame over ${ev.perf.route.rules.hitchMs} ms.`)
     L.push('')
     L.push('| Segment | Station | Country | fps | Held | p95 ms | p99 ms | max ms | Hitches | Level | Max tris / draws (diagnostic) |')
     L.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')

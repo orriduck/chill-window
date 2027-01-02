@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, attribute, modelWorldMatrix, texture, uniform, vec3, vec4 } from 'three/tsl'
+import { liveMs } from '../core/slicedWork'
 import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
@@ -827,7 +828,7 @@ export class BladeGrassField {
       const r0 = job.row
       while (job.phase === 'grid') {
         this.sampleRows(job, GRID_CHUNK_ROWS)
-        if (performance.now() - tStart >= ADVANCE_BUDGET_MS) break
+        if (performance.now() - tStart >= liveMs(ADVANCE_BUDGET_MS)) break
       }
       const elapsed = performance.now() - tStart
       this.timing.rowMs += elapsed
@@ -846,7 +847,7 @@ export class BladeGrassField {
           return
         }
         done = this.paintMask(job, MASK_CHUNK_ROWS)
-        if (done || performance.now() - tStart >= ADVANCE_BUDGET_MS) break
+        if (done || performance.now() - tStart >= liveMs(ADVANCE_BUDGET_MS)) break
       }
       const maskElapsed = performance.now() - tStart
       this.timing.maskMs = Math.max(this.timing.maskMs, maskElapsed)

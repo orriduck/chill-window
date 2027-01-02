@@ -73,7 +73,7 @@ Do not record or commit contact sheets or verification attachments.
 | # | Check | How | Pass rule |
 | --- | --- | --- | --- |
 | P1 | **Cost per ring** | `verify:stations --station <id>` four times: all rings, then A, B, C off one at a time; 120-frame sample per shot | Per ring: triangles, draw calls and GPU frame time (timestamp query; frame time when not available) inside the station budget table (P4). Ring C off must not change `arrive` |
-| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop (at 60 km/h, the station zone), 3-minute dwell, depart to 5 km after; `--approach-m 10000` covers the slow-down from line speed | Steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95. Triangles (850 k) and draw calls (220) are guides: the script still reports them as faults |
+| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop (at 60 km/h, the station zone), 3-minute dwell, depart to 5 km after; `--approach-m 10000` covers the slow-down from line speed | Steady 60 fps (avg 16.7 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95. Triangles (850 k) and draw calls (220) are guides: the script still reports them as faults |
 | P3 | **Streaming** | Same run with request and heap logs (`soak-borders.mjs` machinery) | Ring A assets requested ≥ 3 km before the stop, B ≥ 6 km, C ≥ 10 km, D with the horizon band (≥ 30 km); released ≤ 10 km after (D with its band); 0 requests for a station's rings outside its zone at boot; heap and GPU geometry/texture counts back to base after the zone (`geoΔ = 0`, `texΔ = 0`) |
 | P4 | **Budget table** | Generated per station from `rings.cost` (estimate) and then from P1 (measured); stored in the station's evidence | Later PRs stay inside the measured row. Default caps before measurement: ring A ≤ 150 k triangles and ≤ 14 draw calls, ring B ≤ 250 k and ≤ 20, ring C ≤ 40 k and ≤ 8, ring D ≤ 5 k and ≤ 1 (plus the existing horizon band draw), total ≤ the 610 k headroom minus base terrain and trees |
 
@@ -98,5 +98,5 @@ square, facade materials of the first row, river or lake water seen from the win
 
 - `npm run verify:release` (typecheck, build, test, budgets, release guard, docs check, wrangler dry run).
 - Asset caps of [`docs/ASSET_LOADING.md`](../../ASSET_LOADING.md), `<= 550 KB` initial JS gzip; station kits load with `import()`.
-- Steady 45 fps, zero console errors.
+- Steady 60 fps, zero console errors.
 - `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0`; no building within 6 m of a track.

@@ -37,7 +37,8 @@ import type { fxaa as FxaaFn } from 'three/addons/tsl/display/FXAANode.js'
 import type { ao as AoFn } from 'three/addons/tsl/display/GTAONode.js'
 import type GTAONode from 'three/addons/tsl/display/GTAONode.js'
 import type { depthAwareBlur as DepthAwareBlurFn } from 'three/addons/tsl/display/depthAwareBlur.js'
-import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
+import { FrameLimiter } from './FrameLimiter'
+import { setFrameMs } from './slicedWork'
 import { computeOptimalDpr } from './renderQuality'
 import {
   resolveAnisotropyCap,
@@ -291,6 +292,8 @@ export interface PerfProfileReport {
 const JUMP_MIN_CURTAIN_MS = 900
 /** Without a picture the ride steps this often. After a longer gap it only catches up, without sounds. */
 const BACKGROUND_TICK_MS = 200
+const TEST_STEP_S = 1 / 45
+const GPU_SAMPLE_FRAMES = 12
 const BACKGROUND_LIVE_GAP_SEC = 2
 /** Loading-bar share of the start station kit: the heaviest boot step, so it gets the widest band. */
 const BOOT_STATION_PROGRESS_FROM = 70
@@ -434,7 +437,8 @@ export interface ChillWindowEngineHandle {
   takeFrameDeltasForTest: () => number[]
   takeFrameSamplesForTest: () => FrameTimingSample[]
   takePipelineTraceForTest: () => PipelineTraceEntry[]
-  setFrameCapForTest: (fps: number | null) => void
+  setFrameCapForTest: (fps: number | null | undefined) => void
+  getFrameRate: () => FrameLimiter['state']
   getSceneTriangleBreakdown: () => {
     totalVisibleTris: number
     missingUvMeshes: string[]
@@ -3281,6 +3285,17 @@ export class Engine {
     this.rafId = requestAnimationFrame(this.tick)
   }
 
+  private gpuSampleIn = 0
+
+  /** The time until the GPU is done with this frame. The browser says so for WebGPU only. */
+  private sampleGpu(): void {
+    const device = (this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } }).device
+    if (!device || --this.gpuSampleIn > 0) return
+    this.gpuSampleIn = GPU_SAMPLE_FRAMES
+    const from = performance.now()
+    void device.queue.onSubmittedWorkDone().then(() => this.frameLimiter.noteGpu(performance.now() - from), () => {})
+  }
+
   private stopTick(): void {
     cancelAnimationFrame(this.rafId)
     window.clearTimeout(this.tickTimer)
@@ -3298,7 +3313,7 @@ export class Engine {
     const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
     const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000))
     this.lastFrameMs = nowMs
-    if (!this.freezeTimeForTest) this.elapsed += this.fixedStepElapsedForTest ? 1 / TARGET_FPS : dt
+    if (!this.freezeTimeForTest) this.elapsed += this.fixedStepElapsedForTest ? TEST_STEP_S : dt
 
     const store = useTrainStore.getState()
 
@@ -3624,6 +3639,9 @@ export class Engine {
     }
     if (this.jumpSettle) this.stepJumpSettle(snap.s)
     this.worldStreamer.setCovered(this.loadingPlace)
+    this.frameLimiter.noteFrame(nowMs, tRender1 - tickStartMs, !loading)
+    setFrameMs(this.frameLimiter.frameMs)
+    if (!loading) this.sampleGpu()
 
     const renderInfo = this.renderer.info.render as {
       drawCalls?: number
@@ -3821,7 +3839,8 @@ export class Engine {
             override: override?.localSolarTime ?? null
           },
           weather: { current: this.lastClimate.dominantWeather, override: override?.weather ?? null },
-          speed: { current: this.stationMotion.speedMs * 3.6, override: s.fixedSpeedKmh }
+          speed: { current: this.stationMotion.speedMs * 3.6, override: s.fixedSpeedKmh },
+          frameRate: this.frameLimiter.state
         }
       },
       seats: (carriage) => this.consist.getCarriageSeats(carriage).map((seat) => seatLabel(seat, this.consist.reversed)),
@@ -4072,8 +4091,9 @@ export class Engine {
           textures: memEnd.textures ?? 0
         })
       },
-      setFrameCapForTest: (fps: number | null) => {
-        this.frameLimiter.setTargetFps(fps)
+      getFrameRate: () => this.frameLimiter.state,
+      setFrameCapForTest: (fps: number | null | undefined) => {
+        this.frameLimiter.pin(fps)
       },
       takeFrameDeltasForTest: () => {
         const d = this.perfSamples.map((x) => x.frameDeltaMs)

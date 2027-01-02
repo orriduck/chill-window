@@ -4,6 +4,7 @@ import { APP_VERSION_TAG } from '../core/assetVersion'
 import { FIXED_SPEED_MAX_KMH } from '../debug/localDebugSession'
 import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import { CarriageChips } from './CarriageChips'
+import { FrameRateReadout } from './FrameRateReadout'
 import { IconClose } from './PanelIcons'
 import { useDialogFocus } from './useDialogFocus'
 
@@ -12,7 +13,7 @@ import { useDialogFocus } from './useDialogFocus'
  * - Itinerary & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
  * - The eight coaches; those without an interior are disabled
- * - Developer controls (`Display Clarity`, `Cruise Speed` & `Fixed Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
+ * - Developer controls (`Frame Rate`, `Display Clarity`, `Cruise Speed` & `Fixed Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -118,6 +119,8 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           >
             {debugCabinHidden ? 'Show cabin' : 'Hide cabin'}
           </button>
+
+          <FrameRateReadout />
 
           <div className="developer-control">
             <div className="drawer-section-head">

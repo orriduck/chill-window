@@ -36,7 +36,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:player': 'WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)',
   'verify:visual': 'WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)',
   'verify:regions': 'WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)',
-  'verify:route-stability': 'WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 45 fps cap (local GPU)',
+  'verify:route-stability': 'WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 60 fps step (local GPU)',
   'score:landscape': 'Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)',
   'score:frame-share': 'Frame share per class along the route (object-ID render) and the scorecard causes ranked by share x gap (local GPU)',
   'score:open-line': 'Open-line scorecard: near ground and trees from the seat and window vs matched photos, per class from the object-ID mask (local GPU)',

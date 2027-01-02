@@ -6,7 +6,7 @@
  *   npm run verify:stations -- --station zurich-hb --approach            # real-time approach, dwell, departure (P2, P3); --approach-m 10000 starts 10 km out
  *   npm run verify:stations -- --station zurich-hb --layout              # scene placements vs OSM footprints (V1)
  *   npm run verify:stations -- --station zurich-hb --out-dir .verify/stations/base/zurich-hb
- *   npm run verify:stations -- --station zurich-hb --uncapped            # no 45 fps cap, no vsync: frame time shows the real GPU cost
+ *   npm run verify:stations -- --station zurich-hb --uncapped            # no frame rate step, no vsync: frame time shows the real GPU cost
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

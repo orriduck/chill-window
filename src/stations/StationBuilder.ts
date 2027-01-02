@@ -38,6 +38,7 @@ import { trackMaterials } from '../world/trackGeometry'
 import { hasOverheadLine } from '../world/electrification'
 import { sleeperKindAtS } from '../world/trackside/sleepers'
 import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/staticMerge'
+import { liveMs } from '../core/slicedWork'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
@@ -3788,7 +3789,7 @@ export class StationManager {
     // Stage 6: Merge static geometry by material over several frames, then collect shadow casters & finalize
     if (job.stage === 6) {
       job.staticMerge ??= beginStaticMerge(staticRoot)
-      if (!stepStaticMerge(job.staticMerge, STATIC_MERGE_BUDGET_MS)) return null
+      if (!stepStaticMerge(job.staticMerge, liveMs(STATIC_MERGE_BUDGET_MS))) return null
       job.staticMerge = null
       job.stage = 7
       return null

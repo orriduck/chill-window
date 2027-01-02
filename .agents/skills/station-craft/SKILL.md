@@ -116,7 +116,7 @@ node tools/station-refs/suspects.mjs --line <first station of the leg>   # docs/
 # Muted tri-light visual verification (GPU-locked): verify at 13:00 midday, 18:36 golden hour, AND 21:18 dusk/night
 # after kit.reveal >= 0.99; save all Before/After close-up facade crops under /tmp/<task>/ (never brain/ or git).
 npm run build
-node scripts/probe-station-hero.mjs --station <id>   # fails below a steady 45 fps; more than 220 draw calls is only a note
+node scripts/probe-station-hero.mjs --station <id>   # fails below the frame rate of its rule; more than 220 draw calls is only a note
 ```
 
 ### Mandatory Post-Replacement Legacy-Asset Audit (Run on Every Hero PR!)

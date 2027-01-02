@@ -117,7 +117,7 @@ import { MEASURED_KIT_RELEASE_M, STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { prepareStationSource } from './prepareStationSource'
-import { LOADING_SLICE_MS } from '../../core/slicedWork'
+import { liveMs, LOADING_SLICE_MS } from '../../core/slicedWork'
 import { stationSourceMapping } from './kitSourceMapping'
 import { setStationTerrainSourceMapping } from './kitSourceCoordinates'
 import { yardGrassOf } from './yardGrass'
@@ -1074,7 +1074,7 @@ export class StationSurroundingsSystem {
   getBuildBudgetMs(): number {
     if (this.booting) return BOOT_BUILD_BUDGET_MS
     if (this.isCurtainActive()) return JUMP_CURTAIN_BUILD_BUDGET_MS
-    return BUILD_BUDGET_MS
+    return liveMs(BUILD_BUDGET_MS)
   }
 
   /** Nothing is built on land that is still being made. Files go on loading. */

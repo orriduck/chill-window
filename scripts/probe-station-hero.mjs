@@ -2859,7 +2859,7 @@ async function main() {
     // The frame rate decides. A high draw count is only a reason to look for the cause.
     if (maxDrawCalls > LIMITS.drawCalls) console.log(`[hero-probe] note: ${maxDrawCalls} draw calls, above the guide of ${LIMITS.drawCalls}`)
     const slow = shotStats.filter((s) => s.avgMs > LIMITS.avgMs || s.p95Ms > LIMITS.p95Ms)
-    if (slow.length) throw new Error(`below a steady 45 fps: ${slow.map((s) => `${s.name} ${s.fps} fps, p95 ${s.p95Ms.toFixed(1)} ms`).join('; ')}`)
+    if (slow.length) throw new Error(`below ${Math.round(1000 / LIMITS.avgMs)} fps: ${slow.map((s) => `${s.name} ${s.fps} fps, p95 ${s.p95Ms.toFixed(1)} ms`).join('; ')}`)
   } finally {
     await browser.close()
     preview?.stop()

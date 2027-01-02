@@ -67,7 +67,7 @@ Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors
 | Cord of a blind | Verlet chain of 4 nodes at most, the top one fixed | The movement of the car body |
 
 - **Input is `StationMotion` and the curvature of `WorldSpline`,** never the clock or `Math.random()`. The same ride gives the same movement.
-- Step at a fixed 1/90 s inside the frame, 5 steps at most. Then 45 fps and a slow frame give the same result. After a jump, a pause or a new origin, set the state to rest.
+- Step at a fixed 1/90 s inside the frame, 5 steps at most. Then 60, 40 and 30 fps and a slow frame give the same result. After a jump, a pause or a new origin, set the state to rest.
 - Speed and curvature jump at some joins of the line. Limit the force before the spring, or the car kicks.
 - **The camera takes the same roll as the car** (`rollWithCar` in `CameraRig.ts`), whichever way the rider looks. Otherwise the cabin swims around the rider. Never add a movement to the camera alone. Keep the roll under 0.6°, and stop it for `prefers-reduced-motion`.
 - No new object per frame, no light, no new shader. One matrix or one uniform for each part. The clearance box of the train (`npm run packs:bake`) still holds at full roll.
@@ -100,7 +100,7 @@ Verify real rendered output in headless Chromium WebGPU before shipping:
    ```sh
    node scripts/verify-stage2-perf.mjs --seconds=65
    ```
-   Assert a steady **45 FPS** (`avg <= 24 ms`, `p95 <= 34 ms`, `framesOver50ms === 0`, `texDelta === 0`, `floatingTreeCount === 0`, `0` console/page errors).
+   Assert a steady **60 FPS** (`avg <= 17.5 ms`, `p95 <= 34 ms`, `framesOver50ms === 0`, `texDelta === 0`, `floatingTreeCount === 0`, `0` console/page errors).
 4. **Direct Visual Inspection**: Open and visually inspect every captured PNG before committing or deploying.
 
 Kept lessons:

@@ -111,12 +111,12 @@ async function pin(page, shot, routeS, frames) {
   )
 }
 
-/** 120 drawn frames at the 45 fps cap (what the player sees), then 120 uncapped drawn frames (the real GPU cost, vsync off). */
+/** 120 drawn frames at the 60 fps step (what the player sees), then 120 uncapped drawn frames (the real GPU cost, vsync off). */
 async function timing(page) {
   const capped = await sampleFrames(page)
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest(null))
   const free = await sampleFrames(page)
-  await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest(45))
+  await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest(60))
   return { ...capped, gpuAvgMs: free.avgMs, gpuP95Ms: free.p95Ms }
 }
 
@@ -486,7 +486,7 @@ function markdown(card, ev, version) {
   L.push('')
   L.push(`## Performance (${ev.perf.runs} run${ev.perf.runs === 1 ? '' : 's'}; mean ± spread = max − min over runs)`)
   L.push('')
-  L.push(`Cost is measured, not estimated: uncapped frame time (vsync off, no 45 fps cap) must stay under ${GPU_BUDGET_MS} ms, the 45 fps frame. Train triangles are reported, not capped (proxy only; ${TRAIN_TRIANGLES / 1000}k is the note level). Scenery over its own 850k frame limit (landscape scorecard, not a train cap): ${sceneryOverBudget(ev).map((x) => `${x.shot} ${Math.round(x.triangles / 1000)}k (${x.ratio}×)`).join(', ') || 'none'}.`)
+  L.push(`Cost is measured, not estimated: uncapped frame time (vsync off, no step) must stay under ${GPU_BUDGET_MS} ms, the budget that leaves room for slower machines. Train triangles are reported, not capped (proxy only; ${TRAIN_TRIANGLES / 1000}k is the note level). Scenery over its own 850k frame limit (landscape scorecard, not a train cap): ${sceneryOverBudget(ev).map((x) => `${x.shot} ${Math.round(x.triangles / 1000)}k (${x.ratio}×)`).join(', ') || 'none'}.`)
   L.push('')
   L.push(`Budgets: ${ev.perf.budgets?.ok ? 'pass' : 'fail'}${ev.perf.budgets?.initialJsGzipKb ? `, initial JS ${ev.perf.budgets.initialJsGzipKb} KB gzip` : ''}. Console/page errors: ${ev.perf.errors.length}.`)
   if (ev.judges) {

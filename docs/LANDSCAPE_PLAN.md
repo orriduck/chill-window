@@ -153,7 +153,7 @@ flowchart TB
 | 1b | Palette distinctness | CI | Two neighbouring art regions have ground/foliage palettes closer than ΔE 12 (CIELAB), or an art region is closer than ΔE 12 to the `alps` baseline. A cheap, automatic proxy for "looks different" |
 | 2 | Static asset gates | CI | Per-region GLB > 90 KB or texture > 40 KB, or shared kit pool over its share, without an explicit waiver; total budgets; missing `socket_ground_*` / `socket_pier_foot_*`; footprint corners not level within 5 cm; triangle count per kit item over its tier cap; missing LOD1 on buildings > 2k triangles |
 | 3 | Headless world audits | CI | See 4.2 |
-| 4 | WebGPU shot pack | local, part of `verify:release` without `--ci` | Any shot: draw calls > 220, avg rendered frame > 24 ms or p95 > 34 ms (45 fps cap), any frame > 50 ms, console/page error, floating tree, image diff above threshold without an approved baseline update |
+| 4 | WebGPU shot pack | local, part of `verify:release` without `--ci` | Any shot: draw calls > 220, avg rendered frame > 24 ms or p95 > 34 ms, any frame > 50 ms, console/page error, floating tree, image diff above threshold without an approved baseline update |
 | 5 | Blind review | per art PR | Pilot target: Chen names the right region for ≥ 80 % of shots, and never mistakes an art region for `alps` |
 | 6 | Border soak + hub perf | local, before a release that touches a region | Heap or GPU resource count grows over the run; p95 rendered frame > 34 ms; any frame > 50 ms; any audit failure |
 

@@ -163,7 +163,7 @@ public/packs/stations/<id>/<hash>/       manifest.json, kit.json, scene.glb, ter
 - `terrain.bin`: Int16 LE, decimetres. `track.bin`: curvature, Int16 LE, 1e-6/m per 8 m, in then out. Kit JSON stays JSON: a binary form saved only 4 % gzip.
 - Ring A, C, D, near roads and street props are baked in `scene.glb`. Ring B, 3D rails and the corridor stay as outlines and are built in the game: baked, Zürich needed 5.1 MB gzip.
 - A quantised mesh scales `positionLocal`. Shaders must rebuild metres from `uMeshScale` and `uMeshOffset`. Keep the scale equal in X, Y and Z on facades.
-- The probe reads 16.7 and 33.4 ms in turn: that is 45 fps on a 60 Hz screen. Count only gaps above 33.4 ms.
+- At 60 fps the probe reads 16.7 ms on a 60 Hz screen. A gap of 33.4 ms is one late frame.
 
 **Compile rules** (each one once caused a frozen or black view; [record](../../../docs/perf/wien-approach-stall.md)):
 - Compile against the canvas, never in the scene pass. Run one `compileAsync` at a time: it is not reentrant.

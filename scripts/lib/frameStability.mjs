@@ -1,12 +1,14 @@
-export const TARGET_FPS = 45
+export const TARGET_FPS = 60
 export const STABILITY_RULES = {
-  heldFps: 43,
+  heldFps: 57,
   hitchMs: 50,
   severeHitchMs: 100,
   held: [[0.99, 4], [0.95, 3], [0.85, 2]],
-  p95Ms: [[34, 4], [40, 3], [50, 2]],
-  p99Ms: [[34, 4], [45, 3], [67, 2]],
+  p95Ms: [[18, 4], [34, 3], [50, 2]],
+  p99Ms: [[34, 4], [50, 3], [67, 2]],
   hitchesPerMin: [[0, 4], [1, 3], [3, 2]],
+  /** One frame at 60 fps, and the budget that leaves room for slower machines at their own step. */
+  work60Ms: 16.7,
   workBudgetMs: 22.2,
   workMaxMs: [[33, 4], [50, 3], [100, 2]],
   workOverShare: [[0.005, 4], [0.02, 3], [0.05, 2]]
@@ -61,6 +63,7 @@ export function summariseWork(work, rules = STABILITY_RULES) {
     workP50Ms: r2(pick(w, 0.5)),
     workP99Ms: r2(pick(w, 0.99)),
     workMaxMs: r2(w[w.length - 1] ?? 0),
+    workOver60Share: w.length ? Math.round((w.filter((x) => x > rules.work60Ms).length / w.length) * 10000) / 10000 : 0,
     workOverShare: w.length ? Math.round((w.filter((x) => x > rules.workBudgetMs).length / w.length) * 10000) / 10000 : 0
   }
 }
