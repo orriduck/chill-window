@@ -11,13 +11,13 @@ Coordinates mark the front of the stopped train on Track 1 (`PolarStation` hall 
 | `kangerlussuaq` | `67.0093174, -50.6859802` | `+50.00` | `+40.00` | `180° / 000°` | `America/Nuuk` (UTC−2) | `#287F99` glacier blue | Locked by PR #978 |
 | `maniitsoq` | `65.4193080, -52.9012970` | `+85.00` | `+75.00` | `180° / 000°` | `America/Nuuk` (UTC−2) | `#245EAA` cobalt | Locked here (share with `maniitsoq -> nuuk-greenland`) |
 
-### Elevation datum note
+### Elevation datum note & Reverse Refinement #7 reconciliation
 
-AWS Terrain Tiles (Terrarium) over West Greenland blend inland/ellipsoidal heights with coastal bathymetry:
+AWS Terrain Tiles (Terrarium) over West Greenland blend ellipsoidal/ArcticDEM heights inland with open-sea bathymetry offshore. Following PR #982 (`maniitsoq -> nuuk-greenland`):
 
-- **Kangerlussuaq fjord baseline** (`66.960, -50.930`, per PR #978): **+28.84 m** (z12) / **+27.88 m** (z14).
-- **Maniitsoq harbour baseline** (`HarbourPier` `65.4125, -52.8946`, `FerryTerm` `65.4121, -52.8948`, `SeaRightEast` `65.4167, -52.8800`): **−11.45 m** (z12) / **−11.55 m** (z14). Note that Mittarfik Maniitsoq (`BGMQ`) published elevation is 28 m (91 ft) MSL, while its narrow coastal spit reads `−8.8` to `−11.9 m` in Terrarium due to coastal DEM smoothing.
-- Subtracting the local harbour baseline puts the surveyed Maniitsoq north-ridge shelf at: front `~79.9 m` (z14) / `~86.3 m` (z12), hall `~84.9 m` (z14) / `~93.1 m` (z12), anchor z12 `baseM = 85.0 m`, east forecourt exit `~75.4 m` (z14), and `Savinnut` street join `~74.8 m` MSL (raw z14 `63.28 m`).
+- **Maniitsoq ocean datum (PR #982 verified)**: the legacy **−11.45 m** `z12` / **−11.55 m** `z14` harbour value (`BGMQ = −10.14 m`, harbor `S = −12.31 m`) reflects **open-sea bathymetry**, NOT ArcticDEM sea level. The `lat 65.2–65.6°N` `z11` ocean band peaks at **+26.39 m**, giving `Narsannguaq` `+4.0 m MSL` and placing the raw Maniitsoq shelf (`68.38 m z14`) at an estimated **+42.0 m z14 / +48.5 m z12 / +56.7 m z11 MSL** pad. The legacy `75.0 / 85.0 m` anchor lock is preserved in `MANIITSOQ_LOCKED_ANCHOR` until integration revises PR #980 and PR #982 together.
+- **Kangerlussuaq datum (for PR #978 next)**: **`BGSF` runway midpoint** (official **50.0 m MSL**) reads `z14 = 78.01 m` / `z12 = 78.32 m` / `z11 = 78.36 m`, implying an ArcticDEM-to-MSL geoid offset of **+28.01 m (z14)** / **+28.32 m (z12)**. That matches the PR #978 fjord baseline `(66.960, -50.930)` (`z14 = 27.88 m`, **0.13 m match**; `z12 = 28.83 m`, **0.51 m match**; `z11 = 29.64 m` vs PR #978 `+28.84 m`). Anchor `(67.0093, -50.6860)` reads raw `z14 = 65.76 / z12 = 64.02 / z11 = 60.83 m`. Fjord tile peaks: `11-734-505` = `+32.38 m`, `12-1468-1011` = `+31.43 m`, `14-5874-4044` = `+34.49 m`.
+- **Maniitsoq terrain grid (`maniitsoq.terrain.json`)**: clamped all **6,078** seabed bathymetry cliffs (`< −2.0 m MSL`, previous min `−188.7 m`) to `−2.0 m MSL` (`baseM = 85.0 m`, `center = 0.0 m`, `max = 555.3 m`).
 - Issue #611 lists `~28 m` for Maniitsoq (reflecting the airport spit). No `228 m × 40 m` dry-land, building-free, water-free, road-free shelf exists near sea level on Maniitsoq island without clearing dense town houses; the `Savinnut` ridge shelf is the lowest/closest clean town-edge anchor with a near-level street join.
 
 ## 2. Maniitsoq dry-land & clearance survey
@@ -81,18 +81,27 @@ Surveyed against [© OpenStreetMap contributors, ODbL 1.0](https://www.openstree
 
 ## 5. Corridor alignment & profile (`kangerlussuaq-maniitsoq`)
 
-Follows the **Søndre Strømfjord** south flank → low saddle north of **Sukkertoppen Iskappe** → west valley flanking **Vimmelskattet** → **Kangaamiut** granite ridge east of **Kangaamiut Sermiat** → **Timerliit / Utoqqaat** outer fjord shelf → **Evighedsfjord / archipelago** crossing → north approach onto **Maniitsoq** island. Full sampled profile and 49 continuous segments live in `tools/station-refs/lines/kangerlussuaq-maniitsoq.json`.
+Follows the **Søndre Strømfjord** south flank → low saddle north of **Sukkertoppen Iskappe** → west valley flanking **Vimmelskattet** → **Kangaamiut** granite ridge east of **Kangaamiut Sermiat** → **Timerliit / Utoqqaat** outer fjord shelf → **Evighedsfjord / archipelago** crossing → north approach onto **Maniitsoq** island. Full sampled profile and 47 continuous segments live in `tools/station-refs/lines/kangerlussuaq-maniitsoq.json`, refined against 40 cached AWS Terrarium `z11` tiles with the ArcticDEM-to-MSL curve (`+28.84 m` Kangerlussuaq → `+26.39 m` Maniitsoq) and 30-pass vertical curvature smoothing.
 
-| Metric | Value |
-| --- | ---: |
-| Rail length | `228,819 m` (`228.819 km`, ~1.8% under Issue #611's `233 km` estimate) |
-| Geodesic anchor separation | `202,775 m` (`202.775 km`) |
-| Sinuosity | `1.128` |
-| Departure / arrival bearings | `180.00°` / `180.00°` |
-| Rail elevation range | `+40.00 m` .. `+520.00 m MSL` (under `580 m` target) |
-| Peak grade | `16.00 ‰` (`1.600%`, under `18 ‰` limit) |
-| Rail / viaduct / tunnel share | `12.4%` / `50.0%` / `37.6%` (49 segments, `gorgeCarve: false`) |
-| Peak DEM clearance / cover (500 m coarse z10) | `+253.9 m` / `−498.7 m` |
+| Metric | Before (`d8dc7375`) | After (Reverse Refinement #7) |
+| --- | ---: | ---: |
+| Rail length / geodesic / sinuosity | `228,819 m` / `202,775 m` / `1.128` | `228,819 m` / `202,775 m` / `1.128` |
+| Departure / arrival bearings | `180.00°` / `180.00°` | `180.00°` / `180.00°` |
+| Rail elevation range (MSL) | `+40.00` .. `+520.00 m` | `+28.00` .. `+120.00 m` (level `0.00‰` station pads) |
+| Ground range (MSL) / bathymetry pits `< 0 m` | `−51.5` .. `+799.5 m` (`59` pits) | `0.0` .. `+1,113.3 m` (`0` pits) |
+| Peak grade | `16.00 ‰` | **`11.88 ‰`** (`−11.42` .. `+11.88 ‰`) |
+| Max grade jump `\|dg\|` (`‰ / 500 m`) | **`32.00 ‰`** (`28 > 5‰`, `14 > 10‰`) | **`2.38 ‰`** (equiv `4.8 cm/100 m²`, **`0 > 5‰`**) |
+| Segments (`rail` / `viaduct` / `tunnel`) | `49` (`24` / `13` / `12`) | `47` (`16` / `17` / `14`, all `gorgeCarve: false`) |
+| Rail / viaduct / tunnel length & share | `12.4%` / `50.0%` / `37.6%` | `12.82 km (5.6%)` / `74.00 km (32.3%)` / `142.00 km (62.1%)` |
+| Tunnel–viaduct overlaps | `0` | **`0`** |
+| Shallow tunnel portals (`< 8 m` cover) | `0 / 12` | **`0 / 14`** (start `10.0/36.9`, end `15.1/46.8 m` min/med) |
+| Buried `> 14 m` outside tunnel | **`9`** (max `30.2 m`) | **`0`** |
+| Airborne `> 18 m` outside viaduct | **`9`** (max `76.3 m`) | **`0`** |
+| Sea/shore `<= 2 m` on open rail | `0` | **`0`** (`minSeaClr = 28.04 m`, water share `9.2%`) |
+| Max viaduct clearance / max tunnel cover | `+253.9 m` / `−498.7 m` | `+96.0 m` / `−993.3 m` |
+| `maniitsoq.terrain.json` seabed cliffs `< −2 m` | **`6,078`** (min `−188.7 m`) | **`0`** (clamped to `−2.0 m MSL`) |
+
+Note on the three station-approach segment fixes: `s = 500 m` (Watson River floodplain, `+29.6 m` above ground) reclassified to `viaduct`, `s = 227,500 m` (coastal valley, `+54.3 m`) reclassified to `viaduct`, and `s = 228,000–228,500 m` (132 m granite knob north of Maniitsoq, `−47.1 m` cover) reclassified to `tunnel` — ending `109 m` north of the `PolarStation` footprint (`228,609–228,819 m`).
 
 ## 6. Scoped artifacts & sizes
 
@@ -101,11 +110,11 @@ Because `scripts/ci/check-packs.mjs` requires every JSON in `public/stations/` t
 | File | Raw bytes | Notes |
 | --- | ---: | --- |
 | `docs/landscape/stations/provisional/maniitsoq.json` | `163,367` | `ringA=76`, `ringB=641`, `water=114`, `roads=124`, `trees=0`, `green=0` |
-| `docs/landscape/stations/provisional/maniitsoq.terrain.json` | `39,298` | `121×121` @ `150 m`, AWS Terrarium z12, `baseM=85.0`, `voidsFixed=0` |
+| `docs/landscape/stations/provisional/maniitsoq.terrain.json` | `39,396` | `121×121` @ `150 m`, AWS Terrarium z12, `baseM=85.0`, seabed `< −2.0 m` clamped (`6,078 → 0`), `voidsFixed=0` |
 | `docs/landscape/stations/osm/maniitsoq.json` | `198,952` | Full 2 km OSM survey card + clearances + colour distribution |
 | `docs/landscape/stations/osm/maniitsoq.massing.json.gz` | `6,383` | 641 Ring B massing footprints (gzipped) |
 | `docs/landscape/stations/streets/maniitsoq.json` | `36,599` | 206 mapped streets + east forecourt `Savinnut` T-junction |
-| `tools/station-refs/lines/kangerlussuaq-maniitsoq.json` | `46,613` | 459 DEM/rail samples @ 500 m + 49 segments |
+| `tools/station-refs/lines/kangerlussuaq-maniitsoq.json` | `46,695` | 458 DEM/rail samples @ 500 m + 47 segments |
 
 ## 7. Sources & licences
 

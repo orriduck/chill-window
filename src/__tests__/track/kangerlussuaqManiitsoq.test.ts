@@ -73,4 +73,50 @@ describe('Kangerlussuaq → Maniitsoq corridor alignment', () => {
     expect(line.corridorStats.maxRailM).toBeLessThanOrEqual(580.0)
     expect(line.corridorStats.minRailM).toBeGreaterThanOrEqual(28.0)
   })
+
+  it('maintains level station pads, smooth vertical curvature, zero bathymetry pits, and clean clearances', () => {
+    const prof = line.profile as [number, number, number, number, number][]
+    const segs = line.segments as { kind: string; startM: number; endM: number }[]
+    const kindAt = (s: number) => segs.find((seg) => s >= seg.startM && s < seg.endM)?.kind ?? segs.at(-1)!.kind
+
+    // Zero seabed bathymetry pits in the MSL-referenced ground profile
+    for (const p of prof) {
+      expect(p[3]).toBeGreaterThanOrEqual(0.0)
+    }
+
+    // Level 0‰ pads at both stations and smooth vertical curvature (|dg| <= 5.0‰ / 500 m)
+    const grades: number[] = []
+    for (let i = 1; i < prof.length; i++) {
+      const ds = prof[i][0] - prof[i - 1][0]
+      grades.push(((prof[i][4] - prof[i - 1][4]) / ds) * 1000)
+    }
+    expect(grades[0]).toBe(0)
+    expect(grades.at(-1)).toBe(0)
+    let maxDg = 0
+    for (let i = 1; i < grades.length; i++) {
+      maxDg = Math.max(maxDg, Math.abs(grades[i] - grades[i - 1]))
+    }
+    expect(maxDg).toBeLessThanOrEqual(5.0)
+
+    // Zero overlapping segments and >= 8 m portal rock cover at both ends of every tunnel
+    for (let i = 1; i < segs.length; i++) {
+      expect(segs[i].startM).toBe(segs[i - 1].endM)
+    }
+    for (const seg of segs) {
+      if (seg.kind === 'tunnel') {
+        const inside = prof.filter((p) => p[0] >= seg.startM && p[0] < seg.endM)
+        expect(inside.length).toBeGreaterThan(0)
+        expect(inside[0][3] - inside[0][4]).toBeGreaterThanOrEqual(8.0)
+        expect(inside.at(-1)![3] - inside.at(-1)![4]).toBeGreaterThanOrEqual(8.0)
+      }
+    }
+
+    // Zero buried (> 14 m), airborne (> 18 m), or sea/shore (<= 2 m) samples outside structures
+    for (const p of prof) {
+      const k = kindAt(p[0])
+      if (k !== 'tunnel') expect(p[3] - p[4]).toBeLessThanOrEqual(14.0)
+      if (k !== 'viaduct') expect(p[4] - p[3]).toBeLessThanOrEqual(18.0)
+      if (k === 'rail') expect(p[3]).toBeGreaterThan(2.0)
+    }
+  })
 })

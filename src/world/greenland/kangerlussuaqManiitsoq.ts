@@ -31,6 +31,10 @@ export interface GreenlandStationAnchor {
   readonly enamelName: string
   readonly hallOffsetAlongM: number
   readonly status: 'locked'
+  /** Optional ArcticDEM-to-MSL datum notes for downstream/upstream PR alignment. */
+  readonly geoidOffsetZ12M?: number
+  readonly geoidOffsetZ14M?: number
+  readonly datumNote?: string
 }
 
 /** Shared west anchor locked by Greenland Draft PR #978 (sisimiut-kangerlussuaq). */
@@ -50,7 +54,11 @@ export const KANGERLUSSUAQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   enamelHex: '#287F99',
   enamelName: 'Kangerlussuaq Glacier Blue',
   hallOffsetAlongM: -94,
-  status: 'locked'
+  status: 'locked',
+  geoidOffsetZ12M: 28.84,
+  geoidOffsetZ14M: 27.88,
+  datumNote:
+    'BGSF runway mid (50.0 m MSL) implies +28.01 m z14 / +28.32 m z12; fjord baseline (66.960, -50.930) reads 27.88 m z14 (0.13 m match) / 28.83 m z12 (0.51 m match).'
 }
 
 /**
@@ -80,7 +88,10 @@ export const MANIITSOQ_LOCKED_ANCHOR: GreenlandStationAnchor = {
   enamelHex: '#245EAA',
   enamelName: 'Maniitsoq Cobalt',
   hallOffsetAlongM: -94,
-  status: 'locked'
+  status: 'locked',
+  geoidOffsetZ12M: 26.39,
+  datumNote:
+    'PR #982 ocean band (lat 65.2-65.6 N z11) peaks at +26.39 m (est. anchor 42.0 m z14 / 48.5 m z12 / 56.7 m z11 MSL, Narsannguaq +4.0 m MSL). Legacy -11.45 m is open-sea bathymetry; 75/85 m lock preserved pending unified integration.'
 }
 
 /** Surveyed clearances around the full Maniitsoq station + east forecourt footprint (metres). */
@@ -182,16 +193,22 @@ export const KANGERLUSSUAQ_MANIITSOQ_META = {
   legM: 228_819,
   geodesicM: 202_775,
   sinuosity: 1.128,
-  minRailM: 40.0,
-  maxRailM: 520.0,
-  peakGradePermille: 16.0,
+  minRailM: 28.0,
+  maxRailM: 120.0,
+  peakGradePermille: 11.88,
+  maxGradeJumpPer500m: 2.38,
+  waterSharePct: 9.2,
   kangerlussuaqFjordOffsetZ12M: 28.84,
+  kangerlussuaqBgsfImpliedZ14M: 28.01,
+  kangerlussuaqBgsfImpliedZ12M: 28.32,
+  maniitsoqZ11BandMedM: 26.39,
+  maniitsoqEstPadMslM: 42.0,
   maniitsoqHarbourOffsetZ12M: -11.45,
   maniitsoqHarbourOffsetZ14M: -11.55,
   shares: {
-    rail: 0.124,
-    viaduct: 0.5,
-    tunnel: 0.376
+    rail: 0.056,
+    viaduct: 0.3234,
+    tunnel: 0.6206
   }
 } as const
 
