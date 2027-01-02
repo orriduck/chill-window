@@ -141,8 +141,7 @@ class MeshBucket:
 
     def box(self, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float,
             color: tuple[float, float, float, float], bottom: bool = False):
-        # Outward CCW faces in glTF (+X right, +Y up, +Z forward); Blender swap handles winding cleanly
-        # via recalculate_face_normals? Better: build exact oriented quads per face!
+        # Watertight 6-face closed manifold so bmesh.ops.recalc_face_normals ALWAYS orients every face outward!
         v000 = (x0, y0, z0)
         v100 = (x1, y0, z0)
         v110 = (x1, y1, z0)
@@ -161,13 +160,17 @@ class MeshBucket:
 
     def gable_prism_z(self, x0: float, x1: float, y_eave: float, y_ridge: float,
                       z0: float, z1: float, color_wall, color_gable_end=None):
-        """Triangular gable infill walls running along Z (ridge parallel to Z)."""
+        """Closed 3D triangular gable prism running along Z so outward normals never invert."""
         xm = 0.5 * (x0 + x1)
         c_end = color_gable_end if color_gable_end is not None else color_wall
         # South gable (+Z)
         self.face([(x0, y_eave, z1), (x1, y_eave, z1), (xm, y_ridge, z1)], c_end)
         # North gable (-Z)
         self.face([(x1, y_eave, z0), (x0, y_eave, z0), (xm, y_ridge, z0)], c_end)
+        # Close the prism along bottom and sloped sides so recalc_face_normals sees a solid manifold
+        self.quad((x0, y_eave, z0), (x1, y_eave, z0), (x1, y_eave, z1), (x0, y_eave, z1), color_wall)
+        self.quad((x0, y_eave, z0), (x0, y_eave, z1), (xm, y_ridge, z1), (xm, y_ridge, z0), color_wall)
+        self.quad((x1, y_eave, z1), (x1, y_eave, z0), (xm, y_ridge, z0), (xm, y_ridge, z1), color_wall)
 
     def pitched_roof_z(self, x0: float, x1: float, y_eave: float, y_ridge: float,
                        z0: float, z1: float, overhang_x: float, overhang_z: float,
@@ -362,8 +365,8 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     C_GRASS = srgb("#3F5432")
 
     def wall_stone(x0, x1, y0, y1, z0, z1, base_hex="#8C877E", courses=1):
-        """Continuous Caithness flagstone wall with metric UVs (no fake painted horizontal stripes)."""
-        stone.box(x0, x1, y0, y1, z0, z1, srgb(base_hex, 0.012, rng))
+        """Continuous watertight Caithness flagstone wall with closed bottom so normals never invert."""
+        stone.box(x0, x1, y0, y1, z0, z1, srgb(base_hex, 0.012, rng), bottom=True)
 
     def add_quoins(x: float, z: float, y0: float, y1: float, sx: float, sz: float):
         """Alternating dressed sandstone ashlar corner quoins."""
@@ -481,7 +484,7 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     H_EAVE, H_RIDGE = 6.95, 11.15
 
     # Deep foundation plinth plunging below railhead (-1.25 m)
-    stone.box(HX0 - 0.14, HX1 + 0.14, PLINTH_BOT_Y, 0.50, HZ0 - 0.14, HZ1 + 0.14, C_PLINTH)
+    stone.box(HX0 - 0.14, HX1 + 0.14, PLINTH_BOT_Y, 0.50, HZ0 - 0.14, HZ1 + 0.14, C_PLINTH, bottom=True)
     # Main coursed Caithness flagstone body
     wall_stone(HX0, HX1, 0.50, H_EAVE, HZ0, HZ1, "#746F66", courses=9)
     # Moulded sandstone stringcourse between ground & upper floor + eaves cornice
@@ -586,7 +589,7 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     # ════════════════════════════════════════════════════════════════════════
     CZ0, CZ1 = 16.2, 19.6
     CC_EAVE, CC_RIDGE = 5.85, 8.85
-    stone.box(HX0 - 0.12, HX1 + 0.12, PLINTH_BOT_Y, 0.50, CZ0, CZ1 + 0.10, C_PLINTH)
+    stone.box(HX0 - 0.12, HX1 + 0.12, PLINTH_BOT_Y, 0.50, CZ0, CZ1 + 0.10, C_PLINTH, bottom=True)
     wall_stone(HX0, HX1, 0.50, CC_EAVE, CZ0, CZ1, "#746F66", courses=6)
     stone.box(HX0 - 0.14, HX1 + 0.14, CC_EAVE - 0.20, CC_EAVE + 0.04, CZ0, CZ1 + 0.14, C_ASHLAR_TRIM)
     stone.gable_prism_z(HX0, HX1, CC_EAVE - 0.04, CC_RIDGE + 0.22, CZ0, CZ1, srgb("#6F6A62"))
@@ -622,10 +625,13 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     # ════════════════════════════════════════════════════════════════════════
     RX0, RX1 = -10.6, -5.6
     RZ0, RZ1 = 21.4, 47.0
-    stone.box(RX0 - 0.10, RX1 + 0.10, PLINTH_BOT_Y, PLATFORM_TOP_Y + 0.18, RZ0, RZ1 + 0.10, C_PLINTH)
-    wall_stone(RX0, RX1, PLATFORM_TOP_Y + 0.18, 4.45, RZ0, RZ1, "#827C73", courses=1)
-    stone.box(RX0 - 0.12, RX1 + 0.12, 4.24, 4.48, RZ0, RZ1 + 0.12, C_ASHLAR_TRIM)
-    stone.gable_prism_z(RX0, RX1, 4.45, 6.05, RZ0, RZ1, srgb("#7F7970"))
+    # Solid foundation plinth plunging well below ground (-1.45 m) through platform level (+1.10 m)
+    stone.box(RX0 - 0.12, RX1 + 0.12, PLINTH_BOT_Y - 0.20, PLATFORM_TOP_Y + 0.18, RZ0, RZ1 + 0.12, C_PLINTH, bottom=True)
+    # Continuous closed stone annex body seated solidly onto the plinth + dressed sandstone stringcourse
+    wall_stone(RX0, RX1, PLATFORM_TOP_Y + 0.16, 4.45, RZ0, RZ1, "#8A847B", courses=1)
+    stone.box(RX0 - 0.12, RX1 + 0.12, 4.24, 4.48, RZ0, RZ1 + 0.12, C_ASHLAR_TRIM, bottom=True)
+    # Closed triangular gable end prism tucked snugly beneath the slate roof ridge
+    stone.gable_prism_z(RX0, RX1, 4.44, 6.12, RZ0, RZ1, srgb("#868077"))
     roofs.pitched_roof_z(RX0, RX1, 4.45, 6.05, RZ0, RZ1, overhang_x=0.35, overhang_z=0.35,
                          thickness=0.16, color_top=C_SLATE_MID, color_edge=C_RIDGE)
     add_quoins(RX0, RZ1, GROUND_Y, 4.45, 1, -1)

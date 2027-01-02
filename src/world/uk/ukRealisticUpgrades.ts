@@ -194,10 +194,10 @@ export function upgradeThursoHeroMaterials(
 
   const stoneBlend = mix(ashlarAlb, granAlb, float(0.34).add(macroNoise.g.mul(0.26)))
   // Normalize linear KTX2 stone albedo around ~1.0 so dressed Caithness stone & buff sandstone quoins keep true luminance!
-  const stoneDetailMod = stoneBlend.mul(3.45).clamp(0.58, 1.48)
-  const stoneCourseVar = mix(float(0.86), float(1.14), blockHash)
-  const baseStone = vColS.mul(1.38).mul(stoneDetailMod).mul(stoneCourseVar)
-  const coursedStone = mix(baseStone, baseStone.mul(0.54), mortar.mul(0.58))
+  const stoneDetailMod = stoneBlend.mul(3.65).clamp(0.68, 1.52)
+  const stoneCourseVar = mix(float(0.88), float(1.14), blockHash)
+  const baseStone = vColS.mul(1.72).mul(stoneDetailMod).mul(stoneCourseVar)
+  const coursedStone = mix(baseStone, baseStone.mul(0.60), mortar.mul(0.52))
 
   // Vertical rising damp near ground/platform plinth + moss/lichen in damp stone hollows + sill drips
   const risingDamp = float(1.0).sub(smoothstep(float(-0.55), float(1.15), positionLocal.y)).mul(0.26)
@@ -856,12 +856,18 @@ function makeMoorlandClumpGeometry(blades: number, radius: number, height: numbe
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * Math.PI
     const g = new THREE.PlaneGeometry(radius * 2, height)
-    g.translate(0, height * 0.45, 0)
+    g.translate(0, height * 0.42, 0)
     g.rotateY(a)
     parts.push(g)
   }
   const merged = mergeGeometries(parts, false)!
   for (const p of parts) p.dispose()
+  // Upward-transferred foliage normals so crossed tufts match moorland turf lighting without harsh dark X-shadows!
+  const nrm = merged.getAttribute('normal') as THREE.BufferAttribute
+  for (let i = 0; i < nrm.count; i++) {
+    nrm.setXYZ(i, 0, 1, 0)
+  }
+  nrm.needsUpdate = true
   merged.computeBoundingSphere()
   return merged
 }
@@ -876,32 +882,32 @@ function makeFloraCutoutTexture(kind: 'heather' | 'gorse' | 'bracken'): THREE.Ca
   ctx.clearRect(0, 0, 128, 128)
   const rng = seeded(kind === 'heather' ? 101 : kind === 'gorse' ? 202 : 303)
 
-  // Soft organic low heather/gorse/sedge sprays (warmer muted tones so they blend naturally with moorland turf, zero dark pepper dots!)
-  for (let i = 0; i < 48; i++) {
-    const bx = 64 + (rng() - 0.5) * 84
-    const tx = bx + (rng() - 0.5) * 52
-    const ty = 34 + rng() * 58
-    ctx.strokeStyle = kind === 'bracken' ? '#6c5231' : '#4a5a32'
-    ctx.lineWidth = 2.0 + rng() * 1.8
+  // Feathered, sunlit muted heather-olive / sage / golden-gorse sprays that blend naturally into moorland turf
+  for (let i = 0; i < 40; i++) {
+    const bx = 64 + (rng() - 0.5) * 86
+    const tx = bx + (rng() - 0.5) * 48
+    const ty = 40 + rng() * 54
+    ctx.strokeStyle = kind === 'bracken' ? 'rgba(136, 118, 76, 0.85)' : 'rgba(104, 122, 74, 0.85)'
+    ctx.lineWidth = 1.6 + rng() * 1.4
     ctx.beginPath()
     ctx.moveTo(bx, 126)
-    ctx.quadraticCurveTo((bx + tx) * 0.5, 96, tx, ty)
+    ctx.quadraticCurveTo((bx + tx) * 0.5, 98, tx, ty)
     ctx.stroke()
 
-    const dots = kind === 'bracken' ? 5 : 6
+    const dots = kind === 'bracken' ? 4 : 5
     for (let d = 0; d < dots; d++) {
       const t = 0.25 + (d / dots) * 0.75
       const px = bx + (tx - bx) * t + (rng() - 0.5) * 12
       const py = 122 + (ty - 122) * t + (rng() - 0.5) * 8
       if (kind === 'heather') {
-        ctx.fillStyle = rng() < 0.58 ? (rng() < 0.5 ? '#8f6579' : '#7b5868') : '#556738'
+        ctx.fillStyle = rng() < 0.52 ? (rng() < 0.5 ? '#a88996' : '#967c85') : '#7d8e5c'
       } else if (kind === 'gorse') {
-        ctx.fillStyle = rng() < 0.44 ? (rng() < 0.5 ? '#ceb03c' : '#b8992e') : '#495d31'
+        ctx.fillStyle = rng() < 0.42 ? (rng() < 0.5 ? '#d8c058' : '#c6ae4a') : '#748854'
       } else {
-        ctx.fillStyle = rng() < 0.55 ? '#8c6134' : '#5e6d39'
+        ctx.fillStyle = rng() < 0.50 ? '#a8885c' : '#85915b'
       }
       ctx.beginPath()
-      ctx.arc(px, py, 2.8 + rng() * 3.8, 0, Math.PI * 2)
+      ctx.arc(px, py, 2.4 + rng() * 3.2, 0, Math.PI * 2)
       ctx.fill()
     }
   }

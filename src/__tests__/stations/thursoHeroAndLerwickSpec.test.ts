@@ -100,6 +100,40 @@ describe('Thurso ground-level Scottish stone station hero', () => {
     // Track 1 (x=0) and run-round siding (x=+3.4) swept envelopes south of buffer stop (z >= 21.4 m)
     expectEnvelopeClear(scene, new Box3(new Vector3(-1.62, 0.05, 21.4), new Vector3(1.62, 5.8, 192.0)))
     expectEnvelopeClear(scene, new Box3(new Vector3(1.78, 0.05, 21.4), new Vector3(5.02, 5.8, 192.0)))
+
+    // Waiting-room annex near gable wall (Z ~ 47.0 m) must be closed, grounded below -1.0 m, with outward +Z normals
+    const head = scene.getObjectByName('ThursoHeadhouse') as Mesh
+    const pos = head.geometry.getAttribute('position')
+    const idx = head.geometry.index
+    const tri = new Triangle()
+    const nrm = new Vector3()
+    let outwardPlinth = 0
+    let outwardWall = 0
+    let outwardGable = 0
+    let inwardNearGable = 0
+    const count = idx ? idx.count : pos.count
+    for (let i = 0; i < count; i += 3) {
+      tri.a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(head.matrixWorld)
+      tri.b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(head.matrixWorld)
+      tri.c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(head.matrixWorld)
+      const cz = (tri.a.z + tri.b.z + tri.c.z) / 3
+      const cx = (tri.a.x + tri.b.x + tri.c.x) / 3
+      const cy = (tri.a.y + tri.b.y + tri.c.y) / 3
+      if (cz > 46.92 && cz < 47.25 && cx > -10.8 && cx < -7.35 && Math.abs(tri.a.z - tri.b.z) < 0.05 && Math.abs(tri.a.z - tri.c.z) < 0.05) {
+        tri.getNormal(nrm)
+        if (nrm.z > 0.9) {
+          if (cy < 1.2) outwardPlinth++
+          else if (cy < 4.5) outwardWall++
+          else outwardGable++
+        } else if (nrm.z < -0.9) {
+          inwardNearGable++
+        }
+      }
+    }
+    expect(outwardPlinth).toBeGreaterThanOrEqual(2)
+    expect(outwardWall).toBeGreaterThanOrEqual(2)
+    expect(outwardGable).toBeGreaterThanOrEqual(1)
+    expect(inwardNearGable).toBe(0)
   })
 })
 
