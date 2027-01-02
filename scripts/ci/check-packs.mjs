@@ -29,7 +29,7 @@ export function parseRealTrackLines(source) {
 }
 
 /** Parses the JSON chunk of a GLB binary and validates header & meshopt / GPU-instancing extensions. */
-export function inspectPackGlb(buf) {
+export function inspectPackGlb(buf, { nearBuildings = true } = {}) {
   if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
     return { ok: false, reason: 'invalid GLB v2 header' }
   }
@@ -47,7 +47,7 @@ export function inspectPackGlb(buf) {
   const rings = new Set((json.nodes ?? []).map((n) => n.extras?.ring).filter(Boolean))
   if (!hasMeshopt) return { ok: false, reason: 'missing EXT_meshopt_compression' }
   if (!hasInstancing) return { ok: false, reason: 'missing EXT_mesh_gpu_instancing nodes' }
-  if (!rings.has('A') || !rings.has('roads')) return { ok: false, reason: `missing baked rings (got ${[...rings].join(',')})` }
+  if ((nearBuildings && !rings.has('A')) || !rings.has('roads')) return { ok: false, reason: `missing baked rings (got ${[...rings].join(',')})` }
   return { ok: true, meshes: json.meshes?.length ?? 0, instNodes: instNodes.length, rings: [...rings] }
 }
 
@@ -123,7 +123,9 @@ export function evaluatePacks(rootDir = process.cwd()) {
       if (buf.length !== f.bytes || sha(buf) !== f.hash) fileBad.push(`${p.id}/${f.file} size or hash`)
       gz += gzipSync(buf, { level: 6 }).length
       if (role === 'scene') {
-        const g = inspectPackGlb(buf)
+        // A halt outside its town maps no building close to the line, so its pack has no ring A.
+        const kit = JSON.parse(readFileSync(join(stationsDir, `${p.id}.json`), 'utf8'))
+        const g = inspectPackGlb(buf, { nearBuildings: kit.a.length > 0 || Boolean(kit.station) })
         if (!g.ok) glbBad.push(`${p.id}/${f.file}: ${g.reason}`)
         else instTotal += g.instNodes
       } else if (role === 'roads') {
