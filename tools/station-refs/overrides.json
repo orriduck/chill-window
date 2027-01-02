@@ -125,5 +125,35 @@
     "lon": -41.4,
     "travelBearingDeg": 45.0,
     "note": "Verified dry-land Saqqisikuik south coastal terrace on Skjoldungen Island (177 m inland, ice-free, 60.1 m pad / 70.1 m rail, 97.2 m clear of mapped ruins). Issue #611 anchor (63.2333, -41.4833) sits 567 m offshore in fjord water."
+  },
+  "reykjavik": {
+    "lat": 64.1365,
+    "lon": -21.914,
+    "travelBearingDeg": 100.0,
+    "note": "Locked dry-land Reykjavik Klambratun terrace beside trunk Miklabraut (way/517407227), 1037 m inland, 80.4 m clear of buildings, 1205 m clear of RKV runway, rail 22.0 m MSL."
+  },
+  "hofn": {
+    "lat": 64.2665,
+    "lon": -15.2006,
+    "travelBearingDeg": 165.0,
+    "note": "Locked dry-land Hofn north gateway east of primary Hafnarvegur (way/723269525), 460 m inland from Hornafjordur, 91.6 m clear of buildings, rail 8.0 m MSL."
+  },
+  "torshavn": {
+    "lat": 62.011256,
+    "lon": -6.758143,
+    "travelBearingDeg": 165.0,
+    "note": "Locked dry-land Torshavn Yviri vid Strond terrace above Skansin beside secondary Yviri vid Strond (way/144188853), 32.8 m inland, rail 16.0 m MSL."
+  },
+  "lerwick": {
+    "lat": 60.162,
+    "lon": -1.174,
+    "travelBearingDeg": 200.0,
+    "note": "Locked dry-land Shetland moorland customs checkpoint above Holmsgarth harbour, connecting via virtual/lerwick-customs-access into Norgaet (way/29318994), rail 39.42 m."
+  },
+  "thurso": {
+    "lat": 58.5901577,
+    "lon": -3.5276192,
+    "travelBearingDeg": 195.88,
+    "note": "Real Far North Line terminus Thurso (THS, node/8404450508, way/439067727, Platform 1 way/289096371), connecting via Station Square (way/439067728) to Lovers Lane, B874 Princes Street and A9 Olrig Street, rail 24.98 m."
   }
 }

@@ -652,17 +652,17 @@
   "torshavn": {
    "ok": true,
    "endpoint": "geofabrik:faroe-islands",
-   "method": "name-match",
-   "offsetFromTableM": 216,
-   "buildings": 4641,
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 4023,
    "rings": {
-    "A": 711,
-    "B": 3930,
-    "C": 2379
+    "A": 407,
+    "B": 3616,
+    "C": 3043
    },
-   "committedBytes": 477796,
-   "bytes": 364434,
-   "png": 30445
+   "committedBytes": 403056,
+   "bytes": 302146,
+   "png": 25726
   },
   "liuyuan-south": {
    "ok": true,
@@ -1022,33 +1022,32 @@
   "reykjavik": {
    "ok": true,
    "endpoint": "geofabrik:iceland",
-   "method": "name-match",
-   "offsetFromTableM": 212,
-   "buildings": 5936,
+   "method": "override",
+   "offsetFromTableM": 0,
+   "buildings": 6557,
    "rings": {
-    "A": 640,
-    "B": 5296,
-    "C": 10558,
-    "D": 4
+    "A": 866,
+    "B": 5691,
+    "C": 16774
    },
-   "committedBytes": 578903,
-   "bytes": 439565,
-   "png": 30033
+   "committedBytes": 1009142,
+   "bytes": 837528,
+   "png": 46737
   },
   "hofn": {
    "ok": true,
    "endpoint": "geofabrik:iceland",
-   "method": "table-fallback",
+   "method": "override",
    "offsetFromTableM": 0,
-   "buildings": 763,
+   "buildings": 776,
    "rings": {
-    "A": 195,
-    "B": 568,
-    "C": 73
+    "A": 51,
+    "B": 725,
+    "C": 118
    },
-   "committedBytes": 156542,
-   "bytes": 128473,
-   "png": 15170
+   "committedBytes": 167779,
+   "bytes": 132789,
+   "png": 17159
   },
   "paris-gare-de-lyon": {
    "ok": true,

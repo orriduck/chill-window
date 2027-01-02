@@ -3962,7 +3962,7 @@
       10000,
       425199
     ],
-    "easeOutM": 0,
+    "easeOutM": 10000,
     "railLevelM": 8.0
   },
   "fieldFence": false,

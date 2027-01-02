@@ -254,6 +254,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./hastings-ne-lincoln-ne/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'hofn-torshavn',
+    from: 'hofn',
+    to: 'torshavn',
+    openSide: 0,
+    leadM: 0,
+    legM: 520900,
+    loadProfile: () => import('./hofn-torshavn/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./hofn-torshavn/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 520900, fitM: [10000,510900], easeOutM: 10000, railLevelM: 16 },
+    scapeToM: 520800,
+    loadScape: () => import('./hofn-torshavn/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,520800,-8]] })),
+    loadCrossings: () => import('./hofn-torshavn/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./hofn-torshavn/towns').then((m) => m.TOWNS),
+    looks: [[0,"iceland_corrugated"],[260450,"faroe_basalt_turf"]],
+    roads: () => import('./hofn-torshavn/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'innsbruck-salzburg',
     from: 'innsbruck-hbf',
     to: 'salzburg-hbf',
@@ -400,6 +418,14 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     towns: () => import('./la-malbaie-tadoussac/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"]],
     roads: () => import('./la-malbaie-tadoussac/roads').then((m) => m.ROADS)
+  },
+  {
+    id: 'lerwick-thurso',
+    from: 'lerwick',
+    to: 'thurso',
+    openSide: 0,
+    leadM: 0,
+    legM: 229440
   },
   {
     id: 'lincoln-ne-omaha',
@@ -751,6 +777,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     roads: () => import('./quebec-city-la-malbaie/roads').then((m) => m.ROADS)
   },
   {
+    id: 'reykjavik-hofn',
+    from: 'reykjavik',
+    to: 'hofn',
+    openSide: 1,
+    leadM: 0,
+    legM: 435199,
+    loadProfile: () => import('./reykjavik-hofn/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./reykjavik-hofn/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 435199, fitM: [10000,425199], easeOutM: 10000, railLevelM: 8 },
+    scapeToM: 435200,
+    loadScape: () => import('./reykjavik-hofn/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,435198,-22]] })),
+    loadCrossings: () => import('./reykjavik-hofn/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./reykjavik-hofn/towns').then((m) => m.TOWNS),
+    looks: [[0,"iceland_corrugated"]],
+    roads: () => import('./reykjavik-hofn/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'rochester-syracuse',
     from: 'rochester',
     to: 'syracuse',
@@ -940,6 +984,24 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     valleys: [{"midM":35990,"halfSpanM":170,"depthM":17,"sideM":58},{"midM":37778,"halfSpanM":84,"depthM":9,"sideM":17},{"midM":126872,"halfSpanM":168,"depthM":11,"sideM":65}]
   },
   {
+    id: 'tasiilaq-reykjavik',
+    from: 'tasiilaq',
+    to: 'reykjavik',
+    openSide: 1,
+    leadM: 0,
+    legM: 794359,
+    loadProfile: () => import('./tasiilaq-reykjavik/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./tasiilaq-reykjavik/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 794359, fitM: [10000,784359], easeOutM: 10000, railLevelM: 22 },
+    scapeToM: 794400,
+    loadScape: () => import('./tasiilaq-reykjavik/scape').then((m) => ({ ...m.SCAPE, lakes: [[200,794359,-86.4]] })),
+    loadCrossings: () => import('./tasiilaq-reykjavik/crossings').then((m) => m.CROSSINGS),
+    towns: () => import('./tasiilaq-reykjavik/towns').then((m) => m.TOWNS),
+    looks: [[0,"greenland_clapboard"],[397180,"iceland_corrugated"]],
+    roads: () => import('./tasiilaq-reykjavik/roads').then((m) => m.ROADS),
+    fieldFence: false
+  },
+  {
     id: 'toledo-cleveland',
     from: 'toledo',
     to: 'cleveland',
@@ -957,6 +1019,14 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"midwest_metro"],[10000,"midwest_town"],[158000,"midwest_metro"]],
     roads: () => import('./toledo-cleveland/roads').then((m) => m.ROADS),
     landmarks: () => import('./toledo-cleveland/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
+    id: 'torshavn-lerwick',
+    from: 'torshavn',
+    to: 'lerwick',
+    openSide: 0,
+    leadM: 0,
+    legM: 380600
   },
   {
     id: 'waterville-me-jackman-me',

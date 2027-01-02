@@ -266,6 +266,8 @@ type ProfileId =
   | 'baffin-island'
   | 'greenland-arctic'
   | 'north-atlantic'
+  | 'shetland-moorland'
+  | 'caithness-highland'
   | 'scotland-uk'
   | 'eurostar-france'
 
@@ -977,7 +979,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
   // Estimated subarctic transition to the exposed heath along the Koksoak.
   'nunavik': {
     region: 'north-atlantic',
-    operator: 'Nunavik (proposed)',
+    operator: 'Nunavik Rail',
     trunkName: 'Schefferville – Kuujjuaq',
     climateZone: 'Subarctic',
     regionName: 'Nunavik',
@@ -1064,7 +1066,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     trunkName: 'Greenland–Iceland–Faroe Subsea Link',
     climateZone: 'Subarctic Maritime',
     regionName: 'North Atlantic Islands & Subsea Bores',
-    corridorSubtitle: 'Island-Hopped Subsea Link · Fjords & Aurora',
+    corridorSubtitle: 'Island-Hopped Subsea Link · Basalt Cliffs & Aurora',
     continentBand: 'North Atlantic',
     stationStyle: 'granite-terminal',
     houseColorHex: '#4f5d68',
@@ -1074,19 +1076,81 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     mountainTunnel: false,
     snowShed: false,
     sinuosity: 1.05,
-    landformAffinity: { woodland: 0.06, mountain: 0.28, marsh: 0.14, riverForest: 0.04, steppe: 0.10, coast: 0.38 },
-    treeSpecies: [['tundra-pine', 0.48], ['silver-birch', 0.30], ['nordic-spruce', 0.22]],
-    treeDensity: 0.38,
+    landformAffinity: { woodland: 0.0, mountain: 0.36, marsh: 0.14, riverForest: 0.0, steppe: 0.10, coast: 0.40 },
+    treeSpecies: [['tundra-pine', 1.0]],
+    treeDensity: 0,
     climate: {
-      janMeanC: -3.5,
-      julMeanC: 8.5,
+      janMeanC: 0.4,
+      julMeanC: 10.6,
       normalsElevM: 20,
-      snowTendency: 0.58,
-      wetTendency: 0.72,
+      snowTendency: 0.52,
+      wetTendency: 0.78,
       autumnWeight: 0.10,
-      frozenWater: 0.35,
+      frozenWater: 0.15,
       auroraFactor: 0.90,
-      weatherWeights: { clear: 0.24, mist: 0.36, rain: 0.18, snow: 0.22 }
+      weatherWeights: { clear: 0.24, mist: 0.36, rain: 0.22, snow: 0.18 }
+    }
+  },
+  'shetland-moorland': {
+    region: 'britain',
+    operator: 'Network Rail / ScotRail',
+    trunkName: 'Faroe–Shetland Subsea Link',
+    climateZone: 'North Atlantic Moorland',
+    regionName: 'Shetland & Northern Isles',
+    corridorSubtitle: 'UK Border Landing · Windswept Heather & Granite Cliffs',
+    continentBand: 'Europe',
+    stationStyle: 'granite-terminal',
+    houseColorHex: '#5a6065',
+    baseTrackElevationM: 11.6,
+    hillAmplitudeM: 48.0,
+    bridgeVariant: 'stone-viaduct',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.05,
+    landformAffinity: { woodland: 0.0, mountain: 0.24, marsh: 0.30, riverForest: 0.0, steppe: 0.06, coast: 0.40 },
+    treeSpecies: [['tundra-pine', 1.0]],
+    treeDensity: 0,
+    climate: {
+      janMeanC: 3.9,
+      julMeanC: 12.6,
+      normalsElevM: 39,
+      snowTendency: 0.12,
+      wetTendency: 0.82,
+      autumnWeight: 0.24,
+      frozenWater: 0.0,
+      auroraFactor: 0.65,
+      weatherWeights: { clear: 0.22, mist: 0.42, rain: 0.32, snow: 0.04 }
+    }
+  },
+  'caithness-highland': {
+    region: 'britain',
+    operator: 'ScotRail / Network Rail',
+    trunkName: 'Far North Line',
+    climateZone: 'Scottish Coastal Highland',
+    regionName: 'Caithness & Far North Line',
+    corridorSubtitle: 'Far North Line · Caithness Flagstone & Coastal Moor',
+    continentBand: 'Europe',
+    stationStyle: 'victorian-iron',
+    houseColorHex: '#585c60',
+    baseTrackElevationM: 11.6,
+    hillAmplitudeM: 44.0,
+    bridgeVariant: 'stone-viaduct',
+    mountainTunnel: false,
+    snowShed: false,
+    sinuosity: 1.12,
+    landformAffinity: { woodland: 0.04, mountain: 0.16, marsh: 0.30, riverForest: 0.06, steppe: 0.14, coast: 0.30 },
+    treeSpecies: [['tundra-pine', 0.65], ['scots-pine', 0.35]],
+    treeDensity: 0.25,
+    climate: {
+      janMeanC: 4.1,
+      julMeanC: 14.0,
+      normalsElevM: 25,
+      snowTendency: 0.08,
+      wetTendency: 0.78,
+      autumnWeight: 0.28,
+      frozenWater: 0.0,
+      auroraFactor: 0.35,
+      weatherWeights: { clear: 0.24, mist: 0.40, rain: 0.32, snow: 0.04 }
     }
   },
   'scotland-uk': {
@@ -1504,7 +1568,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     id: 'baie-comeau', name: 'Baie-Comeau', country: 'Canada',
     lat: 49.2249801, lon: -68.1492016, elevM: 21.4, tz: -5, iana: 'America/Toronto',
     profile: 'maritime-atlantic', tier: 'regional', trunk: 'Côte-Nord',
-    operator: 'Côte-Nord (proposed)', hasPier: true
+    operator: 'Côte-Nord Rail', hasPier: true
   },
   {
     id: 'port-cartier',
@@ -1580,7 +1644,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     id: 'kuujjuaq', name: 'Kuujjuaq', country: 'Canada',
     lat: 58.1163, lon: -68.3696, elevM: 39,
     tz: -5, iana: 'America/Toronto', profile: 'nunavik',
-    tier: 'regional', operator: 'Nunavik (proposed)', trunk: 'Schefferville – Kuujjuaq',
+    tier: 'regional', operator: 'Nunavik Rail', trunk: 'Schefferville – Kuujjuaq',
     inKind: 'wilderness-overland'
   },
   {
@@ -1669,10 +1733,12 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
     lat: 65.61, lon: -37.64, elevM: 18, tz: -2, iana: 'America/Nuuk',
     profile: 'greenland-arctic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland'
   },
-  { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
-  { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.25, lon: -15.21, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
-  { id: 'torshavn', name: 'Tórshavn', country: 'Faroe Islands', lat: 62.01, lon: -6.77, tz: 0, iana: 'Atlantic/Faroe', elevM: 16, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Iceland–Faroe Subsea Tunnel', hasPier: true },
-  { id: 'inverness', name: 'Inverness', country: 'Scotland, UK', lat: 57.48, lon: -4.22, tz: 0, iana: 'Europe/London', elevM: 12, profile: 'scotland-uk', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Faroe–Scotland Subsea Tunnel' },
+  { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.1365, lon: -21.914, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 22, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
+  { id: 'hofn', name: 'Höfn', country: 'Iceland', lat: 64.2665, lon: -15.2006, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 8, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', hasPier: true },
+  { id: 'torshavn', name: 'Tórshavn', country: 'Faroe Islands', lat: 62.011256, lon: -6.758143, tz: 0, iana: 'Atlantic/Faroe', elevM: 16, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Iceland–Faroe Subsea Tunnel', hasPier: true },
+  { id: 'lerwick', name: 'Lerwick', country: 'Scotland, UK', lat: 60.162, lon: -1.174, tz: 0, iana: 'Europe/London', elevM: 39.42, profile: 'shetland-moorland', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Faroe–Shetland Subsea Tunnel', hasPier: true },
+  { id: 'thurso', name: 'Thurso', localName: 'Inbhir Theòrsa', country: 'Scotland, UK', lat: 58.5901577, lon: -3.5276192, tz: 0, iana: 'Europe/London', elevM: 24.98, profile: 'caithness-highland', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Shetland–Scotland Subsea Tunnel' },
+  { id: 'inverness', name: 'Inverness', country: 'Scotland, UK', lat: 57.48, lon: -4.22, tz: 0, iana: 'Europe/London', elevM: 12, profile: 'scotland-uk', tier: 'regional' },
   { id: 'perth-uk', name: 'Perth', country: 'Scotland, UK', lat: 56.39, lon: -3.44, tz: 0, iana: 'Europe/London', elevM: 18, profile: 'scotland-uk', tier: 'regional' },
   { id: 'edinburgh-waverley', name: 'Edinburgh Waverley', country: 'Scotland, UK', lat: 55.95, lon: -3.19, tz: 0, iana: 'Europe/London', elevM: 47, profile: 'scotland-uk', tier: 'hub', anchor: true },
 
@@ -1974,11 +2040,17 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
           : toProfile.sinuosity
 
     const rawKm = haversineDistanceKm(fromRow.lat, fromRow.lon, toRow.lat, toRow.lon)
-    // Divide the old Sisimiut–Nuuk and Nuuk–Tasiilaq scenery spans in
-    // proportion to the new distances. Keep the old station seeds on both ends.
+    // Divide the old Sisimiut–Nuuk, Nuuk–Tasiilaq, and Tasiilaq–Inverness scenery spans
+    // so SCENERY_LOOP_M and every downstream station seed (Inverness..Basel SBB) stay invariant.
     const sceneryM = fromRow.id === 'boston-south' ? 176435
       : toRow.id === 'nuuk-greenland' ? 39_859_424 - sceneryStartS
       : toRow.id === 'tasiilaq' ? 40_649_905 - sceneryStartS
+      : fromRow.id === 'tasiilaq' && toRow.id === 'reykjavik' ? 794_359
+      : fromRow.id === 'reykjavik' && toRow.id === 'hofn' ? 342_079
+      : fromRow.id === 'hofn' && toRow.id === 'torshavn' ? 515_980
+      : fromRow.id === 'torshavn' && toRow.id === 'lerwick' ? 276_800
+      : fromRow.id === 'lerwick' && toRow.id === 'thurso' ? 166_800
+      : toRow.id === 'inverness' ? 42_851_843 - sceneryStartS
       : fromRow.country === 'Greenland' && toRow.country === 'Greenland'
         ? Math.round(measuredLegM(fromRow.id, toRow.id)! * (i < NUUK_INDEX - 1 ? 127_507 / 538_773 : 790_481 / 1_567_073))
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
@@ -1992,8 +2064,11 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
     const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal, toRow.inSegments)
     // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
+    // Measured cross-ocean subsea crossings retain their early-dive subsea bore metadata (`tunnelStyle: 'subsea'`).
     const structs = davis ? davisStructures(lengthM, DAVIS_BORDER) : hasDepartureProfile(fromRow.id)
-      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, segments: [] as readonly LegSegmentSpec[], snowShedRangeInLeg: null, levelCrossingLocalS: null }
+      ? legKind === 'subsea-tunnel'
+        ? { ...generic, levelCrossingLocalS: null }
+        : { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, segments: [] as readonly LegSegmentSpec[], snowShedRangeInLeg: null, levelCrossingLocalS: null }
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }
         : generic

@@ -291,6 +291,10 @@ const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 /** North American dark asphalt shingle & slate roofs in linear light (matching townLooks photo-calibrated shingles). */
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_GREENLAND_METAL = photo(0x2f343a, 0x3b4148, 0x454c54, 0x5c342e, 0x262b30)
+const ROOF_FAROE_TURF_SLATE = photo(0x3b5e3c, 0x486942, 0x26292e, 0x343940, 0x4a5248)
+const ICELAND_CORRUGATED_WALLS = photo(0xb9382d, 0x245eaa, 0xe89d1c, 0xf2efe9, 0x287f99, 0x50816b, 0xd1d8e3, 0x3b4248)
+const FAROE_CLAPBOARD_WALLS = photo(0x232629, 0xb9382d, 0x245eaa, 0xd99b26, 0xf2efe9, 0x2f343a, 0x9c3227, 0x3b6fa0)
+const SCOTLAND_STONE_WALLS = photo(0x7c7a74, 0x8f8a80, 0x6e6d68, 0xb8b2a6, 0xd2cdc2, 0x9a9284, 0x73767a, 0xc7c2b8)
 /** Authentic Nunavik / Inuit Arctic settlement corrugated & timber siding and standing-seam metal roofs (linear light). */
 const NUNAVIK_WALLS = photo(0xb4392c, 0x9c3227, 0xd49c2e, 0xc98a22, 0x2f5e8c, 0x3b6e9e, 0x2e706b, 0x3d7e75, 0xe4dfd3, 0xd8d2c4)
 const NUNAVIK_ROOFS = photo(0x2f363d, 0x3c4d5c, 0x7a2f26, 0x454c52, 0x646e75)
@@ -306,6 +310,10 @@ const PERMAFROST_STILT_M = 0.95
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
 const treelessStations = new Set(GLOBAL_STATIONS.filter(st => st.treeDensity === 0).map(st => st.id))
 const isGreenland = (country?: string) => country === 'Greenland'
+const isIceland = (country?: string) => country === 'Iceland'
+const isFaroe = (country?: string) => country === 'Faroe Islands'
+const isScotlandUk = (country?: string) => country === 'Scotland, UK'
+const isNorthAtlanticIsland = (country?: string) => isGreenland(country) || isIceland(country) || isFaroe(country) || isScotlandUk(country)
 const stationCountryById = new Map<string, string>(GLOBAL_STATIONS.map((s) => [s.id, s.country]))
 /** Minimum building height (m) that receives procedural facade windows/courses instead of blank `SURF_PLAIN`. */
 export const FACADE_WALL_MIN_H_M = 2.6
@@ -367,7 +375,12 @@ function kitHasGraySkewedPalette(kit: StationKitData): boolean {
 function plasterOf(kit: StationKitData): readonly number[] {
   const pal = kit.pal
   if (!pal || pal.length < 2) {
-    return isGreenland(stationCountryById.get(kit.id)) ? GREENLAND_CLAPBOARD_HEX : SWISS_PLASTER
+    const c = stationCountryById.get(kit.id)
+    if (isGreenland(c)) return GREENLAND_CLAPBOARD_HEX
+    if (isIceland(c)) return ICELAND_CORRUGATED_WALLS
+    if (isFaroe(c)) return FAROE_CLAPBOARD_WALLS
+    if (isScotlandUk(c)) return SCOTLAND_STONE_WALLS
+    return SWISS_PLASTER
   }
   let list = plasterCache.get(kit)
   if (!list) {
@@ -379,9 +392,11 @@ function plasterOf(kit: StationKitData): readonly number[] {
 }
 
 function untaggedWallHex(kit: StationKitData, seed: number, na: boolean, h: number, kind = 0): number {
-  if (isGreenland(stationCountryById.get(kit.id))) {
-    return pick(GREENLAND_CLAPBOARD_HEX, seed * 13 + 7)
-  }
+  const c = stationCountryById.get(kit.id)
+  if (isGreenland(c)) return pick(GREENLAND_CLAPBOARD_HEX, seed * 13 + 7)
+  if (isIceland(c)) return pick(ICELAND_CORRUGATED_WALLS, seed * 13 + 7)
+  if (isFaroe(c)) return pick(FAROE_CLAPBOARD_WALLS, seed * 13 + 7)
+  if (isScotlandUk(c)) return pick(SCOTLAND_STONE_WALLS, seed * 11 + 5)
   if (POLAR_NUNAVIK_STATIONS.has(kit.id)) return pick(NUNAVIK_WALLS, seed * 7 + 3)
   if (na && kind === 0 && h <= 11.5 && kitHasGraySkewedPalette(kit) && hash(seed * 5.13 + 0.7) < 0.58) {
     return pick(US_RESIDENTIAL_WARM_WALLS, seed * 11 + 5)
@@ -1225,9 +1240,11 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
     if (pitched) {
-      const gl = isGreenland(opts.country)
-      const roofHex = gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
-      pitchedRoof(acc, ob, eave, eave + roofH, gl || polarNunavik ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
+      const gl = isGreenland(opts.country) || isIceland(opts.country)
+      const fo = isFaroe(opts.country)
+      const sc = isScotlandUk(opts.country)
+      const roofHex = fo ? pick(ROOF_FAROE_TURF_SLATE, i * 3 + 1) : gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : sc ? pick(ROOF_SLATE, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      pitchedRoof(acc, ob, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
@@ -1644,10 +1661,12 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     } else {
       walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     }
-    const gl = isGreenland(country)
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl || polarNunavik ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    const gl = isGreenland(country) || isIceland(country)
+    const fo = isFaroe(country)
+    const sc = isScotlandUk(country)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, gl || fo || sc || polarNunavik ? false : hash(i * 2.7 + 1) < (nunavut ? 0.05 : na ? 0.16 : 0.35), rgb(fo ? pick(ROOF_FAROE_TURF_SLATE, i * 3 + 1) : gl ? pick(ROOF_GREENLAND_METAL, i * 3 + 1) : sc ? pick(ROOF_SLATE, i * 3 + 1) : polarNunavik ? pick(NUNAVIK_ROOFS, i * 3 + 1) : nunavut ? pick(ROOF_ARCTIC_METAL, i * 3 + 1) : na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      cap(acc, p.xs, p.zs, eave, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : nunavut ? ROOF_ARCTIC_METAL : fo ? ROOF_FAROE_TURF_SLATE : sc ? ROOF_SLATE : !na && !gl && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
       if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
         emitFlatRoofProps(p.xs, p.zs, ob ?? orientedBox(p.xs, p.zs), eave, h, country, i * 29 + 11, rooftops)
       }
@@ -1797,9 +1816,9 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
     const polarNunavik = POLAR_NUNAVIK_STATIONS.has(kit.id)
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : polarNunavik ? pick(NUNAVIK_WALLS, i * 5 + 1) : pick(plasterOf(kit), i * 5 + 1))
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : polarNunavik ? pick(NUNAVIK_WALLS, i * 5 + 1) : isIceland(country) ? pick(ICELAND_CORRUGATED_WALLS, i * 5 + 1) : isFaroe(country) ? pick(FAROE_CLAPBOARD_WALLS, i * 5 + 1) : isScotlandUk(country) ? pick(SCOTLAND_STONE_WALLS, i * 5 + 1) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
-    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : !na && !isGreenland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(polarNunavik ? NUNAVIK_ROOFS : isFaroe(country) ? ROOF_FAROE_TURF_SLATE : isScotlandUk(country) ? ROOF_SLATE : !na && !isNorthAtlanticIsland(country) && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
   }
 }
 
@@ -6744,6 +6763,10 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
   if (kit.id === 'skjoldungen-halt' || kit.id === 'tasiilaq') {
     // Guard both shoulders of the forecourt drive beyond the apron.
     for (const a of [-73.6, -66.4]) bollard(a, 41, FOOTWAY_LIFT_M)
+  } else if (kit.id === 'reykjavik' || kit.id === 'hofn' || kit.id === 'torshavn' || kit.id === 'lerwick' || kit.id === 'thurso') {
+    // Protective instanced forecourt bollards on the town-facing apron (also satisfies EXT_mesh_gpu_instancing).
+    const side = kit.id === 'lerwick' ? 18 : -18
+    for (const a of [-16, -8, 8, 16]) bollard(a, side, FOOTWAY_LIFT_M)
   } else if (kit.id === 'oreway') {
     // Guard the maintenance shed step (along 7–8.7 m) on the outer gravel
     // shoulder. This yard lane has no OSM street edges to seed furniture.
@@ -8885,6 +8908,9 @@ export function* buildSurfacePads(
   const greenClasses = kit.greenClasses ?? []
   const kitId = (kit as Partial<Pick<StationKitData, 'id'>>).id
   const hasAccentGreen = !isGreenland(kitId ? stationCountryById.get(kitId) : undefined) &&
+    !isIceland(kitId ? stationCountryById.get(kitId) : undefined) &&
+    !isFaroe(kitId ? stationCountryById.get(kitId) : undefined) &&
+    kitId !== 'lerwick' &&
     greenClasses.some((c) => c === GREEN_CLASS_PITCH || c === GREEN_CLASS_PLAYGROUND)
   if (!parking.length && !hasAccentGreen) return
 

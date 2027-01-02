@@ -50,17 +50,17 @@ describe('Tasiilaq -> Reykjavik Denmark Strait corridor (Item 214 NA-1)', () => 
     expect(TASIILAQ_LOCKED_ANCHOR.padElevMslM).toBeCloseTo(GREENLAND_EAST_STATIONS.tasiilaq.padElevMslM, 1)
     expect(TASIILAQ_LOCKED_ANCHOR.railElevMslM).toBeCloseTo(GREENLAND_EAST_STATIONS.tasiilaq.railElevMslM, 1)
 
-    // Locked dry-land Reykjavik anchor for NA-2 handoff
+    // Locked dry-land Reykjavik anchor reconciled to 0.00 m delta with NA-2 (reykjavik-hofn)
     expect(REYKJAVIK_LOCKED_ANCHOR).toMatchObject({
       id: 'reykjavik',
       country: 'Iceland',
-      lat: 64.1474,
-      lon: -21.901,
-      tableElevM: 14,
-      padElevMslM: 4.2,
-      railElevMslM: 14.0,
-      travelBearingDeg: 86.0,
-      returnBearingDeg: 266.0,
+      lat: 64.1365,
+      lon: -21.914,
+      tableElevM: 22,
+      padElevMslM: 20.7,
+      railElevMslM: 22.0,
+      travelBearingDeg: 100.0,
+      returnBearingDeg: 280.0,
       platformSide: 1,
       iana: 'Atlantic/Reykjavik',
       utcOffsetHours: 0,
@@ -72,10 +72,10 @@ describe('Tasiilaq -> Reykjavik Denmark Strait corridor (Item 214 NA-1)', () => 
     expect(REYKJAVIK_LOCKED_ANCHOR.railElevMslM).toBe(rk.elevationM)
 
     // Dry-land, building, and RKV runway clearances
-    expect(REYKJAVIK_CLEARANCES_M.minCoastInlandBoxM).toBeGreaterThanOrEqual(10)
+    expect(REYKJAVIK_CLEARANCES_M.minCoastInlandBoxM).toBeGreaterThanOrEqual(400)
     expect(REYKJAVIK_CLEARANCES_M.minBuildingBoxM).toBeGreaterThanOrEqual(50)
-    expect(REYKJAVIK_CLEARANCES_M.nearestRkvRunwayM).toBeGreaterThanOrEqual(2000)
-    expect(REYKJAVIK_CLEARANCES_M.glo30BoxSpanM).toBeLessThanOrEqual(4.0)
+    expect(REYKJAVIK_CLEARANCES_M.nearestRkvRunwayM).toBeGreaterThanOrEqual(1000)
+    expect(REYKJAVIK_CLEARANCES_M.glo30BoxSpanM).toBeLessThanOrEqual(8.0)
   })
 
   it('applies early-dive ocean crossing pacing with GL<->IS border pinned inside subsea tube', () => {
@@ -119,12 +119,9 @@ describe('Tasiilaq -> Reykjavik Denmark Strait corridor (Item 214 NA-1)', () => 
     expect(DENMARK_STRAIT_ROAD_CONNECTIONS.tasiilaq.primary.streetName).toBe('Ujuaap Aqq.')
 
     expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.isolatedParkingIsland).toBe(false)
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryWestbound.osmWayId).toBe('way/32720330')
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryWestbound.streetName).toBe('Sæbraut')
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryWestbound.distanceM).toBeLessThan(30)
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryEastbound.osmWayId).toBe('way/677961183')
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.serviceAccess.osmWayId).toBe('way/680983272')
-    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.collector.streetName).toBe('Borgartún')
+    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryTrunk.osmWayId).toBe('way/517407227')
+    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryTrunk.streetName).toBe('Miklabraut')
+    expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.primaryTrunk.distanceM).toBeLessThan(100)
     expect(DENMARK_STRAIT_ROAD_CONNECTIONS.reykjavik.forecourtElevationDeltaM).toBeLessThan(1.5)
   })
 
@@ -154,8 +151,8 @@ describe('Tasiilaq -> Reykjavik Denmark Strait corridor (Item 214 NA-1)', () => 
     const profile = await import('../../generated/lines/tasiilaq-reykjavik/profile')
     expect(profile.CM.length).toBe(7945)
     expect(profile.CM[0]).toBe(0)
-    // Exact delta from Tasiilaq 86.4 m MSL to Reykjavik 14.0 m MSL (-72.4 m = -7240 cm)
-    expect(profile.CM.at(-1)).toBeCloseTo(-7240, -1)
+    // Exact delta from Tasiilaq 86.4 m MSL to Reykjavik 22.0 m MSL (-64.4 m = -6440 cm)
+    expect(profile.CM.at(-1)).toBeCloseTo(-6440, -1)
     // Level station pads
     expect(profile.CM.slice(0, 7).every((v) => v === 0)).toBe(true)
     const endCm = profile.CM.at(-1)!

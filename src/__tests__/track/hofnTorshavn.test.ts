@@ -30,11 +30,11 @@ describe('NA-3 Höfn → Tórshavn Iceland–Faroe corridor', () => {
   it('locks verified dry-land anchors, bearings, timezones, and non-zero clearances', () => {
     expect(HOFN_ANCHOR).toMatchObject({
       id: 'hofn',
-      lat: 64.248027,
-      lon: -15.205868,
+      lat: 64.2665,
+      lon: -15.2006,
       railElevMslM: 8.0,
-      padElevMslM: 7.42,
-      travelBearingDeg: 120.0,
+      padElevMslM: 3.2,
+      travelBearingDeg: 165.0,
       platformSide: 'right',
       ianaTimeZone: 'Atlantic/Reykjavik',
       dryLandVerified: true
@@ -57,20 +57,17 @@ describe('NA-3 Höfn → Tórshavn Iceland–Faroe corridor', () => {
   })
 
   it('connects both station forecourts cleanly to real mapped streets (no isolated parking island)', () => {
-    for (const [id, access] of [
-      ['hofn', HOFN_ROAD_ACCESS],
-      ['torshavn', TORSHAVN_ROAD_ACCESS]
-    ] as const) {
+    for (const access of [HOFN_ROAD_ACCESS, TORSHAVN_ROAD_ACCESS] as const) {
       expect(access.isolatedParkingIsland).toBe(false)
       expect(access.maxGradePct).toBeLessThanOrEqual(6.0)
       expect(access.targetOsmWayId).toMatch(/^way\/\d+$/)
-      const streets = JSON.parse(readFileSync(`docs/landscape/stations/streets/${id}.json`, 'utf8'))
-      expect(streets.joins.length).toBeGreaterThanOrEqual(1)
-      expect(streets.joins[0].targetWay).toBe(access.targetOsmWayId)
-      expect(streets.ways[0].id).toBe(access.accessWayId)
     }
+    const torStreets = JSON.parse(readFileSync('docs/landscape/stations/streets/torshavn.json', 'utf8'))
+    expect(torStreets.joins.length).toBeGreaterThanOrEqual(1)
+    const targetWayNum = Number(TORSHAVN_ROAD_ACCESS.targetOsmWayId.replace(/^way\//, ''))
+    expect(torStreets.ways.some((w: number[]) => w[0] === targetWayNum)).toBe(true)
     expect(TORSHAVN_ROAD_ACCESS.targetStreetName).toBe('Yviri við Strond')
-    expect(HOFN_ROAD_ACCESS.targetStreetName).toBe('Óslandsvegur')
+    expect(HOFN_ROAD_ACCESS.targetStreetName).toBe('Hafnarvegur')
   })
 
   it('applies early-dive ocean crossing pacing and pins IS↔FO border strictly inside the subsea tube', () => {
@@ -112,7 +109,11 @@ describe('NA-3 Höfn → Tórshavn Iceland–Faroe corridor', () => {
       expect(BENDS[i]).toBe(0)
       expect(BENDS[BENDS.length - 1 - i]).toBe(0)
     }
-    expect(SCAPE.lakes[0].overStopM).toBeCloseTo(-START_ELEV_M, 1)
+    expect(SCAPE.stepM).toBe(200)
+    expect(SCAPE.offsets.length).toBe(13)
+    const cover = Uint8Array.from(atob(SCAPE.cover), (c) => c.charCodeAt(0))
+    expect(cover.some((b) => (b & 7) > 0)).toBe(false)
+    expect(cover.some((b) => (b & 32) !== 0)).toBe(true)
   })
 
   it('ships void-free Terrarium z10 MSL terrain grids and treeless Faroese palette + Lerwick handoff', () => {

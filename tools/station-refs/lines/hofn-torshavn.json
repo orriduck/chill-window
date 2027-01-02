@@ -2,17 +2,29 @@
   "id": "hofn-torshavn",
   "from": "hofn",
   "to": "torshavn",
-  "status": "provisional-closed",
+  "openSide": 0,
+  "leadM": 0,
+  "legM": 520900,
+  "fieldFence": false,
   "region": "north-atlantic",
   "source": {
     "osm": "Geofabrik iceland-latest.osm.pbf & faroe-islands-latest.osm.pbf (2027-01-01T21:22:00Z, ODbL 1.0)",
     "dem": "AWS Terrain Tiles (Terrarium z10 orthometric MSL + bathymetry; z12 cross-checked vs Open-Meteo Copernicus GLO-90/30 DEM)"
   },
+  "arrive": {
+    "surveyM": 520900,
+    "fitM": [
+      10000,
+      510900
+    ],
+    "easeOutM": 10000,
+    "railLevelM": 16.0
+  },
   "trace": {
     "waypoints": [
       [
-        64.248027,
-        -15.205868
+        64.2665,
+        -15.2006
       ],
       [
         64.198,
@@ -47,11 +59,11 @@
         -6.758143
       ]
     ],
-    "lengthM": 519900,
-    "geodesicM": 491489,
-    "borderLocalS": 259950,
-    "borderLat": 63.060539,
-    "borderLon": -10.671017
+    "lengthM": 520900,
+    "geodesicM": 492183,
+    "borderLocalS": 260450,
+    "borderLat": 63.062718,
+    "borderLon": -10.680709
   },
   "pacing": {
     "strategy": "early-dive-subsea",
@@ -61,16 +73,16 @@
     "vaultLengthM": 690,
     "ringPitchM": 6,
     "borderSpanM": 24,
-    "westTipM": 10002,
-    "westPortalM": 11262,
-    "westMouthM": 11952,
-    "eastMouthM": 507948,
-    "eastPortalM": 508638,
-    "eastTipM": 509898,
-    "westRings": 41331,
-    "eastRings": 41331,
-    "boreLengthM": 495996,
-    "portalLengthM": 497376,
+    "westTipM": 9998,
+    "westPortalM": 11258,
+    "westMouthM": 11948,
+    "eastMouthM": 508952,
+    "eastPortalM": 509642,
+    "eastTipM": 510902,
+    "westRings": 41415,
+    "eastRings": 41415,
+    "boreLengthM": 497004,
+    "portalLengthM": 498384,
     "cruiseRailElevM": -80.57,
     "marineRailElevM": 16.63,
     "mouthRailElevM": -8.57,
@@ -78,30 +90,55 @@
     "peakGradePerMille": 14.0
   },
   "profile": {
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
     "bridges": [
       [
         2000,
-        10002
+        9998
       ],
       [
-        509898,
-        517900
+        510902,
+        518900
       ]
     ],
     "tunnels": [
       [
-        11262,
-        508638
+        11258,
+        509642
       ]
     ],
     "deepestBathymetryM": -996.5,
-    "maxLandElevM": 788.2
+    "maxLandElevM": 785.5
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 200,
+    "toM": 520800,
+    "stepM": 200,
+    "lakes": [
+      {
+        "names": [
+          "North Atlantic / N\u00f3lsoyarfj\u00f8r\u00f0ur"
+        ],
+        "levelM": 0.0,
+        "overStopM": -8.0,
+        "fromM": 200,
+        "toM": 520800
+      }
+    ]
   },
   "towns": {
-    "buildingTags": true,
-    "looks": {
-      "default": "faroe_basalt_turf",
-      "iceland": "iceland_coastal_iron"
-    }
+    "looks": [
+      [
+        0,
+        "iceland_corrugated"
+      ],
+      [
+        260450,
+        "faroe_basalt_turf"
+      ]
+    ]
   }
 }

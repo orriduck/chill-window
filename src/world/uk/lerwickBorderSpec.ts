@@ -10,6 +10,8 @@
  * en / fo / da border signage, and the neutral-section maritime tunnel mosaic.
  */
 
+import { withAssetVersion } from '../../core/assetVersion'
+
 export interface FlagHeraldrySpec {
   readonly id: 'faroe-merkid' | 'uk-union-flag' | 'scottish-saltire'
   readonly name: string
@@ -48,13 +50,13 @@ export interface MosaicBandStop {
 export const LERWICK_READONLY_SOURCE_GLBS = {
   checkpoint: {
     manifestKey: 'polar-checkpoint',
-    path: '/models/world/polar-checkpoint.glb',
+    path: withAssetVersion('/models/world/polar-checkpoint.glb'),
     sha256Prefix: 'c853a734',
     mutatesOnDisk: false
   },
   border: {
     manifestKey: 'polar-border',
-    path: '/models/world/polar-border.glb',
+    path: withAssetVersion('/models/world/polar-border.glb'),
     sha256Prefix: '14d0660a',
     mutatesOnDisk: false
   }
@@ -173,7 +175,7 @@ export const LERWICK_BORDER_ATLAS_SPEC = {
  */
 export const LERWICK_BORDER_MOSAIC_VARIANT_SPEC = {
   variantId: 'polar-border-fo-uk',
-  baseTemplateAsset: '/models/world/polar-border.glb',
+  baseTemplateAsset: withAssetVersion('/models/world/polar-border.glb'),
   baseTemplateSha256Prefix: '14d0660a',
   mutatesBaseTemplate: false,
   ringLengthM: 24,

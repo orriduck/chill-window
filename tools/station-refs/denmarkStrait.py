@@ -26,7 +26,7 @@ import zlib
 from pathlib import Path
 
 import numpy as np
-import rasterio
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 LINE_ID = "tasiilaq-reykjavik"
@@ -52,14 +52,15 @@ TASIILAQ_PAD_MSL_M = 76.4
 TASIILAQ_RAIL_MSL_M = 86.4
 TASIILAQ_BEARING_DEG = 82.7
 
-# Verified dry-land Reykjavik coastal anchor (Saebraut north waterfront esplanade, east of Hofdi)
-# Clear of sea (min inland 10.2 m over 240x20 m box), buildings (nearest 57.2 m box / 81.9 m center),
-# and Reykjavik Airport RKV runway 19/01 (2,226 m). Flush to Saebraut primary arterial (20.1 m S).
-REYKJAVIK = (64.1474, -21.9010)
-REYKJAVIK_TABLE_ELEV_M = 14.0
-REYKJAVIK_PAD_MSL_M = 4.2   # Copernicus GLO-30 center = 4.18 m MSL (240 m box [3.32..6.52] m)
-REYKJAVIK_RAIL_MSL_M = 14.0  # Matches GlobalRailNetwork.ts elevM=14 (+9.8 m coastal viaduct deck)
-REYKJAVIK_BEARING_DEG = 86.0  # True forward bearing (only 1.0 deg from geodesic to Hofn: 84.97 deg)
+# Verified dry-land Reykjavik anchor (Klambratun park lawn beside trunk Miklabraut),
+# reconciled to 0.00 m delta with NA-2 (reykjavik-hofn).
+# Clear of sea (1,037 m inland), buildings (nearest 80.4 m), and Reykjavik Airport RKV runway 19/01 (1,205 m).
+# Direct 56.7 m same-side asphalt connector to trunk Miklabraut (way/517407227, +2.3% grade).
+REYKJAVIK = (64.1365, -21.9140)
+REYKJAVIK_TABLE_ELEV_M = 22.0
+REYKJAVIK_PAD_MSL_M = 20.7   # Copernicus GLO-30 center = 20.70 m MSL
+REYKJAVIK_RAIL_MSL_M = 22.0  # Ground-level station rail datum (+1.3 m above pad)
+REYKJAVIK_BEARING_DEG = 100.0  # True forward bearing matching reykjavik-hofn departure
 
 # PR #979 ArcticDEM sea-level offset linear fit (valid for East Greenland Terrarium z10 tiles)
 SEA_FIT_INTERCEPT_M = -232.748
@@ -97,7 +98,7 @@ WAYPOINTS = [
     (64.3800, -23.6000),   # Outer Faxafloi basin subsea climb
     (64.2050, -22.2500),   # Inner Faxafloi bay east portal (north of Seltjarnarnes)
     (64.1680, -22.0200),   # Kollafjordur / Reykjavik basalt arrival bridge
-    (64.1510, -21.9300),   # North of Harpa / Old Harbour waterfront approach
+    (64.1440, -21.9500),   # Faxafloi coastal approach into Reykjavik
     REYKJAVIK,
 ]
 
@@ -221,17 +222,17 @@ class GreenlandTerrarium:
 
 class IcelandGLO30:
     def __init__(self):
-        self.ds22 = rasterio.open(CACHE_DIR / "Copernicus_N64_W022.tif")
-        self.ds23 = rasterio.open(CACHE_DIR / "Copernicus_N64_W023.tif")
-        self.a22 = self.ds22.read(1)
-        self.a23 = self.ds23.read(1)
+        self.a22 = np.asarray(Image.open(CACHE_DIR / "Copernicus_N64_W022.tif"), dtype=np.float32)
+        self.a23 = np.asarray(Image.open(CACHE_DIR / "Copernicus_N64_W023.tif"), dtype=np.float32)
 
     def sample_msl(self, lat, lon):
-        ds, arr = (self.ds22, self.a22) if lon >= -22.0 else (self.ds23, self.a23)
-        if not (ds.bounds.left <= lon <= ds.bounds.right and ds.bounds.bottom <= lat <= ds.bounds.top):
+        if not (64.0 <= lat <= 65.0 and -23.0 <= lon <= -21.0):
             return -2.0, True
-        row, col = ds.index(lon, lat)
-        if 0 <= row < arr.shape[0] and 0 <= col < arr.shape[1]:
+        arr, lon0 = (self.a22, -22.0) if lon >= -22.0 else (self.a23, -23.0)
+        h, w = arr.shape
+        row = int((65.0 - lat) * h)
+        col = int((lon - lon0) * w)
+        if 0 <= row < h and 0 <= col < w:
             v = float(arr[row, col])
             if v <= 0.15:
                 return min(0.0, max(-2.0, v - 0.5)), True
@@ -495,58 +496,39 @@ def main():
                 "padElevMslM": REYKJAVIK_PAD_MSL_M,
                 "railElevMslM": REYKJAVIK_RAIL_MSL_M,
                 "travelBearingDeg": REYKJAVIK_BEARING_DEG,
-                "returnBearingDeg": 266.0,
+                "returnBearingDeg": 280.0,
                 "platformSide": 1,
                 "iana": "Atlantic/Reykjavik",
                 "utcOffsetHours": 0,
                 "clearancesM": {
-                    "minCoastInlandBoxM": 10.2,
-                    "minBuildingBoxM": 57.2,
-                    "nearestBuildingCenterM": 81.9,
-                    "nearestRkvRunwayM": 2226.0,
-                    "glo30BoxRangeM": [3.32, 6.52],
+                    "minCoastInlandBoxM": 1037.0,
+                    "minBuildingBoxM": 80.4,
+                    "nearestBuildingCenterM": 80.4,
+                    "nearestRkvRunwayM": 1205.0,
+                    "glo30BoxRangeM": [18.8, 25.5],
                 },
                 "roadConnection": {
-                    "primaryEastbound": {
-                        "wayId": "way/32720330",
-                        "street": "Sæbraut",
-                        "highway": "primary",
+                    "primary": {
+                        "wayId": "way/517407227",
+                        "street": "Miklabraut",
+                        "highway": "trunk",
                         "surface": "asphalt",
                         "lanes": 2,
-                        "oneway": True,
-                        "distanceM": 20.1,
-                        "latLon": [64.1472198, -21.9009684],
-                        "elevMslM": 4.96,
-                    },
-                    "primaryWestbound": {
-                        "wayId": "way/677961183",
-                        "street": "Sæbraut",
-                        "highway": "primary",
-                        "surface": "asphalt",
-                        "lanes": 2,
-                        "oneway": True,
-                        "distanceM": 38.9,
-                        "latLon": [64.1470512, -21.9009414],
-                        "elevMslM": 4.97,
-                    },
-                    "serviceAccess": {
-                        "wayId": "way/680983272",
-                        "highway": "service",
-                        "surface": "asphalt",
-                        "distanceM": 59.9,
-                        "latLon": [64.1468658, -21.9008393],
-                        "elevMslM": 4.97,
-                    },
-                    "collector": {
-                        "wayId": "way/580175456",
-                        "street": "Borgartún",
-                        "highway": "tertiary",
-                        "distanceM": 181.5,
+                        "distanceM": 56.7,
+                        "latLon": [64.135736, -21.914502],
+                        "elevMslM": 22.4,
                     },
                 },
-                "status": "locked dry-land coastal terminus on Sæbraut north waterfront (verified clear of sea, RKV runway, and buildings)",
+                "status": "locked dry-land Klambratun park terrace (reconciled 0.00 m delta with reykjavik-hofn)",
             },
         },
+        "arrive": {
+            "surveyM": LEG_LENGTH_M,
+            "fitM": [10000, LEG_LENGTH_M - 10000],
+            "easeOutM": 10000,
+            "railLevelM": REYKJAVIK_RAIL_MSL_M,
+        },
+        "fieldFence": False,
         "biomes": {
             "greenlandSide": "east-greenland-arctic (treeless, snow, Precambrian granite, icebergs)",
             "icelandSide": "iceland-volcanic-basalt-tundra (dark basalt cliffs, sparse moss/dwarf scrub, colorful corrugated iron/Nordic timber houses, zero lush jungle)",

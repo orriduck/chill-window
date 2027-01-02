@@ -107,10 +107,11 @@ describe('Lerwick FO ↔ UK border signage & mosaic variant spec', () => {
   it('keeps shared Davis Strait GLBs from PR #953/#967 byte-for-byte untouched', () => {
     for (const entry of Object.values(LERWICK_READONLY_SOURCE_GLBS)) {
       expect(entry.mutatesOnDisk).toBe(false)
-      const bytes = readFileSync('public' + entry.path)
+      const rel = entry.path.split('?')[0]
+      const bytes = readFileSync('public' + rel)
       const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
       expect(hash).toBe(entry.sha256Prefix)
-      expect(ASSET_HASHES[entry.path]).toBe(entry.sha256Prefix)
+      expect(ASSET_HASHES[rel]).toBe(entry.sha256Prefix)
     }
   })
 

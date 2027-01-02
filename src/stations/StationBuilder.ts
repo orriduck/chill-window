@@ -2497,8 +2497,8 @@ export class StationManager {
       const desc = getStationDescriptor(idx)
       const portland = this.spline.portland
       if (portland && (portland.leg === 'north' || desc.stationId !== 'boston-south')) continue
-      // The polar streamer owns the customs stop and elevated Greenland platforms.
-      if (desc.stationId === 'qikiqtarjuaq' || desc.country === 'Greenland') continue
+      // The polar & UK first-landing streamers own customs stops, elevated Greenland platforms, and Thurso stone hero.
+      if (desc.stationId === 'qikiqtarjuaq' || desc.country === 'Greenland' || desc.stationId === 'lerwick' || desc.stationId === 'thurso') continue
       if (Math.abs(desc.stopS - trainS) <= 2200) {
         keepIndices.add(idx)
       }

@@ -698,9 +698,9 @@ def build_station(atlas_path: str) -> bpy.types.Object:
         for sd in (-1.0, 1.0):
             iron.box(col_x - 0.035, col_x + 0.035, col_top_y - 0.90, col_top_y - 0.08,
                      min(cz, cz + sd * 0.85), max(cz, cz + sd * 0.85), C_IRON)
-        # Inner bracket reaching toward the waiting room wall
+        # Inner bracket reaching toward the waiting room wall (raised clear of hanging THURSO sign sightline)
         iron.box(CAN_X0 + 0.05, col_x, col_top_y - 0.16, col_top_y - 0.02, cz - 0.04, cz + 0.04, C_IRON)
-        iron.box(CAN_X0 + 0.05, col_x - 0.65, col_top_y - 0.72, col_top_y - 0.58, cz - 0.04, cz + 0.04, C_IRON)
+        iron.box(CAN_X0 + 0.05, col_x - 0.65, col_top_y - 0.48, col_top_y - 0.36, cz - 0.04, cz + 0.04, C_IRON)
         # Under-canopy pendant globe light centered between column pairs (skip sign-occupied bays!)
         if cz < 56.0:
             lz = cz + 2.4
@@ -714,15 +714,15 @@ def build_station(atlas_path: str) -> bpy.types.Object:
     for cz in (49.2, 53.6, 57.4):
         iron.cylinder_y(CAN_X0 + 0.18, cz, PLATFORM_TOP_Y, CAN_Y0, 0.08, 0.07, 8, C_IRON)
 
-    # Double-sided hanging canopy THURSO signs in column-free mid-bays (Z=26.2 and Z=40.6, clear of columns!)
+    # Double-sided hanging canopy THURSO signs in column-free mid-bays (Z=26.2 and Z=40.6, lowered clear of canopy beam)
     for sz in (26.2, 40.6):
-        iron.cylinder_y(-4.65, sz, 3.60, 4.38, 0.024, 0.024, 6, C_IRON)
-        iron.cylinder_y(-3.05, sz, 3.60, 4.02, 0.024, 0.024, 6, C_IRON)
-        iron.box(-5.02, -2.68, 2.86, 3.62, sz - 0.035, sz + 0.035, C_IRON)
-        signs.sign_quad((-4.96, 2.92, sz + 0.055), (-2.74, 2.92, sz + 0.055),
-                        (-2.74, 3.56, sz + 0.055), (-4.96, 3.56, sz + 0.055), 0, 160, 512, 320)
-        signs.sign_quad((-2.74, 2.92, sz - 0.055), (-4.96, 2.92, sz - 0.055),
-                        (-4.96, 3.56, sz - 0.055), (-2.74, 3.56, sz - 0.055), 0, 160, 512, 320)
+        iron.cylinder_y(-4.65, sz, 3.36, 4.38, 0.024, 0.024, 6, C_IRON)
+        iron.cylinder_y(-3.05, sz, 3.36, 4.02, 0.024, 0.024, 6, C_IRON)
+        iron.box(-5.02, -2.68, 2.62, 3.38, sz - 0.035, sz + 0.035, C_IRON)
+        signs.sign_quad((-4.96, 2.68, sz + 0.055), (-2.74, 2.68, sz + 0.055),
+                        (-2.74, 3.32, sz + 0.055), (-4.96, 3.32, sz + 0.055), 0, 160, 512, 320)
+        signs.sign_quad((-2.74, 2.68, sz - 0.055), (-4.96, 2.68, sz - 0.055),
+                        (-4.96, 3.32, sz - 0.055), (-2.74, 3.32, sz - 0.055), 0, 160, 512, 320)
 
     # ════════════════════════════════════════════════════════════════════════
     # 9. Platform Furniture (strictly min-Y = PLATFORM_TOP_Y = 0.915 m)

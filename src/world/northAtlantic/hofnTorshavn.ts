@@ -55,23 +55,23 @@ export const HOFN_ANCHOR: NorthAtlanticStationAnchor = {
   id: 'hofn',
   name: 'Höfn',
   country: 'Iceland',
-  lat: 64.248027,
-  lon: -15.205868,
+  lat: 64.2665,
+  lon: -15.2006,
   previousTableLatLon: [64.25, -15.21], // fell in Hornafjörður harbor water
   railElevMslM: 8.0,
-  padElevMslM: 7.42,
-  rawGroundZ10M: 1.0,
-  terrariumZ12GeoidOffsetM: 63.88,
-  travelBearingDeg: 120.0,
-  returnBearingDeg: 300.0,
+  padElevMslM: 3.2,
+  rawGroundZ10M: 4.23,
+  terrariumZ12GeoidOffsetM: 64.38,
+  travelBearingDeg: 165.0,
+  returnBearingDeg: 345.0,
   platformSide: 'right',
-  forecourtSide: 'left',
+  forecourtSide: 'right',
   ianaTimeZone: 'Atlantic/Reykjavik',
   utcOffsetHours: 0,
   profile: 'north-atlantic',
   region: 'north-atlantic',
   tier: 'halt',
-  coastalEnamelHex: '#2F363D',
+  coastalEnamelHex: '#B9382D',
   dryLandVerified: true,
   status: 'locked-provisional'
 }
@@ -149,21 +149,21 @@ export interface StationStreetAccess {
 /** Real mapped street connectors — no isolated station parking islands. */
 export const HOFN_ROAD_ACCESS: StationStreetAccess = {
   accessWayId: 'virtual/hofn-station-access',
-  targetOsmWayId: 'way/511244571',
-  targetStreetName: 'Óslandsvegur',
-  targetClass: 'tertiary',
-  targetLat: 64.2482072,
-  targetLon: -15.2067998,
-  targetElevMslM: 1.0,
-  directDistanceM: 56.1,
-  elevDropM: 6.42,
-  directGradePct: 11.44,
-  curvedRampLengthM: 116.7,
-  maxGradePct: 5.5,
+  targetOsmWayId: 'way/723269525',
+  targetStreetName: 'Hafnarvegur',
+  targetClass: 'primary',
+  targetLat: 64.266426,
+  targetLon: -15.201676,
+  targetElevMslM: 3.7,
+  directDistanceM: 21.0,
+  elevDropM: 0.4,
+  directGradePct: 1.9,
+  curvedRampLengthM: 21.0,
+  maxGradePct: 1.9,
   isolatedParkingIsland: false,
   onwardChain: [
     'virtual/hofn-station-access',
-    'way/511244571 (Óslandsvegur, tertiary)',
+    'way/723269525 (Hafnarvegur, primary)',
     'Hafnarbraut (main town collector)',
     'Víkurbraut (primary coastal highway)'
   ]
@@ -191,12 +191,12 @@ export const TORSHAVN_ROAD_ACCESS: StationStreetAccess = {
   ]
 }
 
-/** Corridor geometry & early-dive subsea tunnel pacing (519.9 km marine-aligned route). */
-export const HOFN_TORSHAVN_LENGTH_M = 519_900
-export const HOFN_TORSHAVN_GEODESIC_M = 491_489
+/** Corridor geometry & early-dive subsea tunnel pacing (520.9 km marine-aligned route). */
+export const HOFN_TORSHAVN_LENGTH_M = 520_900
+export const HOFN_TORSHAVN_GEODESIC_M = 492_183
 export const HOFN_TORSHAVN_SAFE_PAD_M = 2_000
-export const HOFN_TORSHAVN_BORDER_LOCAL_S = 259_950
-export const HOFN_TORSHAVN_BORDER_LAT_LON = [63.060539, -10.671017] as const
+export const HOFN_TORSHAVN_BORDER_LOCAL_S = 260_450
+export const HOFN_TORSHAVN_BORDER_LAT_LON = [63.062718, -10.680709] as const
 export const HOFN_TORSHAVN_DEEPEST_BATHYMETRY_M = -996.5
 export const HOFN_TORSHAVN_PEAK_GRADE_PER_MILLE = 14.0
 

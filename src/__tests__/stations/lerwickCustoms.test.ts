@@ -19,12 +19,12 @@ describe('Lerwick UK Border Customs checkpoint, assets and Shetland climate', ()
   it('reuses the merged polar crossing GLBs read-only with unchanged SHA-256 hashes', () => {
     expect(LERWICK_CUSTOMS_KIT.mutatesSharedGlbs).toBe(false)
     for (const asset of Object.values(LERWICK_CUSTOMS_KIT.readOnlyAssets)) {
-      const bytes = readFileSync('public' + asset.url)
+      const bytes = readFileSync('public' + asset.url.split('?')[0])
       const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
       expect(hash, asset.url).toBe(asset.sha256Prefix)
     }
     const borderRef = LERWICK_CUSTOMS_KIT.borderSeamReference
-    const borderBytes = readFileSync('public' + borderRef.url)
+    const borderBytes = readFileSync('public' + borderRef.url.split('?')[0])
     expect(createHash('sha256').update(borderBytes).digest('hex').slice(0, 8)).toBe(borderRef.sha256Prefix)
     expect(borderRef.requiresLocalization).toBe(true)
   })

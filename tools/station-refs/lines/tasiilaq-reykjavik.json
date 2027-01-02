@@ -2,7 +2,7 @@
   "from": "tasiilaq",
   "to": "reykjavik",
   "legM": 794359,
-  "rawGeodesicAlignmentKm": 758.661,
+  "rawGeodesicAlignmentKm": 758.697,
   "epsg": 32626,
   "heightDatum": "East Greenland: AWS Terrain Tiles Terrarium z10 minus ArcticDEM fjord sea-level fit (+50.77 m at Tasiilaq). Iceland/Reykjavik: Copernicus DEM GLO-30 (EGM2008 orthometric MSL, N64_W022 & N64_W023). Subsea cruise floor estimated relative to MSL.",
   "railCredit": "Proposed Denmark Strait subsea crossing; coastline/roads/buildings \u00a9 OpenStreetMap contributors (Geofabrik Greenland 2027-01-01 & Iceland 2027-01-02, ODbL 1.0).",
@@ -57,77 +57,55 @@
     "to": {
       "id": "reykjavik",
       "latLon": [
-        64.1474,
-        -21.901
+        64.1365,
+        -21.914
       ],
-      "tableElevationM": 14.0,
-      "padElevMslM": 4.2,
-      "railElevMslM": 14.0,
-      "travelBearingDeg": 86.0,
-      "returnBearingDeg": 266.0,
+      "tableElevationM": 22.0,
+      "padElevMslM": 20.7,
+      "railElevMslM": 22.0,
+      "travelBearingDeg": 100.0,
+      "returnBearingDeg": 280.0,
       "platformSide": 1,
       "iana": "Atlantic/Reykjavik",
       "utcOffsetHours": 0,
       "clearancesM": {
-        "minCoastInlandBoxM": 10.2,
-        "minBuildingBoxM": 57.2,
-        "nearestBuildingCenterM": 81.9,
-        "nearestRkvRunwayM": 2226.0,
+        "minCoastInlandBoxM": 1037.0,
+        "minBuildingBoxM": 80.4,
+        "nearestBuildingCenterM": 80.4,
+        "nearestRkvRunwayM": 1205.0,
         "glo30BoxRangeM": [
-          3.32,
-          6.52
+          18.8,
+          25.5
         ]
       },
       "roadConnection": {
-        "primaryEastbound": {
-          "wayId": "way/32720330",
-          "street": "S\u00e6braut",
-          "highway": "primary",
+        "primary": {
+          "wayId": "way/517407227",
+          "street": "Miklabraut",
+          "highway": "trunk",
           "surface": "asphalt",
           "lanes": 2,
-          "oneway": true,
-          "distanceM": 20.1,
+          "distanceM": 56.7,
           "latLon": [
-            64.1472198,
-            -21.9009684
+            64.135736,
+            -21.914502
           ],
-          "elevMslM": 4.96
-        },
-        "primaryWestbound": {
-          "wayId": "way/677961183",
-          "street": "S\u00e6braut",
-          "highway": "primary",
-          "surface": "asphalt",
-          "lanes": 2,
-          "oneway": true,
-          "distanceM": 38.9,
-          "latLon": [
-            64.1470512,
-            -21.9009414
-          ],
-          "elevMslM": 4.97
-        },
-        "serviceAccess": {
-          "wayId": "way/680983272",
-          "highway": "service",
-          "surface": "asphalt",
-          "distanceM": 59.9,
-          "latLon": [
-            64.1468658,
-            -21.9008393
-          ],
-          "elevMslM": 4.97
-        },
-        "collector": {
-          "wayId": "way/580175456",
-          "street": "Borgart\u00fan",
-          "highway": "tertiary",
-          "distanceM": 181.5
+          "elevMslM": 22.4
         }
       },
-      "status": "locked dry-land coastal terminus on S\u00e6braut north waterfront (verified clear of sea, RKV runway, and buildings)"
+      "status": "locked dry-land Klambratun park terrace (reconciled 0.00 m delta with reykjavik-hofn)"
     }
   },
+  "arrive": {
+    "surveyM": 794359,
+    "fitM": [
+      10000,
+      784359
+    ],
+    "easeOutM": 10000,
+    "railLevelM": 22.0
+  },
+  "fieldFence": false,
   "biomes": {
     "greenlandSide": "east-greenland-arctic (treeless, snow, Precambrian granite, icebergs)",
     "icelandSide": "iceland-volcanic-basalt-tundra (dark basalt cliffs, sparse moss/dwarf scrub, colorful corrugated iron/Nordic timber houses, zero lush jungle)"

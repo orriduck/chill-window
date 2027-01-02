@@ -41,18 +41,18 @@ TERRARIUM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 HOFN = {
     "id": "hofn",
     "name": "Höfn",
-    "lat": 64.248027,
-    "lon": -15.205868,
-    "bearing_deg": 120.0,
+    "lat": 64.2665,
+    "lon": -15.2006,
+    "bearing_deg": 165.0,
     "platform_side": "right",
     "rail_elev_m": 8.0,
-    "pad_elev_m": 7.42,
-    "raw_msl_m": 1.0,
-    "geoid_offset_z12_m": 63.88,
+    "pad_elev_m": 3.2,
+    "raw_msl_m": 3.2,
+    "geoid_offset_z12_m": 64.38,
     "iana": "Atlantic/Reykjavik",
     "tz_offset": 0,
-    "enamel": "#2F363D",  # volcanic basalt charcoal
-    "forecourt_side": "left",
+    "enamel": "#B9382D",  # Hornafjörður harbour red
+    "forecourt_side": "right",
     "hall_offset_along_m": 0.0,
 }
 
@@ -107,7 +107,7 @@ CORRIDOR_WAYPOINTS = [
 # Wait: make the final arrival tangent approach Tórshavn from NNW (345°->165° forward) along the east coast
 # of Streymoy so trains glide along the dramatic stepped green basalt sea cliffs above Nólsoyarfjørður!
 CORRIDOR_WAYPOINTS_COASTAL = [
-    (64.248027, -15.205868),  # Höfn Ósland terrace (dep 120° true)
+    (64.266500, -15.200600),  # Höfn Hafnarvegur north gateway (reconciled 0.00 m delta with reykjavik-hofn, dep 165° true)
     (64.198000, -15.005000),  # SE Iceland offshore (~11 km) — early dive artificial island
     (63.750000, -13.300000),  # Iceland continental slope (subsea)
     (63.130000, -10.980000),  # Mid-ocean Iceland-Faroe Ridge (IS<->FO border seam inside tube)
@@ -754,39 +754,38 @@ def build_corridor(sampler: TerrariumSampler) -> dict[str, Any]:
             bends_sm[i] = 0.0
     bends_int = [int(round(v * 100_000.0)) for v in bends_sm]
 
-    # Build compact real scape strip (lateral 20 samples every 500 m, ±1,900 m half-width).
-    scape_step_m = 500
-    cols = 20
-    half_w_m = 1900.0
-    scape_n = int(math.floor(length_m / scape_step_m)) + 1
-    heights_buf = bytearray()
-    codes_buf = bytearray()
-    for ri in range(scape_n):
-        s = min(total_m, ri * scape_step_m)
+    # Build canonical scape strip matching `src/world/legScape.ts` and `tools/station-refs/lib/lines.mjs`
+    # (offsets_m on both left and right sides every 200 m, Int16Array heights in 0.5 m units, Uint8Array cover).
+    scape_step_m = 200
+    start_m = 200
+    offsets_m = [16, 32, 55, 90, 140, 210, 320, 480, 750, 1200, 2000, 3400, 5600]
+    heights_i16 = []
+    covers_u8 = []
+    scape_last_m = start_m
+    for s in range(start_m, length_m + 1, scape_step_m):
         si = min(n - 1, int(round(s / step_m)))
         la0, lo0 = lats[si], lons[si]
         brg = bearings[si]
         _, _, from_loc = make_frame(la0, lo0, brg)
         r_elev = rail[si]
-        for ci in range(cols):
-            u = (ci / (cols - 1)) * 2.0 - 1.0
-            left_m = u * half_w_m
-            la, lo = from_loc(0.0, left_m)
-            g = sampler.sample(la, lo, 10)
-            rel_dm = int(round(g - r_elev))
-            hb = max(0, min(255, rel_dm + 128))
-            heights_buf.append(hb)
-            if g <= 0.5:
-                code = CODE_WATER
-            elif s < 15_000 and g > 140.0:
-                code = CODE_ICE if g > 450.0 else CODE_BARE
-            elif s > length_m - 28_000 and g > 90.0:
-                code = CODE_BARE  # Faroe stepped green basalt sea cliffs
-            elif s < 2500 or s > length_m - 3000:
-                code = CODE_HOUSE if abs(left_m) < 400 else CODE_GRASS
-            else:
-                code = CODE_GRASS
-            codes_buf.append(code)
+        use_dem = s < 25_000 or s > length_m - 30_000
+        for side_sign in (1.0, -1.0):  # +left, then -left (right)
+            for off_m in offsets_m:
+                if use_dem:
+                    la, lo = from_loc(0.0, side_sign * off_m)
+                    g = sampler.sample(la, lo, 10)
+                    is_sea = g <= 0.5
+                    g_val = min(0.0, max(-2.0, g)) if is_sea else g
+                else:
+                    is_sea = True
+                    g_val = -2.0
+                rel = g_val - r_elev
+                q = max(-32768, min(32767, int(round(rel / 0.5))))
+                heights_i16.append(q)
+                covers_u8.append(32 if is_sea else 0)
+        scape_last_m = s
+    heights_b64 = base64.b64encode(np.array(heights_i16, dtype="<i2").tobytes()).decode("ascii")
+    cover_b64 = base64.b64encode(bytes(covers_u8)).decode("ascii")
 
     # Border seam coordinate.
     border_idx = min(n - 1, int(round(border_local_s / step_m)))
@@ -828,6 +827,7 @@ def build_corridor(sampler: TerrariumSampler) -> dict[str, Any]:
         + "  }\n"
         + "  return out\n"
         + "})()\n"
+        + "export const CM: readonly number[] = PROFILE_CM\n"
         + "export const BRIDGES: readonly [number, number][] = [\n"
         + f"  [{safe_pad_m}, {int(round(west_tip_m))}],\n"
         + f"  [{int(round(east_tip_m))}, {length_m - safe_pad_m}]\n"
@@ -849,16 +849,14 @@ def build_corridor(sampler: TerrariumSampler) -> dict[str, Any]:
     )
     (out_dir / "bends.ts").write_text(bends_ts, "utf-8")
 
-    # scape.ts
+    # scape.ts (canonical legScape format)
     scape_ts = (
         header
         + "export const SCAPE = {\n"
-        + f"  stepM: {scape_step_m},\n"
-        + f"  cols: {cols},\n"
-        + f"  halfWidthM: {int(half_w_m)},\n"
-        + f"  lakes: [{{ fromM: 0, toM: {length_m}, overStopM: {-HOFN['rail_elev_m']:.1f} }}],\n"
-        + f"  heights: '{base64.b64encode(bytes(heights_buf)).decode('ascii')}',\n"
-        + f"  codes: '{base64.b64encode(bytes(codes_buf)).decode('ascii')}'\n"
+        + f"  startM: {start_m}, stepM: {scape_step_m}, unitM: 0.5,\n"
+        + f"  offsets: {json.dumps(offsets_m)},\n"
+        + f"  heights: '{heights_b64}',\n"
+        + f"  cover: '{cover_b64}'\n"
         + "} as const\n"
     )
     (out_dir / "scape.ts").write_text(scape_ts, "utf-8")
@@ -896,16 +894,25 @@ def build_corridor(sampler: TerrariumSampler) -> dict[str, Any]:
         "utf-8",
     )
 
-    # Line config JSON under tools/station-refs/lines/hofn-torshavn.json
+    # Line config JSON under tools/station-refs/lines/hofn-torshavn.json (lines.mjs compatible)
     line_cfg = {
         "id": "hofn-torshavn",
         "from": "hofn",
         "to": "torshavn",
-        "status": "provisional-closed",
+        "openSide": 0,
+        "leadM": 0,
+        "legM": length_m,
+        "fieldFence": False,
         "region": "north-atlantic",
         "source": {
             "osm": f"Geofabrik iceland-latest.osm.pbf & faroe-islands-latest.osm.pbf ({OSM_TIMESTAMP}, ODbL 1.0)",
             "dem": "AWS Terrain Tiles (Terrarium z10 orthometric MSL + bathymetry; z12 cross-checked vs Open-Meteo Copernicus GLO-90/30 DEM)",
+        },
+        "arrive": {
+            "surveyM": length_m,
+            "fitM": [10000, length_m - 10000],
+            "easeOutM": 10000,
+            "railLevelM": TORSHAVN["rail_elev_m"],
         },
         "trace": {
             "waypoints": [[round(la, 6), round(lo, 6)] for la, lo in CORRIDOR_WAYPOINTS_COASTAL],
@@ -940,14 +947,34 @@ def build_corridor(sampler: TerrariumSampler) -> dict[str, Any]:
             "peakGradePerMille": round(peak_grade_pm, 2),
         },
         "profile": {
+            "sharedM": 0,
+            "partM": 0,
+            "lowM": 0,
             "bridges": [[safe_pad_m, int(round(west_tip_m))], [int(round(east_tip_m)), length_m - safe_pad_m]],
             "tunnels": [[int(round(west_portal_m)), int(round(east_portal_m))]],
             "deepestBathymetryM": round(float(dem_center.min()), 1),
             "maxLandElevM": round(float(dem_center.max()), 1),
         },
+        "scape": {
+            "lazy": True,
+            "fromM": start_m,
+            "toM": scape_last_m,
+            "stepM": scape_step_m,
+            "lakes": [
+                {
+                    "names": ["North Atlantic / Nólsoyarfjørður"],
+                    "levelM": 0.0,
+                    "overStopM": round(-HOFN["rail_elev_m"], 2),
+                    "fromM": start_m,
+                    "toM": scape_last_m,
+                }
+            ],
+        },
         "towns": {
-            "buildingTags": True,
-            "looks": {"default": "faroe_basalt_turf", "iceland": "iceland_coastal_iron"},
+            "looks": [
+                [0, "iceland_corrugated"],
+                [int(round(border_local_s)), "faroe_basalt_turf"],
+            ]
         },
     }
     (REPO_ROOT / "tools/station-refs/lines/hofn-torshavn.json").write_text(
@@ -981,8 +1008,19 @@ def main():
         default=REPO_ROOT / "tools/station-refs/.cache/hofn-torshavn",
         help="Directory holding hofn-12km.geojson, torshavn-12km.geojson, and tiles/",
     )
+    parser.add_argument(
+        "--corridor-only",
+        action="store_true",
+        help="Rebuild only the hofn-torshavn corridor files using the shared terrain cache",
+    )
     args = parser.parse_args()
-    sampler = TerrariumSampler(args.cache / "tiles")
+    tile_dir = Path.home() / ".cache/chill-window/station-refs/terrain" if args.corridor_only else args.cache / "tiles"
+    sampler = TerrariumSampler(tile_dir)
+
+    if args.corridor_only:
+        corridor_sum = build_corridor(sampler)
+        print(json.dumps({"corridor": corridor_sum}, indent=2))
+        return
 
     hofn_sum = build_station_packs(HOFN, args.cache / "hofn-12km.geojson", sampler, ICELAND_HOUSE_HEX)
     tors_sum = build_station_packs(TORSHAVN, args.cache / "torshavn-12km.geojson", sampler, FAROE_HOUSE_HEX)

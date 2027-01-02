@@ -119,6 +119,31 @@ export const TOWN_LOOKS = {
     industrialWalls: photo(0x9ca3a8, 0x868e94, 0xb8b5ae, 0x287f99, 0xb9382d),
     roofs: photo(0x2f3338, 0x3b4046, 0x4a4d52, 0x272b30, 0x5b3b34),
     hipped: 0.04, flat: 0.06, flatRoofs: photo(0x6e7175, 0x5c5f63, 0x7d8084), timber: TIMBER
+  },
+  /** Icelandic coastal towns (Reykjavík, Höfn): colorful bárujárn corrugated-iron & painted timber facades (harbour red, cobalt, ochre, glacial white, slate teal, seafoam) under dark corrugated roofs. */
+  iceland_corrugated: {
+    walls: photo(0xb9382d, 0x245eaa, 0xe89d1c, 0xf2efe9, 0x287f99, 0x50816b, 0xd1d8e3, 0x3b4248),
+    clapboardWalls: photo(0xb9382d, 0x245eaa, 0xe89d1c, 0xf2efe9, 0x287f99, 0x50816b, 0x8d0c0c, 0x3d6b7d),
+    industrialWalls: photo(0x525860, 0x7b828a, 0xa8aeb5, 0x287f99, 0xb9382d),
+    roofs: photo(0x2f343a, 0x3b4148, 0x7a2f26, 0x2c4b59, 0x464c52),
+    hipped: 0.05, flat: 0.10, flatRoofs: photo(0x52565c, 0x64686e, 0x42464c), timber: TIMBER
+  },
+  /** Faroese towns (Tórshavn): dark tarred timber & bright painted clapboard (oxide red, Atlantic blue, ochre, white) under turf-green and dark slate gabled roofs. */
+  faroe_basalt_turf: {
+    walls: photo(0x232629, 0xb9382d, 0x245eaa, 0xd99b26, 0xf2efe9, 0x2f343a, 0x9c3227, 0x3b6fa0),
+    clapboardWalls: photo(0x232629, 0xb9382d, 0x245eaa, 0xd99b26, 0xf2efe9),
+    industrialWalls: photo(0x3a4046, 0x5c636a, 0x8f9499, 0x245eaa, 0xb9382d),
+    roofs: photo(0x3b5e3c, 0x486942, 0x26292e, 0x343940, 0x4a5248),
+    hipped: 0.02, flat: 0.04, flatRoofs: photo(0x3b5e3c, 0x44494f, 0x2c3035), timber: photo(0x2a2420, 0x3b3129, 0x1f1b18)
+  },
+  /** Shetland & Caithness Scottish towns (Lerwick, Thurso): dressed Caithness flagstone, weathered grey granite, harled off-white stone under grey Scottish slate gabled roofs. */
+  scotland_stone: {
+    walls: photo(0x7c7a74, 0x8f8a80, 0x6e6d68, 0xb8b2a6, 0xd2cdc2, 0x9a9284, 0x73767a, 0xc7c2b8),
+    brickWalls: photo(0x7c7a74, 0x8f8a80, 0x6e6d68, 0x9a9284),
+    clapboardWalls: photo(0xc7c2b8, 0xd2cdc2, 0xb8b2a6, 0x8f8a80),
+    industrialWalls: photo(0x6d7278, 0x84898f, 0x9ea2a6, 0x5d6268),
+    roofs: photo(0x34383e, 0x41464d, 0x2b2f35, 0x4d5259, 0x3a3f46),
+    hipped: 0.06, flat: 0.06, flatRoofs: photo(0x52565c, 0x62666c, 0x464a50), timber: TIMBER
   }
 } satisfies Record<string, TownLook>
 

@@ -8,6 +8,8 @@
  * GLB/texture assets (PR #953, #954, #967) plus open PR #969 / Greenland Wave PRs.
  */
 
+import { withAssetVersion } from '../../core/assetVersion'
+
 export interface UkStationAnchor {
   readonly id: string
   readonly name: string
@@ -79,29 +81,29 @@ export const LERWICK_CUSTOMS_KIT = {
   readOnlyAssets: {
     checkpoint: {
       manifestKey: 'polar-checkpoint',
-      url: '/models/world/polar-checkpoint.glb',
+      url: withAssetVersion('/models/world/polar-checkpoint.glb'),
       sha256Prefix: 'c853a734'
     },
     perimeter: {
       manifestKey: 'polar-perimeter',
-      url: '/models/world/polar-perimeter.glb',
+      url: withAssetVersion('/models/world/polar-perimeter.glb'),
       sha256Prefix: '8530ce9b'
     },
     liningA: {
       manifestKey: 'polar-lining',
-      url: '/models/world/polar-lining.glb',
+      url: withAssetVersion('/models/world/polar-lining.glb'),
       sha256Prefix: 'e6cde734'
     },
     liningB: {
       manifestKey: 'polar-lining-b',
-      url: '/models/world/polar-lining-b.glb',
+      url: withAssetVersion('/models/world/polar-lining-b.glb'),
       sha256Prefix: 'd4c29ae5'
     }
   },
   /** Davis Strait seam asset tracked as variant-needed (not mounted verbatim on FO ↔ UK). */
   borderSeamReference: {
     manifestKey: 'polar-border',
-    url: '/models/world/polar-border.glb',
+    url: withAssetVersion('/models/world/polar-border.glb'),
     sha256Prefix: '14d0660a',
     requiresLocalization: true,
     note: 'Replace Canada/Greenland aurora transition artwork with FO/DK ↔ UK maritime palette before opening.'

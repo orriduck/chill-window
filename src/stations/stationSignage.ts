@@ -592,7 +592,47 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     secondary: 'KALAALLIT NUNAAT', trackTag: 'SPOR 1',
     photoRef: 'https://commons.wikimedia.org/wiki/File:Tasiilaq,_Greenland_(51787876912).jpg',
     verified: 'estimated',
-    note: 'Proposed elevated stop. The reference shows the regional setting.'
+    note: 'Elevated stop. The reference shows the regional setting.'
+  },
+  'reykjavik': {
+    id: 'reykjavik', style: 'granite-terminal', primary: 'Reykjavík',
+    secondary: 'ÍSLAND · NORTH ATLANTIC RAIL', trackTag: 'BRAUT 1 / 2',
+    wayfinding: '← MIKLABRAUT / KLAMBRATÚN',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Reykjav%C3%ADk,_view_from_Hallgr%C3%ADmskirkja_(2).jpg',
+    verified: 'estimated',
+    note: 'Icelandic regional station nameplate on Faxaflói blue-slate enamel.'
+  },
+  'hofn': {
+    id: 'hofn', style: 'alpine-halt', primary: 'Höfn',
+    secondary: 'HORNAFJÖRÐUR · ÍSLAND', trackTag: 'BRAUT 1',
+    wayfinding: 'HAFNARVEGUR →',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:20160627_020_021_Panorama_IJsland_H%C3%B6fn_(27608762323).jpg',
+    verified: 'estimated',
+    note: 'South Iceland coastal halt beside Hafnarvegur.'
+  },
+  'torshavn': {
+    id: 'torshavn', style: 'granite-terminal', primary: 'Tórshavn',
+    secondary: 'FØROYAR · NORTH ATLANTIC RAIL', trackTag: 'SPOR 1 / 2',
+    wayfinding: '← YVIRI VIÐ STROND',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Is03002-Torshavn.jpg',
+    verified: 'estimated',
+    note: 'Faroe Islands regional terminal nameplate overlooking Nólsoyarfjørður.'
+  },
+  'lerwick': {
+    id: 'lerwick', style: 'uk-lner', primary: 'LERWICK',
+    secondary: 'SHETLAND · UK BORDER FORCE · SCOTRAIL', trackTag: 'PLATFORM 1 / 2',
+    wayfinding: '← CUSTOMS & IMMIGRATION · NORGAET',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:LERWICK_HARBOUR_SHETLAND_ISLANDS_SEP_2011_(6200938627).jpg',
+    verified: 'estimated',
+    note: 'First UK customs and immigration landing checkpoint on Shetland.'
+  },
+  'thurso': {
+    id: 'thurso', style: 'uk-lner', primary: 'THURSO',
+    secondary: 'INBHIR THEÒRSA · FAR NORTH LINE · SCOTRAIL', trackTag: 'PLATFORM 1',
+    wayfinding: '← STATION SQUARE / LOVERS LANE',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Thurso_railway_station_(geograph_6173895).jpg',
+    verified: 'photo',
+    note: 'Real northern terminus of the Far North Line (CRS THS, est. 1874).'
   },
   schefferville: {
     id: 'schefferville', style: 'via-rail-canada', primary: 'Schefferville, QC',

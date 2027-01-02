@@ -1,0 +1,22 @@
+{
+  "from": "torshavn",
+  "to": "lerwick",
+  "legM": 380600,
+  "openSide": 0,
+  "leadM": 0,
+  "heightDatum": "Designed early-dive subsea crossing across the Faroe-Shetland Channel and Wyville-Thomson Ridge (AWS Terrain Tiles z10 MSL & bathymetry)",
+  "railCredit": "Faroe-Shetland subsea crossing (Tórshavn to Lerwick UK customs landing)",
+  "trace": {
+    "stop": "torshavn",
+    "source": "terrarium",
+    "via": [
+      [62.011256, -6.758143],
+      [61.78, -6.2],
+      [61.48, -5.25],
+      [61.12, -4.15],
+      [60.75, -2.95],
+      [60.42, -1.9],
+      [60.162, -1.174]
+    ]
+  }
+}

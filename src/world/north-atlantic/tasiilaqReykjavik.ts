@@ -75,13 +75,13 @@ export const REYKJAVIK_LOCKED_ANCHOR: NorthAtlanticStationAnchor = {
   id: 'reykjavik',
   name: 'Reykjavík',
   country: 'Iceland',
-  lat: 64.1474,
-  lon: -21.901,
-  tableElevM: 14,
-  padElevMslM: 4.2,
-  railElevMslM: 14.0,
-  travelBearingDeg: 86.0,
-  returnBearingDeg: 266.0,
+  lat: 64.1365,
+  lon: -21.914,
+  tableElevM: 22,
+  padElevMslM: 20.7,
+  railElevMslM: 22.0,
+  travelBearingDeg: 100.0,
+  returnBearingDeg: 280.0,
   platformSide: 1,
   iana: 'Atlantic/Reykjavik',
   utcOffsetHours: 0,
@@ -218,73 +218,33 @@ export const DENMARK_STRAIT_ROAD_CONNECTIONS = {
   reykjavik: {
     targetKind: 'town_street' as const,
     isolatedParkingIsland: false as const,
-    primaryWestbound: {
-      osmWayId: 'way/32720330',
-      streetName: 'Sæbraut',
-      highway: 'primary',
+    primaryTrunk: {
+      osmWayId: 'way/517407227',
+      streetName: 'Miklabraut',
+      highway: 'trunk',
       surface: 'asphalt',
       lanes: 2,
-      oneway: true,
-      distanceM: 20.1,
-      joinLatLon: [64.1472198, -21.9009684] as const,
-      elevMslM: 4.96
-    } satisfies MappedStreetLink,
-    primaryEastbound: {
-      osmWayId: 'way/677961183',
-      streetName: 'Sæbraut',
-      highway: 'primary',
-      surface: 'asphalt',
-      lanes: 2,
-      oneway: true,
-      distanceM: 38.9,
-      joinLatLon: [64.1470512, -21.9009414] as const,
-      elevMslM: 4.97
-    } satisfies MappedStreetLink,
-    serviceAccess: {
-      osmWayId: 'way/680983272',
-      streetName: 'Sæbraut waterfront service road',
-      highway: 'service',
-      surface: 'asphalt',
       oneway: false,
-      distanceM: 59.9,
-      joinLatLon: [64.1468658, -21.9008393] as const,
-      elevMslM: 4.97
+      distanceM: 56.7,
+      joinLatLon: [64.135736, -21.914502] as const,
+      elevMslM: 22.4
     } satisfies MappedStreetLink,
-    collector: {
-      osmWayId: 'way/580175456',
-      streetName: 'Borgartún',
-      highway: 'tertiary',
-      surface: 'asphalt',
-      lanes: 1,
-      distanceM: 170.4,
-      joinLatLon: [64.1458724, -21.9007147] as const
-    } satisfies MappedStreetLink,
-    crossArterial: {
-      osmWayId: 'way/677961182',
-      streetName: 'Katrínartún',
-      highway: 'secondary',
-      surface: 'asphalt',
-      lanes: 3,
-      oneway: false,
-      distanceM: 318.4,
-      joinLatLon: [64.1468064, -21.9074247] as const
-    } satisfies MappedStreetLink,
-    forecourtElevationDeltaM: 0.78
+    forecourtElevationDeltaM: 1.3
   }
 } as const
 
-/** Surveyed clearances around Reykjavík Sæbraut anchor (metres). */
+/** Surveyed clearances around Reykjavík Klambratún anchor (metres). */
 export const REYKJAVIK_CLEARANCES_M = {
-  minCoastInlandBoxM: 10.2,
-  minBuildingBoxM: 57.2,
-  nearestBuildingCenterM: 81.9,
-  nearestBuildingWayId: 'way/174416196',
-  nearestRkvRunwayM: 2226.0,
+  minCoastInlandBoxM: 1037.0,
+  minBuildingBoxM: 80.4,
+  nearestBuildingCenterM: 80.4,
+  nearestBuildingWayId: 'way/233131933',
+  nearestRkvRunwayM: 1205.0,
   rkvRunwayRef: '19/01 (way/917210349)',
-  glo30BoxMinM: 3.32,
-  glo30BoxMaxM: 6.52,
-  glo30BoxSpanM: 3.2,
-  offsetFromTableAnchorM: 1913.0
+  glo30BoxMinM: 18.8,
+  glo30BoxMaxM: 25.5,
+  glo30BoxSpanM: 6.7,
+  offsetFromTableAnchorM: 1966.0
 } as const
 
 /** East Greenland high-Arctic coastal biome (west side of Denmark Strait). */
