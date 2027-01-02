@@ -46,8 +46,9 @@ def main(source, profile):
     e, n = [np.interp(x, d, col) for col in xy.T]
     terrain = sample_heights(*wgs(e, n), zoom=14)
     h = limit_grade(smooth(smooth(terrain, 150, np.median), 120, np.mean), cfg["trace"]["maxGrade"])
-    # Stay on the 489 m crest above the 484.5 m upstream reservoir.
-    h = np.maximum(h, 489 - .018 * np.maximum(0, x - 2200))
+    # The reservoir reaches the track corridor to 3.26 km. Keep the
+    # 489 m crest through the next 100 m profile knot before descending.
+    h = np.maximum(h, 489 - cfg["trace"]["maxGrade"] / 1000 * np.maximum(0, x - 3300))
     for distance, level in zip((x, cfg["legM"]-x), cfg["trace"]["stopElevationsM"]):
         reach = cfg["trace"]["maxGrade"] / 1000 * np.maximum(0, distance-320)
         h = np.clip(h, level-reach, level+reach)

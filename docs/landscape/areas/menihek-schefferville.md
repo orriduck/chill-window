@@ -18,7 +18,7 @@ Part of [#611](https://github.com/orriduck/chill-window/issues/611). Scheffervil
 | Input | State | Basis |
 | --- | --- | --- |
 | Route | Have, mapped | Connected OSM railway graph, through main to passenger stop; **46,863.479 m** in EPSG:32619, `legM=46863`. No straight chord replaces a gap. |
-| Rail profile | Have, estimated | **4,688** samples including the endpoint; AWS Terrarium zoom 14, median/mean filtering and **18‰** grade envelope. End platforms held level for 320 m. DEM-to-fitted-rail difference p95 **13.96 m**, maximum **18.92 m**. |
+| Rail profile | Have, estimated | **4,688** samples including the endpoint; AWS Terrarium zoom 14, median/mean filtering and **18‰** grade envelope. End platforms held level for 320 m. DEM-to-fitted-rail difference p95 **16.79 m**, maximum **18.92 m**. |
 | Fine rail/ground survey | Missing | No lidar or surveyed water levels. Do not call the DEM a rail survey. |
 | Structures | Have, mapped | Two bridge spans at **15,956–16,068 m** and **16,341–16,410 m**. No mapped tunnel on this trace. |
 | Open-line cover / buildings / streets | Have, mapped | Lazy scape, towns, roads and crossings from the same merged PBF. Sparse map coverage is retained rather than filled with invented streets. |
@@ -41,7 +41,7 @@ The in-game portrait uses the credited CC0 station photograph above. The gravel 
 
 | Metres | Place / check |
 | --- | --- |
-| 0–5,000 | Through track on the dam crest, spillway and lake margins. |
+| 0–5,000 | Mapped reservoir reaches the track corridor to 3,260 m. Hold the 489 m crest through the 3,300 m knot before descending. |
 | 5,000–15,900 | Lake-and-spruce corridor; coarse relief may miss a narrow embankment. |
 | 15,956–16,410 | Two river bridges. The second crosses a mapped water polygon with no stream centreline. |
 | 16,410–40,000 | Mapped subarctic main, lakes and sparse structures. |
@@ -53,7 +53,7 @@ The station hero is a **Leg** asset: **49,372 bytes** meshopt, **7,802 bytes** g
 
 ## 7. Joining the surveys
 
-The measured departure now replaces the former 55 km fade beyond Menihek. At Schefferville the passenger return shares the surveyed arrival height for 10 km, then blends out over 4 km. The straight crossover has a common tangent and the outbound curvature fit follows the bend south of the yard. The 56 km transition beyond the terminal is provisional until the next surveyed line opens.
+The incoming profile holds the stop elevation through the first 4 m before the departure survey takes over. Its fallback fades over 8 km, clear of the Schefferville return. At Schefferville the passenger return shares the surveyed arrival height for 10 km, then blends out over 4 km. The straight crossover has a common tangent and the outbound curvature fit follows the bend south of the yard. The 56 km transition beyond the terminal is provisional until the next surveyed line opens.
 
 ## 8. Reproduction
 

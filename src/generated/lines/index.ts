@@ -157,7 +157,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 166197,
     loadProfile: () => import('./emeril-junction-menihek/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./emeril-junction-menihek/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
-    arrive: { surveyM: 166197, fitM: [10000,156197], easeOutM: 0 },
+    arrive: { surveyM: 166197, fitM: [10000,156197], easeOutM: 8000 },
     secondTrack: [[0,0]],
     scapeToM: 165900,
     loadScape: () => import('./emeril-junction-menihek/scape').then((m) => ({ ...m.SCAPE, lakes: [[115000,165997,-62]] })),

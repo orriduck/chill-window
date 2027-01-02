@@ -41,3 +41,13 @@ it('returns through the Schefferville yard at the inbound rail height', async ()
     expect(evaluateElevation(foldS + metres)).toBeCloseTo(evaluateElevation(foldS - metres), 2)
   }
 })
+
+it('keeps the departure above Menihek Lakes past the north end of the dam', async () => {
+  await loadScapes()
+  const station = getGlobalStationById('menihek')
+  const stop = getStationStopS(station.stationNumber)
+  const datum = evaluateElevation(stop) - 489
+  for (let d = 0; d <= 3260; d += 2) {
+    expect(evaluateElevation(stop + d) - datum).toBeGreaterThanOrEqual(484.5 + 3)
+  }
+})

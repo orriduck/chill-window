@@ -4,7 +4,8 @@ import { TrainConsist, CAR_COUNT } from '../../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../../train/CarriageBuilder'
 import { StationMotion } from '../../stations/StationMotion'
 import { WorldSpline, computeTunnelFactor, computeViaductFactor, isCityCover, getSegmentLevelCrossingS } from '../../world/WorldSpline'
-import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATION_COUNT, getGlobalStationById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { isStationOpen } from '../../world/openStations'
+import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getGlobalStationById, getStationStopS } from '../../world/GlobalRailNetwork'
 import {
   TERMINUS_CAR_PITCH_M,
   TERMINUS_CROSSOVER_START_M,
@@ -99,7 +100,9 @@ describe('reversal modes (terminus & through-reverse)', () => {
   it('reverses at zurich-hb, budapest-keleti, szeged, baku-central, and beyneu with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
     // Lap 0: Zürich #1 (F->T), Budapest-Keleti #8 (T->F), Szeged #9 (F->T), Baku Central #28 (T->F), Beyneu #30 (F->T).
-    // Gare du Palais is the sixth reversal. A complete lap preserves parity.
+    // Schefferville is the seventh reversal. A full lap flips the leading end
+    // on the global route, while the Zürich shuttle starts afresh each lap.
+    const flipsPerLap = GLOBAL_STATIONS.filter(st => st.reversal).length % 2
     for (const lap of [0, 1]) {
       for (const [idx, expectedBefore] of [
         [zurichIdx, false],
@@ -115,7 +118,8 @@ describe('reversal modes (terminus & through-reverse)', () => {
         const consist = new TrainConsist(null)
         consist.update(spline, motion.s, opts(0))
         const reversedBefore = consist.reversed
-        expect(reversedBefore).toBe(expectedBefore)
+        const priorLapFlip = !isStationOpen(idx - 1) && lap * flipsPerLap === 1
+        expect(reversedBefore).toBe(expectedBefore !== priorLapFlip)
         const before = Array.from({ length: CAR_COUNT }, (_, i) => consist.getCarWorldPose(i))
         const seatBefore = consist.getActiveCarriageWorldPose('lounge', 0)
         motion.departNow()
