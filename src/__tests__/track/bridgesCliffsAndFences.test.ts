@@ -104,7 +104,7 @@ describe('Bridges, cliffs & fence end-post regressions', () => {
         isTerminusReturn: () => false
       }
       // Run internal update via public update() on a clean open-line position.
-      ;(system as unknown as { rebuildChainLinkFence: (c: number, x: typeof ctx) => void }).rebuildChainLinkFence(12, ctx)
+      system.rebuild(12, ctx)
 
       const fenceMesh = system.group.getObjectByName('TracksideChainLinkFence') as THREE.Mesh
       expect(fenceMesh).toBeTruthy()

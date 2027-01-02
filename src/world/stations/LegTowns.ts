@@ -13,7 +13,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoad, layStreetSteps, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoadSteps, layStreetSteps, buildTownRoadJunctionsSteps, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayoutSteps, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
@@ -1328,7 +1328,7 @@ export class LegTowns {
       for (const r of roadsBetween(this.roads, from - HIGHWAY_REACH_M, from + TILE_M + HIGHWAY_REACH_M)) if ((r.cls <= 1 || (r.cls === 5 && r.oneway)) && !have.has(r)) contextRoads.push(r)
     }
     const mouthsAt = (this.roads.portals ?? []).filter(([past]) => past > from - HIGHWAY_REACH_M && past < from + TILE_M + HIGHWAY_REACH_M).map(([past, side]) => world(past, side))
-    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier, europe ? {
+    const layout = yield* prepareRoadTileLayoutSteps(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier, europe ? {
       cover: (x, z) => { const at = this.surface.evaluateWorldSurface(x, z) as { lateralM: number; tunnelFactor?: number; trackElev?: number }; return (at.tunnelFactor ?? 0) > 0.3 && Math.abs(at.lateralM) < 9.5 && at.trackElev !== undefined ? at.trackElev + OVER_BORE_M : -Infinity },
       water: (x, z) => { const r = river?.(x, z); return r && r.out < 0.5 ? r.y + OVER_RIVER_M : -Infinity },
       seen: this.gradeSeen,
@@ -1361,14 +1361,15 @@ export class LegTowns {
       if (road.from < from) continue
       const roadDryM = Math.max(dryM, lakeY(baseS + road.from))
       yield* layStreetSteps(road, world, ground, roadDryM, river, layout, onBed)
-      buildTownRoad(streets, road, world, ground, anchor, roadDryM, river, layout, onBed, furniture, this.roads.portals)
+      yield* buildTownRoadSteps(streets, road, world, ground, anchor, roadDryM, river, layout, onBed, furniture, this.roads.portals)
     }
+    yield
     setRoadClearance(
       `${this.roadClearancePrefix}${k}`,
       extractRoadFenceSegments(tileRoads, from, world, ground, layout)
     )
     yield
-    buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
+    yield* buildTownRoadJunctionsSteps(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))
     const kit = this.northeastParts && new NortheastKit(this.northeastParts)
     const runningTrack = (past: number) => this.crossingResources?.secondElsewhere(baseS + past)

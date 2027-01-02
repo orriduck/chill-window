@@ -1,9 +1,9 @@
 /**
  * Frame-time stability on real route runs through several regions (landscape-acceptance, performance).
  * Each segment teleports to a point on the loop, lets the world rebuild, then rides in real time at the
- * 45 fps cap and records every rendered frame's delta.
+ * 45 fps cap and records the delta and the CPU work of every rendered frame.
  *
- *   npm run verify:route-stability                                   # default route, about 5 min
+ *   npm run verify:route-stability                                   # default route, about 6 min
  *   node scripts/verify-route-stability.mjs --seconds 30 --out-dir .verify/route
  */
 
@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { loadSourceModules } from './lib/ssr.mjs'
-import { segmentLevel, STABILITY_RULES, summariseFrames } from './lib/frameStability.mjs'
+import { segmentLevel, STABILITY_RULES, summariseFrames, summariseWork } from './lib/frameStability.mjs'
 
 const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
@@ -23,7 +23,8 @@ export const ROUTE = [
   { label: 'station approach', kind: 'approach', station: 'innsbruck-hbf', fromM: -2_500, mode: 'arrive' },
   { label: 'open country', kind: 'open', station: 'linz-hbf', fromM: 40_000, mode: 'seconds' },
   { label: 'city approach', kind: 'approach', station: 'wien-hbf', fromM: -2_500, mode: 'arrive' },
-  { label: 'border plain', kind: 'open', station: 'wien-hbf', fromM: 50_000, mode: 'seconds' }
+  { label: 'border plain', kind: 'open', station: 'wien-hbf', fromM: 50_000, mode: 'seconds' },
+  { label: 'maine forest', kind: 'forest', station: 'waterville-me', fromM: 60_000, mode: 'seconds' }
 ]
 
 function parseArgs(argv) {
@@ -74,7 +75,7 @@ async function rideSegment(page, seg, seconds) {
       new Promise((res) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const t0 = performance.now()
-        const deltas = []
+        const samples = []
         const diag = []
         let recording = false
         let nextDiag = 0
@@ -82,19 +83,19 @@ async function rideSegment(page, seg, seconds) {
           const t = (now - t0) / 1000
           if (!recording && t >= rebuildS) {
             recording = true
-            e.takeFrameDeltasForTest()
+            e.takeFrameSamplesForTest()
             nextDiag = t + 1
           } else if (recording && t >= nextDiag) {
             nextDiag += 1
             const p = e.getPerfProfile()
-            deltas.push(...e.takeFrameDeltasForTest())
+            samples.push(...e.takeFrameSamplesForTest())
             diag.push({ triangles: Math.round(p.phases.triangles?.max ?? 0), drawCalls: p.phases.drawCalls?.max ?? 0 })
           }
           const m = e.getMotionDiagnostics()
           const over = recording && (mode === 'arrive' ? m.phase === 'dwelling' : t - rebuildS >= seconds)
           if (over || t > rebuildS + seconds * 3) {
-            deltas.push(...e.takeFrameDeltasForTest())
-            res({ deltas, diag, endKmh: Math.round(m.speedMs * 3.6) })
+            samples.push(...e.takeFrameSamplesForTest())
+            res({ deltas: samples.map((x) => x.frameDeltaMs), work: samples.map((x) => x.cpuTotalMs), diag, endKmh: Math.round(m.speedMs * 3.6) })
           } else requestAnimationFrame(tick)
         }
         requestAnimationFrame(tick)
@@ -122,14 +123,14 @@ async function run() {
     await waitFrames(page, 60)
     for (const seg of route) {
       const r = await rideSegment(page, seg, opts.seconds)
-      const summary = summariseFrames(r.deltas)
+      const summary = { ...summariseFrames(r.deltas), ...summariseWork(r.work) }
       const lvl = segmentLevel(summary)
       const diagnostics = {
         maxTriangles: Math.max(0, ...r.diag.map((d) => d.triangles)),
         maxDrawCalls: Math.max(0, ...r.diag.map((d) => d.drawCalls))
       }
       segments.push({ label: seg.label, kind: seg.kind, station: seg.station, country: seg.country, profile: seg.profile, fromM: seg.fromM, ...summary, level: lvl.level, why: lvl.why, diagnostics })
-      console.log(`[route] ${seg.label.padEnd(16)} ${seg.country.padEnd(11)} ${summary.fps} fps held ${summary.heldShare} p95 ${summary.p95Ms} p99 ${summary.p99Ms} max ${summary.maxMs} hitches ${summary.hitches} → ${lvl.level} (${lvl.why})`)
+      console.log(`[route] ${seg.label.padEnd(16)} ${seg.country.padEnd(11)} ${summary.fps} fps held ${summary.heldShare} p95 ${summary.p95Ms} p99 ${summary.p99Ms} max ${summary.maxMs} work max ${summary.workMaxMs} over ${summary.workOverShare} hitches ${summary.hitches} → ${lvl.level} (${lvl.why})`)
     }
   } finally {
     await browser?.close()

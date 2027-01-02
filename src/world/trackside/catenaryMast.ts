@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { roomForMast } from '../crossings'
 import { evaluateCurvature, type SplineSample } from '../WorldSpline'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { mastLegsClear, underStationKitOverpass, underYardGantry } from '../stations/stationKits'
-import { beamSites } from './catenaryBeamSites'
+import { beamSiteSteps } from './catenaryBeamSites'
 import { box, cyl, insulator, tube } from './paintedParts'
 
 /** Overhead line masts of the open line: one steel mast with a hinged cantilever beside each track. */
@@ -94,9 +95,12 @@ export function openPlace(line: CatenaryLine, s: number): CatenarySite | null {
 const BEAM_CLEAR_M = 50
 
 /** Places of the masts in [minS, maxS], in order. */
-export function catenarySites(line: CatenaryLine, minS: number, maxS: number): CatenarySite[] {
-  const out: CatenarySite[] = [], beams = beamSites(line, minS - BEAM_CLEAR_M, maxS + BEAM_CLEAR_M)
+export const catenarySites = (line: CatenaryLine, minS: number, maxS: number): CatenarySite[] => finishSteps(catenarySiteSteps(line, minS, maxS))
+
+export function* catenarySiteSteps(line: CatenaryLine, minS: number, maxS: number): Steps<CatenarySite[]> {
+  const out: CatenarySite[] = [], beams = yield* beamSiteSteps(line, minS - BEAM_CLEAR_M, maxS + BEAM_CLEAR_M)
   for (let slot = Math.floor(minS / MAST_SLOT_M) * MAST_SLOT_M; slot <= maxS; slot += MAST_SLOT_M) {
+    yield
     let placed = false
     for (const phase of MAST_PHASES_M) {
       const s = slot + phase

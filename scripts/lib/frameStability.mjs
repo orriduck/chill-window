@@ -6,7 +6,10 @@ export const STABILITY_RULES = {
   held: [[0.99, 4], [0.95, 3], [0.85, 2]],
   p95Ms: [[34, 4], [40, 3], [50, 2]],
   p99Ms: [[34, 4], [45, 3], [67, 2]],
-  hitchesPerMin: [[0, 4], [1, 3], [3, 2]]
+  hitchesPerMin: [[0, 4], [1, 3], [3, 2]],
+  workBudgetMs: 22.2,
+  workMaxMs: [[33, 4], [50, 3], [100, 2]],
+  workOverShare: [[0.005, 4], [0.02, 3], [0.05, 2]]
 }
 
 const r2 = (v) => Math.round(v * 100) / 100
@@ -51,6 +54,17 @@ export function summariseFrames(deltas, rules = STABILITY_RULES) {
   }
 }
 
+/** CPU work (ms) of each rendered frame. It shows a spike that the wait for the next screen refresh still hides. */
+export function summariseWork(work, rules = STABILITY_RULES) {
+  const w = work.filter((x) => Number.isFinite(x)).sort((a, b) => a - b)
+  return {
+    workP50Ms: r2(pick(w, 0.5)),
+    workP99Ms: r2(pick(w, 0.99)),
+    workMaxMs: r2(w[w.length - 1] ?? 0),
+    workOverShare: w.length ? Math.round((w.filter((x) => x > rules.workBudgetMs).length / w.length) * 10000) / 10000 : 0
+  }
+}
+
 /** Level 0-4 of one segment summary, with the check that sets it. */
 export function segmentLevel(s, rules = STABILITY_RULES) {
   if (!s.frames) return { level: 0, why: 'no frames recorded' }
@@ -60,6 +74,10 @@ export function segmentLevel(s, rules = STABILITY_RULES) {
     [step(s.p99Ms, rules.p99Ms), `p99 frame ${s.p99Ms} ms`],
     [step(s.hitchesPerMin, rules.hitchesPerMin), `${s.hitches} hitches over ${rules.hitchMs} ms (${s.hitchesPerMin}/min)`]
   ]
+  if (s.workMaxMs !== undefined) {
+    checks.push([step(s.workMaxMs, rules.workMaxMs), `worst frame ${s.workMaxMs} ms of work`])
+    checks.push([step(s.workOverShare, rules.workOverShare), `${r2(s.workOverShare * 100)} % of frames over ${rules.workBudgetMs} ms of work`])
+  }
   if (s.severeHitches) checks.push([2, `${s.severeHitches} frames over ${rules.severeHitchMs} ms`])
   return checks.reduce((w, [level, why]) => (level < w.level ? { level, why } : w), { level: 4, why: 'all checks at level 4' })
 }

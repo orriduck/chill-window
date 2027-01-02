@@ -1,4 +1,5 @@
 import type { RoadBridgeProfile, TownRoad } from './legRoads'
+import type { Steps } from '../../core/slicedWork'
 
 /**
  * Heights of the motorways, trunk roads and their ramps beside a line, and of the streets that a bridge lifts over them.
@@ -84,7 +85,10 @@ const isMain = (r: TownRoad) => r.cls <= 1
 const isRamp = (r: TownRoad) => r.cls === 5 && r.oneway
 const gradeOf = (r: TownRoad) => (isMain(r) ? MAIN_GRADE : isRamp(r) ? RAMP_GRADE : STREET_GRADE)
 
-function samplesOf(r: GradeRoad, land: GradeLand): GradeSample[] {
+/** A sample reads the land up to nine times. */
+const SAMPLES_PER_STEP = 6
+
+function* samplesOf(r: GradeRoad, land: GradeLand): Steps<GradeSample[]> {
   const known = land.seen.get(r.road)
   if (known) return known
   const out: GradeSample[] = [], { pts, dists, road } = r
@@ -92,6 +96,7 @@ function samplesOf(r: GradeRoad, land: GradeLand): GradeSample[] {
     const a = pts[i], b = pts[i + 1], len = dists[i + 1] - dists[i], n = Math.max(1, Math.ceil(len / SAMPLE_M))
     const ox = len > 1e-4 ? ((b.z - a.z) / len) * road.halfM : 0, oz = len > 1e-4 ? (-(b.x - a.x) / len) * road.halfM : 0
     for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+      if (out.length % SAMPLES_PER_STEP === 0) yield
       const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n
       const wet = land.water(x, z), top = Math.max(land.cover(x, z), land.cover(x + ox, z + oz), land.cover(x - ox, z - oz))
       let g = Math.max(land.ground(x, z), land.ground(x + ox, z + oz), land.ground(x - ox, z - oz), top)
@@ -174,14 +179,19 @@ function spread(net: readonly Strand[], own: readonly Float64Array[], joint: Flo
 }
 
 /** Even heights for the highways among `roads`, written over `bridges`. `joints` is the number of joints. */
-export function gradeHighways(roads: readonly GradeRoad[], joints: number, land: GradeLand, bridges: Map<TownRoad, RoadBridgeProfile>): void {
+export function* gradeHighways(roads: readonly GradeRoad[], joints: number, land: GradeLand, bridges: Map<TownRoad, RoadBridgeProfile>): Steps {
   // Ramps count from a motorway on, as far as they go in one direction.
   const main = new Set(roads.filter((r) => isMain(r.road))), arms: GradeRoad[][] = Array.from({ length: joints }, () => [])
   if (!main.size) return
   for (const r of roads) { arms[r.startCl].push(r); if (r.endCl !== r.startCl) arms[r.endCl].push(r) }
   const queue = [...main]
   for (const r of queue) for (const c of [r.startCl, r.endCl]) for (const o of arms[c]) if (isRamp(o.road) && !main.has(o)) { main.add(o); queue.push(o) }
-  const net: Strand[] = [...main].map((r) => ({ r, s: samplesOf(r, land), grade: gradeOf(r.road) })).filter((n) => n.s.length > 1)
+  const net: Strand[] = []
+  for (const r of main) {
+    const s = yield* samplesOf(r, land)
+    if (s.length > 1) net.push({ r, s, grade: gradeOf(r.road) })
+  }
+  yield
 
   // Where a ramp meets a street, and where a crossing of the line goes on, the road lies on the land.
   const pins = new Map<number, number>()
@@ -209,6 +219,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     if (o <= k || [a.r.startCl, a.r.endCl].some((c) => c === b.r.startCl || c === b.r.endCl)) return
     if (hit(a.r, b.r).length) crossing.add(`${k},${o}`)
   }))
+  yield
   const links = sideBySide(net, crossing)
   const mouths = land.portals ?? [], entrance = net.map(({ s }) => [s[0], s[s.length - 1]].map((q) => mouths.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < PIN_REACH_M)))
   const toMouth = new Float64Array(joints).fill(Infinity)
@@ -221,6 +232,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
 
   let ys: Float64Array[] = [], tunnel: boolean[][] = []
   for (let round = 0; round < 2; round++) {
+    yield
     const floor = net.map(({ r, s }) => {
       const need = new Float64Array(s.length).fill(-Infinity)
       for (const l of lifted) if (l.over === r) {
@@ -234,6 +246,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     tunnel = net.map(({ s }) => s.map(() => false))
     for (const n of net) n.hill = undefined
     for (let pass = 0; pass < 6; pass++) {
+      yield
       const field = (sign: 1 | -1) => {
         const none = -sign * Infinity, joint = new Float64Array(joints).fill(none)
         const own = net.map(({ s }, k) => Float64Array.from(s, (q, i) => (holds[k][i] ? q.g : none)))
@@ -284,6 +297,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     net.forEach(({ s }, k) => s.forEach((q, i) => { ys[k][i] = Math.max(Math.min(ys[k][i], top[k][i]), holds[k][i] ? q.g : -Infinity) }))
   }
 
+  yield
   fair()
 
   // A bridge that ends at a mapped mouth goes into the hill as soon as the land stands over it.
@@ -305,7 +319,8 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     joint[r.endCl] = Math.max(joint[r.endCl], y[y.length - 1])
     put(r, s, out)
   })
-  liftStreets()
+  yield
+  yield* liftStreets()
 
   // An end wall stands where a deck meets the land, not where another deck goes on.
   const inAir = (o: GradeRoad, c: number) => {
@@ -376,7 +391,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
   }
 
   /** The streets that go over a highway or meet one that stands higher than the land: they climb to it, as far back as that takes. */
-  function liftStreets(): void {
+  function* liftStreets(): Steps {
     const need = new Map<GradeRoad, { d: number; y: number }[]>(), at = new Float64Array(joints).fill(-Infinity), work: number[] = []
     const ask = (r: GradeRoad, d: number, y: number) => { const l = need.get(r); if (l) l.push({ d, y }); else need.set(r, [{ d, y }]) }
     const raise = (c: number, y: number) => { if (y > at[c] + 0.05) { at[c] = y; work.push(c) } }
@@ -404,7 +419,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
       }
     }
     for (const r of reached) {
-      const s = samplesOf(r, land), was = bridges.get(r.road), asked = [...(need.get(r) ?? []), { d: 0, y: at[r.startCl] }, { d: r.totalLen, y: at[r.endCl] }]
+      const s = yield* samplesOf(r, land), was = bridges.get(r.road), asked = [...(need.get(r) ?? []), { d: 0, y: at[r.startCl] }, { d: r.totalLen, y: at[r.endCl] }]
       let any = false
       const out = s.map((q) => {
         const y = Math.max(...asked.map((a) => a.y - STREET_GRADE * Math.abs(a.d - q.d))), old = was ? heightAt(s0(was), was.ys as number[], q.d) : -Infinity
