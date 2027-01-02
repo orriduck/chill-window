@@ -635,6 +635,7 @@ export function* prepareRoadTileLayoutSteps(
   const overSegs: CrossingSeg[] = []
   if (crossings && railY) {
     for (const c of crossings) {
+      yield
       if (c.kind === 'over' && c.cls <= 5) overEnds.push(...[c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
       for (let i = 1; i < c.points.length; i++) {
         const p0 = c.points[i - 1], p1 = c.points[i]
@@ -706,7 +707,8 @@ export function* prepareRoadTileLayoutSteps(
   }
 
   let hasExplicitBridge = false
-  for (const road of roads) {
+  for (const [n, road] of roads.entries()) {
+    if (n % ROADS_PER_STEP === 0) yield
     if (road.points.length < 2) continue
     if (road.cls <= 9 && road.bridge) hasExplicitBridge = true
     const pts = road.points.map(([past, side]) => world(past, side))
@@ -1941,6 +1943,7 @@ interface Sample {
 }
 
 const ROWS_PER_STEP = 8
+const ROADS_PER_STEP = 8
 /** A row of a built street reads the land only where it has a wall. */
 const WALL_ROWS_PER_STEP = 16
 
@@ -2726,7 +2729,8 @@ export function* buildTownRoadJunctionsSteps(
 ): Steps {
   const paved: { road: TownRoad; pts: { x: number; z: number }[]; len: number; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
   const arms: RoadArm[] = []
-  for (const road of roads) {
+  for (const [n, road] of roads.entries()) {
+    if (n % ROADS_PER_STEP === 0) yield
     if (road.cls > 9 || road.points.length < 2) continue
     const pts = road.points.map(([past, side]) => world(past, side))
     let len = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
@@ -2752,7 +2756,8 @@ export function* buildTownRoadJunctionsSteps(
   const grid = new Map<string, number[]>()
   const cellKey = (x: number, z: number) => `${Math.floor(x / cellM)},${Math.floor(z / cellM)}`
   const clusters: { x: number; z: number; past: number; arms: RoadArm[] }[] = []
-  for (const arm of arms) {
+  for (const [n, arm] of arms.entries()) {
+    if (n % (ROADS_PER_STEP * 4) === 0) yield
     const p = arm.pts[0]
     if (river && (river(p.x, p.z)?.out ?? Infinity) < DECK_FROM_M) continue
     const gx = Math.floor(p.x / cellM), gz = Math.floor(p.z / cellM)
@@ -3315,22 +3320,23 @@ export function roadRings(road: TownRoad, from: number, to: number, reachM: numb
  * Extracts drawn paved road centerline segments near the railway corridor so trackside fences
  * can skip road pavement without clipping elevated viaducts overhead.
  */
-export function extractRoadFenceSegments(
+export function* roadFenceSteps(
   roads: readonly TownRoad[],
   from: number,
   world: (past: number, lateralM: number) => { x: number; z: number },
   ground: (x: number, z: number) => number,
   layout: RoadTileLayout,
   maxLateralM = 28
-): RoadClearanceSegment[] {
+): Steps<RoadClearanceSegment[]> {
   const out: RoadClearanceSegment[] = []
-  for (const road of roads) {
+  for (const [n, road] of roads.entries()) {
+    if (n % ROADS_PER_STEP === 0) yield
     if (road.from < from || road.halfM < 1.5 || road.cls === 8 || layout.isDeadEndService(road)) continue
     const bp = layout.bridges.get(road)
-    let along = 0
+    let along = 0, q = world(road.points[0][0], road.points[0][1])
     for (let i = 1; i < road.points.length; i++) {
-      const a = road.points[i - 1], b = road.points[i]
-      const p = world(a[0], a[1]), q = world(b[0], b[1])
+      const a = road.points[i - 1], b = road.points[i], p = q
+      q = world(b[0], b[1])
       const segLen = Math.hypot(q.x - p.x, q.z - p.z)
       if (Math.min(Math.abs(a[1]), Math.abs(b[1])) <= maxLateralM && segLen > 1e-3) {
         const yA = bp ? evalBridgeProfile(bp, along) : ground(p.x, p.z)

@@ -43,11 +43,16 @@ function sleeperField(name: string, sleepers: SleeperGrid, material: THREE.Mater
   let capacity = total
   if (Number.isFinite(rangeM)) {
     capacity = 0
-    const reach = Math.ceil(rangeM / SLEEPER_CELL_M) + 1, at = new Map(cells.map((c) => [`${c.i},${c.j}`, c.to - c.from]))
+    const reach = Math.ceil(rangeM / SLEEPER_CELL_M) + 1, columns = new Map<number, { j: number; n: number }[]>()
+    for (const { i, j, from, to } of cells) {
+      const column = columns.get(i)
+      if (column) column.push({ j, n: to - from })
+      else columns.set(i, [{ j, n: to - from }])
+    }
     for (const { i, j } of cells) {
       let n = 0
-      for (let di = -reach; di <= reach; di++) for (let dj = -reach; dj <= reach; dj++) {
-        if (Math.hypot(di, dj) <= reach + 1) n += at.get(`${i + di},${j + dj}`) ?? 0
+      for (let di = -reach; di <= reach; di++) for (const c of columns.get(i + di) ?? []) {
+        if (Math.abs(c.j - j) <= reach && Math.hypot(di, c.j - j) <= reach + 1) n += c.n
       }
       capacity = Math.max(capacity, n)
     }

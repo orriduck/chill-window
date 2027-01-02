@@ -1,3 +1,4 @@
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import { LANGSTRASSE, LANGSTRASSE_ROOF } from './langstrasse'
 import {
   DENVER_20TH_TERRAIN_MARGIN_A_M,
@@ -7407,6 +7408,7 @@ interface KitLine { s0: number; second: boolean }
 /** The tracks of a stitched graph for `layKitTracks`. */
 export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, { paint, ...rest }: KitTrackOptions & { /** Also make the map of the railway ground. */ paint?: boolean }): Generator<void, KitTracks> {
   const { tracks, runs, lines } = kitTracks(graph, placer, ex)
+  yield
   if (paint) {
     const on: number[] = []
     let looked = 0
@@ -7414,7 +7416,7 @@ export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitE
       const n = nodes[i]
       if (i % ON_GROUND_EVERY === 0) {
         last = Math.abs(placer.ground(n.x, n.z).mid - n.y) < ON_GROUND_M ? 1 : 0
-        if (++looked % 256 === 0) yield
+        if (++looked % 24 === 0) yield
       }
       on.push(last)
     }
@@ -8180,10 +8182,14 @@ const YARD_MIN_TRACKS = 3
 export type RailYard = (a: number, l: number) => boolean
 
 /** True between, and just outside, at least three surveyed tracks side by side within about 20 m: the ground of a railway yard. */
-export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railGuide'>, placer?: KitPlacer): RailYard {
+export const railYardAt = (...on: Parameters<typeof railYardSteps>): RailYard => finishSteps(railYardSteps(...on))
+
+export function* railYardSteps(kit: Pick<StationKitData, 'rails' | 'railGuide'>, placer?: KitPlacer): Steps<RailYard> {
   const cells = new Map<string, Set<number>>()
   const segs: [number, number, number, number][] = []
+  let paths = 0
   for (const points of alignedKitRailPaths(kit, placer)) {
+    if (++paths % 48 === 0) yield
     for (let k = 0; k + 1 < points.length; k++) {
       const [a0, l0] = points[k], [a1, l1] = points[k + 1]
       const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / (YARD_CELL_M / 2)))
@@ -8195,6 +8201,7 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railGuide'>, pla
       segs.push([a0, l0, a1, l1])
     }
   }
+  yield
   const blocks = new Set<string>()
   const perBlock = (2 * GROUND_CELL_M) / YARD_CELL_M
   for (const key of cells.keys()) {
@@ -9000,13 +9007,15 @@ function emitFlatRoofProps(
  * grounded 3D HVAC chillers, stair/elevator penthouses, and (for North America) rooftop water towers.
  * Every unit's corners are verified against the exact flat-roof triangles so nothing overhangs or floats.
  */
-export function extractBakedFlatRoofProps(
+export const extractBakedFlatRoofProps = (...on: Parameters<typeof bakedRoofPropSteps>): void => finishSteps(bakedRoofPropSteps(...on))
+
+export function* bakedRoofPropSteps(
   mesh: THREE.Mesh,
   matrixToGroup: THREE.Matrix4,
   placer: KitPlacer,
   country: string | undefined,
   out: RooftopProps
-): void {
+): Steps {
   const geom = mesh.geometry
   const pos = geom.getAttribute('position')
   const nrm = geom.getAttribute('normal')
@@ -9037,6 +9046,7 @@ export function extractBakedFlatRoofProps(
 
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3()
   for (let t = 0; t < triCount; t++) {
+    if (t % 2000 === 1999) yield
     const i0 = index ? index.getX(t * 3) : t * 3
     const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
     const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
@@ -9078,7 +9088,7 @@ export function extractBakedFlatRoofProps(
 
   let ci = 0
   for (const tids of clusters.values()) {
-    ci++
+    if (++ci % 16 === 0) yield
     let area = 0, ySum = 0
     const xs: number[] = [], zs: number[] = []
     const seenV = new Set<string>()
@@ -9142,7 +9152,9 @@ const LOT_CELL_M = 20
  * Aligns vehicles to the shader's `2.75 m x 16.5 m` stall stripes and guarantees strict clearance from all streets,
  * service roads, crosswalks, rail beds, bridges, buildings, hero stations, water, and existing street props.
  */
-export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): ParkedLotCars {
+export const extractParkingLotCars = (opts: ExtractParkingLotCarsOptions): ParkedLotCars => finishSteps(parkingLotCarSteps(opts))
+
+export function* parkingLotCarSteps(opts: ExtractParkingLotCarsOptions): Steps<ParkedLotCars> {
   const out: ParkedLotCars = { cars: [], suvs: [], trucks: [] }
   const maxCars = opts.maxCars ?? 420
   const maxDistSq = (LOT_CAR_MAX_DIST_M + 20) ** 2
@@ -9183,6 +9195,7 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
     const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
     const spanScale = typeof mesh.userData?.kitSpanScale === 'number' ? mesh.userData.kitSpanScale : 1
     for (let t = 0; t < triCount; t++) {
+      if (t % 1000 === 999) yield
       const i0 = index ? index.getX(t * 3) : t * 3
       const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
       const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
@@ -9235,6 +9248,7 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
     const index = geom.index
     const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
     for (let t = 0; t < triCount; t++) {
+      if (t % 1000 === 999) yield
       const i0 = index ? index.getX(t * 3) : t * 3
       const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
       const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
@@ -9249,6 +9263,7 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
     }
   }
 
+  yield
   // Ring B building footprints within lot range
   interface PolyBox { xs: number[]; zs: number[]; minX: number; maxX: number; minZ: number; maxZ: number }
   const ringBGrid = new Map<string, PolyBox[]>()
@@ -9289,6 +9304,7 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
     }
   }
 
+  yield
   // OSM rail sidings / yard tracks spatial hash (strict 6.5 m clearance so no parked car ever lands on or beside yard rails)
   const railGrid = new Map<string, [number, number, number, number][]>()
   const RAIL_CLEAR_M = 6.5
@@ -9420,6 +9436,7 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
 
   for (const ck of lotCells) {
     if (total >= maxCars) break
+    yield
     const [gx, gz] = ck.split(',').map(Number)
     const lx0 = gx * LOT_CELL_M, lx1 = lx0 + LOT_CELL_M
     const lz0 = gz * LOT_CELL_M, lz1 = lz0 + LOT_CELL_M

@@ -1,3 +1,4 @@
+import { finishSteps, type Steps } from '../../core/slicedWork'
 import type { StationKitData } from './StationKitGeometry'
 import { stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
 
@@ -250,7 +251,9 @@ function silhouetteColumns(bins: readonly (number | null)[] | null | undefined, 
  * compass bins) behind them, raised to `skyline.mountains` where ridges beyond the ground grid stand higher. When `demTerrain` is supplied, each column also stores its effective ridge
  * crest distance so CityRing aligns the live snow line with the 3D DEM mountains.
  */
-export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, demTerrain?: StationKitTerrain | null): StationPanoramaData {
+export const stationPanoramaShapes = (...on: Parameters<typeof panoramaShapeSteps>): StationPanoramaData => finishSteps(panoramaShapeSteps(...on))
+
+export function* panoramaShapeSteps(kit: StationKitData, f: PanoramaFrame, demTerrain?: StationKitTerrain | null): Steps<StationPanoramaData> {
   const shapes: PanoramaShape[] = []
   for (let i = 0; i < (kit.bf ?? []).length; i++) {
     const row = kit.bf![i]
@@ -265,6 +268,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
   }
   const tile = kit.tileM
   for (let i = 0; i < kit.c.length; i++) {
+    if (i % 400 === 0) yield
     const [a, l, foot, meanDm, p90Dm, , count] = kit.c[i]
     const k = Math.max(2, Math.min(TILE_BUILDINGS_MAX, Math.round(count / 2)))
     const side = Math.max(10, Math.min(tile * 0.45, Math.sqrt(foot / k)))
@@ -280,11 +284,15 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
     if (dist < RING_STANDS_M && h > dist * TWICE_SEEN) continue
     pushShape(shapes, f, a, l, Math.max(4, Math.min(30, Math.sqrt(area || 200) / 2)), h, OFFICES[i % OFFICES.length], ROOFS[2 + (i % 2)])
   }
+  yield
   shapes.sort((p, q) => q.distM - p.distM)
+  yield
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
   silhouetteColumns(kit.skyline?.terrain, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
+  yield
   const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain)
+  yield
   silhouetteColumns(kit.skyline?.mountains, f, (x, deg) => {
     if (deg <= terrain[x]) return
     terrain[x] = deg
@@ -294,6 +302,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
     ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + PANORAMA_EYE_M) : 0
   }
+  yield
   const profile = Float32Array.from(terrain)
   for (const s of shapes) {
     for (let x = Math.floor(s.c0); x <= Math.ceil(s.c1); x++) {
@@ -345,6 +354,7 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
     for (let i = 3; i < eData.length; i += 4) eData[i] = 255
 
     for (let x = 0; x < W; x++) {
+      if (x % 24 === 23) yield
       const topDeg = data.terrain[x]
       const topY = Math.max(0, Math.min(H - 1, Math.round(rowOf(topDeg))))
       const topElevM = data.ridgeTopElevM[x]
@@ -362,6 +372,7 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
         eData[off + 3] = 0
       }
     }
+    yield
     albedo.putImageData(aImg, 0, 0)
     emissive.putImageData(eImg, 0, 0)
   } else {
@@ -390,7 +401,7 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
   }
 
   for (let i = 0; i < data.shapes.length; i++) {
-    if ((i & 255) === 255) yield
+    if ((i & 31) === 31) yield
     const s = data.shapes[i]
     const haze = Math.min(0.55, (s.distM - PANORAMA_MIN_DIST_M) / 16000)
     const top = Math.min(groundRow - 1, rowOf(s.topDeg))
