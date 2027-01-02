@@ -106,7 +106,12 @@ describe('closed city skyline rings', () => {
       for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
       const minBuildingShare = kit.b.length < 500 ? 0.01 : 0.5 // rural plateau stops (e.g. yozgat: 270 B) close the ring with hills
       const share = covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH
-      if (!(share > minBuildingShare)) failures.push(`${id}: building coverage ${share} <= ${minBuildingShare}`)
+      // Kuujjuaq lies southwest of the stop. Keep the village visible in
+      // that sector and leave most of the tundra and estuary skyline open.
+      if (id === 'kuujjuaq') {
+        expect(share).toBeGreaterThan(1 / 8)
+        expect(share).toBeLessThan(1 / 3)
+      } else if (!(share > minBuildingShare)) failures.push(`${id}: building coverage ${share} <= ${minBuildingShare}`)
     }
     expect(failures).toEqual([])
     expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)

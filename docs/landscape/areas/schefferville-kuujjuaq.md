@@ -50,7 +50,7 @@ The west survey joins the mapped arrival without reversing. Its 521 m anchor pla
 
 Short water traces stop inside deep valleys. Rounded bank ends return the channel to local relief gradually. Multiple meanders beneath one viaduct use the same square abutments on both tracks.
 
-The Kuujjuaq-only pack passed clearance with the standard station kit and no hero. The 121 × 121 local DEM at 150 m spacing ranges from −38 to +145 m relative to the stop. The local kit includes 78 roads. The street network has 91 ways and 117 junctions. There are 25 corridor water areas. The open line retains one mapped track road. The station exclusions take 704 building records, leaving zero eligible open-line houses. This line explicitly permits an empty town table so its roads still load.
+The proposed Blender hall sits on a deep stone foundation between the gravel loop and the platform. A glazed storm porch and a timber gallery shelter the two entrances. The red siding and light trim take their palette from Belug’s village photograph above. For the distant skyline, sample the DEM beyond the graded station area and average neighbouring bearings so the nearby cut does not appear as a mountain range. The 121 × 121 local DEM at 150 m spacing ranges from −38 to +145 m relative to the stop. The local kit includes 78 roads. The street network has 91 ways and 117 junctions. There are 25 corridor water areas. The open line retains one mapped track road. The station exclusions take 704 building records, leaving zero eligible open-line houses. This line explicitly permits an empty town table so its roads still load.
 
 ## Rebuild only this segment
 
