@@ -9,6 +9,50 @@
   "platformSideInGame": 1,
   "realTrackCount": 0,
   "realPlatformCount": 0,
+  "terminusEndZM": null,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -205,
+    "alongMaxM": 33,
+    "leftMinM": 1.68,
+    "leftMaxM": 16.8
+  },
+  "platforms": [
+    {
+      "name": "platform0",
+      "alongMin": -205,
+      "alongMax": 33,
+      "leftMin": 1.68,
+      "leftMax": 7.2,
+      "role": "player"
+    }
+  ],
+  "excludeBoxes": [
+    {
+      "name": "platform0",
+      "alongMin": -205,
+      "alongMax": 33,
+      "leftMin": 1.68,
+      "leftMax": 7.2
+    },
+    {
+      "name": "waiting_hall",
+      "alongMin": -22.64,
+      "alongMax": 14,
+      "leftMin": 7.2,
+      "leftMax": 16.8
+    }
+  ],
+  "headhouse": {
+    "style": "Proposed Nunavik waiting hall with red batten cladding, enclosed storm porch, snow roof and sheltered platform.",
+    "plinthDepthM": -4,
+    "eaveM": 5.2,
+    "roofTopM": 7.6
+  },
   "signageAndFurniture": {
     "operator": "Nunavik (proposed)",
     "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Kuujjuaq_vue_generale.jpg",

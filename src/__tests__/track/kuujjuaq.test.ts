@@ -4,6 +4,8 @@ import { GLOBAL_LEGS, getGlobalStationById } from '../../world/GlobalRailNetwork
 import { isStationOpen } from '../../world/openStations'
 import { legLineAt, legWaterY, loadScapes } from '../../world/legScape'
 import { crossingsOf } from '../../world/crossings'
+import { decodeStationKitTerrain } from '../../world/stations/stationKits'
+import { stationPanoramaShapes } from '../../world/stations/StationPanorama'
 import { kitWater } from '../../world/stations/StationKitGeometry'
 import { evaluateElevation } from '../../world/WorldSpline'
 import { bridgesWithoutOpening } from '../../world/regions/LegStructures'
@@ -47,4 +49,14 @@ it('holds the 18‰ grade limit including both station transitions', () => {
     peak = Math.max(peak, Math.abs(evaluateElevation(s) - evaluateElevation(s - 10)) * 100)
   }
   expect(peak).toBeLessThanOrEqual(18)
+})
+
+it('keeps the distant Koksoak skyline low and rolling across north', () => {
+  const dem = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/kuujjuaq.terrain.json', 'utf8')))
+  const { terrain } = stationPanoramaShapes(kit, { fx: 0, fz: 1, lx: 1, lz: 0, travelBearingDeg: 350 }, dem)
+  const step = Math.round(terrain.length * 2 / 360)
+  const change = terrain.map((v, i) => Math.abs(v - terrain[(i + step) % terrain.length]))
+  expect(Math.max(...terrain)).toBeGreaterThan(0.5)
+  expect(Math.max(...terrain)).toBeLessThan(2)
+  expect(Math.max(...change)).toBeLessThan(0.3)
 })
