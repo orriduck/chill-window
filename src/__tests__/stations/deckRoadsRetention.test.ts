@@ -84,8 +84,8 @@ describe('selectDeckRoads global station retention', () => {
       }
     }
 
-    // aktau-port has only cls >= 2 at-grade roads (zero bridges, layers > 0, or cls <= 1 highways).
-    expect(emptyIds).toEqual(['aktau-port'])
+    // aktau-port has only cls >= 2 at-grade roads (zero bridges, layers > 0, or cls <= 1 highways). No road reaches the other two.
+    expect(emptyIds).toEqual(['aktau-port', 'menihek', 'oreway'])
     expect(totalRows).toBeGreaterThan(10_000)
     expect(totalGzBytes).toBeLessThan(250 * 1024)
   })
